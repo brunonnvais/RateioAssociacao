@@ -1,0 +1,64 @@
+{
+ "2026-08": {
+  "litrosHora": 93.2,
+  "kwHora": 400,
+  "precoLitro": 6.9534,
+  "manutKw": 0.5,
+  "deprecKw": 0.222325293922249,
+  "clientes": [
+   {
+    "nome": "CLI-26",
+    "pct": 13,
+    "cv": "2192"
+   },
+   {
+    "nome": "CLI-27",
+    "pct": 58,
+    "cv": "2191"
+   },
+   {
+    "nome": "CLI-28",
+    "pct": 9,
+    "cv": "2195"
+   },
+   {
+    "nome": "CLI-29",
+    "pct": 20,
+    "cv": "2196"
+   }
+  ],
+  "ocorrencias": [
+   {
+    "data": "2026-08-03",
+    "queda": "09:00",
+    "retorno": "09:20",
+    "obs": "teste semanal"
+   },
+   {
+    "data": "2026-08-10",
+    "queda": "09:00",
+    "retorno": "09:20",
+    "obs": "teste semanal"
+   },
+   {
+    "data": "2026-08-17",
+    "queda": "09:00",
+    "retorno": "09:20",
+    "obs": "teste semanal"
+   },
+   {
+    "data": "2026-08-24",
+    "queda": "09:00",
+    "retorno": "09:20",
+    "obs": "teste semanal"
+   },
+   {
+    "data": "2026-08-31",
+    "queda": "09:00",
+    "retorno": "09:20",
+    "obs": "teste semanal"
+   }
+  ],
+  "observacao": "Os valores enviados como informação de quedas de energia da Sala de Máquina divergem do apontamento do relatório da Gestal.\nUtilizamos o valor da Gestal + o tempo das paradas com carga para testes de segurança.\nFoi consultado a COMERC e a GESTAL para validar a informação e os mesmos constataram que não ocorreram as quedas informadas pelo SIMREF.\nCLI-12 (AC-G1) espaço de 1500 m²."
+ }
+}

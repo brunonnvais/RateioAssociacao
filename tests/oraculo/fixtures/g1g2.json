@@ -1,0 +1,110 @@
+{
+ "2026-07": {
+  "mes": "2026-07",
+  "clientes": [
+   {
+    "nome": "CLI-07",
+    "kwh": 219629.537
+   },
+   {
+    "nome": "CLI-09",
+    "kwh": 27633.233
+   },
+   {
+    "nome": "CLI-10",
+    "kwh": 392299.57
+   },
+   {
+    "nome": "CLI-11",
+    "kwh": 9259.147
+   },
+   {
+    "nome": "CLI-12",
+    "kwh": 20143.028
+   },
+   {
+    "nome": "CLI-13",
+    "kwh": 2013.145
+   },
+   {
+    "nome": "CLI-15",
+    "kwh": 13774.339
+   },
+   {
+    "nome": "CLI-18",
+    "kwh": 3249.795
+   },
+   {
+    "nome": "CLI-20",
+    "kwh": 2627.351
+   },
+   {
+    "nome": "CLI-21",
+    "kwh": 3.785
+   }
+  ],
+  "custos": {
+   "ENEL": 115065.9,
+   "GRP-01": 150441.33,
+   "SPOT": 7358.39,
+   "GESTAL": 3482.75,
+   "AMBAR": 1287.5,
+   "EER (Encargos de Reserva)": 17817.86,
+   "Manutenção Preventiva Subestação (15% G1/G2)": 2535
+  }
+ },
+ "2026-09": {
+  "mes": "2026-09",
+  "clientes": [
+   {
+    "nome": "CLI-07",
+    "kwh": 263831.03
+   },
+   {
+    "nome": "CLI-09",
+    "kwh": 30894.04
+   },
+   {
+    "nome": "CLI-10",
+    "kwh": 462500.55
+   },
+   {
+    "nome": "CLI-11",
+    "kwh": 8636.26
+   },
+   {
+    "nome": "CLI-12",
+    "kwh": 22852.48
+   },
+   {
+    "nome": "CLI-13",
+    "kwh": 1913.41
+   },
+   {
+    "nome": "CLI-15",
+    "kwh": 15510.73
+   },
+   {
+    "nome": "CLI-18",
+    "kwh": 4637.76
+   },
+   {
+    "nome": "CLI-20",
+    "kwh": 2917.32
+   },
+   {
+    "nome": "CLI-21",
+    "kwh": 4.07
+   }
+  ],
+  "custos": {
+   "ENEL": 131250.52,
+   "GRP-01": 150441.33,
+   "SPOT": 10390.04,
+   "GESTAL": 3482.75,
+   "AMBAR": 1287.5,
+   "EER (Encargos de Reserva)": 38935.09,
+   "Manutenção Preventiva Subestação (15% G1/G2)": 2535
+  }
+ }
+}

@@ -1,0 +1,59 @@
+{
+  "origem": "SIGA v39.30 (build 21/10/2026)",
+  "sha256": {
+    "06-rateios-gerador.js": "f255f3f785beee826ca623a3ff5568e160387b5df681254004d9c47cf21257b2",
+    "07-rateios-lixo.js": "6bae12f8acd9e18a4f5bd61afe4a55d28abb3dc3d2daa3793f19b78cce374bef",
+    "13-energia-g1g2.js": "d0bf558137397d27b10e18e1eddca1ee2214d54fd598f743df42459771367a42",
+    "14-energia-g3.js": "5e794c2bd485d6a59464fc127a589f54fab0321631b3d09c3ba96c6830fedef8",
+    "15-energia-g3-rateio-rs.js": "e027971559472d2fcfab993068d0a529aae60d0319b7cae6ea49a3c598e41458",
+    "16-energia-g1g2-demonstrativos.js": "3864c43c24a241ee497acc13c569466bf0ed305a9fc66a96542c83f712848d4c",
+    "18-rateios.js": "78d8ae283dc8292c080b8fffede69160c1e02711734baf7a18757a12261da4dd"
+  },
+  "oraculos": {
+    "g3.js": [
+      "energiaG3Meses (14-energia-g3.js:8)",
+      "ENERGIA_G3_AC_DOA (14-energia-g3.js:122)",
+      "energiaG3AjusteAC (14-energia-g3.js:123)",
+      "energiaG3CmRegra (14-energia-g3.js:126)",
+      "energiaG3CmSimples (14-energia-g3.js:134)",
+      "energiaG3CmFonte (14-energia-g3.js:138)",
+      "energiaG3CmOficial (14-energia-g3.js:139)",
+      "G3RS_BASE_CATS (15-energia-g3-rateio-rs.js:15)",
+      "G3RS_CAT (15-energia-g3-rateio-rs.js:16)",
+      "G3RS_CLI06 (15-energia-g3-rateio-rs.js:17)",
+      "G3RS_ENEL_LINHAS (15-energia-g3-rateio-rs.js:18)",
+      "G3RS_ITENS (15-energia-g3-rateio-rs.js:28)",
+      "G3RS_DEFAULT (15-energia-g3-rateio-rs.js:35)",
+      "g3rsMigrarRelogios (15-energia-g3-rateio-rs.js:86)",
+      "g3rsGet (15-energia-g3-rateio-rs.js:92)",
+      "g3rsN (15-energia-g3-rateio-rs.js:107)",
+      "g3rsEhCli01 (15-energia-g3-rateio-rs.js:110)",
+      "g3rsCalc (15-energia-g3-rateio-rs.js:111)"
+    ],
+    "g1g2.js": [
+      "energiaTotalCustos (16-energia-g1g2-demonstrativos.js:13)",
+      "energiaTotalKwh (16-energia-g1g2-demonstrativos.js:16)",
+      "energiaTarifa (16-energia-g1g2-demonstrativos.js:19)"
+    ],
+    "gerador.js": [
+      "gerValorKw (06-rateios-gerador.js:50)",
+      "gerHoras (06-rateios-gerador.js:51)",
+      "gerCalc (06-rateios-gerador.js:57)"
+    ],
+    "lixo.js": [
+      "lixoCalc (07-rateios-lixo.js:51)"
+    ],
+    "abl.js": [
+      "valorBaseCalculado (18-rateios.js:588)",
+      "clienteTemExcecaoValida (18-rateios.js:612)",
+      "calcularValoresFinais (18-rateios.js:622)"
+    ]
+  },
+  "fixtures": [
+    "g3.json",
+    "g1g2.json",
+    "gerador.json",
+    "lixo.json",
+    "abl.json"
+  ]
+}

@@ -1,0 +1,65 @@
+{
+ "2026-08": {
+  "lixoG12": 3405.12,
+  "lixoG3": 12504.52,
+  "caminhao": 5250,
+  "pragas": 907.85,
+  "cadri": 0,
+  "admPct": 13.5,
+  "pesos": {
+   "g12": 0.19603960396039605,
+   "cli29": 0.3683168316831683,
+   "cli32": 0.1702970297029703,
+   "via": 0.26534653465346536
+  },
+  "ajPesos": {
+   "g12": 0.1,
+   "cli29": -0.1
+  },
+  "cli29PctG12": 5,
+  "cli32Contrato": 3500,
+  "cli32PartG12": 50,
+  "cli29SplitG2": 52.67642024016139,
+  "cli29Cv": "2209",
+  "cli32Cv": "2817",
+  "clientes": [
+   {
+    "nome": "CLI-28",
+    "pct": 3,
+    "ajAdm": 0,
+    "cv": "2210"
+   },
+   {
+    "nome": "CLI-27",
+    "pct": 12,
+    "ajAdm": 10,
+    "cv": "2213"
+   },
+   {
+    "nome": "CLI-26",
+    "pct": 8,
+    "ajAdm": 10,
+    "cv": "2214"
+   },
+   {
+    "nome": "CLI-30",
+    "pct": 49,
+    "ajAdm": -45,
+    "cv": "2211"
+   },
+   {
+    "nome": "CLI-31",
+    "pct": 23,
+    "ajAdm": 25,
+    "cv": "2212"
+   },
+   {
+    "nome": "CLI-07",
+    "pct": 0,
+    "ajAdm": 0,
+    "cv": ""
+   }
+  ],
+  "premissas": "Contrato: fixo CLI-03 R$ 3.500 — o excedente do CLI-03 é dividido 50% G1/G2 e 50% CLI-15.\n% G1/G2 ajustado com balizador do histórico de cobrança (aba Estudo Base).\nCLI-07 fica fora do rateio de vias.\nCVs inativos: os CVs 2818 e 2819 ficam inativos por consolidarmos todos os rateios.\n% CLI-15: para manter o equilíbrio de cobrança em patamares aceitáveis foi redistribuído 10 p.p. do peso do CLI-15 ao bloco G1/G2.\nControle de Pragas: em entendimento com a diretoria, foi incluído junto com o Rateio do Lixo (CGs 0155 e 18953)."
+ }
+}
