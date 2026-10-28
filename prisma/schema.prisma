@@ -1,0 +1,114 @@
+// Rateio da Associação — schema do Prisma (padrão da casa: Prisma + migrations do Prisma), banco MySQL 8.4.
+// Cada tabela atende uma porta do núcleo (src/server/core). Migrations em prisma/migrations (SQL revisado à mão quando há
+// algo que o Prisma não gera: collations e os triggers append-only da trilha).
+// A URL de conexão NUNCA vem deste arquivo nem do Git: é montada a partir da configuração validada (config.js).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// Usuário da aplicação. Login = e-mail corporativo, normalizado (minúsculas); senha com hash scrypt. Sem senha (hash nulo)
+/// até um ADMIN gerar a provisória (DA-39).
+model User {
+  id                         String        @id @db.VarChar(36)
+  active                     Boolean
+  login                      String?       @unique @db.VarChar(100)
+  passwordHash               String?       @map("password_hash") @db.VarChar(255)
+  /// Versão de sessão: incrementada no "Sair", na troca de senha e na inativação; tokens com versão antiga deixam de valer.
+  sessionVersion             Int           @default(0) @map("session_version")
+  /// Senha provisória (troca obrigatória), data da última troca (90 dias), validade da provisória e hashes das últimas senhas.
+  mustChangePassword         Boolean       @default(false) @map("must_change_password")
+  passwordChangedAt          DateTime?     @map("password_changed_at") @db.DateTime(3)
+  temporaryPasswordExpiresAt DateTime?     @map("temporary_password_expires_at") @db.DateTime(3)
+  passwordHistory            Json?         @map("password_history")
+  profiles                   UserProfile[]
+
+  @@map("users")
+}
+
+/// Perfil é dado. systemKey: identidade técnica estável e única dos perfis oficiais do seed (imutável, trigger).
+model Profile {
+  id        String        @id @db.VarChar(36)
+  systemKey String?       @unique @map("system_key") @db.VarChar(64)
+  code      String        @unique @db.VarChar(30)
+  /// name: único sem diferenciar maiúsculas (collation utf8mb4_0900_as_ci na migration).
+  name      String        @unique @db.VarChar(200)
+  active    Boolean
+  version   Int
+  users     UserProfile[]
+  grants    Grant[]
+
+  @@map("profiles")
+}
+
+model UserProfile {
+  userId    String  @map("user_id") @db.VarChar(36)
+  profileId String  @map("profile_id") @db.VarChar(36)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+
+  @@id([userId, profileId])
+  @@index([profileId])
+  @@map("user_profiles")
+}
+
+/// Matriz perfil × módulo × ação (catálogo em src/server/core/access/catalog.js).
+model Grant {
+  profileId String  @map("profile_id") @db.VarChar(36)
+  module    String  @db.VarChar(64)
+  action    String  @db.VarChar(16)
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+
+  @@id([profileId, module, action])
+  @@map("profile_grants")
+}
+
+/// Trilha canônica, append-only (UPDATE/DELETE bloqueados por trigger na migration), gravada na mesma transação da alteração.
+model AuditEntry {
+  seq             BigInt   @id @default(autoincrement())
+  id              String   @unique @db.VarChar(36)
+  occurredAt      DateTime @map("occurred_at") @db.DateTime(3)
+  actorUserId     String   @map("actor_user_id") @db.VarChar(36)
+  operation       String   @db.VarChar(16)
+  entityType      String   @map("entity_type") @db.VarChar(64)
+  entityId        String   @map("entity_id") @db.VarChar(128)
+  before          Json?
+  after           Json?
+  sensitiveFields Json     @map("sensitive_fields")
+  correlationId   String   @map("correlation_id") @db.VarChar(64)
+  context         Json
+
+  @@index([entityType, entityId])
+  @@index([correlationId])
+  @@map("audit_entries")
+}
+
+/// Fila de aprovação (K06). pending_lock = lock_key enquanto pendente, NULL depois: índice único = UMA pendência por registro.
+model ApprovalRequest {
+  id               String    @id @db.VarChar(36)
+  module           String    @db.VarChar(64)
+  entityType       String    @map("entity_type") @db.VarChar(64)
+  entityId         String?   @map("entity_id") @db.VarChar(128)
+  operation        String    @db.VarChar(16)
+  lockKey          String    @map("lock_key") @db.VarChar(300)
+  pendingLock      String?   @unique @map("pending_lock") @db.VarChar(300)
+  label            String    @db.VarChar(300)
+  status           String    @db.VarChar(16)
+  requestedBy      String    @map("requested_by") @db.VarChar(36)
+  requestedByLogin String?   @map("requested_by_login") @db.VarChar(100)
+  requestedAt      DateTime  @map("requested_at") @db.DateTime(3)
+  decidedAt        DateTime? @map("decided_at") @db.DateTime(3)
+  reason           String?   @db.VarChar(500)
+  correlationId    String    @map("correlation_id") @db.VarChar(64)
+  version          Int
+  payload          Json
+
+  @@index([status])
+  @@index([requestedBy])
+  @@map("approval_requests")
+}

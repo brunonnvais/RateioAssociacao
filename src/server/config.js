@@ -1,0 +1,80 @@
+// Configuração por ambiente, só por variáveis de ambiente (nenhum segredo no repositório). Base: PeopleFlow v21.
+import { assertDatabaseMatchesEnvironment } from './db-guard.js';
+
+const ENVIRONMENTS = new Set(['development', 'test', 'homologacao', 'production']);
+/** Versão em uso (a tag aprovada), mostrada na faixa da homologação. Só caracteres de nome de tag. */
+const VERSION = /^[A-Za-z0-9._/-]{1,80}$/;
+
+/**
+ * Lê e valida a configuração. Falha cedo, sem expor valores secretos na mensagem.
+ * @param {Record<string, string | undefined>} env
+ */
+export function loadConfig(env = process.env) {
+  // [DECISÃO TÉCNICA DE SEGURANÇA] RA_ENV é obrigatório, sem padrão: um servidor implantado sem a variável não pode cair em
+  // "development". Falha fechada.
+  const environment = env.RA_ENV;
+  if (!ENVIRONMENTS.has(environment)) {
+    throw new Error(`RA_ENV ausente ou inválido: use development, test, homologacao ou production.`);
+  }
+
+  const port = parsePort(env.RA_HTTP_PORT ?? '5190', 'RA_HTTP_PORT');
+  // Endereço em que o servidor escuta. Padrão: só a própria máquina. No pacote Docker do TI é 0.0.0.0 DENTRO da rede interna
+  // do Docker (a porta do app não é publicada; só o proxy HTTPS fica visível). Só IPv4 literal.
+  const bindHost = env.RA_BIND_HOST ?? '127.0.0.1';
+  if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(bindHost)) throw new Error('RA_BIND_HOST deve ser um endereço IPv4 (ex.: 127.0.0.1).');
+  const database = Object.freeze({
+    host: env.RA_DB_HOST ?? '127.0.0.1',
+    port: parsePort(env.RA_DB_PORT ?? '3320', 'RA_DB_PORT'),
+    name: env.RA_DB_NAME ?? '',
+    user: env.RA_DB_USER ?? '',
+    // A senha nunca tem valor padrão nem aparece em mensagens de erro ou logs.
+    password: env.RA_DB_PASSWORD ?? '',
+  });
+
+  assertDatabaseMatchesEnvironment(environment, database.name);
+
+  // Segredo de assinatura do JWT só por variável de ambiente. Opcional aqui (ferramentas como db:migrate não precisam dele);
+  // o servidor exige (index.js). Nunca aparece em mensagem de erro.
+  const jwtSecret = env.RA_JWT_SECRET ?? null;
+  if (jwtSecret !== null && jwtSecret.length < 32) {
+    throw new Error('RA_JWT_SECRET deve ter pelo menos 32 caracteres.');
+  }
+
+  // Origem pública (ex.: https://rateio.exemplo): com ela, a proteção CSRF compara a origem completa.
+  const publicOrigin = env.RA_PUBLIC_ORIGIN ? parseOrigin(env.RA_PUBLIC_ORIGIN) : null;
+  // A homologação roda atrás do proxy HTTPS da rede interna — o endereço público é obrigatório e precisa ser https.
+  if (environment === 'homologacao' && !publicOrigin?.startsWith('https://')) {
+    throw new Error('Homologação exige RA_PUBLIC_ORIGIN com https:// (o endereço do proxy na rede interna).');
+  }
+
+  const version = env.RA_VERSION && VERSION.test(env.RA_VERSION) ? env.RA_VERSION : null;
+  // De quem aceitar X-Forwarded-For (IP real do cliente atrás do proxy). Padrão: só do próprio servidor (loopback).
+  const trustProxy = env.RA_TRUST_PROXY || 'loopback';
+
+  const auth = Object.freeze({ jwtSecret, sessionMinutes: 30, maxSessionHours: 10, publicOrigin });
+  return Object.freeze({ environment, port, bindHost, database, auth, trustProxy, version });
+}
+
+function parseOrigin(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('RA_PUBLIC_ORIGIN inválida (ex.: https://rateio.exemplo).');
+  }
+
+  if (url.origin !== value.replace(/\/$/, '')) {
+    throw new Error('RA_PUBLIC_ORIGIN deve ser só esquema, host e porta (sem caminho).');
+  }
+
+  return url.origin;
+}
+
+function parsePort(value, name) {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`${name} inválida.`);
+  }
+
+  return port;
+}

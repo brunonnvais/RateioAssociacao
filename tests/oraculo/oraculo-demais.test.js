@@ -82,8 +82,24 @@ describe('Oráculo ABL (gross-up e exceção de pagamento)', () => {
 
   it('gross-up em cascata: ÷ (1 − 15%) e ÷ (1 − 14,25%) com NF', () => {
     const l = lancamento();
-    perto(valorBaseCalculado(l.clientes.find((c) => c.nome === 'CLI-23'), l.txAdm), 5417.088, 'CLI-23', 0.001);
-    perto(valorBaseCalculado(l.clientes.find((c) => c.nome === 'CLI-02'), l.txAdm), 2763.31 / 0.85, 'CLI-02 sem NF', 1e-9);
+    perto(
+      valorBaseCalculado(
+        l.clientes.find((c) => c.nome === 'CLI-23'),
+        l.txAdm,
+      ),
+      5417.088,
+      'CLI-23',
+      0.001,
+    );
+    perto(
+      valorBaseCalculado(
+        l.clientes.find((c) => c.nome === 'CLI-02'),
+        l.txAdm,
+      ),
+      2763.31 / 0.85,
+      'CLI-02 sem NF',
+      1e-9,
+    );
   });
 
   it('exceção: a diferença vai para os demais proporcionalmente ao valor após gross-up (DA-19)', () => {
@@ -94,7 +110,12 @@ describe('Oráculo ABL (gross-up e exceção de pagamento)', () => {
     const finais = calcularValoresFinais(l);
     assert.equal(finais['CLI-01'], 5000);
     const somaBase = Object.values(base).reduce((s, v) => s + v, 0);
-    perto(Object.values(finais).reduce((s, v) => s + v, 0), somaBase, 'total preservado', 1e-6);
+    perto(
+      Object.values(finais).reduce((s, v) => s + v, 0),
+      somaBase,
+      'total preservado',
+      1e-6,
+    );
     const diferenca = base['CLI-01'] - 5000;
     const somaSem = somaBase - base['CLI-01'];
     perto(finais['CLI-02'], base['CLI-02'] + (diferenca * base['CLI-02']) / somaSem, 'CLI-02', 1e-9);

@@ -1,0 +1,34 @@
+# MySQL 8.4 local (Development + Teste) do Rateio da Associação. Valores vêm do arquivo .env (não versionado); ver .env.example.
+# Porta 3320 só em 127.0.0.1: não conflita com os MySQL de outros projetos desta máquina (o PeopleFlow usa a 3310).
+# Container e volume próprios (rateio-*): nada é compartilhado com outro projeto.
+services:
+  mysql:
+    # Imagem fixada por digest (a mesma tag 8.4 não muda por baixo).
+    image: mysql:8.4.11@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242
+    container_name: rateio-mysql
+    # - log-bin-trust-function-creators: com o binlog ligado, criar TRIGGER exige SUPER; as migrations criam triggers
+    #   (trilha append-only no banco). Só para o ambiente local; em homologação é requisito de implantação (db/README.md).
+    # - default-time-zone UTC: instantes gravados em UTC.
+    command: ['--log-bin-trust-function-creators=1', '--default-time-zone=+00:00']
+    ports:
+      - '127.0.0.1:3320:3306'
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?defina MYSQL_ROOT_PASSWORD no .env}
+      RA_DB_NAME: ${RA_DB_NAME:-rateio_dev}
+      RA_DB_USER: ${RA_DB_USER:-rateio_dev}
+      RA_DB_PASSWORD: ${RA_DB_PASSWORD:?defina RA_DB_PASSWORD no .env}
+      RA_TEST_DB_NAME: ${RA_TEST_DB_NAME:-rateio_test}
+      RA_TEST_DB_USER: ${RA_TEST_DB_USER:-rateio_test}
+      RA_TEST_DB_PASSWORD: ${RA_TEST_DB_PASSWORD:?defina RA_TEST_DB_PASSWORD no .env}
+    volumes:
+      - rateio-mysql-data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  rateio-mysql-data:

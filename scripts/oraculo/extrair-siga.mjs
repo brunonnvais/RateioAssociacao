@@ -34,7 +34,15 @@ const ORACULOS = {
   'g3.js': [
     [
       '14-energia-g3.js',
-      ['energiaG3Meses', 'ENERGIA_G3_AC_DOA', 'energiaG3AjusteAC', 'energiaG3CmRegra', 'energiaG3CmSimples', 'energiaG3CmFonte', 'energiaG3CmOficial'],
+      [
+        'energiaG3Meses',
+        'ENERGIA_G3_AC_DOA',
+        'energiaG3AjusteAC',
+        'energiaG3CmRegra',
+        'energiaG3CmSimples',
+        'energiaG3CmFonte',
+        'energiaG3CmOficial',
+      ],
     ],
     [
       '15-energia-g3-rateio-rs.js',
@@ -224,7 +232,13 @@ async function main() {
   }
 
   const { gerador, lixo } = await fixtureGeradorLixo();
-  const fixtures = { 'g3.json': await fixtureG3(), 'g1g2.json': await fixtureG1G2(), 'gerador.json': gerador, 'lixo.json': lixo, 'abl.json': await fixtureAbl() };
+  const fixtures = {
+    'g3.json': await fixtureG3(),
+    'g1g2.json': await fixtureG1G2(),
+    'gerador.json': gerador,
+    'lixo.json': lixo,
+    'abl.json': await fixtureAbl(),
+  };
   for (const [arquivo, dados] of Object.entries(fixtures)) {
     const texto = `${JSON.stringify(codificarDados(dados, mapa), null, 1)}\n`;
     conferirSemNomes(arquivo, texto, mapa);

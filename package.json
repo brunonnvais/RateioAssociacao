@@ -1,0 +1,55 @@
+{
+  "name": "rateio-associacao",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rateio da Associação — rateios do Centro Logístico VSA Anhanguera (Grupo Serbom).",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server/index.js",
+    "dev": "node scripts/dev-server.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test:unit",
+    "test:unit": "node --test \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\"",
+    "test:integration": "node scripts/prisma-generate-if-needed.js && node --env-file-if-exists=.env --test \"tests/integration/**/*.test.js\"",
+    "test:e2e": "playwright test",
+    "secrets:scan": "node scripts/secret-scan.js",
+    "audit": "node scripts/audit-check.js",
+    "oraculo:extrair": "node scripts/oraculo/extrair-siga.mjs",
+    "db:up": "docker compose up -d mysql",
+    "db:down": "docker compose down",
+    "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.js",
+    "db:generate": "prisma generate --no-hints",
+    "db:seed:dev": "node --env-file-if-exists=.env scripts/dev-seed.js",
+    "backup:homolog": "node scripts/homolog-backup.js",
+    "pacote:ti": "node scripts/montar-pacote-ti.js",
+    "ci": "npm run lint && npm run format:check && npm run secrets:scan && npm run test:unit && npm run test:integration && npm run test:e2e && npm run audit"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
+    "eslint": "10.12.0",
+    "globals": "17.13.0",
+    "mysql2": "3.24.5",
+    "prettier": "3.9.9"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.1",
+    "express": "5.2.1",
+    "jsonwebtoken": "9.0.3",
+    "prisma": "6.19.1"
+  },
+  "overrides": {
+    "deepmerge-ts": "8.0.2",
+    "effect": "3.22.2"
+  },
+  "allowScripts": {
+    "prisma@6.19.1": true,
+    "@prisma/engines@6.19.1": true,
+    "@prisma/client@6.19.1": true
+  }
+}

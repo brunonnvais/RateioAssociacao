@@ -1,0 +1,99 @@
+// Raiz de composição: liga Prisma/MySQL, repositórios, casos de uso e rotas HTTP. Nenhuma regra de negócio aqui.
+// Base: PeopleFlow v21 (login, acesso, trilha, fila de aprovação e usuários), sem os módulos de RH.
+import { createPrismaContext } from './adapters/prisma/prisma-context.js';
+import { createPrismaAccessStore } from './adapters/prisma/prisma-access-store.js';
+import { createPrismaCredentialStore } from './adapters/prisma/prisma-credential-store.js';
+import { createPrismaAuditStore } from './adapters/prisma/prisma-audit-store.js';
+import { createPrismaApprovalStore } from './adapters/prisma/prisma-approval-store.js';
+import { createJwtSessions } from './adapters/auth/jwt-sessions.js';
+import { createAttemptLimiter } from './core/auth/attempt-limiter.js';
+import { createAuthenticationService } from './core/auth/authentication-service.js';
+import { createCurrentUserReader } from './core/auth/current-user.js';
+import { createAccountService } from './core/auth/account-service.js';
+import { createAuthorizer, unionOfActiveProfiles } from './core/access/authorizer.js';
+import { accessAdminExecutor, createAccessAdminService } from './core/access/access-admin-service.js';
+import { createProfileListService } from './core/access/profile-list.js';
+import { createProfileHistoryService } from './core/access/profile-history.js';
+import { createAuditTrail } from './core/audit/audit-trail.js';
+import { createApprovalService } from './core/approvals/approval-service.js';
+import { createApprovalQueueGate } from './core/approvals/approval-queue-gate.js';
+import { createApprovalListService } from './core/approvals/approval-list-service.js';
+import { createUserAdminService, userAdminExecutor } from './core/users/user-admin-service.js';
+import { createUserDirectory } from './user-directory.js';
+import { createApp } from './http/app.js';
+import { createProfileRoutes } from './http/profile-routes.js';
+import { createApprovalRoutes } from './http/approval-routes.js';
+import { createUserRoutes } from './http/user-routes.js';
+
+/**
+ * @param {{ prisma: object, logger: object,
+ *           config: { environment: string, version?: string|null, trustProxy: string,
+ *                     auth: { jwtSecret: string, sessionMinutes: number, maxSessionHours: number, publicOrigin: string|null } } }} deps
+ */
+export function composeApp({ prisma, logger, config }) {
+  const context = createPrismaContext(prisma);
+  const accessStore = createPrismaAccessStore(context);
+  const credentials = createPrismaCredentialStore(context);
+  // União das permissões dos perfis ativos da pessoa (base: PeopleFlow P-47).
+  const authorizer = createAuthorizer({ store: accessStore, combineProfiles: unionOfActiveProfiles });
+  const auditReader = createPrismaAuditStore(context);
+  const audit = createAuditTrail({ store: auditReader });
+  const users = createUserDirectory({ accessStore, credentials });
+  const transaction = context.transaction;
+
+  // Dupla aprovação (K06): toda gravação de usuários e perfis vira pedido; outra pessoa aprova.
+  const approvals = createApprovalService({ store: createPrismaApprovalStore(context), users, authorizer, audit, transaction });
+  const gate = createApprovalQueueGate({ approvals });
+  const readUser = createCurrentUserReader({ accessStore, credentials, authorizer });
+
+  const adminService = createAccessAdminService({ store: accessStore, authorizer, gate, audit, transaction, users });
+  approvals.registerExecutor('access-profiles', accessAdminExecutor(adminService));
+
+  // Relógio das regras de senha (90 dias, validade da provisória). Sempre o real: não há data simulada no Rateio.
+  const passwordClock = () => new Date();
+  const userService = createUserAdminService({ accessStore, credentials, authorizer, gate, audit, transaction, clock: passwordClock });
+  approvals.registerExecutor('users', userAdminExecutor(userService));
+  // A troca de senha altera o cadastro do usuário: vai para a trilha (sem a senha nem o hash).
+  const accountService = createAccountService({ credentials, clock: passwordClock, audit, transaction });
+
+  const app = createApp({
+    environmentInfo: { environment: config.environment, version: config.version ?? null },
+    logger,
+    trustProxy: config.trustProxy,
+    apiRoutes: [
+      createProfileRoutes({
+        adminService,
+        listService: createProfileListService({ store: accessStore, authorizer }),
+        historyService: createProfileHistoryService({
+          audit: auditReader,
+          store: accessStore,
+          authorizer,
+          currentLoginOf: (userId) => credentials.findLoginByUserId(userId),
+        }),
+        authorizer,
+        logger,
+      }),
+      createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger }),
+      createUserRoutes({ userService, authorizer, logger }),
+    ],
+    auth: {
+      service: createAuthenticationService({
+        credentials,
+        accountLimiter: createAttemptLimiter({ maxAttempts: 5 }), // por origem + login
+        originLimiter: createAttemptLimiter({ maxAttempts: 30 }), // por origem, qualquer login
+        clock: passwordClock,
+      }),
+      sessions: createJwtSessions({
+        secret: config.auth.jwtSecret,
+        sessionMinutes: config.auth.sessionMinutes,
+        maxSessionHours: config.auth.maxSessionHours,
+      }),
+      sessionState: credentials,
+      describeUser: readUser,
+      publicOrigin: config.auth.publicOrigin,
+      accountService,
+      passwordClock,
+    },
+  });
+  return app;
+}
