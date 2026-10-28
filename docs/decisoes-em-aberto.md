@@ -330,6 +330,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - Outro administrador (nunca a própria pessoa) gera a senha provisória. Ela aparece uma única vez na tela de quem gerou, vale 24 h e a troca é obrigatória no 1º acesso.
   - A ação fica na trilha, sem a senha.
   - "Esqueci a senha" passa a ser pedir uma provisória nova ao administrador.
+  - Proteção da revisão (A1): o usuário cuja senha foi gerada por alguém nunca decide os pedidos dessa pessoa.
 - **Detalhe e riscos:** ADR 0004.
 
 ### DA-40 — Exceção do `npm audit` herdada do PeopleFlow

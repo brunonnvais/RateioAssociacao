@@ -21,7 +21,16 @@ Sem e-mail, a senha precisa chegar à pessoa de outro jeito.
 - **Trilha:** registra quem gerou, quando, para quem e a validade. Nunca a senha.
 - **Esqueci a senha:** a pessoa pede ao administrador uma senha provisória nova.
 
+## Proteção acrescentada pela revisão independente (A1)
+Sem proteção, o fluxo permitia esta tomada de conta:
+1. o administrador A gera a provisória do administrador B;
+2. A entra como B e faz a troca obrigatória;
+3. A, como B, aprova os próprios pedidos.
+
+Agora o sistema guarda quem gerou a senha (`users.password_issued_by`). Esse usuário **nunca decide pedidos de quem gerou**, mesmo depois de trocar a senha.
+
 ## Riscos aceitos (para o Bruno avaliar)
+- **Gerar provisória para tirar o acesso de alguém:** quem tem "Usuários × editar" pode fazer isso, e a pessoa fica sem entrar até receber outra senha. A ação fica na trilha.
 - **Risco:** quem gera vê a senha provisória.
 - **Mitigação:** validade de 24 h, troca obrigatória, registro na trilha e proibição de gerar para si mesmo.
 - **Alternativa:** quando houver o serviço de e-mail da TI, voltar ao envio por e-mail como no PeopleFlow.
