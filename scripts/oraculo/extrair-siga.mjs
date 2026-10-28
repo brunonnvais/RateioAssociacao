@@ -26,7 +26,10 @@ const ORIGEM = {
   '18-rateios.js': '78d8ae283dc8292c080b8fffede69160c1e02711734baf7a18757a12261da4dd',
 };
 
-/** Declarações copiadas para cada arquivo do oráculo, por arquivo de origem e na ordem de origem. */
+/**
+ * Declarações copiadas para cada arquivo do oráculo, por arquivo de origem e na ordem de origem. São os identificadores do
+ * código-fonte do SIGA como estão lá (três deles contêm nome de cliente); na saída, todos passam pela tabela de códigos.
+ */
 const ORACULOS = {
   'g3.js': [
     [
@@ -103,7 +106,7 @@ async function fixtureG3() {
   for (const mes of ['2026-08', '2026-09']) {
     const m = g3.meses().find((x) => x.mes === mes);
     // Botão "Carregar da planilha" (15:247-259), sem o confirm e sem redesenhar a tela: custos e rs do patch; depois os
-    // custos "Ediva" e "Relógio 6" regravados com o valor dos relógios arredondado a centavos.
+    // custos do relógio do restaurante e do Relógio 6 regravados com o valor dos relógios arredondado a centavos.
     const p = g3.G3RS_PATCHES[mes];
     Object.entries(p.custos).forEach(([c, v]) => (m.custos[c] = v));
     m.rs = clonar(p.rs);
@@ -162,7 +165,7 @@ function codificar(texto, mapa) {
   return saida;
 }
 
-/** Nomes distintivos: em qualquer lugar (inclusive dentro de identificadores). Curtos (GPA, FM): só como palavra. */
+/** Nomes distintivos: em qualquer lugar (inclusive dentro de identificadores). Curtos (siglas): só como palavra. */
 /** Codifica chaves e textos de um dado (antes de serializar: no JSON, "\n" grudaria na palavra seguinte). */
 function codificarDados(valor, mapa) {
   if (typeof valor === 'string') return codificar(valor, mapa);
