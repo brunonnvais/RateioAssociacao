@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 
-const secret = (name) => (existsSync(`/segredos/${name}`) ? readFileSync(`/segredos/${name}`, 'utf8').trim() : null);
+export const secret = (name) => (existsSync(`/segredos/${name}`) ? readFileSync(`/segredos/${name}`, 'utf8').trim() : null);
 
 /** Ambiente do sistema com os segredos. */
 export function secretEnv(base = process.env) {

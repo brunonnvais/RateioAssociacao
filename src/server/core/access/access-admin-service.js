@@ -13,19 +13,18 @@ import {
 } from './catalog.js';
 import { SYSTEM_PROFILE_KEYS } from './seed.js';
 import { applyChange } from '../shared/apply-change.js';
+import { accessInvariantProblem } from './access-invariants.js';
 import { ConcurrencyError, NotFoundError, PendingDecisionError, ValidationError } from '../shared/errors.js';
 import { normalizeText } from '../shared/values.js';
 
 const MODULE = 'access-profiles';
 const PROFILE_CODE = /^[A-Z][A-Z0-9_]{1,29}$/;
-/** "Administrar perfis" = ver E editar perfis (sem "ver" a pessoa não chega à tela). */
-const ADMIN_ACTIONS = Object.freeze(['view', 'edit']);
 const permissionLabel = ({ module, action }) => `${MODULES[module].label} — ${ACTIONS[action].toLocaleLowerCase('pt-BR')}`;
 /** Duas permissões que a segregação de funções do catálogo não deixa no mesmo perfil. */
 export const segregationMessage = (rule) =>
   `"${permissionLabel(rule)}" e "${permissionLabel(rule.conflict)}" não podem ficar no mesmo perfil (segregação de funções).`;
 
-export const LAST_ADMIN_MESSAGE = 'Pelo menos um perfil ativo precisa administrar os perfis.';
+export { LAST_ADMIN_MESSAGE, MIN_APPROVERS_MESSAGE } from './access-invariants.js';
 /** Permissões marcadas no catálogo (selfGrantForbidden) que quem administra perfis não dá a um perfil do qual faz parte. */
 export const SELF_GRANT_MESSAGE =
   'Você não pode dar esta permissão a um perfil do qual faz parte: peça a outra pessoa que administra os perfis.';
@@ -57,28 +56,21 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
     );
 
   /**
-   * F35-RN-007 [DECISÃO TÉCNICA DE SEGURANÇA]: depois da mudança simulada, ainda existe usuário ativo num perfil ativo que
-   * ADMINISTRA perfis (ver + editar)? Vale para inativar perfil, retirar a permissão e o próprio administrador tirar de si.
+   * [DECISÃO TÉCNICA DE SEGURANÇA] depois da mudança simulada, o acesso continua administrável e a fila decidível
+   * (access-invariants.js: um administrador e dois aprovadores ativos). Vale para inativar perfil, retirar permissão e tirar
+   * pessoa de perfil.
    * @param {{ profileOverride?: { id: string, active: boolean }, removedGrants?: object[] }} change
    */
   async function assertAdministratorRemains({ profileOverride, removedGrants = [], userOverride }) {
     const [storedUsers, profiles, grants] = await Promise.all([store.listUsers(), store.listProfiles(), store.listGrants()]);
     const allUsers = storedUsers.map((user) => (userOverride && user.id === userOverride.id ? { ...user, ...userOverride } : user));
     const removed = new Set(removedGrants.map((grant) => `${grant.profileId}|${grantKey(grant)}`));
-    const isActive = (profile) => (profileOverride && profile.id === profileOverride.id ? profileOverride.active : profile.active) === true;
-    const kept = grants.filter((grant) => !removed.has(`${grant.profileId}|${grantKey(grant)}`));
-    const administers = (profile) =>
-      ADMIN_ACTIONS.every((action) => kept.some((g) => g.profileId === profile.id && g.module === MODULE && g.action === action));
-    const adminProfileIds = new Set(
-      profiles
-        .filter(isActive)
-        .filter(administers)
-        .map((profile) => profile.id),
+    const simulatedProfiles = profiles.map((profile) =>
+      profileOverride && profile.id === profileOverride.id ? { ...profile, active: profileOverride.active } : profile,
     );
-    const remains = allUsers.some((user) => user.active === true && user.profileIds.some((id) => adminProfileIds.has(id)));
-    if (!remains) {
-      throw new ValidationError('last-administrator', LAST_ADMIN_MESSAGE);
-    }
+    const kept = grants.filter((grant) => !removed.has(`${grant.profileId}|${grantKey(grant)}`));
+    const problem = accessInvariantProblem({ users: allUsers, profiles: simulatedProfiles, grants: kept });
+    if (problem) throw new ValidationError(problem.code, problem.message);
   }
 
   async function requireProfile(profileId) {
@@ -403,6 +395,7 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
         after: member === true ? person : null,
         routing: ACCESS_ROUTING,
         replay: { action: 'setMember', args: { profileId, userId, member: member === true } },
+        affectedUserId: userId, // quem entra ou sai do perfil não decide o pedido (revisão da E0, B1)
       };
       const operation = member === true ? 'add-member' : 'remove-member';
       return write(identity, { operation, entityType: 'profile', entityId: profileId, correlationId, proposal, approval }, async () => {

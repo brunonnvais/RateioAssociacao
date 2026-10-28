@@ -225,16 +225,20 @@ test('B5-TC-013 inativar usuário vira pedido; aprovado, a versão de sessão so
 
 test('B5-TC-014 nunca sem administrador: inativar o último usuário ativo que administra perfis é recusado', async () => {
   const env = await setup();
-  const first = await submit(() => env.usersService.setActive(env.as('admin2'), env.as('admin').userId, false, 'c'));
-  // Enquanto o pedido espera, o admin2 continua sendo o outro administrador; ao aprovar (outro ADMIN: aqui a DIRETORIA ganha a
-  // permissão de aprovar), o admin fica inativo.
-  await env.world.store.addGrant({ profileId: env.world.profileIds.get('DIRETORIA'), module: 'approvals-access', action: 'approve' });
-  await decide(env, 'diretoria', first);
-  await assert.rejects(env.usersService.setActive(env.as('diretoria'), env.as('admin2').userId, false, 'c'), AccessDeniedError);
+  // Dois aprovadores além dos ADMIN (APROVADOR e DIRETORIA), para a regra dos dois aprovadores (M1) não ser a que recusa.
+  for (const code of ['APROVADOR', 'DIRETORIA']) {
+    await env.world.store.addGrant({ profileId: env.world.profileIds.get(code), module: 'approvals-access', action: 'approve' });
+  }
+
+  await assert.rejects(env.usersService.setActive(env.as('diretoria'), env.as('admin').userId, false, 'c'), AccessDeniedError);
   await env.world.store.addGrant({ profileId: env.world.profileIds.get('DIRETORIA'), module: 'users', action: 'edit' });
+  const first = await submit(() => env.usersService.setActive(env.as('diretoria'), env.as('admin').userId, false, 'c'));
+  await decide(env, 'admin2', first); // o admin fica inativo; o admin2 é o último que administra os perfis
+  assert.equal((await env.world.store.getUser(env.as('admin').userId)).active, false);
   await assert.rejects(env.usersService.setActive(env.as('diretoria'), env.as('admin2').userId, false, 'c'), {
     code: 'last-administrator',
   });
+  assert.equal((await env.approvalStore.list({ status: 'pending' })).length, 0); // nada foi para a fila
 });
 
 test('B5-TC-020 trocar a senha: confere a atual; recusa fraca e igual às 5 últimas; grava data, tira a provisória e derruba as outras sessões; trilha sem senha', async () => {
@@ -287,7 +291,7 @@ test('B5-TC-030 DA-39 senha provisória: gerada por outro ADMIN, devolvida uma v
       USERS.admin2.id,
       userId,
       { passwordState: 'none' },
-      { passwordState: 'temporary', temporaryPasswordExpiresAt: '2026-10-16T12:00:00.000Z' },
+      { passwordState: 'temporary', temporaryPasswordExpiresAt: '2026-10-16T12:00:00.000Z', passwordIssuedBy: USERS.admin2.id },
       { actorLogin: 'admin2.ficticio', origin: 'issue-temporary-password', exception: 'DA-39' },
     ],
   );

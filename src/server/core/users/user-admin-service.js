@@ -5,6 +5,7 @@
 // A senha nunca fica no pedido nem na trilha (a trilha registra só que uma provisória foi gerada, por quem e quando).
 import { randomInt as cryptoRandomInt, randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
+import { accessInvariantProblem } from '../access/access-invariants.js';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { defineGrid, parseGridQuery, projectRow } from '../grid/grid.js';
 import { countMatching, pageOf } from '../grid/in-memory.js';
@@ -87,22 +88,12 @@ export function createUserAdminService({
     };
   }
 
-  /** Sempre fica alguém ativo administrando os perfis, também ao inativar um usuário. */
+  /** Inativar um usuário não pode deixar o acesso sem administrador nem a fila sem dois aprovadores (access-invariants.js). */
   async function assertAdministratorRemains(userId) {
     const [users, profiles, grants] = await Promise.all([accessStore.listUsers(), accessStore.listProfiles(), accessStore.listGrants()]);
-    const adminProfiles = new Set(
-      profiles
-        .filter((profile) => profile.active === true)
-        .filter((profile) =>
-          ['view', 'edit'].every((action) =>
-            grants.some((g) => g.profileId === profile.id && g.module === 'access-profiles' && g.action === action),
-          ),
-        )
-        .map((profile) => profile.id),
-    );
-    if (!users.some((user) => user.id !== userId && user.active === true && user.profileIds.some((id) => adminProfiles.has(id)))) {
-      throw new ValidationError('last-administrator', 'Pelo menos um usuário ativo precisa administrar os perfis.');
-    }
+    const simulated = users.map((user) => (user.id === userId ? { ...user, active: false } : user));
+    const problem = accessInvariantProblem({ users: simulated, profiles, grants });
+    if (problem) throw new ValidationError(problem.code, problem.message);
   }
 
   async function requireUser(userId) {
@@ -241,6 +232,7 @@ export function createUserAdminService({
             after,
             routing: ACCESS_ROUTING,
             replay: { action: 'setActive', args: { userId, active: active === true } },
+            affectedUserId: userId, // quem é inativado ou reativado não decide o próprio pedido (revisão da E0, B1)
           },
         },
         async () => {
@@ -281,6 +273,8 @@ export function createUserAdminService({
           passwordChangedAt: null,
           mustChangePassword: true,
           temporaryPasswordExpiresAt: expiresAt,
+          // Revisão da E0 (A1): quem gerou viu a senha. Este usuário nunca decide pedidos de quem gerou (approval-service).
+          passwordIssuedBy: identity.userId,
         });
         await credentials.bumpSessionVersion(userId); // sessão aberta com a senha anterior cai
         await audit.record({
@@ -289,7 +283,7 @@ export function createUserAdminService({
           entityType: 'user',
           entityId: userId,
           before: { passwordState: passwordState(account) },
-          after: { passwordState: 'temporary', temporaryPasswordExpiresAt: expiresAt },
+          after: { passwordState: 'temporary', temporaryPasswordExpiresAt: expiresAt, passwordIssuedBy: identity.userId },
           correlationId,
           context: { actorLogin: identity.login, origin: 'issue-temporary-password', exception: 'DA-39' },
         });

@@ -177,3 +177,93 @@ test('USR-IT-051 MySQL produção: sem /api/dev/* nem "esqueci a senha" (404/405
     assert.equal(Number((await query('SELECT COUNT(*) AS n FROM `users` WHERE `login` = ?', 'producao@empresa.example'))[0].n), 0);
   });
 });
+
+test('USR-IT-052 MySQL, revisão da E0 (A1): users.password_issued_by grava quem gerou a provisória; essa pessoa nunca decide os pedidos dele', async () => {
+  await withApp('test', async ({ login, call, decide }) => {
+    const admin = (await login('admin.ficticio')).cookie;
+    const admin2 = (await login('admin2.ficticio')).cookie;
+    const [{ id: adminId }] = await query('SELECT `id` FROM `users` WHERE `login` = ?', 'admin.ficticio');
+    const profiles = (await (await call(admin, 'GET', '/api/usuarios/perfis')).json()).itens;
+    const sent = await call(admin, 'POST', '/api/usuarios', {
+      email: 'novo.admin@empresa.example',
+      perfis: [profiles.find((p) => p.codigo === 'ADMIN').id],
+    });
+    assert.equal((await decide(admin2, (await sent.json()).aprovacao)).status, 200);
+    const [created] = await query(
+      'SELECT `id`, `password_issued_by` AS issuer FROM `users` WHERE `login` = ?',
+      'novo.admin@empresa.example',
+    );
+    assert.equal(created.issuer, null); // sem senha ainda
+
+    const issued = await call(admin, 'POST', `/api/usuarios/${created.id}/senha-provisoria`);
+    const temporary = (await issued.json()).senhaProvisoria;
+    assert.equal((await query('SELECT `password_issued_by` AS issuer FROM `users` WHERE `id` = ?', created.id))[0].issuer, adminId);
+    const first = await login('novo.admin@empresa.example', temporary);
+    const changed = await call(first.cookie, 'POST', '/api/senha', { senhaAtual: temporary, novaSenha: 'Novo-Admin-2026!' });
+    assert.equal(changed.status, 204);
+    const novo = changed.headers.getSetCookie().at(-1).split(';')[0];
+    // A troca pela própria pessoa não apaga quem gerou a provisória.
+    assert.equal((await query('SELECT `password_issued_by` AS issuer FROM `users` WHERE `id` = ?', created.id))[0].issuer, adminId);
+
+    // Pedido do admin: o novo admin não o vê para decidir e a decisão é recusada (403 com o motivo); o admin2 decide.
+    const [financeiro] = await query("SELECT `id` FROM `profiles` WHERE `code` = 'FINANCEIRO'");
+    const [operador] = await query("SELECT `id` FROM `users` WHERE `login` = 'operador.ficticio'");
+    const request = await call(admin, 'PUT', `/api/perfis/${financeiro.id}/pessoas`, { usuario: operador.id, incluir: true });
+    assert.equal(request.status, 202);
+    const { aprovacao } = await request.json();
+    assert.equal((await (await call(novo, 'GET', '/api/aprovacoes/decidir')).json()).total, 0);
+    const denied = await call(novo, 'POST', `/api/aprovacoes/${aprovacao}/decisao`, { decisao: 'aprovar', versao: 1 });
+    assert.equal(denied.status, 403);
+    assert.match((await denied.json()).error, /senha provisória do seu usuário foi gerada por quem fez este pedido/);
+    assert.equal((await decide(admin2, aprovacao)).status, 200);
+    // Pedido do admin2: o novo admin decide normalmente.
+    const other = await call(admin2, 'PUT', `/api/perfis/${financeiro.id}/pessoas`, { usuario: operador.id, incluir: false });
+    assert.equal((await decide(novo, (await other.json()).aprovacao)).status, 200);
+  });
+});
+
+test('USR-IT-053 MySQL, revisão da E0 (M1): nunca menos de dois aprovadores de acesso ativos (400 min-approvers, nada vai para a fila)', async () => {
+  await withApp('test', async ({ login, call, decide }) => {
+    const admin = (await login('admin.ficticio')).cookie;
+    const admin2 = (await login('admin2.ficticio')).cookie;
+    const [adminProfile] = await query("SELECT `id`, `version` FROM `profiles` WHERE `code` = 'ADMIN'");
+    const approvers = async () =>
+      Number(
+        (
+          await query(
+            "SELECT COUNT(DISTINCT u.`id`) AS n FROM `users` u JOIN `user_profiles` up ON up.`user_id` = u.`id` JOIN `profiles` p ON p.`id` = up.`profile_id` JOIN `profile_grants` g ON g.`profile_id` = p.`id` WHERE u.`active` = 1 AND p.`active` = 1 AND g.`module` = 'approvals-access' AND g.`action` = 'approve'",
+          )
+        )[0].n,
+      );
+    assert.equal(await approvers(), 3); // admin, admin2 e o novo admin do teste anterior
+    const pending = async () => Number((await query("SELECT COUNT(*) AS n FROM `approval_requests` WHERE `status` = 'pending'"))[0].n);
+    const before = await pending();
+
+    // Tirar "aprovar" do ADMIN deixaria zero aprovadores.
+    const matrix = (
+      await query(
+        "SELECT `module`, `action` FROM `profile_grants` WHERE `profile_id` = ? AND `module` <> 'approvals-access'",
+        adminProfile.id,
+      )
+    ).map((row) => ({ modulo: row.module, acao: row.action }));
+    const revoke = await call(admin, 'PUT', `/api/perfis/${adminProfile.id}/permissoes`, {
+      permissoes: matrix,
+      versao: adminProfile.version,
+    });
+    assert.deepEqual([revoke.status, (await revoke.json()).codigo], [400, 'min-approvers']);
+
+    // Inativar o novo admin: sobram dois → vira pedido e é aplicado.
+    const [novo] = await query("SELECT `id` FROM `users` WHERE `login` = 'novo.admin@empresa.example'");
+    const off = await call(admin, 'PUT', `/api/usuarios/${novo.id}/situacao`, { ativo: false });
+    assert.equal(off.status, 202);
+    assert.equal((await decide(admin2, (await off.json()).aprovacao)).status, 200);
+    assert.equal(await approvers(), 2);
+    // Agora inativar o admin2 deixaria um só: recusado na hora, sem pedido.
+    const [second] = await query("SELECT `id` FROM `users` WHERE `login` = 'admin2.ficticio'");
+    const refused = await call(admin, 'PUT', `/api/usuarios/${second.id}/situacao`, { ativo: false });
+    const body = await refused.json();
+    assert.deepEqual([refused.status, body.codigo], [400, 'min-approvers']);
+    assert.match(body.error, /Pelo menos 2 pessoas ativas precisam poder aprovar/);
+    assert.equal(await pending(), before);
+  });
+});

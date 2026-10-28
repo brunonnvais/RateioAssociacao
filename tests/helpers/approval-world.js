@@ -29,6 +29,8 @@ export async function createApprovalWorld({
   const users = {
     loginOf: async (userId) => credentials.findLoginByUserId(userId),
     isActive: async (userId) => (await world.store.getUser(userId))?.active === true,
+    // revisão da E0 (A1): quem gerou a senha provisória (como o user-directory da composição)
+    passwordIssuedBy: async (userId) => (await credentials.findAccount(userId))?.passwordIssuedBy ?? null,
   };
   const approvals = createApprovalService({
     store: approvalStore,

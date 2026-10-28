@@ -28,7 +28,8 @@ const ORIGEM = {
 
 /**
  * Declarações copiadas para cada arquivo do oráculo, por arquivo de origem e na ordem de origem. São os identificadores do
- * código-fonte do SIGA como estão lá (três deles contêm nome de cliente); na saída, todos passam pela tabela de códigos.
+ * código-fonte do SIGA; os que contêm nome de cliente aparecem aqui JÁ CODIFICADOS e são traduzidos para o nome original
+ * pela tabela local (identificadores), para não haver nome de cliente no código versionado (revisão da E0, B3).
  */
 const ORACULOS = {
   'g3.js': [
@@ -49,14 +50,14 @@ const ORACULOS = {
       [
         'G3RS_BASE_CATS',
         'G3RS_CAT',
-        'G3RS_EDIVA',
+        'G3RS_CLI06',
         'G3RS_ENEL_LINHAS',
         'G3RS_ITENS',
         'G3RS_DEFAULT',
         'g3rsMigrarRelogios',
         'g3rsGet',
         'g3rsN',
-        'g3rsEhSeara',
+        'g3rsEhCli01',
         'g3rsCalc',
       ],
     ],
@@ -98,8 +99,11 @@ function contextoSiga() {
 }
 
 const clonar = (valor) => JSON.parse(JSON.stringify(valor));
+/** Identificador original do SIGA a partir do codificado (tabela local; o inverso de "identificadores"). */
+const original = (codificado, mapa) => Object.entries(mapa.identificadores).find(([, c]) => c === codificado)?.[0] ?? codificado;
 
-async function fixtureG3() {
+async function fixtureG3(mapa) {
+  const cli06 = original('cli06', mapa);
   const ctx = contextoSiga();
   vm.runInContext(
     `${ler('14-energia-g3.js')}\n${ler('15-energia-g3-rateio-rs.js')}\n;this.__g3 = { meses: () => energiaG3Meses, G3RS_PATCHES, G3RS_CAT, g3rsCalc,
@@ -119,7 +123,7 @@ async function fixtureG3() {
     Object.entries(p.custos).forEach(([c, v]) => (m.custos[c] = v));
     m.rs = clonar(p.rs);
     const k = g3.g3rsCalc(m);
-    m.custos[g3.G3RS_CAT.ediva] = Math.round(k.it.ediva.valor * 100) / 100;
+    m.custos[g3.G3RS_CAT[cli06]] = Math.round(k.it[cli06].valor * 100) / 100;
     m.custos[g3.G3RS_CAT.rel6] = Math.round(k.it.rel6.valor * 100) / 100;
     saida[mes] = clonar(m);
   }
@@ -214,7 +218,10 @@ async function main() {
     const exportados = [];
     manifesto.oraculos[destino] = [];
     for (const [arquivo, nomes] of partes) {
-      for (const d of extractDeclarations(ler(arquivo), nomes)) {
+      for (const d of extractDeclarations(
+        ler(arquivo),
+        nomes.map((nome) => original(nome, mapa)),
+      )) {
         blocos.push(`// ${arquivo}:${d.line}\n${d.code}`);
         exportados.push(d.name);
         manifesto.oraculos[destino].push(`${d.name} (${arquivo}:${d.line})`);
@@ -233,7 +240,7 @@ async function main() {
 
   const { gerador, lixo } = await fixtureGeradorLixo();
   const fixtures = {
-    'g3.json': await fixtureG3(),
+    'g3.json': await fixtureG3(mapa),
     'g1g2.json': await fixtureG1G2(),
     'gerador.json': gerador,
     'lixo.json': lixo,

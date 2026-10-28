@@ -181,6 +181,8 @@ test('F35-TC-038 pessoas do perfil: incluir e tirar; ninguém fica sem perfil; n
   const world = await createAccessWorld();
   const admin = world.identity('admin');
   const aprovador = world.profileIds.get('APROVADOR');
+  // O APROVADOR também aprova pedidos de acesso: tirar um ADMIN não derruba a fila abaixo de dois aprovadores (M1).
+  await world.store.addGrant({ profileId: aprovador, module: 'approvals-access', action: 'approve' });
   const members = await service(world, { users: { loginOf: async (id) => `${id}@login` } }).listMembers(admin, aprovador);
   assert.deepEqual(
     members.members.map((item) => item.userId),

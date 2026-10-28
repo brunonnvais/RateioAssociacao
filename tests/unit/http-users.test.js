@@ -354,3 +354,109 @@ test('USR-TC-049 lista e detalhe só para quem vê usuários; /api/usuarios/me c
     assert.equal((await get('/api/usuarios/nao-existe', 'admin')).status, 404);
   });
 });
+
+/** Instante do login gravado no token da sessão (claim "at"). */
+const authTimeOf = (cookie) => JSON.parse(Buffer.from(cookie.split('=')[1].split('.')[1], 'base64url').toString('utf8')).at;
+
+test('USR-TC-050 revisão da E0 (B2): /api/senha com a senha atual errada 5 vezes → 429 com Retry-After, mesmo com a certa depois', async () => {
+  await withAppServer(
+    async (ctx) => {
+      const { base } = ctx;
+      const user = await createUserWithTemporary(ctx, 'limite.senha@empresa.example');
+      const { cookie } = await loginAs(base, user.email, user.temporary);
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        const wrong = await call(base, cookie, 'POST', '/api/senha', { senhaAtual: 'errada', novaSenha: 'Minha-Senha-Nova-26!' });
+        assert.deepEqual([wrong.status, (await wrong.json()).campo], [400, 'senhaAtual'], `tentativa ${attempt}`);
+      }
+
+      const blocked = await call(base, cookie, 'POST', '/api/senha', { senhaAtual: user.temporary, novaSenha: 'Minha-Senha-Nova-26!' });
+      assert.equal(blocked.status, 429);
+      assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+      assert.equal((await (await ctx.get(`/api/usuarios/${user.id}`, 'admin')).json()).senha, 'provisoria'); // nada mudou
+    },
+    { queue: true },
+  );
+});
+
+test('USR-TC-051 revisão da E0 (B2): trocar a senha reemite a sessão SEM reiniciar o limite absoluto de 10 h desde o login', async () => {
+  let now = Date.now();
+  const clock = () => new Date(now);
+  await withAppServer(
+    async (ctx) => {
+      const { base } = ctx;
+      const user = await createUserWithTemporary(ctx, 'dez.horas@empresa.example');
+      const first = await loginAs(base, user.email, user.temporary);
+      now += 20 * 60_000; // 20 min depois do login
+      const changed = await call(base, first.cookie, 'POST', '/api/senha', {
+        senhaAtual: user.temporary,
+        novaSenha: 'Minha-Senha-Nova-26!',
+      });
+      assert.equal(changed.status, 204);
+      // Aos 20 min a requisição também renova a sessão antiga (versão velha): o navegador fica com o ÚLTIMO cookie da resposta.
+      let cookie = changed.headers.getSetCookie().at(-1).split(';')[0];
+      assert.equal(authTimeOf(cookie), authTimeOf(first.cookie)); // o instante do login é preservado
+      // Renovando a cada 20 min, a sessão termina 10 h depois do LOGIN (não da troca de senha).
+      while (now < authTimeOf(first.cookie) * 1000 + 10 * 3_600_000 - 20 * 60_000) {
+        now += 20 * 60_000;
+        const response = await call(base, cookie, 'GET', '/api/usuarios/me');
+        assert.equal(response.status, 200, `${Math.round((now - authTimeOf(first.cookie) * 1000) / 60000)} min depois do login`);
+        const renewed = response.headers.getSetCookie().find((item) => item.startsWith('__Host-ra_session='));
+        if (renewed) cookie = renewed.split(';')[0];
+      }
+
+      now += 30 * 60_000;
+      assert.equal((await call(base, cookie, 'GET', '/api/usuarios/me')).status, 401);
+    },
+    { queue: true, passwordNow: clock, sessionNow: clock },
+  );
+});
+
+test('USR-TC-052 revisão da E0 (A1, B1) pela API: quem teve a senha gerada pelo solicitante e a pessoa afetada recebem 403 explicado', async () => {
+  await withAppServer(
+    async (ctx) => {
+      const { base, get, send, decide, world } = ctx;
+      // Novo ADMIN com a provisória gerada pelo admin (que depois pede algo).
+      const profiles = (await (await get('/api/usuarios/perfis', 'admin')).json()).itens;
+      const sent = await send('POST', '/api/usuarios', 'admin', {
+        email: 'novo.admin@empresa.example',
+        perfis: [profiles.find((p) => p.codigo === 'ADMIN').id],
+      });
+      await decide('admin2', (await sent.json()).aprovacao);
+      const id = (await (await get('/api/usuarios?busca=novo.admin', 'admin')).json()).itens[0].id;
+      const temporary = (await (await send('POST', `/api/usuarios/${id}/senha-provisoria`, 'admin')).json()).senhaProvisoria;
+      const first = await loginAs(base, 'novo.admin@empresa.example', temporary);
+      const changed = await call(base, first.cookie, 'POST', '/api/senha', { senhaAtual: temporary, novaSenha: 'Novo-Admin-2026!' });
+      const novo = changed.headers.getSetCookie()[0].split(';')[0];
+
+      // A1: o pedido do admin não aparece para o novo admin e a decisão é recusada com o motivo.
+      const request = await send('PUT', `/api/perfis/${world.profileIds.get('FINANCEIRO')}/pessoas`, 'admin', {
+        usuario: USERS.operador.id,
+        incluir: true,
+      });
+      const { aprovacao } = await request.json();
+      assert.equal((await (await call(base, novo, 'GET', '/api/aprovacoes/decidir')).json()).total, 0);
+      const view = await (await call(base, novo, 'GET', `/api/aprovacoes/${aprovacao}`)).json();
+      assert.equal(view.podeDecidir, false);
+      const denied = await call(base, novo, 'POST', `/api/aprovacoes/${aprovacao}/decisao`, { decisao: 'aprovar', versao: view.versao });
+      assert.equal(denied.status, 403);
+      assert.match((await denied.json()).error, /senha provisória do seu usuário foi gerada por quem fez este pedido/);
+      assert.equal((await decide('admin2', aprovacao)).status, 200);
+
+      // B1: o admin2 pede para incluir o novo admin no FINANCEIRO; o novo admin (afetado) não decide; o admin decide.
+      const affected = await send('PUT', `/api/perfis/${world.profileIds.get('FINANCEIRO')}/pessoas`, 'admin2', {
+        usuario: id,
+        incluir: true,
+      });
+      const affectedId = (await affected.json()).aprovacao;
+      const affectedView = await (await call(base, novo, 'GET', `/api/aprovacoes/${affectedId}`)).json();
+      const own = await call(base, novo, 'POST', `/api/aprovacoes/${affectedId}/decisao`, {
+        decisao: 'aprovar',
+        versao: affectedView.versao,
+      });
+      assert.equal(own.status, 403);
+      assert.match((await own.json()).error, /pessoa afetada/);
+      assert.equal((await decide('admin', affectedId)).status, 200);
+    },
+    { queue: true },
+  );
+});

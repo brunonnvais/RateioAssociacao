@@ -78,3 +78,12 @@ test('RA_BIND_HOST: padrão só a própria máquina; 0.0.0.0 no pacote Docker; n
     assert.throws(() => loadConfig({ ...base, RA_BIND_HOST: value }), /RA_BIND_HOST/);
   }
 });
+
+test('revisão da E0 (B5): produção também exige RA_PUBLIC_ORIGIN com https (a proteção de origem compara com ela)', () => {
+  const base = { RA_ENV: 'production', RA_DB_NAME: 'rateio' };
+  assert.throws(() => loadConfig(base), /Produção exige RA_PUBLIC_ORIGIN com https/);
+  assert.throws(() => loadConfig({ ...base, RA_PUBLIC_ORIGIN: 'http://rateio.interno' }), /Produção exige RA_PUBLIC_ORIGIN com https/);
+  assert.equal(loadConfig({ ...base, RA_PUBLIC_ORIGIN: 'https://rateio.interno' }).auth.publicOrigin, 'https://rateio.interno');
+  // Desenvolvimento e teste continuam sem exigir (comparam com o Host).
+  assert.equal(loadConfig({ RA_ENV: 'development', RA_DB_NAME: 'rateio_dev' }).auth.publicOrigin, null);
+});

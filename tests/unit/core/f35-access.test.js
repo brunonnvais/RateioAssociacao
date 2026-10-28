@@ -194,6 +194,8 @@ test('F35-TC-017 duas revogações simultâneas não removem juntas os dois últ
   // Administrar perfis = ver E editar perfis.
   await service.grant(admin, backup.id, 'access-profiles', 'view', 'c2a');
   await service.grant(admin, backup.id, 'access-profiles', 'edit', 'c2');
+  // O reserva também aprova pedidos de acesso: a fila continua com dois aprovadores (M1); a disputa é só pelo administrador.
+  await world.store.addGrant({ profileId: backup.id, module: 'approvals-access', action: 'approve' });
   await world.store.saveUser({ id: USERS.admin2.id, active: true, profileIds: [backup.id] });
 
   const results = await Promise.allSettled([

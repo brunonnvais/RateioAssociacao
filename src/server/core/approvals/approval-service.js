@@ -35,7 +35,7 @@ const UNDECIDED = Object.freeze({ decision: null, decidedBy: null, decidedByLogi
  * @param {{
  *   store: { insert(request: object): Promise<void>, get(id: string): Promise<object|null>, update(request: object, expectedVersion: number): Promise<void>,
  *            findPendingByLock(lockKey: string): Promise<object|null>, list(filter?: { status?: string, requestedBy?: string }): Promise<object[]> },
- *   users: { loginOf(userId: string): Promise<string|null> },
+ *   users: { loginOf(userId: string): Promise<string|null>, passwordIssuedBy?(userId: string): Promise<string|null> },
  *   authorizer: { can(identity: object, module: string, action: string): Promise<boolean> },
  *   audit: { record(entry: object): Promise<object> }, transaction?: Function, clock?: () => Date, newId?: () => string,
  * }} deps
@@ -72,9 +72,31 @@ export function createApprovalService({
 
   const fromStored = (stored) => ({ ...stored, ...stored.payload, payload: undefined });
   const toStored = (request) => {
-    const { before, after, replay, steps, result, events, ...rest } = request;
-    return { ...rest, payload: { before, after, replay, steps, result: result ?? null, events: events ?? [] } };
+    const { before, after, replay, steps, result, events, affectedUserId, ...rest } = request;
+    return {
+      ...rest,
+      payload: { before, after, replay, steps, result: result ?? null, events: events ?? [], affectedUserId: affectedUserId ?? null },
+    };
   };
+
+  /**
+   * Por que esta pessoa não pode decidir este pedido, além de ser quem pediu (revisão independente da E0):
+   *   - B1: ela é a pessoa afetada (incluída/tirada de um perfil, inativada/reativada);
+   *   - A1: a senha provisória do usuário dela foi gerada por quem pediu — quem gerou viu a senha e poderia aprovar o próprio
+   *     pedido entrando com ela. Vale para sempre (quem gerou pode ter feito a troca obrigatória no lugar da pessoa).
+   */
+  async function blockedReason(identity, request) {
+    if (request.affectedUserId && request.affectedUserId === identity.userId) {
+      return 'Você é a pessoa afetada por este pedido: outra pessoa precisa decidir.';
+    }
+
+    const issuer = users.passwordIssuedBy ? await users.passwordIssuedBy(identity.userId) : null;
+    if (issuer && issuer === request.requestedBy) {
+      return 'A senha provisória do seu usuário foi gerada por quem fez este pedido: outra pessoa precisa decidir.';
+    }
+
+    return null;
+  }
 
   async function requireRequest(id) {
     const stored = typeof id === 'string' ? await store.get(id) : null;
@@ -85,6 +107,7 @@ export function createApprovalService({
   /** Pode decidir a etapa: tem a permissão da etapa e não é quem gerou. */
   async function canDecideStep(identity, request, step) {
     if (!step || request.requestedBy === identity.userId) return false;
+    if (await blockedReason(identity, request)) return false;
     const permission = STEP_PERMISSIONS[step.kind];
     return authorizer.can(identity, permission.module, permission.action);
   }
@@ -122,6 +145,8 @@ export function createApprovalService({
     if (!(await canSee(identity, request))) throw new NotFoundError();
     if (request.status !== 'pending') throw new ValidationError('already-decided', 'Este pedido já foi decidido.');
     if (request.requestedBy === identity.userId) throw new AccessDeniedError('Quem gerou o pedido não pode aprová-lo.');
+    const blocked = await blockedReason(identity, request);
+    if (blocked) throw new AccessDeniedError(blocked);
     if (!(await canDecide(identity, request))) throw new AccessDeniedError();
     if (request.version !== expectedVersion) {
       throw new ValidationError('stale-request', 'O pedido mudou desde que você abriu. Recarregue e decida de novo.', { field: 'versao' });
@@ -245,6 +270,7 @@ export function createApprovalService({
         steps: resolveSteps(proposal.routing),
         result: null,
         events: [],
+        affectedUserId: proposal.affectedUserId ?? null,
       };
 
       await transaction(async () => {

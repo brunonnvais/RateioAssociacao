@@ -97,6 +97,7 @@ export function createAuthMiddleware({
 
     // login lido do banco junto com a sessão (nunca do navegador): a trilha grava quem alterou (F37).
     // b5: a pessoa precisa trocar a senha (provisória ou 90 dias)? Vem do banco a cada requisição.
+    response.locals.sessionAuthTime = session.authTime; // revisão da E0 (B2): a troca de senha não reinicia o limite absoluto
     response.locals.identity = {
       userId: session.userId,
       login: state.login ?? null,
@@ -216,7 +217,7 @@ export function createAuthMiddleware({
     }
 
     const state = await sessionState.getSessionState(identity.userId);
-    setSession(response, { userId: identity.userId, sessionVersion: state.sessionVersion });
+    setSession(response, { userId: identity.userId, sessionVersion: state.sessionVersion, authTime: response.locals.sessionAuthTime });
     logger.info('Senha trocada.', { userId: identity.userId, correlationId: response.locals.correlationId });
     response.status(204).end();
   }

@@ -21,6 +21,7 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
     passwordChangedAt: account.passwordChangedAt ?? null,
     temporaryPasswordExpiresAt: account.temporaryPasswordExpiresAt ?? null,
     passwordHistory: [...(account.passwordHistory ?? [])],
+    passwordIssuedBy: account.passwordIssuedBy ?? null,
   });
 
   return Object.freeze({
@@ -88,7 +89,10 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
     },
 
     /** Grava a senha nova (troca, redefinição ou provisória), com histórico e situação da troca. */
-    async setPassword(userId, { passwordHash, passwordHistory, passwordChangedAt, mustChangePassword, temporaryPasswordExpiresAt }) {
+    async setPassword(
+      userId,
+      { passwordHash, passwordHistory, passwordChangedAt, mustChangePassword, temporaryPasswordExpiresAt, passwordIssuedBy },
+    ) {
       const current = accounts.get(userId);
       if (!current) throw new TypeError('Usuário sem login.');
       accounts.set(userId, {
@@ -98,6 +102,7 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
         passwordChangedAt: passwordChangedAt ?? null,
         mustChangePassword: mustChangePassword === true,
         temporaryPasswordExpiresAt: temporaryPasswordExpiresAt ?? null,
+        ...(passwordIssuedBy !== undefined ? { passwordIssuedBy } : {}),
       });
     },
   });

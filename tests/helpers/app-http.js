@@ -5,6 +5,7 @@
 //           que aplica direto (só development/test), para exercitar as regras das rotas sem decidir pedidos.
 //   gate  — outro portão (ex.: o que recusa tudo).
 //   passwordNow — relógio das regras de senha (90 dias, validade da provisória).
+//   sessionNow  — relógio das sessões (JWT: validade de 30 min e limite absoluto de 10 h).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -31,7 +32,10 @@ import { createApprovalRoutes } from '../../src/server/http/approval-routes.js';
 import { createUserRoutes } from '../../src/server/http/user-routes.js';
 import { createAccessWorld, USERS } from './access-world.js';
 
-export async function withAppServer(run, { queue = false, gate: customGate, passwordNow = () => new Date() } = {}) {
+export async function withAppServer(
+  run,
+  { queue = false, gate: customGate, passwordNow = () => new Date(), sessionNow = () => new Date() } = {},
+) {
   const world = await createAccessWorld();
   const credentials = world.track(createMemoryCredentialStore({ accessStore: world.store, clock: passwordNow }));
   const password = `Senha-${randomBytes(9).toString('base64url')}`;
@@ -54,7 +58,13 @@ export async function withAppServer(run, { queue = false, gate: customGate, pass
   approvals.registerExecutor('access-profiles', accessAdminExecutor(adminService));
   const userService = createUserAdminService({ ...deps, accessStore: world.store, credentials, clock: passwordNow });
   approvals.registerExecutor('users', userAdminExecutor(userService));
-  const accountService = createAccountService({ credentials, clock: passwordNow, audit: world.audit, transaction: world.transaction });
+  const accountService = createAccountService({
+    credentials,
+    clock: passwordNow,
+    audit: world.audit,
+    transaction: world.transaction,
+    limiter: createAttemptLimiter({ maxAttempts: 5 }), // como na composição (revisão da E0, B2)
+  });
 
   const lines = [];
   const logger = createLogger({ sink: (line) => lines.push(line) });
@@ -67,7 +77,7 @@ export async function withAppServer(run, { queue = false, gate: customGate, pass
         originLimiter: createAttemptLimiter({ maxAttempts: 100 }),
         clock: passwordNow,
       }),
-      sessions: createJwtSessions({ secret: randomBytes(32).toString('hex'), sessionMinutes: 30, maxSessionHours: 10 }),
+      sessions: createJwtSessions({ secret: randomBytes(32).toString('hex'), sessionMinutes: 30, maxSessionHours: 10, clock: sessionNow }),
       sessionState: credentials,
       describeUser: createCurrentUserReader({ accessStore: world.store, credentials, authorizer: world.authorizer }),
       accountService,

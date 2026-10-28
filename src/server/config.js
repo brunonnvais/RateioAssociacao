@@ -42,9 +42,12 @@ export function loadConfig(env = process.env) {
 
   // Origem pública (ex.: https://rateio.exemplo): com ela, a proteção CSRF compara a origem completa.
   const publicOrigin = env.RA_PUBLIC_ORIGIN ? parseOrigin(env.RA_PUBLIC_ORIGIN) : null;
-  // A homologação roda atrás do proxy HTTPS da rede interna — o endereço público é obrigatório e precisa ser https.
-  if (environment === 'homologacao' && !publicOrigin?.startsWith('https://')) {
-    throw new Error('Homologação exige RA_PUBLIC_ORIGIN com https:// (o endereço do proxy na rede interna).');
+  // Homologação e produção rodam atrás do proxy HTTPS — o endereço público é obrigatório e precisa ser https (a proteção de
+  // origem compara com ele, não com o cabeçalho Host; revisão da E0, B5).
+  if ((environment === 'homologacao' || environment === 'production') && !publicOrigin?.startsWith('https://')) {
+    throw new Error(
+      `${environment === 'production' ? 'Produção' : 'Homologação'} exige RA_PUBLIC_ORIGIN com https:// (o endereço do proxy na rede interna).`,
+    );
   }
 
   const version = env.RA_VERSION && VERSION.test(env.RA_VERSION) ? env.RA_VERSION : null;

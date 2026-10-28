@@ -4,6 +4,7 @@
 // (DA-29: o sistema não envia e-mail): quem esquece pede ao ADMIN uma senha provisória nova.
 import { randomUUID } from 'node:crypto';
 import { AccessDeniedError, ValidationError } from '../shared/errors.js';
+import { TooManyAttemptsError } from './authentication-service.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { PASSWORD_HISTORY_SIZE, assertStrongPassword, isRecentPassword } from './password-policy.js';
 
@@ -12,7 +13,8 @@ import { PASSWORD_HISTORY_SIZE, assertStrongPassword, isRecentPassword } from '.
  *           transaction?: (work: () => Promise<any>) => Promise<any> }} deps
  *   clock — relógio das regras de senha (data simulada só em desenvolvimento/teste). A trilha usa o relógio real dela.
  */
-export function createAccountService({ credentials, clock = () => new Date(), audit, transaction = (work) => work() }) {
+/** limiter: tentativas da senha atual por usuário (revisão da E0, B2: sessão esquecida aberta não vira adivinhação sem limite). */
+export function createAccountService({ credentials, clock = () => new Date(), audit, transaction = (work) => work(), limiter = null }) {
   if (!audit) throw new TypeError('createAccountService exige a trilha de auditoria.');
 
   /**
@@ -57,11 +59,13 @@ export function createAccountService({ credentials, clock = () => new Date(), au
     async changePassword(identity, { current, next, correlationId }) {
       const account = identity?.userId ? await credentials.findAccount(identity.userId) : null;
       if (!account || account.active !== true) throw new AccessDeniedError();
+      if (limiter && !limiter.tryAcquire(account.userId)) throw new TooManyAttemptsError(limiter.retryAfterSeconds(account.userId));
       if (!(await verifyPassword(typeof current === 'string' ? current : '', account.passwordHash))) {
         throw new ValidationError('wrong-password', 'A senha atual não confere.', { field: 'senhaAtual' });
       }
 
       await storeNewPassword(account, next, { correlationId });
+      limiter?.reset(account.userId);
       return { userId: account.userId };
     },
   });

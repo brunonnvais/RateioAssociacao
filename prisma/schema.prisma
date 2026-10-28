@@ -26,6 +26,8 @@ model User {
   passwordChangedAt          DateTime?     @map("password_changed_at") @db.DateTime(3)
   temporaryPasswordExpiresAt DateTime?     @map("temporary_password_expires_at") @db.DateTime(3)
   passwordHistory            Json?         @map("password_history")
+  /// Quem gerou a senha provisória (revisão da E0, A1): este usuário nunca decide pedidos dessa pessoa.
+  passwordIssuedBy           String?       @map("password_issued_by") @db.VarChar(36)
   profiles                   UserProfile[]
 
   @@map("users")

@@ -54,7 +54,13 @@ export function composeApp({ prisma, logger, config }) {
   const userService = createUserAdminService({ accessStore, credentials, authorizer, gate, audit, transaction, clock: passwordClock });
   approvals.registerExecutor('users', userAdminExecutor(userService));
   // A troca de senha altera o cadastro do usuário: vai para a trilha (sem a senha nem o hash).
-  const accountService = createAccountService({ credentials, clock: passwordClock, audit, transaction });
+  const accountService = createAccountService({
+    credentials,
+    clock: passwordClock,
+    audit,
+    transaction,
+    limiter: createAttemptLimiter({ maxAttempts: 5 }), // senha atual errada na troca: por usuário
+  });
 
   const app = createApp({
     environmentInfo: { environment: config.environment, version: config.version ?? null },

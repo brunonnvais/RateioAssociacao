@@ -40,8 +40,9 @@ export async function bootstrapInitialUsers({
     groups: [...new Set((person.groups ?? []).map((code) => String(code).trim().toUpperCase()).filter(Boolean))],
     file: person.file,
   }));
-  if (wanted.length === 0 || wanted.length > MAX_BOOTSTRAP_PEOPLE) {
-    throw new Error(`Informe de 1 a ${MAX_BOOTSTRAP_PEOPLE} pessoas (os dois primeiros administradores).`);
+  // Revisão da E0 (M1): com um só administrador, ninguém aprovaria o primeiro pedido (quem pede não aprova).
+  if (wanted.length !== MAX_BOOTSTRAP_PEOPLE) {
+    throw new Error(`Informe exatamente ${MAX_BOOTSTRAP_PEOPLE} pessoas (os dois primeiros administradores): quem pede não aprova.`);
   }
 
   for (const person of wanted) {
@@ -52,7 +53,7 @@ export async function bootstrapInitialUsers({
 
   if (new Set(wanted.map((person) => person.email)).size !== wanted.length) throw new Error('E-mails repetidos.');
   if (new Set(wanted.map((person) => person.file)).size !== wanted.length) throw new Error('Cada pessoa precisa do próprio arquivo.');
-  if (!wanted.some((person) => person.groups.includes('ADMIN'))) throw new Error('Uma das pessoas precisa estar no perfil ADMIN.');
+  if (!wanted.every((person) => person.groups.includes('ADMIN'))) throw new Error('As duas pessoas precisam estar no perfil ADMIN.');
 
   if ((await access.listProfiles()).length === 0) await applyInitialAccessSeed(access, newId); // perfis oficiais
   const byCode = new Map((await access.listProfiles()).map((profile) => [profile.code, profile]));

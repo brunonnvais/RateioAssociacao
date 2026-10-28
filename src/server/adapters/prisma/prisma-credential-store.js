@@ -15,6 +15,7 @@ const toAccount = (user) => ({
   passwordChangedAt: iso(user.passwordChangedAt),
   temporaryPasswordExpiresAt: iso(user.temporaryPasswordExpiresAt),
   passwordHistory: Array.isArray(user.passwordHistory) ? user.passwordHistory : [],
+  passwordIssuedBy: user.passwordIssuedBy ?? null,
 });
 
 /** @param {{ db: () => import('@prisma/client').PrismaClient }} context */
@@ -84,7 +85,11 @@ export function createPrismaCredentialStore({ db }) {
     },
 
     /** Grava a senha nova (troca, redefinição ou provisória), com histórico e situação da troca. */
-    async setPassword(userId, { passwordHash, passwordHistory, passwordChangedAt, mustChangePassword, temporaryPasswordExpiresAt }) {
+    /** passwordIssuedBy: só muda quando informado (a troca pela própria pessoa não apaga quem gerou a provisória). */
+    async setPassword(
+      userId,
+      { passwordHash, passwordHistory, passwordChangedAt, mustChangePassword, temporaryPasswordExpiresAt, passwordIssuedBy },
+    ) {
       const { count } = await db().user.updateMany({
         where: { id: userId },
         data: {
@@ -93,6 +98,7 @@ export function createPrismaCredentialStore({ db }) {
           passwordChangedAt: passwordChangedAt ? new Date(passwordChangedAt) : null,
           mustChangePassword: mustChangePassword === true,
           temporaryPasswordExpiresAt: temporaryPasswordExpiresAt ? new Date(temporaryPasswordExpiresAt) : null,
+          ...(passwordIssuedBy !== undefined ? { passwordIssuedBy } : {}),
         },
       });
       if (count === 0) throw new TypeError('Usuário sem login.');

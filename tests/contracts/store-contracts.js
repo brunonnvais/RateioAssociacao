@@ -276,7 +276,9 @@ export function defineCredentialContracts(label, createStores) {
         passwordChangedAt: null,
         mustChangePassword: true,
         temporaryPasswordExpiresAt: '2026-10-16T12:00:00.000Z',
+        passwordIssuedBy: 'u2', // revisão da E0 (A1): quem gerou a provisória
       });
+      assert.equal((await credentials.findAccount('u1')).passwordIssuedBy, 'u2');
       const provisional = await credentials.findByLogin('nova@empresa.example');
       assert.deepEqual(
         [provisional.passwordHash, provisional.mustChangePassword, provisional.passwordChangedAt, provisional.temporaryPasswordExpiresAt],
@@ -302,6 +304,15 @@ export function defineCredentialContracts(label, createStores) {
         ],
         ['hash-novo', ['hash-provisorio'], '2026-10-15T12:00:00.000Z', false, null],
       );
+      // A troca pela própria pessoa (sem passwordIssuedBy) não apaga quem gerou a provisória; null explícito apaga.
+      assert.equal(changed.passwordIssuedBy, 'u2');
+      await credentials.setPassword('u1', {
+        passwordHash: 'hash-3',
+        passwordHistory: [],
+        mustChangePassword: false,
+        passwordIssuedBy: null,
+      });
+      assert.equal((await credentials.findAccount('u1')).passwordIssuedBy, null);
       await assert.rejects(
         credentials.setPassword('nao-existe', { passwordHash: 'h', passwordHistory: [], mustChangePassword: false }),
         /sem login/i,
