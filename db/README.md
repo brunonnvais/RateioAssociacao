@@ -1,14 +1,14 @@
 # Banco de dados (MySQL + Prisma)
 
-- **MySQL está definido** (v2.1, P1/D30). Versão local: 8.4 em Docker (`docker-compose.yml`, porta 3310, fuso UTC).
-- **Acesso a dados e migrations: Prisma** (padrão da casa; versão 6.19.1, a mesma do ImobGest). A casa usa SQL Server; o PeopleFlow usa MySQL (DV-R13).
+- **MySQL 8.4** (padrão TI Serbom). Local: Docker (`docker-compose.yml`, container `rateio-mysql`, 127.0.0.1:3320, fuso UTC).
+- **Acesso a dados e migrations: Prisma 6.19.1** (padrão da casa, o mesmo do PeopleFlow).
 - Schema: `prisma/schema.prisma`. Migrations: `prisma/migrations/` (SQL gerado pelo Prisma e revisado; triggers escritos à mão).
 - A URL de conexão **nunca** fica no Git nem no `.env` como `DATABASE_URL`: é montada da configuração validada (`RA_ENV` + `RA_DB_*`), que aplica a trava de banco (teste nunca usa Development).
-- `init/01-databases.sh`: cria `peopleflow_dev` e `peopleflow_test` com usuários separados (o usuário de teste não enxerga o banco de desenvolvimento e cria bancos descartáveis `pf_test_*`).
+- `init/01-databases.sh`: cria `rateio_dev` e `rateio_test` com usuários separados (o usuário de teste não enxerga o banco de desenvolvimento e cria bancos descartáveis `ra_test_*`).
 
 ## Proteções no próprio banco (triggers da migration)
-- `audit_entries`: **append-only** — UPDATE e DELETE recusados, inclusive por SQL direto (F37).
-- `profiles.system_key`: **imutável** depois de gravada (F35, identidade técnica dos perfis oficiais).
+- `audit_entries`: **append-only** — UPDATE e DELETE recusados, inclusive por SQL direto.
+- `profiles.system_key`: **imutável** depois de gravada (identidade técnica dos perfis oficiais).
 - Texto comparado **exatamente** (`utf8mb4_0900_bin`): maiúsculas, acentos e espaço no fim contam nas chaves, como nos repositórios em memória.
 
 **Limite dos triggers:** eles barram UPDATE e DELETE, mas **não** `TRUNCATE`, `DROP TABLE`, `DROP TRIGGER` nem `ALTER`. Quem tem esses direitos consegue apagar a trilha. Por isso a proteção completa exige **usuários separados**:

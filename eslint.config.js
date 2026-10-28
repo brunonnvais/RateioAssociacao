@@ -11,7 +11,7 @@ export default [
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: globals.browser },
   },
   {
-    files: ['src/server/**/*.js', 'scripts/**/*.js', 'scripts/**/*.mjs', 'tests/**/*.js', 'deploy/**/*.mjs', '*.config.js'],
+    files: ['src/server/**/*.js', 'scripts/**/*.js', 'scripts/**/*.mjs', 'tests/**/*.js', '*.config.js'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: globals.node },
   },
   {

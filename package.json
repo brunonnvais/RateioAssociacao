@@ -25,7 +25,6 @@
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.js",
     "db:generate": "prisma generate --no-hints",
     "db:seed:dev": "node --env-file-if-exists=.env scripts/dev-seed.js",
-    "backup:homolog": "node scripts/homolog-backup.js",
     "pacote:ti": "node scripts/montar-pacote-ti.js",
     "ci": "npm run lint && npm run format:check && npm run secrets:scan && npm run test:unit && npm run test:integration && npm run test:e2e && npm run audit"
   },
