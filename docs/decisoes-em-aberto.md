@@ -1,0 +1,327 @@
+# Decisões em aberto — Rateio da Associação
+
+Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas provisórias. **Nenhuma regra é inventada:** enquanto não houver resposta, o sistema usa a **[PROPOSTA]** como parâmetro com vigência (dá para trocar sem mexer no código) ou bloqueia a funcionalidade.
+
+- **Situação:** `ABERTA` · `PROPOSTA ADOTADA (provisória)` · `DECIDIDA` (com quem, quando e fonte).
+- **Bloqueia:** entrega que não pode fechar sem a resposta.
+- **Citações:** `15:164` = `docs/referencia/SIGA_v39.30_codigo-fonte/src/js/15-energia-g3-rateio-rs.js`, linha 164.
+
+## Respostas do Bruno em 28/10/2026 (aprovação do plano)
+
+**Regra geral:** nas divergências entre o prompt e o SIGA, **o código do SIGA é a referência**, porque é ele que reproduz os valores do PMBOK. A exceção é o painel de conferência, onde vale o prompt (melhoria sobre o SIGA).
+
+| Item | Decisão |
+|---|---|
+| Tarifa G3 (DA-05) | Siga o SIGA |
+| Os dois "D" (DA-06) | Siga o SIGA, com nomes explícitos |
+| Lixo, excedente do Swift (DA-14, DA-15) | Siga o código |
+| Exceção ABL (DA-19) | Siga o SIGA. O % fixo vira parâmetro com vigência no cadastro (melhoria) |
+| Painel de conferência | ERRO bloqueia o fechamento; ALERTA e INFO não. "Soma ≠ 100%" vale para todos os rateios, **exceto o CM % do G3**, que é só INFO |
+
+## Antes da E0/E1
+
+### DA-35 — Valores reais de clientes nas fixtures do Git
+- **Situação:** DECIDIDA (Bruno, 28/10/2026). Os valores entram como **dado de referência autorizado**, com uma condição: nas fixtures, os nomes dos clientes viram códigos (`CLI-01` a `CLI-06` no G3; os demais rateios continuam a sequência), e os valores ficam como estão. Os nomes reais ficam só no cadastro em homologação.
+- **Como foi aplicado:**
+  - A tabela nome → código fica fora do Git, em `docs/referencia/`.
+  - As cópias do SIGA usadas como oráculo também têm os literais de nome trocados pelos códigos, para não haver nome real em código nem em dado de teste.
+  - Documentos de regra (plano, `regras/`) continuam citando os clientes pelo nome, porque descrevem o negócio.
+- **Contexto:**
+  - O prompt manda usar set/2026 dos patches do SIGA como fixture de CI.
+  - Esses são valores financeiros reais dos clientes: consumos, custos, CM % e totais.
+  - O mesmo prompt diz: "dados reais só entram em homologação; testes usam fixtures".
+- **Proposta:** tratar os patches do SIGA como **dado de referência autorizado** para o teste de aceite, versionado em `tests/aceite/fixtures/` com a origem e o SHA-256 do SIGA. O repositório continua interno, sem remoto público. Não há dado pessoal nesses valores.
+
+### DA-36 — Código do SIGA com dados pessoais dentro do repositório
+- **Situação:** DECIDIDA (Bruno, 28/10/2026). `docs/referencia/` inteiro vai para o `.gitignore`. Só os arquivos de cálculo do SIGA usados como oráculo são versionados, sem seeds e sem dados pessoais (`tests/oraculo/`, entrega E0).
+- **Contexto:** o zip do SIGA tem dados pessoais (achado A06 da auditoria):
+  - `src/js/dados/consulta-rq-cg-seed.js` (1,7 MB: 9.581 RQs, 72 logins);
+  - nomes e e-mails em `18:86`;
+  - atas com nomes em `19:24-84`.
+- **Proposta:**
+  1. `docs/referencia/` fica **fora do Git** (.gitignore), exceto a Trilha e os PDFs.
+  2. Para o oráculo, só os arquivos de cálculo necessários (13, 14, 15, 16, 06, 07 e o trecho puro do 18) vão para `tests/aceite/oraculo-siga/`. Cada um fica com o SHA-256 do original, e a linha `18:86` é trocada por uma lista vazia, com a diferença documentada.
+
+### DA-31 — Mudança de parâmetro passa por aprovação?
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): **sim**. Nova vigência de parâmetro exige aprovação de outra pessoa (K06).
+- **Contexto:**
+  - O prompt exige dupla aprovação só para **fechar o mês** e **emitir demonstrativos**.
+  - A Trilha K06 pede dupla aprovação para "alterações sensíveis (cobrança, cadastro)".
+- **Proposta:** a nova vigência de um parâmetro de cálculo e as mudanças no cadastro fiscal (NF, imposto) também vão para a fila. Quem pede não aprova.
+
+### DA-32 — Estado do mês: um só ou por rateio?
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): estado **por rateio**.
+- **Contexto:**
+  - A fatura ENEL, o lixo e o gerador chegam em datas diferentes.
+  - Um estado único travaria o G3 esperando o lixo.
+- **Proposta:**
+  - O estado ABERTO → EM CONFERÊNCIA → FECHADO vale **por rateio** dentro da competência.
+  - A tela mostra o mês como "fechado" só quando todos estiverem fechados.
+
+### DA-33 — Usuários reais e matriz perfil × ação
+- **Situação:** ABERTA. **Decide:** Bruno/gestor da área. **Bloqueia:** E7 (o seed de desenvolvimento usa nomes fictícios).
+- **Contexto:** o prompt define os perfis, mas não quem são as pessoas.
+- **Proposta:** a matriz da seção 4 do plano.
+- **Perguntas:**
+  - Quem é OPERADOR (Pedro Rocha? um segundo operador?).
+  - Quem é APROVADOR (o gestor da área, patrocinador ainda "em aberto" no PMBOK).
+  - Quem é FINANCEIRO e quem é DIRETORIA.
+
+### DA-38 — Infraestrutura própria
+- **Situação:** PROPOSTA ADOTADA. **Decide:** Bruno. **Bloqueia:** E0.
+- **Proposta:** containers, volumes, segredos e chave de backup próprios.
+  - MySQL na porta 3320 (só em desenvolvimento; em homologação, sem porta publicada);
+  - app na 5180;
+  - HTTPS na 8543.
+  
+  Nada compartilhado com o PeopleFlow.
+
+## Energia G3
+
+### DA-01 — Soma dos CM % acima de 100%
+- **Situação:** DECIDIDA.
+- **Decisão:** é regra de negócio propositada, não se normaliza.
+  - Fonte: e-mail de Antonio Tadeu Damasceno para Bruno Novais, 28/10/2026, assunto "RES: PMBOK - SIGA": "É PROPOSITAL!!".
+- **Contexto da auditoria (A01):** em set/2026 a soma é 106,2%, e o total cobrado fica R$ 139.339,16 acima do custo. A auditoria pediu a decisão do gestor da área.
+- **Como fica no sistema:**
+  - o excedente aparece como INFO no painel e no relatório interno;
+  - o modo normalizado existe como parâmetro, desligado por padrão.
+
+### DA-02 — Versão do SIGA de referência
+- **Situação:** ABERTA. **Decide:** Pedro/TI. **Bloqueia:** nenhuma.
+- **Contexto:** o PMBOK homologa a v39.27; o código entregue é a v39.30 (achado M01).
+- **Proposta:** as regras e o oráculo usam a v39.30. Os valores CT06/CT07 do PMBOK continuam como gabarito, e a v39.30 os reproduz.
+
+### DA-03 — Relógios de outros clientes no PDF G3
+- **Situação:** PROPOSTA ADOTADA. **Decide:** gestor da área. **Bloqueia:** E6.
+- **Contexto:** todo demonstrativo G3 mostra em R$ o relógio da Ediva, o Relógio 3 do Assaí e o vestiário, como deduções do bloco [B] (15:482-508; achado A05).
+- **Proposta:** agrupar em uma linha, "Relógios internos de outros clientes". Parâmetro `g3.relogios_outros_clientes_no_pdf` com o padrão "agrupados".
+
+### DA-04 — Custo "ENEL" de A × espelho da fatura
+- **Situação:** ABERTA. **Decide:** operador/área de energia. **Bloqueia:** E2 (só o sinal).
+- **Contexto:**
+  - Em set/2026 o custo "ENEL" que entra em A é 822.272,08.
+  - A soma do espelho que entra na tarifa é 954.426,17.
+  - Não existe conferência entre os dois.
+- **Pergunta:** a diferença é esperada (ex.: a ENEL de A já sem a parte do ML ou da gestão)?
+- **Proposta:** sinal INFO mostrando os dois valores.
+
+### DA-05 — Mercado Livre usado na tarifa
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o SIGA. Parâmetro com vigência `g3.ml_tarifa_fonte` = `FIXO` (valor `g3.ml_tarifa_fixo`, R$ 1.172.958,20) ou `DO_MES` (custo de Mercado Livre da competência), como o `mlFonte` do SIGA. A pergunta abaixo continua valendo para a área de energia escolher o valor de cada vigência.
+- **O que o SIGA faz:** usa o **valor fixo** 1.172.958,20 (15:36, 15:117), e não o ML do mês (1.233.791,36 em set/2026). Gera só um aviso quando os dois diferem (15:199). Com o ML do mês, a tarifa e todos os totais mudam.
+- **Pergunta:** o fixo é regra (por contrato?) ou herança da planilha?
+- **Proposta:** parâmetro `g3.ml_tarifa_fonte` = "fixo", com o valor fixo vigente. Esta é a configuração que reproduz o CT06.
+
+### DA-06 — Os dois "D" da manutenção
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o SIGA. Nomes sem ambiguidade em todo o sistema:
+  - `manutencao_85_g3` (categoria de custo, R$ 14.365,00 em set/2026): entra em A e **sai da base da Seara** (`base_seara = C − manutencao_85_g3`);
+  - `manutencao_designada` (R$ 5.544,33 em set/2026, digitado na competência): **somado só ao cliente designado** (parâmetro `g3.cliente_manutencao_designada`).
+  
+  Nenhum campo, tela ou variável se chama só "D". A origem do 5.544,33 continua como pergunta para o gestor.
+- **O que o SIGA faz:**
+  - **D85** = custo "Manutenção Preventiva Subestação (85% G3)" do mês (14.365,00). Entra em A e sai da base da Seara (C − D).
+  - **Manutenção designada** = valor digitado no G3 R$ (5.544,33, fixo nos patches de ago e set). É somada só ao total do cliente designado (15:144, 15:170).
+  - Os dois valores não têm relação calculada.
+  - No modo normalizado, a parte da Seara nos 14.365 não é recuperada de ninguém.
+- **Perguntas:**
+  - De onde vem o 5.544,33?
+  - Ele deveria ser derivado do D85?
+- **Proposta:** reproduzir como está, com dois campos distintos e rótulos claros.
+
+### DA-07 — Relógios: unidades e nomes
+- **Situação:** PROPOSTA ADOTADA. **Decide:** operador.
+- **O que o SIGA faz:**
+  - Relógios 1 e 2 são lidos (× 40), mas não cobrados.
+  - Relógio 3 e Ediva vêm em kWh direto, sem fator.
+  - Relógio 6 = leitura × 40.
+  - A Ediva é chamada de "Relógio 4 + 6" em 15:29 e 15:390, enquanto "Relógio 6" é o vestiário.
+- **Proposta:** um cadastro de relógios com a unidade (leitura × fator ou kWh) e o destino. O nome de exibição será confirmado pelo operador.
+
+### DA-08 — Mês sem tarifa
+- **Situação:** PROPOSTA ADOTADA. **Bloqueia:** nenhuma.
+- **O que o SIGA faz:** sem tarifa, Ediva e Relógio 6 usam o custo digitado, e o Relógio 3 vira 0 (15:131-139).
+- **Proposta:** sem tarifa é **ERRO**. O cálculo não fecha e o fallback deixa de existir.
+
+### DA-09 — Base AJ9 do modo "regra"
+- **Situação:** ABERTA. **Decide:** área de energia.
+- **Contexto:** `regraCm.base` (5.742.717,26 em set/2026) é digitada. Não bate com Σ(apoio + CM) = 6.098.765,73.
+- **Pergunta:** qual é a fórmula da célula AJ9 da planilha?
+- **Proposta:** campo digitado por mês, até haver resposta.
+
+### DA-10 — Modo "regra" do CM %
+- **Situação:** ABERTA. **Decide:** área de energia.
+- **O que o SIGA faz:**
+  - Cliente sem ALVO cai no modo simples, individualmente (14:142).
+  - O ajuste AC só vale para Seara (cede) e Friboi (recebe).
+  - Em set/2026, o modo regra dá Seara 1 centavo acima do modo planilha.
+- **Proposta:** reproduzir, com os clientes do ajuste como parâmetro.
+
+### DA-11 — Fonte do CM % num mês novo
+- **Situação:** PROPOSTA ADOTADA. **Decide:** operador.
+- **O que o SIGA faz:** num mês novo, zera os CM % da planilha e usa "regra" se o mês anterior tinha regra (14:227-233).
+- **Proposta:**
+  - O padrão vem do parâmetro `g3.cm_fonte_padrao` = "planilha" (coluna L), que é a fonte usada em ago e set.
+  - Trocar a fonte do mês fica registrado na trilha.
+
+### DA-12 — Resumo da manutenção no PDF
+- **Situação:** PROPOSTA ADOTADA.
+- **O que o SIGA faz:** o resumo mostra a manutenção e o "C − D" pela regex `/seara/i` (15:493-508), e não pelo cliente designado.
+- **Proposta:** usar os parâmetros `g3.cliente_manutencao` e `g3.cliente_base_menos_d`.
+
+### DA-13 — Categorias "Restaurante" e "Ediva"
+- **Situação:** PROPOSTA ADOTADA.
+- **O que o SIGA faz:**
+  - "Restaurante" só gera aviso, para evitar contar duas vezes (15:194).
+  - "Ediva" e "Relógio 6" só servem de fallback.
+  - A tarifa em kWh do módulo 14 soma as 9 categorias e conta duas vezes (14:19-21).
+- **Proposta:**
+  - Essas categorias não existem no cadastro novo.
+  - A metodologia de 14:16-25 (tarifa em kWh) **não** é implementada; só a do `g3rsCalc`.
+  - Confirmar com o operador se alguém usa o Excel "Rateio Energia G3" (14:467).
+
+## Lixo e Gerador
+
+### DA-14 — Repartição do excedente do Swift
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o código (52,5% Xodó / 47,5% G1/G2), documentado em `regras/lixo.md`.
+- **O que o SIGA faz:**
+  - O código dá 52,5% ao Xodó (50% + 5% de 50%) e 47,5% aos clientes G1/G2 (07:78).
+  - As premissas escritas no próprio SIGA dizem 50/50 (07:8, 07:28).
+- **Proposta:** reproduzir o código. Os valores atuais são cobrados assim.
+
+### DA-15 — Swift abaixo do contrato de R$ 3.500
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o código. A diferença vira desconto dos demais, documentado em `regras/lixo.md`.
+- **O que o SIGA faz:** quando o calculado fica abaixo do contrato, o Swift paga os 3.500 assim mesmo. A diferença vira **desconto** para G1/G2 e Xodó (07:67, 07:81). Não há piso.
+- **Pergunta:** o contrato vale nos dois sentidos?
+- **Proposta:** reproduzir, com um sinal INFO quando acontecer.
+
+### DA-16 — Divisão G2/G3 do Xodó
+- **Situação:** ABERTA. **Decide:** gestor da área.
+- **O que o SIGA faz:** usa 52,67642024016139% fixo, descrito como "média histórica" (07:18, 07:509). Só aparece na tela e no Excel, não no extrato.
+- **Pergunta:** qual é a origem desse número?
+- **Proposta:** parâmetro com vigência, só informativo.
+
+### DA-17 — Ocorrências do gerador
+- **Situação:** PROPOSTA ADOTADA. **Decide:** operador.
+- **O que o SIGA faz:**
+  - Usa só a hora: queda = retorno dá 0 h, e não existe duração ≥ 24 h (06:51-56).
+  - Soma todas as ocorrências da lista, mesmo as de outro mês (o "repetir semanal" pode gerar 07/09 em agosto).
+- **Proposta:**
+  - Queda e retorno com data e hora.
+  - Entra na competência pela data da queda.
+  - Duração ≥ 24 h permitida, com sinal ALERTA.
+  - Para os dados existentes, o resultado é idêntico.
+
+### DA-18 — Detalhes do lixo
+- **Situação:** ABERTA. **Decide:** gestor da área.
+- **Pontos:**
+  - **(a) CADRI:** fica fora da base da taxa adm., mas dentro do pool (07:53-54). É intencional?
+  - **(b) Rótulos do extrato com dois sentidos:** "Serviço de coleta" é o caminhão em "custos do mês" e a parcela da Via em "sua parte" (07:281-285).
+  - **(c) FM com 0%:** fica fora de tudo e some do demonstrativo.
+  - **(d) Ajuste de ADM sobre AB14:** é aplicado sobre o ADM dos 95% (AB14), e não sobre o pool inteiro (07:71-72).
+- **Proposta:**
+  - (a) e (d): reproduzir.
+  - (b): rótulos novos, "Coleta (parcela da Via)" e "Caminhão", para validar com o gestor.
+  - (c): manter o cliente no cadastro, sem demonstrativo quando o total for zero.
+
+## ABL
+
+### DA-19 — Redistribuição da exceção de pagamento
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o SIGA (proporcional ao valor após gross-up). O % fixo fica no cadastro como parâmetro com vigência (melhoria; ver DA-21).
+- **O que o SIGA faz:** redistribui proporcionalmente ao **valor após gross-up** de cada cliente (18:622-643), e não pela área. Se todos têm exceção, a diferença se perde.
+- **Proposta:**
+  - Reproduzir a proporção pelo valor.
+  - Recusar quando todos têm exceção ou quando algum valor final fica negativo.
+
+### DA-20 — "Participação %" mostrada ao cliente
+- **Situação:** ABERTA. **Decide:** gestor da área.
+- **O que o SIGA faz:** para os clientes por área, mostra a parte **dentro do grupo por área** (18:446-447), que soma mais de 100% quando há fixos. O relatório de conferência mostra outro número (18:865).
+- **Proposta:** mostrar a participação no total do lançamento.
+
+### DA-21 — Montagem dos participantes e % fixo
+- **Situação:** ABERTA. **Decide:** operador.
+- **O que o SIGA faz:**
+  - Na união dos grupos, a área vem da primeira ocorrência: Setor Geral + G3 usa a área somada (18:328).
+  - Vacância e "Outros" entram marcados por padrão e passam a pagar (18:334-340).
+  - Não existe tela para **criar** % fixo (18:410-416). Hoje nenhum cliente tem % fixo.
+- **Proposta:**
+  - O grupo de origem é escolhido no lançamento.
+  - Vacância e "Outros" ficam desmarcados.
+  - O % fixo é um parâmetro com vigência por cliente e grupo.
+- **Pergunta:** quais clientes têm % fixo hoje?
+
+## Energia G1+G2
+
+### DA-22 — kWh de exibição
+- **Situação:** PROPOSTA ADOTADA.
+- **O que o SIGA faz:** o kWh de exibição muda o kWh mostrado, mas o % continua pelo kWh real (16:248-249). O PDF fica incoerente: % ≠ kWh ÷ total.
+- **Proposta:** ajuste `KWH_EXIBICAO` com justificativa obrigatória e mostrado no demonstrativo.
+- **Pergunta ao gestor:** qual % mostrar nesse caso?
+
+### DA-23 — Manutenção 15% G1/G2
+- **Situação:** ABERTA. **Decide:** área de energia.
+- **O que o SIGA faz:** a divisão 15% / 85% só existe no nome das categorias (13:9, 15:15). Os dois valores são digitados.
+- **Pergunta:** derivar os dois do custo total da manutenção, com o % como parâmetro?
+- **Proposta:** continuar digitado, com sinal ALERTA se 15 + 85 não fechar com o total informado.
+
+### DA-24 — Totais do grupo no PDF do G1+G2
+- **Situação:** ABERTA. **Decide:** gestor da área.
+- **O que o SIGA faz:** o PDF de cada cliente mostra o custo **total** do mês por categoria e o kWh total do grupo (16:333-480). Não nomeia os outros clientes.
+- **Proposta:** manter como está.
+
+## Técnicas e de saída
+
+### DA-25 — Modo de arredondamento
+- **Situação:** PROPOSTA ADOTADA. **Bloqueia:** E1.
+- **Contexto:**
+  - O SIGA não arredonda; só a tela arredonda, com meio para longe do zero.
+  - A ABNT NBR 5891 usa meio para o par.
+- **Proposta:** meio para cima (afastando do zero), igual ao ARRED do Excel e à tela do SIGA. O resíduo é tratado pelo maior resto; empate pela ordem do cadastro.
+- **Contexto do aceite:** a tolerância de R$ 0,01 é por cliente.
+
+### DA-26 — Letras sorteadas
+- **Situação:** PROPOSTA ADOTADA.
+- **O que o SIGA faz:** usa letras fixas pela posição (07:287, 07:544; achado M04).
+- **Proposta:**
+  - Sorteio criptográfico a cada emissão, em todo documento ao cliente que cite outros participantes (gerador, lixo, ABL).
+  - O mapa letra → cliente fica só no registro interno da emissão.
+
+### DA-27 — Bibliotecas de PDF e Excel
+- **Situação:** PROPOSTA ADOTADA, com ADR na E0.
+- **Proposta:**
+  - **Excel:** SheetJS CE 0.20.3 (a mesma do PeopleFlow: sem dependências, já auditada, escreve fórmulas, com estilo limitado).
+  - **PDF:** pdfkit, gerado no servidor.
+  - Versões exatas confirmadas na E0, publicadas há pelo menos 2 semanas e sem CVE aberta.
+  - ExcelJS 4.4.0 (usada pelo SIGA) fica descartada se o `npm audit` apontar problemas nas dependências dela.
+
+### DA-28 — Layouts das planilhas
+- **Situação:** ABERTA. **Decide:** Pedro. **Bloqueia:** a importação (seção 3.7 do plano).
+- **Contexto:**
+  - O SIGA não lê a planilha "Informações Gerais" do G3: os dados de set/2026 estão digitados nos patches.
+  - Sem as planilhas reais de ago e set/2026, não há layout para validar.
+- **Proposta:** a E2 entra com digitação e carga das fixtures. A importação entra quando as planilhas chegarem.
+
+### DA-29 — Envio do comunicado
+- **Situação:** ABERTA. **Decide:** Bruno.
+- **O que o SIGA faz:** abre um `mailto:` com os e-mails cadastrados (18:1012-1067).
+- **Proposta:** gerar o texto e o PDF para o operador enviar. Envio por e-mail do sistema fica fora desta versão, porque depende do serviço de e-mail da TI (como no PeopleFlow, D53).
+
+### DA-30 — Cadastro inicial dos clientes
+- **Situação:** ABERTA. **Decide:** Facilities/Financeiro. **Bloqueia:** E7.
+- **Contexto:**
+  - Os nomes mudam entre módulos: "FM" × "FM Logistic", "Iron" × "Iron Mountain", "Swift" × "JBS - Swift", "Sendas" × "Assaí".
+  - Faltam razão social, CNPJ e grupo oficial de cada cliente.
+- **Proposta:** seed fictício em desenvolvimento. A lista real entra em homologação, com aliases.
+
+### DA-34 — Numeração
+- **Situação:** PROPOSTA ADOTADA.
+- **O que o SIGA faz:**
+  - O nº de emissão (semana + ano + sequência global) avança até ao abrir a prévia (16:250).
+  - O nº OPS não tem zero à esquerda e pode repetir entre anos (18:295).
+- **Proposta:**
+  - Demonstrativo: `RA-AAAA-NNNNNN`, sequencial por ano, atribuído **só na emissão aprovada**.
+  - Lançamento ABL: `OPS-AAAA-NNNN`.
+  - Reemissão = nova versão do mesmo número (`/v2`), com o motivo.
+
+### DA-37 — Lacunas conhecidas do padrão
+- **Situação:** registro.
+- **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

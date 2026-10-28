@@ -1,0 +1,38 @@
+# Dependências e artefatos
+node_modules/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+*.log
+logs/
+
+# Segredos e configuração local: NUNCA versionar
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+
+# Material de referência (DA-36): SIGA completo (seeds e dados pessoais), PDFs,
+# Trilha e a tabela nome -> código dos clientes (DA-35). Só fica na máquina.
+docs/referencia/
+
+# Dados reais (nunca no repositório)
+dados-reais/
+*.xlsx
+*.xls
+*.csv
+!tests/**/fixtures/**/*.csv
+
+# Documentos gerados (PDF/Excel de teste)
+saida/
+
+# Sistema/editores
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+dist/
