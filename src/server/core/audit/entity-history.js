@@ -29,12 +29,13 @@ export function historyItemBase(entry, who) {
     quando: formatDateTime(entry.occurredAt),
     quandoIso: entry.occurredAt,
     quem: who,
-    // Sem referência de aprovação: gravada direto pelo portão provisório de antes do b1 (D10 ainda não implementada).
+    // Sem referência de aprovação nem exceção registrada: gravada sem passar pela fila.
     aplicadaDireto: !entry.context?.approvalRef && !entry.context?.exception,
     // 1.1-A8 (U-1): exceção explícita à dupla checagem (ex.: reenvio do e-mail de acesso), não "aplicada direto"
     ...(entry.context?.exception ? { excecaoDuplaChecagem: entry.context.exception } : {}),
-    // QA da C: gravada por uma migração do banco (ex.: as etiquetas do vínculo, 1.1-B), não pelo portão provisório.
-    aplicadaPelaMigracao: entry.context?.origin === 'regime-migration',
+    // QA da E0: gravada pela semente ou pelo comando inicial (perfis oficiais, primeiros administradores), antes de existir
+    // quem aprove — não é 'aplicada direto' por falta da fila.
+    cargaDoSistema: entry.context?.origin === 'seed' || entry.context?.origin === 'bootstrap',
     // b1 (D51): quem aprovou o pedido — o login gravado no momento da aprovação (quem gerou é o "quem").
     aprovadoPor: entry.context?.approvedBy ?? null,
     // b4 (R2 do F40): gravado pela carga inicial — o histórico mostra "Carga inicial · arquivo X".

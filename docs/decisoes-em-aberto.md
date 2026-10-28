@@ -322,8 +322,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - Lançamento ABL: `OPS-AAAA-NNNN`.
   - Reemissão = nova versão do mesmo número (`/v2`), com o motivo.
 
-### DA-39 — Senha provisória sem e-mail (aberta na E0)
-- **Situação:** PROPOSTA ADOTADA na E0. **Decide:** Bruno. **Bloqueia:** E7 (uso com pessoas reais).
+### DA-39 — Senha provisória sem e-mail
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): aceita como está (com a proteção A1 da revisão).
 - **Contexto:** sem e-mail (DA-29), a senha provisória do PeopleFlow, que ia por e-mail, não tem como chegar à pessoa.
 - **Proposta:**
   - Aprovado o usuário, ele nasce sem senha.
@@ -334,7 +334,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Detalhe e riscos:** ADR 0004.
 
 ### DA-40 — Exceção do `npm audit` herdada do PeopleFlow
-- **Situação:** ABERTA. **Decide:** Bruno. **Vence em:** 05/11/2026.
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): exceção aceita até 05/11/2026; atualizar o body-parser junto com o PeopleFlow. **Vence em:** 05/11/2026.
 - **Contexto:** o Express 5.2.1 traz o body-parser com o aviso GHSA-27r3-jxmh-p828 (high). No PeopleFlow, o Bruno aceitou a exceção E-SEC-1 em 26/10, até 05/11, porque a correção tem menos de 2 semanas.
 - **Situação no Rateio:** registrei a mesma exceção (`security/audit-exceptions.json`, E-SEC-1-RA), com a mesma mitigação no código (corpo compactado → 415; JSON com `inflate: false`).
 - **Pergunta:** confirmar a exceção para o Rateio.

@@ -144,4 +144,6 @@ test('BOOT-TC-005 QA da E0: o histórico do perfil ADMIN começa com o cadastro 
     ],
   );
   assert.ok(itens.every((item) => JSON.stringify(item).includes(SEED_ACTOR.login)));
+  // Marcadas como carga inicial do sistema (não "aplicada direto"): a tela mostra o aviso próprio.
+  assert.ok(itens.every((item) => item.cargaDoSistema === true));
 });

@@ -1,6 +1,6 @@
 # ADR 0004 — Senha provisória gerada por outro administrador, sem e-mail (DA-39)
 
-**Situação:** PROPOSTA adotada na E0, aguardando o Bruno.
+**Situação:** aceita (Bruno, 28/10/2026; DA-39), com a proteção A1 da revisão independente.
 
 **Origem:** DA-29 (o sistema não envia e-mail nesta versão).
 

@@ -96,7 +96,7 @@ export async function bootstrapInitialUsers({
           entityId: id,
           after: { login: person.email, groups: person.groups, bootstrap: true },
           correlationId: `inicializacao-${newId()}`,
-          context: { actorLogin: 'comando de inicialização no servidor' },
+          context: { actorLogin: 'comando de inicialização no servidor', origin: 'bootstrap' },
         });
         created.push({ ...person, temporary });
       }

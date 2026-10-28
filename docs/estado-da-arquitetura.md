@@ -1,6 +1,6 @@
 # Estado da arquitetura
 
-**Entrega atual:** E0 (base técnica + oráculo do SIGA), na branch `feature/e0-base-tecnica`.
+**Última entrega aprovada:** E0 (base técnica + oráculo do SIGA), tag `checkpoint/e0-approved` (28/10/2026).
 
 ## Definido
 - **Padrão TI Serbom** (Trilha seção 2.1; ADR 0001): Node 24, Express 5, Prisma 6, MySQL 8.4 em Docker, front em JavaScript puro.
@@ -19,9 +19,10 @@
   - segredos gerados no servidor;
   - cópia de segurança diária AES-256 com teste de restauração.
 
-## Proposta, aguardando o Bruno
-- **ADR 0004 / DA-39:** senha provisória gerada por outro administrador, sem e-mail.
-- **DA-40:** exceção do `npm audit` (body-parser) herdada do PeopleFlow.
+## Decidido pelo Bruno em 28/10/2026
+- **ADR 0004 / DA-39:** senha provisória gerada por outro administrador, sem e-mail (com a proteção A1).
+- **DA-40:** exceção do `npm audit` (body-parser) até 05/11, atualizar junto com o PeopleFlow.
+- **Repositório remoto:** pedido à TI. Até lá, `npm run repo:copia` (git bundle completo, README).
 
 ## Ainda não existe
 Ver `docs/plano.md`, seção 6:

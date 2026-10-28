@@ -82,9 +82,7 @@ function historyItem(item) {
     ...(item.aplicadaDireto
       ? [
           el('p', { class: 'pf-history-d10' }, [
-            item.aplicadaPelaMigracao
-              ? 'Aplicada direto pela migração, sem passar pela fila'
-              : 'Aplicada direto (dupla checagem ainda não implementada)',
+            item.cargaDoSistema ? 'Carga inicial do sistema (antes da dupla aprovação)' : 'Aplicada direto, sem passar pela fila',
           ]),
         ]
       : []),

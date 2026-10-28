@@ -26,6 +26,7 @@
     "db:generate": "prisma generate --no-hints",
     "db:seed:dev": "node --env-file-if-exists=.env scripts/dev-seed.js",
     "pacote:ti": "node scripts/montar-pacote-ti.js",
+    "repo:copia": "node --env-file-if-exists=.env scripts/copia-repositorio.js",
     "ci": "npm run lint && npm run format:check && npm run secrets:scan && npm run test:unit && npm run test:integration && npm run test:e2e && npm run audit"
   },
   "devDependencies": {
