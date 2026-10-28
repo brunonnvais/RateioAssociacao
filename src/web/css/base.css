@@ -1,0 +1,2073 @@
+/*
+ * Casca no padrão visual da casa (guia do ImobGest): Header fixo 64 px, Sidebar 256 px, conteúdo com ~24 px,
+ * tema escuro, semântica de botões e estados. CSS puro (opção A — F-02), mobile-first (P2): no celular (≤ 768 px,
+ * breakpoint da casa) a Sidebar recolhe e abre pelo botão do Header; alvos de toque de 44 px.
+ */
+
+/* Fontes da marca (F-10) hospedadas no próprio servidor — a CSP não aceita Google Fonts. Licença OFL em /fonts/.
+   Subconjunto latino (inclui os acentos do português). Origem: pacotes @fontsource/sora e @fontsource/dm-sans 5.3.0. */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/sora-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/sora-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/dm-sans-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/dm-sans-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/dm-sans-latin-700-normal.woff2') format('woff2');
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--pf-font);
+  font-size: 15px;
+  color: var(--pf-text-primary);
+  background: var(--pf-bg-page);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--pf-focus);
+}
+
+:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+h1 {
+  font-family: var(--pf-font-display);
+  font-size: 1.8rem;
+  font-weight: 700;
+  margin: 0 0 1rem;
+}
+
+.pf-skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  padding: 0.5rem 1rem;
+  background: var(--pf-bg-shell);
+  color: var(--pf-text-primary);
+  z-index: 40;
+}
+
+.pf-skip-link:focus {
+  left: 1rem;
+}
+
+/* Header (guia, seção 5): fixo, 64 px, identidade à esquerda, ações globais à direita. */
+.pf-header {
+  position: fixed;
+  inset: var(--pf-env-banner) 0 auto 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: var(--pf-header-height);
+  padding: 0 1rem;
+  background: var(--pf-bg-shell);
+  border-bottom: 1px solid var(--pf-shell-border);
+  box-shadow: var(--pf-shadow);
+}
+
+/* Marca: logo horizontal do Rateio no Header e no login. Marca, menu e "Sair" não encolhem nem quebram (360/390 px). */
+.pf-brand {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pf-touch);
+  text-decoration: none;
+}
+
+.pf-brand-logo {
+  display: block;
+  width: auto;
+  height: 32px;
+}
+
+/* Celular estreito (360 px): o logo do Rateio (200 px a 32 px de altura) não deixava espaço para o nome do usuário no Header. */
+@media (max-width: 23rem) {
+  .pf-brand-logo {
+    height: 24px;
+  }
+}
+
+.pf-menu-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pf-touch);
+  height: var(--pf-touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--pf-radius-control);
+  background: transparent;
+  color: var(--pf-text-primary);
+  cursor: pointer;
+}
+
+.pf-menu-button:hover {
+  background: var(--pf-hover);
+}
+
+.pf-menu-icon {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+/* Sidebar (guia, seção 6): fundo do shell, hover escuro; item ativo em Petróleo com texto branco (F-10, no lugar do
+   vermelho institucional da casa). */
+.pf-sidebar {
+  position: fixed;
+  top: calc(var(--pf-header-height) + var(--pf-env-banner));
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  width: var(--pf-sidebar-width);
+  max-width: 85vw;
+  padding: 0.75rem;
+  overflow-y: auto;
+  background: var(--pf-bg-shell);
+  border-right: 1px solid var(--pf-shell-border);
+  display: none;
+}
+
+.pf-sidebar[data-open='true'] {
+  display: block;
+  box-shadow: 4px 0 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Celular, menu aberto: fundo escurecido (preto 50%); tocar nele fecha o menu. Visível sempre que existe (nunca camada
+   transparente interceptando cliques — lição B13). O Header continua acessível. */
+.pf-backdrop {
+  position: fixed;
+  inset: calc(var(--pf-header-height) + var(--pf-env-banner)) 0 0 0;
+  z-index: 15;
+  background: var(--pf-overlay);
+}
+
+.pf-backdrop[hidden] {
+  display: none;
+}
+
+/* Celular, menu aberto: nome completo do usuário no topo (no Header ele é cortado por falta de espaço). */
+.pf-sidebar-user {
+  margin: 0 0 0.5rem;
+  padding: 0.25rem 1rem 0.75rem;
+  border-bottom: 1px solid var(--pf-shell-border);
+  color: var(--pf-text-secondary);
+}
+
+.pf-sidebar-user:empty {
+  display: none;
+}
+
+.pf-nav a {
+  display: flex;
+  align-items: center;
+  min-height: var(--pf-touch);
+  padding: 0.5rem 1rem;
+  margin-bottom: 0.25rem;
+  border-radius: var(--pf-radius-control);
+  color: #e5e7eb;
+  text-decoration: none;
+}
+
+.pf-nav a:hover {
+  background: var(--pf-hover);
+}
+
+.pf-nav a[aria-current='page'] {
+  background: var(--pf-brand-active);
+  color: var(--pf-text-primary);
+  font-weight: 600;
+}
+
+.pf-main {
+  padding: calc(var(--pf-header-height) + var(--pf-env-banner) + 1rem) 1rem 1.5rem;
+}
+
+.pf-main:focus {
+  outline: none;
+}
+
+/* Bloco / card (guia: superfície #1E293B, raio 8-12 px, sombra sutil; borda de 1 px para separar do fundo Tinta). */
+.pf-card,
+.pf-state {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+  box-shadow: var(--pf-shadow);
+}
+
+/* Spinner da marca (kit de identidade, F-10): símbolo com os arcos de fluxo desenhando e a cabeça pulsando.
+   Com movimento reduzido, a animação fica lenta (comportamento do kit). */
+.pf-spinner {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.pf-spinner .pf-arc {
+  stroke-dasharray: 14 10;
+  animation: pf-draw 1.6s ease-in-out infinite;
+}
+
+.pf-spinner .pf-arc2 {
+  animation-delay: 0.4s;
+}
+
+.pf-spinner .pf-head {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pf-head 1.6s ease-in-out infinite;
+}
+
+@keyframes pf-draw {
+  0% {
+    stroke-dashoffset: 24;
+  }
+
+  50% {
+    stroke-dashoffset: 0;
+  }
+
+  100% {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes pf-head {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-spinner .pf-arc,
+  .pf-spinner .pf-head {
+    animation-duration: 4s;
+  }
+}
+
+.pf-state[data-kind='loading'] {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.pf-state[data-kind='loading'] p {
+  margin: 0;
+}
+
+.pf-state {
+  border-left: 4px solid var(--pf-primary);
+}
+
+.pf-state[data-kind='error'],
+.pf-state[data-kind='denied'] {
+  border-left-color: var(--pf-danger);
+}
+
+.pf-state[data-kind='notFound'] {
+  border-left-color: var(--pf-warning);
+}
+
+.pf-muted {
+  color: var(--pf-text-secondary);
+}
+
+/* Botões: a semântica determina a cor (guia, seção 9). Cores do guia mantidas; no ciano e no azul o texto é Tinta,
+   porque o branco reprova o AA (F-08): Tinta sobre azul 5,30:1 (hover 6,26:1), sobre ciano 5,17:1 (hover 4,81:1).
+   Botão sem modificador = azul (ação informativa / filtro / CSV). */
+.pf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--pf-button-height);
+  padding: 0 1.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-primary);
+  color: var(--pf-text-on-light);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pf-button:hover:not([disabled]) {
+  background: var(--pf-primary-hover);
+}
+
+.pf-button--view {
+  background: var(--pf-view);
+}
+
+.pf-button--view:hover:not([disabled]) {
+  background: var(--pf-view-hover);
+}
+
+.pf-button--confirm {
+  background: var(--pf-success);
+  color: var(--pf-text-primary);
+}
+
+.pf-button--confirm:hover:not([disabled]) {
+  background: var(--pf-success-hover);
+}
+
+.pf-button--danger {
+  background: var(--pf-danger);
+  color: var(--pf-text-primary);
+}
+
+.pf-button--danger:hover:not([disabled]) {
+  background: var(--pf-danger-hover);
+}
+
+.pf-button--cancel {
+  background: transparent;
+  border-color: var(--pf-cancel-border);
+  color: var(--pf-text-primary);
+}
+
+.pf-button--cancel:hover:not([disabled]) {
+  background: var(--pf-hover);
+}
+
+.pf-button[disabled] {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+/* Telas largas (> 768 px, breakpoint da casa): Sidebar fixa à esquerda; botão de menu desnecessário. */
+@media (min-width: 48.0625rem) {
+  .pf-menu-button {
+    display: none;
+  }
+
+  .pf-sidebar {
+    display: block;
+  }
+
+  .pf-sidebar[data-open='true'] {
+    box-shadow: none;
+  }
+
+  .pf-backdrop,
+  .pf-sidebar-user {
+    display: none;
+  }
+
+  .pf-main {
+    margin-left: var(--pf-sidebar-width);
+    padding: calc(var(--pf-header-height) + var(--pf-env-banner) + var(--pf-content-padding)) var(--pf-content-padding)
+      var(--pf-content-padding);
+  }
+}
+
+/* Usuário logado e ações globais à direita do Header (guia, seção 5). */
+.pf-user {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.pf-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pf-text-secondary);
+}
+
+.pf-header-action {
+  flex: none;
+  white-space: nowrap;
+  min-height: var(--pf-touch);
+  padding: 0 0.75rem;
+  border: 1px solid var(--pf-cancel-border);
+  border-radius: var(--pf-radius-control);
+  background: transparent;
+  color: var(--pf-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pf-header-action:hover {
+  background: var(--pf-hover);
+}
+
+/* Tela de login (guia, seção 7): card #1E1E1E (raio 12, ~40 px, até 400 px), campos #2A2A2A/#444, botão "Acessar"
+   com largura total. Com a marca (F-10): página em Tinta (no lugar do #121212 do guia) e "Acessar" em Petróleo com
+   texto branco (no lugar do vermelho de identidade do ImobGest, #FF0000). Header e Sidebar ocultos. */
+body[data-layout='login'] {
+  background: var(--pf-bg-page);
+}
+
+body[data-layout='login'] .pf-header,
+body[data-layout='login'] .pf-sidebar {
+  display: none;
+}
+
+body[data-layout='login'] .pf-main {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  margin-left: 0;
+  padding: 10vh 1rem 2rem;
+}
+
+.pf-login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 2.5rem 2rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: 12px;
+  background: #1e1e1e;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.pf-login-brand {
+  margin: 0 0 1.5rem;
+}
+
+.pf-login-logo {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.pf-login-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pf-login-form label {
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
+.pf-login-form input {
+  min-height: 56px;
+  padding: 0 0.875rem;
+  border: 1px solid var(--pf-border);
+  border-radius: 4px;
+  background: #2a2a2a;
+  color: var(--pf-text-primary);
+  font: inherit;
+}
+
+.pf-login-form input:focus {
+  border-color: var(--pf-focus);
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 0;
+}
+
+/* Aviso de erro (guia, seção 8.1: borda lateral #D32F2F, texto #B71C1C sobre fundo claro). */
+.pf-login-alert {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--pf-danger);
+  border-radius: 4px;
+  background: #ffebee;
+  color: #b71c1c;
+  font-weight: 600;
+}
+
+.pf-button--login {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 1rem;
+  background: var(--pf-brand-active);
+  color: var(--pf-text-primary);
+}
+
+.pf-button--login:hover:not([disabled]) {
+  background: var(--pf-brand-active-hover);
+}
+
+/* Utilitários: [hidden] sempre esconde (inclusive itens com display próprio, como os do menu); texto só para leitor de tela. */
+[hidden] {
+  display: none !important;
+}
+
+.pf-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* F38 — Grid padrão (guia, seção 10: cabeçalho escuro, divisores horizontais, hover de linha, paginação à direita;
+   cores da identidade, F-10). Celular (≤ 768 px): cartões com rótulo em cada valor, sem rolagem horizontal. */
+.pf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a grade nunca passa da largura do conteúdo (a tabela rola dentro dela) */
+  gap: 1rem;
+  min-width: 0;
+}
+
+.pf-grid-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.pf-grid-search {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pf-grid-search input,
+.pf-grid-filter input,
+.pf-grid-mobile-sort select,
+.pf-grid-size select {
+  min-height: var(--pf-touch);
+  padding: 0 0.75rem;
+  border: 1px solid var(--pf-field-border);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+  color: var(--pf-text-primary);
+  font: inherit;
+}
+
+.pf-grid-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pf-grid-search-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.pf-grid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pf-grid-filters {
+  display: grid;
+  align-items: start;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+}
+
+.pf-grid-filters > legend,
+.pf-grid-filter legend {
+  padding: 0 0.25rem;
+  font-weight: 700;
+}
+
+.pf-grid-filter {
+  display: grid;
+  align-content: start; /* não estica o campo para a altura do filtro mais alto da linha (data/lista) */
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pf-grid-filter--date {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 0.5rem;
+}
+
+.pf-grid-filter--date legend {
+  grid-column: 1 / -1;
+}
+
+.pf-grid-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--pf-touch);
+  margin-right: 1rem;
+}
+
+.pf-grid-check input {
+  width: 20px;
+  height: 20px;
+}
+
+.pf-grid-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pf-grid-mobile-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pf-grid-table-wrap {
+  position: relative; /* textos só para leitor de tela (position: absolute) ficam dentro do recorte, sem alargar a página */
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  overflow-x: auto; /* se não couber, rola DENTRO do contêiner da tabela, nunca a página */
+}
+
+.pf-grid-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  overflow-wrap: normal; /* o body usa "anywhere"; na tabela, textos longos quebram só entre palavras */
+  word-break: normal;
+}
+
+.pf-grid-table th,
+.pf-grid-sort,
+.pf-grid-nowrap,
+.pf-grid-row-action {
+  white-space: nowrap;
+}
+
+.pf-grid-table:focus {
+  outline: none;
+}
+
+.pf-grid-table th {
+  padding: 0;
+  background: var(--pf-bg-table-head);
+  text-align: left;
+  font-weight: 700;
+}
+
+/* Cabeçalho sem ordenação (ex.: CPF mascarado): mesmo recuo e altura do botão de ordenar. */
+.pf-grid-table th.pf-grid-th-static {
+  height: var(--pf-touch);
+  padding: 0 0.75rem;
+}
+
+.pf-grid-table td {
+  padding: 0.75rem;
+  border-top: 1px solid var(--pf-shell-border);
+}
+
+.pf-grid-table tbody tr:hover {
+  background: var(--pf-hover);
+}
+
+.pf-grid-sort {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--pf-touch);
+  padding: 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--pf-text-primary);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pf-grid-sort:hover {
+  background: var(--pf-hover);
+}
+
+.pf-grid-sort-icon {
+  color: var(--pf-accent-text);
+  font-size: 0.75rem;
+}
+
+.pf-grid-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1.25rem;
+}
+
+.pf-grid-size,
+.pf-grid-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pf-grid-results[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+/* Desktop: a ordenação é pelo cabeçalho; o seletor do celular some. */
+@media (min-width: 48.0625rem) {
+  .pf-grid-form {
+    grid-template-columns: minmax(16rem, 1fr) auto;
+    align-items: start;
+  }
+
+  .pf-grid-filters {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  }
+
+  .pf-grid-filters > legend {
+    float: left;
+    width: 100%;
+  }
+
+  .pf-grid-filter-actions {
+    grid-column: 1 / -1;
+  }
+
+  .pf-grid-mobile-sort {
+    display: none;
+  }
+
+  /* Coluna principal de texto (ex.: nome) não se espreme em várias linhas quando a tabela tem muitas colunas. */
+  .pf-grid-table td.pf-grid-principal:not(.pf-grid-nowrap) {
+    min-width: 11rem;
+  }
+}
+
+/* Celular: tabela vira cartões (guia, seção 14: "Converter em blocos, ocultando th e exibindo data-label"). */
+@media (max-width: 48rem) {
+  .pf-grid-table-wrap {
+    border: 0;
+    overflow: visible;
+  }
+
+  .pf-grid-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .pf-grid-table,
+  .pf-grid-table tbody,
+  .pf-grid-table tr,
+  .pf-grid-table td {
+    display: block;
+  }
+
+  .pf-grid-table tr {
+    margin-bottom: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--pf-shell-border);
+    border-radius: var(--pf-radius-card);
+    background: var(--pf-bg-surface);
+  }
+
+  .pf-grid-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.35rem 0;
+    border-top: 0;
+    text-align: right;
+  }
+
+  .pf-grid-table td {
+    overflow-wrap: anywhere; /* no cartão, valor muito longo quebra para não estourar a tela */
+  }
+
+  .pf-grid-table td::before {
+    content: attr(data-label);
+    color: var(--pf-text-secondary);
+    text-align: left;
+    /* 1.1-B (QA visual): o rótulo não encolhe nem quebra no meio da palavra ("Abrangênci / a"); quem quebra é o valor. */
+    flex-shrink: 0;
+    overflow-wrap: normal;
+  }
+
+  /* Coluna principal = título do cartão, sem rótulo. */
+  .pf-grid-table td.pf-grid-principal {
+    padding-bottom: 0.5rem;
+    font-family: var(--pf-font-display);
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .pf-grid-table td.pf-grid-principal::before {
+    content: none;
+  }
+
+  .pf-grid-pager {
+    justify-content: center;
+  }
+
+  .pf-grid-summary {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+/* F38 × F39 — ações na lista: coluna "Ações" no desktop; no cartão do celular, botão de largura total no fim. */
+.pf-button--small {
+  min-height: var(--pf-touch);
+  padding: 0 0.875rem;
+}
+
+.pf-grid-actions-head {
+  padding: 0 0.75rem;
+}
+
+@media (max-width: 48rem) {
+  .pf-grid-table td.pf-grid-row-action {
+    display: block;
+    padding-top: 0.75rem;
+  }
+
+  .pf-grid-table td.pf-grid-row-action::before {
+    content: none;
+  }
+
+  .pf-grid-table td.pf-grid-row-action .pf-button {
+    width: 100%;
+  }
+}
+
+/* F39 — detalhe, formulário, aviso da D10 e confirmação. */
+.pf-back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pf-touch);
+  color: var(--pf-accent-text);
+}
+
+.pf-details {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+}
+
+.pf-details dt {
+  color: var(--pf-text-secondary);
+}
+
+.pf-details dd {
+  margin: 0;
+}
+
+.pf-detail-actions,
+.pf-form-actions,
+.pf-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pf-d10,
+.pf-note {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-left: 4px solid var(--pf-warning);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+}
+
+.pf-flash {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-left: 4px solid var(--pf-positive);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+}
+
+.pf-form {
+  display: grid;
+  gap: 1rem;
+  max-width: 40rem;
+}
+
+.pf-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+/* 1.1-C4 parte 4: coluna única que encolhe — sem isso, a coluna do grid cresce até o conteúdo mais largo (ex.: a opção mais
+   longa de um seletor) e a tela de 360 px rola de lado */
+.pf-form,
+.pf-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 1.1-A10: o campo de arquivo do navegador tem largura própria (~375 px) e estourava a tela de 390 px; cabe na coluna. */
+.pf-field input[type='file'] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pf-field label,
+.pf-field-label {
+  font-weight: 700;
+}
+
+/* 1.1-C4 parte 4: o fieldset cresce até o conteúdo mais largo (min-inline-size: min-content); no celular, cabe na tela */
+.pf-form fieldset {
+  min-inline-size: 0;
+}
+
+.pf-field select {
+  max-width: 100%;
+}
+
+.pf-field input,
+.pf-field select {
+  min-height: var(--pf-touch);
+  padding: 0 0.75rem;
+  border: 1px solid var(--pf-field-border);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+  color: var(--pf-text-primary);
+  font: inherit;
+}
+
+.pf-field input[aria-invalid='true'] {
+  border-color: var(--pf-danger);
+  outline: 1px solid var(--pf-danger);
+}
+
+.pf-field-hint {
+  margin: 0;
+  color: var(--pf-text-secondary);
+  font-size: 0.9rem;
+}
+
+.pf-field-error {
+  margin: 0;
+  color: var(--pf-danger-text);
+  font-weight: 600;
+}
+
+.pf-field-static {
+  margin: 0;
+  min-height: var(--pf-touch);
+  display: flex;
+  align-items: center;
+}
+
+.pf-form-summary:empty {
+  display: none;
+}
+
+.pf-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-paper);
+  color: var(--pf-text-primary);
+}
+
+.pf-dialog::backdrop {
+  background: var(--pf-overlay);
+}
+
+.pf-dialog h2 {
+  margin-top: 0;
+  font-family: var(--pf-font-display);
+  font-size: 1.25rem;
+}
+
+@media (max-width: 48rem) {
+  .pf-details {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .pf-details dd {
+    margin-bottom: 0.5rem;
+  }
+
+  .pf-form-actions .pf-button,
+  .pf-detail-actions .pf-button,
+  .pf-dialog-actions .pf-button {
+    flex: 1 1 auto;
+  }
+}
+
+/* F39 — resumo dos erros do formulário no topo, com links para os campos. */
+.pf-form-errors p {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+
+.pf-form-errors ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.pf-form-errors a {
+  display: block; /* QA do b7: em bloco, o marcador da lista fica na primeira linha do texto */
+  min-height: var(--pf-touch); /* alvo de toque de 44 px (P2) */
+  padding: 0.6rem 0;
+  line-height: 1.4;
+  color: var(--pf-danger-text);
+}
+
+/* F37 — Histórico de alterações do colaborador (lista semântica; de → para em linha no desktop, empilhado no celular). */
+.pf-history {
+  margin-top: 2rem;
+}
+
+.pf-history h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--pf-font-display);
+  font-size: 1.25rem;
+}
+
+.pf-history-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-history-item {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+}
+
+.pf-history-head,
+.pf-history-d10,
+.pf-history-note {
+  margin: 0 0 0.35rem;
+}
+
+.pf-history-d10 {
+  color: var(--pf-text-secondary);
+  font-size: 0.9rem;
+}
+
+.pf-history-changes {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.pf-history-changes dt {
+  color: var(--pf-text-secondary);
+}
+
+.pf-history-changes dd {
+  margin: 0;
+}
+
+/* Desktop: "Ativo → Afastado" (as palavras "de"/"para" ficam só para o leitor de tela). */
+.pf-history-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.pf-history .pf-button {
+  min-height: var(--pf-touch);
+}
+
+@media (max-width: 48rem) {
+  .pf-history-changes {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+
+  .pf-history-changes dd {
+    margin-bottom: 0.5rem;
+  }
+
+  /* Celular: de e para empilhados, com as palavras visíveis. */
+  .pf-history-from,
+  .pf-history-to {
+    display: block;
+  }
+
+  .pf-history-arrow {
+    display: none;
+  }
+
+  .pf-history-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    color: var(--pf-text-secondary);
+  }
+}
+
+/* F35 — matriz módulo × ação: um grupo por módulo (fieldset/legend), caixas com alvo de 44 px; no celular, lista. */
+.pf-matrix-section {
+  margin-top: 1.5rem;
+}
+
+.pf-matrix-section h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--pf-font-display);
+  font-size: 1.25rem;
+}
+
+.pf-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  max-width: 60rem;
+}
+
+.pf-matrix-module {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+}
+
+.pf-matrix-module legend {
+  padding: 0 0.25rem;
+  font-weight: 700;
+}
+
+.pf-matrix-sensitive {
+  color: var(--pf-warning);
+  font-weight: 600;
+}
+
+/* F40 fase A: gravação da carga desligada (item 9 da pauta / P-36). */
+.pf-import-commit-off {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-left: 4px solid var(--pf-warning);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+}
+
+/* Aviso junto da caixa de permissão sensível (P-48): só informação, não bloqueia. */
+.pf-matrix-warning {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--pf-warning);
+  background: var(--pf-bg-surface);
+  font-size: 0.9rem;
+}
+
+.pf-matrix-warning[hidden] {
+  display: none;
+}
+
+.pf-matrix-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--pf-touch);
+}
+
+.pf-matrix-option input {
+  width: 22px;
+  height: 22px;
+}
+
+.pf-matrix .pf-d10,
+.pf-matrix .pf-form-actions {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 48rem) {
+  .pf-matrix {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* b1 — Aprovações: abas das listas, etapas do pedido e pessoas do grupo. */
+.pf-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.5rem 1rem;
+}
+
+.pf-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pf-touch);
+  padding: 0 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  color: var(--pf-text-primary);
+  text-decoration: none;
+}
+
+.pf-tab[aria-current='page'] {
+  border-color: currentColor;
+  font-weight: 700;
+}
+
+.pf-approval-steps,
+.pf-approval-events,
+.pf-members {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.pf-members li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pf-members-section {
+  margin-top: 1.5rem;
+}
+
+/* Blocos de uma tela com formulário e lista (ex.: Gestores de centro de custo): espaço entre um e outro. */
+.pf-block + .pf-block {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--pf-shell-border);
+}
+
+/* 1.1-B: índice dos cadastros do RH — um bloco por cadastro, sem marcador de lista. */
+.pf-register-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 1.1-A: bloco de ações acima de uma lista (ex.: "Sincronizar agora" sobre o registro): a lista não encosta nos botões. */
+.pf-block + .pf-grid {
+  margin-top: 1.5rem;
+}
+
+/* b5 — Porta de entrada: aviso informativo, link "Esqueci a senha" e regras da senha. */
+.pf-login-info {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--pf-success);
+  border-radius: 4px;
+  background: #e8f5e9;
+  color: #1b5e20;
+  font-weight: 600;
+}
+
+.pf-login-links {
+  margin: 1.25rem 0 0;
+  text-align: center;
+}
+
+.pf-login-card a {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0.6rem 0;
+  color: var(--pf-text-primary);
+}
+
+.pf-password-rules {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+  color: var(--pf-text-secondary);
+  font-size: 0.9rem;
+}
+
+/* b5 — Escolha de colaborador e de grupos (listas de opções com alvo de toque de 44px). */
+.pf-picker-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pf-picker-search input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.pf-picker-results {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: 8px;
+}
+
+.pf-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+.pf-picker-option input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+/* b5 — Caixa de saída (só dev/teste). */
+.pf-mail {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: 8px;
+}
+
+.pf-mail h3 {
+  margin: 0 0 0.25rem;
+}
+
+.pf-mail-body {
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+}
+
+/* Ações do detalhe (voltar, abrir o pedido, inativar…): separadas e com quebra (QA do b3/b4 e do b5). */
+.pf-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Conferência da carga (b4): um cartão por linha. Tela larga: cabeçalho, campos em grade (duas linhas) e ações à direita,
+   sempre visíveis, sem rolagem lateral em 1366 px. Celular: tudo empilhado. */
+.pf-review-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-review-item {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-left-width: 4px;
+  border-radius: 8px;
+}
+
+.pf-review-item[data-state='correta'] {
+  border-left-color: var(--pf-success);
+}
+
+.pf-review-item[data-state='errada'] {
+  border-left-color: var(--pf-danger);
+}
+
+.pf-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.pf-review-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.pf-review-check {
+  margin: 0;
+  color: var(--pf-text-secondary);
+}
+
+.pf-review-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+.pf-review-field dt {
+  color: var(--pf-text-secondary);
+  font-size: 0.85rem;
+}
+
+.pf-review-field dd {
+  margin: 0;
+  overflow-wrap: break-word; /* QA do b8: só quebra palavra que não cabe sozinha na coluna (nunca "Departament / o") */
+}
+
+.pf-review-field--nowrap dd {
+  white-space: nowrap;
+}
+
+.pf-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (min-width: 64rem) {
+  .pf-review-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pf-review-head,
+  .pf-review-fields {
+    grid-column: 1;
+  }
+
+  .pf-review-fields {
+    /* QA do b8: cada campo tem largura mínima; com pouco espaço caem colunas, em vez de quebrar palavras */
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  }
+
+  .pf-review-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+
+/* Lista das regras da senha: marcador alinhado ao texto, também no cartão centralizado do login (QA do b5). */
+.pf-password-rules {
+  list-style-position: outside;
+  text-align: left;
+}
+
+.pf-password-rules li {
+  padding-left: 0.15rem;
+  line-height: 1.4;
+}
+
+.pf-password-rules li + li {
+  margin-top: 0.25rem;
+}
+
+/* b7 — Registro LGPD: um bloco por tratamento; o formulário de registro abre sob demanda. */
+.pf-lgpd-treatment {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: 8px;
+}
+
+.pf-lgpd-treatment h3 {
+  margin: 0 0 0.5rem;
+}
+
+.pf-lgpd-edit > summary {
+  min-height: var(--pf-touch);
+  padding: 0.6rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* QA do b7 (Aprovações em ~1120 px): a coluna Ações fica fixa à direita da tabela; se a tabela não couber, ela rola por
+   dentro e o botão continua visível. No celular a lista já vira cartões. */
+@media (min-width: 48.0625rem) {
+  .pf-grid-table th.pf-grid-actions-head,
+  .pf-grid-table td.pf-grid-row-action {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--pf-bg-page);
+    box-shadow: -1px 0 0 var(--pf-shell-border);
+  }
+
+  .pf-grid-table th.pf-grid-actions-head {
+    background: var(--pf-bg-table-head);
+    padding: 0 0.75rem;
+  }
+
+  .pf-grid-table tbody tr:hover td.pf-grid-row-action {
+    background: var(--pf-bg-page);
+  }
+}
+
+/* QA do b8 (Aprovações em ~1060 px): colunas secundárias saem nas telas médias, para a coluna Ações fixa não cobrir as demais.
+   No celular (cartões) e em telas largas, aparecem. */
+@media (min-width: 48.0625rem) and (max-width: 80rem) {
+  .pf-grid-table .pf-grid-secondary {
+    display: none;
+  }
+}
+
+/* QA da A9 (janela de ~1.060 px): na faixa média do computador (769–1.280 px), a lista cuja tabela não cabe na área vira cartões (classe posta pelo grid
+   quando mede que a tabela não cabe, mesmo sem as colunas secundárias) — o mesmo cartão do celular, com o "Ordenar por". */
+.pf-grid.pf-grid--cards .pf-grid-mobile-sort {
+  display: flex;
+}
+
+.pf-grid--cards .pf-grid-table-wrap {
+  border: 0;
+  overflow: visible;
+}
+
+.pf-grid--cards .pf-grid-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.pf-grid--cards .pf-grid-table,
+.pf-grid--cards .pf-grid-table tbody,
+.pf-grid--cards .pf-grid-table tr {
+  display: block;
+}
+
+.pf-grid--cards .pf-grid-table tr {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+}
+
+.pf-grid--cards .pf-grid-table td,
+.pf-grid--cards .pf-grid-table td.pf-grid-secondary {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-top: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.pf-grid--cards .pf-grid-table td::before {
+  content: attr(data-label);
+  color: var(--pf-text-secondary);
+  text-align: left;
+  flex-shrink: 0;
+  overflow-wrap: normal;
+}
+
+.pf-grid--cards .pf-grid-table td.pf-grid-principal {
+  min-width: 0;
+  padding-bottom: 0.5rem;
+  font-family: var(--pf-font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.pf-grid--cards .pf-grid-table td.pf-grid-principal::before,
+.pf-grid--cards .pf-grid-table td.pf-grid-row-action::before {
+  content: none;
+}
+
+.pf-grid--cards .pf-grid-table td.pf-grid-row-action {
+  display: block;
+  position: static;
+  padding-top: 0.75rem;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pf-grid--cards .pf-grid-table tbody tr:hover td.pf-grid-row-action {
+  background: transparent;
+}
+
+/* b10 — Faixa da homologação: fixa no topo de TODAS as telas (inclusive o login), com a versão; não fecha. */
+.pf-env-banner {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 32px;
+  padding: 0 1rem;
+  background: #8a5a00;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-layout='login'] .pf-main {
+  padding-top: calc(var(--pf-env-banner) + 1.5rem);
+}
+
+/* 1.1-D (01): organograma em cascata — caixas ligadas por linhas, cor por nível (G7), +/− com 44 px. */
+.pf-org-page {
+  --pf-org-1: #f26b4f;
+  --pf-org-2: #2196f3;
+  --pf-org-3: #5ed3c0;
+  --pf-org-4: #f59e0b;
+  --pf-org-5: #7a8a96;
+}
+
+.pf-org-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.pf-org-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  color: var(--pf-text-secondary);
+}
+
+.pf-org-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pf-org-swatch {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 3px;
+}
+
+.pf-org-scroll {
+  overflow-x: auto; /* árvore funda no computador: rola só a área da árvore, nunca a página */
+}
+
+.pf-org,
+.pf-org-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-org-children {
+  margin-left: calc(var(--pf-touch) / 2);
+  padding-left: 1rem;
+}
+
+.pf-org-item {
+  position: relative;
+  padding-top: 0.5rem;
+}
+
+/* Linha vertical do superior até cada filho e o traço horizontal até a caixa. */
+.pf-org-children > .pf-org-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1rem;
+  border-left: 2px solid var(--pf-shell-border);
+}
+
+.pf-org-children > .pf-org-item:last-child::before {
+  bottom: auto;
+  height: calc(0.5rem + var(--pf-touch) / 2);
+}
+
+.pf-org-children > .pf-org-item::after {
+  content: '';
+  position: absolute;
+  top: calc(0.5rem + var(--pf-touch) / 2);
+  left: -1rem;
+  width: 1rem;
+  border-top: 2px solid var(--pf-shell-border);
+}
+
+.pf-org-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.pf-org-toggle,
+.pf-org-spacer {
+  flex: 0 0 var(--pf-touch);
+  width: var(--pf-touch);
+  height: var(--pf-touch);
+}
+
+.pf-org-toggle {
+  border: 1px solid var(--pf-cancel-border);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+  color: var(--pf-text-primary);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pf-org-toggle:hover {
+  background: var(--pf-hover);
+}
+
+.pf-org-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  min-height: var(--pf-touch);
+  max-width: 36rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--pf-shell-border);
+  border-left: 6px solid var(--pf-org-5);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+  color: var(--pf-text-primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+a.pf-org-box:hover,
+button.pf-org-box:hover {
+  background: var(--pf-hover);
+  cursor: pointer;
+}
+
+.pf-org-box[data-nivel='1'],
+.pf-org-swatch[data-nivel='1'] {
+  border-left-color: var(--pf-org-1);
+  background-color: var(--pf-org-1);
+}
+
+.pf-org-box[data-nivel='2'],
+.pf-org-swatch[data-nivel='2'] {
+  border-left-color: var(--pf-org-2);
+  background-color: var(--pf-org-2);
+}
+
+.pf-org-box[data-nivel='3'],
+.pf-org-swatch[data-nivel='3'] {
+  border-left-color: var(--pf-org-3);
+  background-color: var(--pf-org-3);
+}
+
+.pf-org-box[data-nivel='4'],
+.pf-org-swatch[data-nivel='4'] {
+  border-left-color: var(--pf-org-4);
+  background-color: var(--pf-org-4);
+}
+
+.pf-org-swatch[data-nivel='5'] {
+  background-color: var(--pf-org-5);
+}
+
+/* A caixa fica com o fundo do card; a cor do nível só na borda (o texto branco não perde contraste). */
+.pf-org-box[data-nivel] {
+  background-color: var(--pf-bg-surface);
+}
+
+a.pf-org-box[data-nivel]:hover,
+button.pf-org-box[data-nivel]:hover {
+  background-color: var(--pf-hover);
+}
+
+.pf-org-box--vacant {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.pf-org-number {
+  color: var(--pf-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-org-vacant {
+  color: var(--pf-warning);
+}
+
+.pf-org-role {
+  color: var(--pf-text-secondary);
+}
+
+.pf-org-role--group {
+  color: var(--pf-text-primary);
+  font-weight: 600;
+}
+
+.pf-org-tag {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--pf-accent-text);
+  border-radius: 999px;
+  color: var(--pf-accent-text);
+  font-size: 0.85rem;
+}
+
+.pf-org-people {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.pf-org-people li {
+  min-height: var(--pf-touch);
+  display: flex;
+  align-items: center;
+}
+
+.pf-org-cut {
+  max-width: 28rem;
+}
+
+@media (max-width: 600px) {
+  .pf-org-children {
+    margin-left: 0.75rem;
+    padding-left: 0.75rem;
+  }
+
+  .pf-org-children > .pf-org-item::before,
+  .pf-org-children > .pf-org-item::after {
+    left: -0.75rem;
+  }
+
+  .pf-org-children > .pf-org-item::after {
+    width: 0.75rem;
+  }
+
+  .pf-org-box {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.pf-org-page > .pf-block {
+  margin-top: 2rem;
+}
+
+/* 1.1-C4.1 (9.1): situação na Central — marcador colorido + o texto (a cor nunca vem sozinha; o texto segue branco). */
+.pf-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  white-space: nowrap;
+}
+.pf-status::before {
+  content: '';
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  border-radius: 50%;
+  background: var(--pf-status-tone, var(--pf-cancel-border));
+}
+.pf-status--pendente {
+  --pf-status-tone: var(--pf-primary);
+}
+.pf-status--visto,
+.pf-status--vista {
+  --pf-status-tone: var(--pf-accent-text);
+}
+.pf-status--aprovada {
+  --pf-status-tone: var(--pf-positive);
+}
+.pf-status--devolvida {
+  --pf-status-tone: var(--pf-warning);
+}
+.pf-status--reprovada,
+.pf-status--vencido {
+  --pf-status-tone: var(--pf-danger-text);
+}
+.pf-status--aguardando,
+.pf-status--nao-decidida {
+  --pf-status-tone: var(--pf-cancel-border);
+}
+
+/* 1.1-C4.1: perguntas e respostas do pedido (texto livre: mantém as quebras de linha e quebra palavras longas). */
+.pf-approval-questions {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 1rem;
+}
+.pf-approval-questions > li {
+  border-left: 3px solid var(--pf-shell-border);
+  padding-left: 0.75rem;
+}
+.pf-approval-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 1.1-C4.2 (45): formulário da emenda — uma pessoa por cartão, Sim/Não com alvo de toque de 44 px (P2). */
+.pf-bridge-rows,
+.pf-bridge-forms {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.pf-bridge-row {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+  min-width: 0;
+}
+.pf-bridge-row legend {
+  padding: 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+.pf-bridge-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+.pf-bridge-options .pf-picker-option {
+  min-height: var(--pf-touch);
+  display: flex;
+  align-items: center;
+}
+.pf-approval-totals {
+  font-weight: 700;
+  position: sticky;
+  top: calc(var(--pf-header-height) + var(--pf-env-banner));
+  z-index: 1;
+  padding: 0.5rem 0;
+  background: var(--pf-bg-page);
+}
+
+/* 1.1-F1 (AA-15): avisos "Aguardando" (o que falta, de quem e de onde) e a lista na Situação do projeto */
+.pf-awaiting-list:empty {
+  display: none;
+}
+
+.pf-awaiting-list .pf-awaiting {
+  margin: 0.5rem 0;
+}
+
+.pf-awaiting-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pf-awaiting-table th,
+.pf-awaiting-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--pf-shell-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 48rem) {
+  .pf-awaiting-table thead {
+    display: none;
+  }
+
+  .pf-awaiting-table tr {
+    display: block;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--pf-shell-border);
+  }
+
+  .pf-awaiting-table td {
+    display: block;
+    padding: 0.25rem 0;
+    border: 0;
+  }
+
+  .pf-awaiting-table td::before {
+    content: attr(data-rotulo) ': ';
+    font-weight: 600;
+  }
+}
+
+/* DA-39: a senha provisória gerada aparece UMA vez, grande e em fonte de largura fixa (0/O e 1/l distinguíveis). */
+.pf-temporary-password {
+  display: block;
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  color: var(--pf-text-primary);
+  background: var(--pf-bg-table-head);
+  border: 1px solid var(--pf-shell-border);
+  border-radius: 6px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}

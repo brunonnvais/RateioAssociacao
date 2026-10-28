@@ -71,7 +71,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Situação:** PROPOSTA ADOTADA. **Decide:** Bruno. **Bloqueia:** E0.
 - **Proposta:** containers, volumes, segredos e chave de backup próprios.
   - MySQL na porta 3320 (só em desenvolvimento; em homologação, sem porta publicada);
-  - app na 5180;
+  - app na 5190 e E2E na 5191 (a 5180 é do E2E do PeopleFlow);
   - HTTPS na 8543.
   
   Nada compartilhado com o PeopleFlow.
@@ -321,6 +321,24 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - Demonstrativo: `RA-AAAA-NNNNNN`, sequencial por ano, atribuído **só na emissão aprovada**.
   - Lançamento ABL: `OPS-AAAA-NNNN`.
   - Reemissão = nova versão do mesmo número (`/v2`), com o motivo.
+
+### DA-39 — Senha provisória sem e-mail
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): aceita como está (com a proteção A1 da revisão).
+- **Contexto:** sem e-mail (DA-29), a senha provisória do PeopleFlow, que ia por e-mail, não tem como chegar à pessoa.
+- **Proposta:**
+  - Aprovado o usuário, ele nasce sem senha.
+  - Outro administrador (nunca a própria pessoa) gera a senha provisória. Ela aparece uma única vez na tela de quem gerou, vale 24 h e a troca é obrigatória no 1º acesso.
+  - A ação fica na trilha, sem a senha.
+  - "Esqueci a senha" passa a ser pedir uma provisória nova ao administrador.
+  - Proteção da revisão (A1): o usuário cuja senha foi gerada por alguém nunca decide os pedidos dessa pessoa.
+- **Detalhe e riscos:** ADR 0004.
+
+### DA-40 — Exceção do `npm audit` herdada do PeopleFlow
+- **Situação:** DECIDIDA (Bruno, 28/10/2026): exceção aceita até 05/11/2026; atualizar o body-parser junto com o PeopleFlow. **Vence em:** 05/11/2026.
+- **Contexto:** o Express 5.2.1 traz o body-parser com o aviso GHSA-27r3-jxmh-p828 (high). No PeopleFlow, o Bruno aceitou a exceção E-SEC-1 em 26/10, até 05/11, porque a correção tem menos de 2 semanas.
+- **Situação no Rateio:** registrei a mesma exceção (`security/audit-exceptions.json`, E-SEC-1-RA), com a mesma mitigação no código (corpo compactado → 415; JSON com `inflate: false`).
+- **Pergunta:** confirmar a exceção para o Rateio.
+- **Em 05/11:** atualizar o body-parser junto com o PeopleFlow.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

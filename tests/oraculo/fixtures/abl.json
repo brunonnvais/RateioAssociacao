@@ -1,0 +1,265 @@
+{
+ "areas": {
+  "G1": [
+   {
+    "nome": "CLI-08",
+    "area": 51594.81
+   },
+   {
+    "nome": "CLI-10",
+    "area": 18403.88
+   },
+   {
+    "nome": "CLI-23",
+    "area": 3661.331
+   },
+   {
+    "nome": "CLI-09",
+    "area": 15276.29
+   }
+  ],
+  "G2": [
+   {
+    "nome": "CLI-19",
+    "area": 8722.63
+   },
+   {
+    "nome": "CLI-14",
+    "area": 18437.13
+   }
+  ],
+  "G2 ADM": [
+   {
+    "nome": "CLI-20",
+    "area": 452.9
+   },
+   {
+    "nome": "CLI-14",
+    "area": 400.19
+   },
+   {
+    "nome": "Vacância (G2 ADM)",
+    "area": 2165.37
+   }
+  ],
+  "G3": [
+   {
+    "nome": "CLI-23",
+    "area": 27758.38
+   },
+   {
+    "nome": "CLI-01",
+    "area": 42330.66
+   },
+   {
+    "nome": "CLI-02",
+    "area": 19426.99
+   },
+   {
+    "nome": "CLI-22",
+    "area": 28503.95
+   },
+   {
+    "nome": "CLI-05",
+    "area": 18761.48
+   },
+   {
+    "nome": "Vacância Mezanino (G3)",
+    "area": 4961.98
+   }
+  ],
+  "G3 Fria": [
+   {
+    "nome": "CLI-23",
+    "area": 22799.13
+   },
+   {
+    "nome": "CLI-01",
+    "area": 29161.39
+   },
+   {
+    "nome": "CLI-02",
+    "area": 11495.11
+   },
+   {
+    "nome": "CLI-22",
+    "area": 23317.17
+   },
+   {
+    "nome": "CLI-05",
+    "area": 13873.02
+   }
+  ],
+  "G3 Outras": [
+   {
+    "nome": "CLI-23",
+    "area": 4959.25
+   },
+   {
+    "nome": "CLI-01",
+    "area": 13169.27
+   },
+   {
+    "nome": "CLI-02",
+    "area": 7931.88
+   },
+   {
+    "nome": "CLI-22",
+    "area": 5186.78
+   },
+   {
+    "nome": "CLI-05",
+    "area": 4888.46
+   }
+  ],
+  "Diversos": [
+   {
+    "nome": "CLI-24",
+    "area": 700
+   },
+   {
+    "nome": "CLI-16",
+    "area": 104
+   },
+   {
+    "nome": "CLI-17",
+    "area": 99
+   },
+   {
+    "nome": "CLI-25",
+    "area": 5
+   },
+   {
+    "nome": "Outros",
+    "area": 908
+   }
+  ],
+  "Setor Geral": [
+   {
+    "nome": "CLI-08",
+    "area": 51594.81
+   },
+   {
+    "nome": "CLI-10",
+    "area": 18403.88
+   },
+   {
+    "nome": "CLI-23",
+    "area": 31419.71
+   },
+   {
+    "nome": "CLI-09",
+    "area": 15276.29
+   },
+   {
+    "nome": "CLI-19",
+    "area": 8722.63
+   },
+   {
+    "nome": "CLI-14",
+    "area": 18837.32
+   },
+   {
+    "nome": "CLI-20",
+    "area": 452.9
+   },
+   {
+    "nome": "Vacância (G2 ADM)",
+    "area": 2165.37
+   },
+   {
+    "nome": "CLI-01",
+    "area": 42330.66
+   },
+   {
+    "nome": "CLI-02",
+    "area": 19426.99
+   },
+   {
+    "nome": "CLI-22",
+    "area": 28503.95
+   },
+   {
+    "nome": "CLI-05",
+    "area": 18761.48
+   },
+   {
+    "nome": "Vacância Mezanino (G3)",
+    "area": 4961.98
+   },
+   {
+    "nome": "CLI-24",
+    "area": 700
+   },
+   {
+    "nome": "CLI-16",
+    "area": 104
+   },
+   {
+    "nome": "CLI-17",
+    "area": 99
+   },
+   {
+    "nome": "CLI-25",
+    "area": 5
+   },
+   {
+    "nome": "Outros",
+    "area": 908
+   }
+  ]
+ },
+ "lancamentos": [
+  {
+   "id": "seed-esgotamento-ops3641",
+   "numOps": "OPS-3641",
+   "descricao": "Esgotamento",
+   "grupo": "G3 + Diversos",
+   "data": "2026-09-03",
+   "criadoEm": "2026-09-03T00:00:00.000Z",
+   "txAdm": 15,
+   "valorTotal": 19470,
+   "clientes": [
+    {
+     "nome": "CLI-23",
+     "pct": 20.28,
+     "valor": 3948.38,
+     "notaFiscal": true,
+     "pctImposto": 14.25
+    },
+    {
+     "nome": "CLI-01",
+     "pct": 30.93,
+     "valor": 6021.15,
+     "notaFiscal": true,
+     "pctImposto": 14.25
+    },
+    {
+     "nome": "CLI-02",
+     "pct": 14.19,
+     "valor": 2763.31,
+     "notaFiscal": false
+    },
+    {
+     "nome": "CLI-22",
+     "pct": 20.82,
+     "valor": 4054.43,
+     "notaFiscal": true,
+     "pctImposto": 14.25
+    },
+    {
+     "nome": "CLI-05",
+     "pct": 13.71,
+     "valor": 2668.65,
+     "notaFiscal": false
+    },
+    {
+     "nome": "CLI-17",
+     "pct": 0.07,
+     "valor": 14.08,
+     "notaFiscal": false
+    }
+   ]
+  }
+ ]
+}

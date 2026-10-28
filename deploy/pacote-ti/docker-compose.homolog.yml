@@ -1,0 +1,134 @@
+# Rateio da Associação — homologação, pacote do TI. Sobe tudo com "docker compose up -d" na pasta do pacote (o .env aponta
+# para este arquivo). Só a porta 8543 (HTTPS) fica visível na rede; banco e app ficam na rede interna do Docker. Segredos
+# gerados no próprio servidor (serviço "segredos"), nunca no .env nem no pacote. Imagens carregadas da pasta "imagens".
+name: rateio-homologacao
+
+x-app-image: &app-image rateio-homolog:__VERSAO__
+
+services:
+  segredos:
+    image: *app-image
+    command: ['node', 'pacote/segredos.mjs', 'preparar']
+    volumes:
+      - segredos:/segredos
+    restart: 'no'
+
+  mysql:
+    image: mysql:8.4.11 # fixada pelo resumo (digest) em scripts/montar-pacote-ti.js, que salva a imagem no pacote
+    command: ['--log-bin-trust-function-creators=1', '--default-time-zone=+00:00']
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /segredos/mysql_root_password
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - banco:/var/lib/mysql
+      - segredos:/segredos:ro
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    depends_on:
+      segredos:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'mysql -h127.0.0.1 -ura_app -p"$$(cat /segredos/db_password)" -N -e "SELECT 1" > /dev/null 2>&1']
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  app:
+    image: *app-image
+    environment: &app-env
+      RA_ENV: homologacao
+      RA_VERSION: __VERSAO__
+      RA_HTTP_PORT: '5190'
+      RA_BIND_HOST: 0.0.0.0
+      RA_TRUST_PROXY: uniquelocal
+      RA_PUBLIC_ORIGIN: ${RA_ENDERECO:?preencha RA_ENDERECO no .env}
+      RA_DB_HOST: mysql
+      RA_DB_PORT: '3306'
+      RA_DB_NAME: ra_homolog
+      RA_DB_USER: ra_app
+      RA_LOG_LEVEL: info
+    volumes:
+      - segredos:/segredos:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  https:
+    image: *app-image
+    command: ['node', 'pacote/proxy-https.mjs']
+    user: root # só para ler o certificado da empresa (0600); o proxy passa ao usuário comum antes de aceitar conexões
+    environment:
+      RA_PUBLIC_ORIGIN: ${RA_ENDERECO:?preencha RA_ENDERECO no .env}
+    ports:
+      - '8543:8543'
+    volumes:
+      - ./certificado:/certificado:ro
+      - certificado-gerado:/certificado-gerado
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  copia-seguranca:
+    image: mysql:8.4.11 # fixada pelo resumo (digest) em scripts/montar-pacote-ti.js, que salva a imagem no pacote
+    entrypoint: ['bash', '/backup/copia-seguranca.sh']
+    command: ['agendar']
+    environment:
+      RA_BACKUP_HORA: ${RA_BACKUP_HORA:-02:00}
+      RA_BACKUP_DIAS: ${RA_BACKUP_DIAS:-14}
+    volumes:
+      - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias
+      - segredos:/segredos:ro
+      - ./backup:/backup:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Ferramentas (não sobem com "up"; rodam com "docker compose run --rm <nome>")
+  # NOSSO, não do TI: os dois primeiros administradores (quem pede não aprova); cada senha provisória vai para um arquivo em ./primeiro-acesso
+  primeiro-acesso:
+    image: *app-image
+    profiles: ['ferramentas']
+    entrypoint: ['node', 'pacote/com-segredos.mjs', 'scripts/criar-primeiro-admin.js']
+    environment: *app-env
+    volumes:
+      - segredos:/segredos:ro
+      - ./primeiro-acesso:/saida
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  chave-da-copia:
+    image: *app-image
+    profiles: ['ferramentas']
+    command: ['node', 'pacote/segredos.mjs', 'chave-copia']
+    volumes:
+      - segredos:/segredos:ro
+
+  copia-agora:
+    image: mysql:8.4.11 # fixada pelo resumo (digest) em scripts/montar-pacote-ti.js, que salva a imagem no pacote
+    profiles: ['ferramentas']
+    entrypoint: ['bash', '/backup/copia-seguranca.sh']
+    command: ['agora']
+    environment:
+      RA_BACKUP_DIAS: ${RA_BACKUP_DIAS:-14}
+    volumes:
+      - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias
+      - segredos:/segredos:ro
+      - ./backup:/backup:ro
+
+  testar-restauracao:
+    image: mysql:8.4.11 # fixada pelo resumo (digest) em scripts/montar-pacote-ti.js, que salva a imagem no pacote
+    profiles: ['ferramentas']
+    entrypoint: ['bash', '/backup/copia-seguranca.sh']
+    command: ['testar-restauracao']
+    volumes:
+      - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias:ro
+      - segredos:/segredos:ro
+      - ./backup:/backup:ro
+
+volumes:
+  segredos:
+  banco:
+  certificado-gerado:

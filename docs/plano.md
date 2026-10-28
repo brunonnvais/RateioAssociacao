@@ -68,7 +68,7 @@ tests/unit | integration (MySQL real) | e2e (Playwright) | aceite/ (fixtures + o
   - PDF: pdfkit.
 - **Infra própria** (memória: nunca reaproveitar recurso de outro projeto):
   - containers, volumes, chaves de backup, segredos e portas próprias;
-  - [PROPOSTA] MySQL 3320, app 5180, HTTPS 8543, para não colidir com o PeopleFlow (3310/5080/8443).
+  - MySQL 3320, app 5190, E2E 5191, HTTPS 8543, para não colidir com o PeopleFlow (3310/5080/E2E 5180/8443).
 
 ## 2. Modelo de dados
 

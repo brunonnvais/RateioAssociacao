@@ -1,0 +1,51 @@
+// Tabela de rotas (sem DOM, testável no Node). O estado navegável fica na URL. Base: PeopleFlow v21.
+// public: acessível sem login. Toda outra tela exige sessão (a proteção real dos dados é sempre no servidor).
+// permission: "módulo:ação" que mostra o item de menu; sem ela o item some e a API responde 403. Várias separadas por "|"
+// = basta uma. Rotas com parâmetro (pattern): o id vem da URL, mas quem decide o acesso é sempre o servidor; o título da
+// aba nunca repete o id.
+
+export const APP_NAME = 'Rateio da Associação';
+export const LOGIN_PATH = '/login';
+
+const ID = '([A-Za-z0-9-]{1,64})';
+
+export const ROUTES = Object.freeze([
+  { path: '/', title: 'Início', page: 'home' },
+  // Fila de aprovação (todo usuário com sessão: cada um vê o que pode decidir e o que pediu).
+  { path: '/aprovacoes', title: 'Aprovações', page: 'approvals' },
+  { path: '/aprovacoes/minhas', title: 'Minhas solicitações', page: 'approvalsMine', section: '/aprovacoes' },
+  { pattern: new RegExp(`^/aprovacoes/${ID}$`), title: 'Pedido de aprovação', page: 'approvalDetail', section: '/aprovacoes' },
+  { path: '/perfis', title: 'Perfis de acesso', page: 'profiles', permission: 'access-profiles:view' },
+  { path: '/perfis/novo', title: 'Novo perfil', page: 'profileNew', section: '/perfis' },
+  { pattern: new RegExp(`^/perfis/${ID}$`), title: 'Perfil de acesso', page: 'profileDetail', section: '/perfis' },
+  { path: '/usuarios', title: 'Usuários', page: 'users', permission: 'users:view' },
+  { path: '/usuarios/novo', title: 'Novo usuário', page: 'userNew', section: '/usuarios' },
+  { pattern: new RegExp(`^/usuarios/${ID}$`), title: 'Usuário', page: 'userDetail', section: '/usuarios' },
+  { path: '/trocar-senha', title: 'Trocar a senha', page: 'changePassword' },
+  { path: LOGIN_PATH, title: 'Entrar', page: 'login', public: true },
+]);
+
+/** Resolve o caminho; rota desconhecida vira "não encontrado" (sem repetir o caminho no título). */
+export function resolveRoute(pathname) {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  const exact = ROUTES.find((route) => route.path === normalized);
+  if (exact) {
+    return exact;
+  }
+
+  for (const route of ROUTES) {
+    const match = route.pattern?.exec(normalized);
+    if (match) {
+      // paramNames: nomes dos grupos do padrão, na ordem (padrão: um só, "id").
+      const names = route.paramNames ?? ['id'];
+      return { ...route, path: normalized, params: Object.fromEntries(names.map((name, index) => [name, match[index + 1]])) };
+    }
+  }
+
+  return { path: normalized, title: 'Página não encontrada', page: 'notFound' };
+}
+
+/** Título da aba: "Tela · Rateio da Associação", sem dado sensível. */
+export function documentTitle(route) {
+  return `${route.title} · ${APP_NAME}`;
+}
