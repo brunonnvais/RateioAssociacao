@@ -340,6 +340,40 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Pergunta:** confirmar a exceção para o Rateio.
 - **Em 05/11:** atualizar o body-parser junto com o PeopleFlow.
 
+## E1 — Cadastros, parâmetros e competência (propostas para o Bruno)
+
+### DA-41 — Quem aprova cadastro, parâmetros e competência
+- **Situação:** PROPOSTA ADOTADA na E1. **Decide:** Bruno (com a DA-33).
+- **Proposta:** quem decide é o perfil **APROVADOR** (gestor):
+  - cadastro de clientes e grupos;
+  - novas vigências de parâmetros;
+  - fechamento e reabertura do mês.
+
+  O ADMIN decide só acesso (usuários e perfis). Assim a TI não aprova cobrança, e Facilities não aprova acesso.
+
+### DA-42 — Ajustes manuais sem fila individual
+- **Situação:** PROPOSTA ADOTADA na E1. **Decide:** Bruno.
+- **Proposta:**
+  - O ajuste exige justificativa e vai para a trilha (autor, data, antes e depois).
+  - Pode aparecer no demonstrativo, conforme a opção do próprio ajuste.
+  - Não passa pela fila um a um: a revisão é o **fechamento do mês**, que é aprovado e mostra todos os ajustes.
+  - Mês fechado não aceita ajuste.
+- **Alternativa:** cada ajuste vai para a fila. É mais seguro, mas dobra o trabalho do gestor no fim do mês.
+
+### DA-43 — Valores iniciais dos parâmetros
+- **Situação:** PROPOSTA ADOTADA na E1. **Decide:** Bruno.
+- **Proposta:**
+  - O código só tem o catálogo, isto é, o que cada parâmetro é (tipo, unidade, faixa). Nenhum valor.
+  - Os valores reais (fator 40, divisão do vestiário, taxa de 13,5% etc.) entram na homologação pela tela, com aprovação, a partir de uma lista que o operador confere com o SIGA.
+  - Testes e desenvolvimento usam valores fictícios ou os das fixtures do oráculo (clientes como códigos).
+
+### DA-44 — Vigência por competência
+- **Situação:** PROPOSTA ADOTADA na E1. **Decide:** Bruno.
+- **Proposta:**
+  - Vigência em meses (AAAA-MM): início incluso, fim opcional, nunca sobrepostos.
+  - Um rateio usa o valor vigente no mês da competência.
+  - Não existe parâmetro com data no meio do mês, porque o SIGA também calcula por mês.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
