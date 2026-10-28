@@ -126,6 +126,13 @@ h1 {
   height: 32px;
 }
 
+/* Celular estreito (360 px): o logo do Rateio (200 px a 32 px de altura) não deixava espaço para o nome do usuário no Header. */
+@media (max-width: 23rem) {
+  .pf-brand-logo {
+    height: 24px;
+  }
+}
+
 .pf-menu-button {
   flex: none;
   display: inline-flex;

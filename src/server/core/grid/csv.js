@@ -71,7 +71,7 @@ export function csvRow(row, columns) {
   return columns.map((column) => cell(row[column.key], column)).join(SEPARATOR) + LINE_END;
 }
 
-/** Nome do arquivo: peopleflow-<lista>-AAAA-MM-DD.csv (data do servidor, UTC). */
+/** Nome do arquivo: rateio-<lista>-AAAA-MM-DD.csv (data do servidor, UTC). */
 export function csvFileName(listName, now = new Date()) {
-  return `peopleflow-${listName}-${now.toISOString().slice(0, 10)}.csv`;
+  return `rateio-${listName}-${now.toISOString().slice(0, 10)}.csv`;
 }

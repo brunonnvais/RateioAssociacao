@@ -35,13 +35,13 @@ export function createMemoryAccessStore() {
 
       // Código único (no banco real: índice único, comparação exata).
       if ([...profiles.values()].some((existing) => existing.code === profile.code)) {
-        throw new ValidationError('duplicate-code', 'Já existe um grupo com este código.', { field: 'código' });
+        throw new ValidationError('duplicate-code', 'Já existe um perfil com este código.', { field: 'código' });
       }
 
       // Nome único sem diferenciar maiúsculas (no banco real: índice único com collation utf8mb4_0900_as_ci).
       const fold = (name) => String(name).normalize('NFC').toUpperCase();
       if ([...profiles.values()].some((existing) => fold(existing.name) === fold(profile.name))) {
-        throw new ValidationError('duplicate-name', 'Já existe um grupo com este nome.', { field: 'nome' });
+        throw new ValidationError('duplicate-name', 'Já existe um perfil com este nome.', { field: 'nome' });
       }
 
       profiles.set(profile.id, copy(profile));
