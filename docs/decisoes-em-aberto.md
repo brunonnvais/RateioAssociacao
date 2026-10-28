@@ -71,7 +71,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Situação:** PROPOSTA ADOTADA. **Decide:** Bruno. **Bloqueia:** E0.
 - **Proposta:** containers, volumes, segredos e chave de backup próprios.
   - MySQL na porta 3320 (só em desenvolvimento; em homologação, sem porta publicada);
-  - app na 5180;
+  - app na 5190 e E2E na 5191 (a 5180 é do E2E do PeopleFlow);
   - HTTPS na 8543.
   
   Nada compartilhado com o PeopleFlow.
