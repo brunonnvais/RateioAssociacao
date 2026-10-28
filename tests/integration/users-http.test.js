@@ -264,6 +264,15 @@ test('USR-IT-053 MySQL, revisão da E0 (M1): nunca menos de dois aprovadores de 
     const body = await refused.json();
     assert.deepEqual([refused.status, body.codigo], [400, 'min-approvers']);
     assert.match(body.error, /Pelo menos 2 pessoas ativas precisam poder aprovar/);
+
+    // QA da E0 (passo 6): tirar o admin2 do ADMIN quando ele TEM outro perfil (DIRETORIA, que não aprova). A regra "pelo
+    // menos um perfil" não se aplica; quem recusa é a dos dois aprovadores — pela mesma API da tela "Pessoas no perfil".
+    const [diretoria] = await query("SELECT `id` FROM `profiles` WHERE `code` = 'DIRETORIA'");
+    await query('INSERT INTO `user_profiles` (`user_id`, `profile_id`) VALUES (?, ?)', second.id, diretoria.id);
+    const removal = await call(admin, 'PUT', `/api/perfis/${adminProfile.id}/pessoas`, { usuario: second.id, incluir: false });
+    const removalBody = await removal.json();
+    assert.deepEqual([removal.status, removalBody.codigo], [400, 'min-approvers']);
+    assert.match(removalBody.error, /Pelo menos 2 pessoas ativas precisam poder aprovar/);
     assert.equal(await pending(), before);
   });
 });

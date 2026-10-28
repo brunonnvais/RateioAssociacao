@@ -55,7 +55,8 @@ export async function bootstrapInitialUsers({
   if (new Set(wanted.map((person) => person.file)).size !== wanted.length) throw new Error('Cada pessoa precisa do próprio arquivo.');
   if (!wanted.every((person) => person.groups.includes('ADMIN'))) throw new Error('As duas pessoas precisam estar no perfil ADMIN.');
 
-  if ((await access.listProfiles()).length === 0) await applyInitialAccessSeed(access, newId); // perfis oficiais
+  // perfis oficiais, com a criação na trilha (QA da E0: o histórico do perfil não começa vazio)
+  if ((await access.listProfiles()).length === 0) await applyInitialAccessSeed(access, newId, { audit });
   const byCode = new Map((await access.listProfiles()).map((profile) => [profile.code, profile]));
   const unknown = wanted.flatMap((person) => person.groups).filter((code) => !byCode.has(code));
   if (unknown.length > 0) throw new Error(`Perfil inexistente: ${[...new Set(unknown)].join(', ')}.`);

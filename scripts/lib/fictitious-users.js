@@ -18,13 +18,14 @@ export const FICTITIOUS_USERS = Object.freeze([
  * redefine a senha e o perfil de cada um. A senha nunca é registrada nem devolvida.
  * SOMENTE DESENVOLVIMENTO/TESTE: num banco já semeado, acrescenta as permissões iniciais que faltarem (as entregas novas
  * trazem módulos novos). Pode devolver uma permissão retirada à mão do perfil oficial — por isso não é usado em produção.
- * @param {{ access: object, credentials: object, password: string, newId: () => string, log?: (line: string) => void }} deps
+ * @param {{ access: object, credentials: object, password: string, newId: () => string, log?: (line: string) => void,
+ *           audit?: { record(entry: object): Promise<object> } | null }} deps
  */
-export async function seedFictitiousUsers({ access, credentials, password, newId, log = () => {} }) {
+export async function seedFictitiousUsers({ access, credentials, password, newId, log = () => {}, audit = null }) {
   const passwordHash = await hashPassword(password); // aplica a política mínima (12+ caracteres)
 
   if ((await access.listProfiles()).length === 0) {
-    await applyInitialAccessSeed(access, newId);
+    await applyInitialAccessSeed(access, newId, { audit }); // com audit, a criação dos perfis vai para a trilha (QA da E0)
     log(`Perfis oficiais criados (${INITIAL_PROFILES.map((profile) => profile.code).join(', ')}).`);
   }
 

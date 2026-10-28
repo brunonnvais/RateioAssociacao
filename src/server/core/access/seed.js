@@ -36,26 +36,49 @@ export const INITIAL_GRANTS = Object.freeze([
   ...grants('DIRETORIA', 'audit', ['view'], 'plano §4 (DA-33, proposta)'),
 ]);
 
+/** Autor da trilha para o que a semente grava (não é uma pessoa; o histórico mostra o texto de context.actorLogin). */
+export const SEED_ACTOR = Object.freeze({ userId: 'sistema-inicializacao', login: 'semente inicial (comando de inicialização)' });
+
 /**
- * Grava o seed num repositório de acesso vazio.
+ * Grava o seed num repositório de acesso vazio. Com `audit` (QA da E0), cada perfil oficial e cada permissão inicial vão para
+ * a trilha (cadastro e "permissão concedida", com a origem), e o histórico do perfil deixa de começar vazio.
  * @param {{ listProfiles(): Promise<object[]>, insertProfile(profile: object): Promise<void>, addGrant(grant: object): Promise<void> }} store
  * @param {() => string} newId
+ * @param {{ audit?: { record(entry: object): Promise<object> } }} [options]
  */
-export async function applyInitialAccessSeed(store, newId) {
+export async function applyInitialAccessSeed(store, newId, { audit = null } = {}) {
   // Só em repositório vazio: reaplicar criaria um segundo perfil "oficial" com a mesma identidade técnica.
   if ((await store.listProfiles()).length > 0) {
     throw new Error('Seed de acesso só pode ser aplicado em repositório sem perfis.');
   }
 
+  const correlationId = `semente-${newId()}`;
+  const record = (entry) =>
+    audit?.record({ actorUserId: SEED_ACTOR.userId, correlationId, context: { actorLogin: SEED_ACTOR.login, origin: 'seed' }, ...entry });
   const idsByCode = new Map();
   for (const profile of INITIAL_PROFILES) {
     const id = newId();
     idsByCode.set(profile.code, id);
     await store.insertProfile({ id, systemKey: profile.systemKey, code: profile.code, name: profile.name, active: true, version: 1 });
+    await record({
+      operation: 'create',
+      entityType: 'profile',
+      entityId: id,
+      before: null,
+      after: { code: profile.code, name: profile.name, active: true },
+    });
   }
 
   for (const grant of INITIAL_GRANTS) {
-    await store.addGrant({ profileId: idsByCode.get(grant.profile), module: grant.module, action: grant.action });
+    const profileId = idsByCode.get(grant.profile);
+    await store.addGrant({ profileId, module: grant.module, action: grant.action });
+    await record({
+      operation: 'grant',
+      entityType: 'profile',
+      entityId: profileId,
+      before: null,
+      after: { profileId, module: grant.module, action: grant.action, origin: grant.origin },
+    });
   }
 
   return idsByCode;

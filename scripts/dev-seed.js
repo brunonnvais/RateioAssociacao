@@ -6,6 +6,8 @@ import { loadConfig } from '../src/server/config.js';
 import { createPrismaClient, createPrismaContext } from '../src/server/adapters/prisma/prisma-context.js';
 import { createPrismaAccessStore } from '../src/server/adapters/prisma/prisma-access-store.js';
 import { createPrismaCredentialStore } from '../src/server/adapters/prisma/prisma-credential-store.js';
+import { createPrismaAuditStore } from '../src/server/adapters/prisma/prisma-audit-store.js';
+import { createAuditTrail } from '../src/server/core/audit/audit-trail.js';
 import { seedFictitiousUsers } from './lib/fictitious-users.js';
 
 const config = loadConfig();
@@ -25,6 +27,7 @@ try {
     password: process.env.RA_DEV_USERS_PASSWORD ?? '',
     newId: randomUUID,
     log: (line) => console.log(line),
+    audit: createAuditTrail({ store: createPrismaAuditStore(context) }),
   });
   console.log('Senha: a de RA_DEV_USERS_PASSWORD no seu .env (não exibida).');
 } catch (error) {

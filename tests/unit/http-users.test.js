@@ -265,7 +265,10 @@ test('USR-TC-046 provisória vencida (24 h): a senha certa responde "provisoria-
     async (ctx) => {
       const { base } = ctx;
       const user = await createUserWithTemporary(ctx, 'vencida@empresa.example');
-      clock.advanceHours(25);
+      // Limite das 24 h (QA da E0): com 23h59 ainda entra; passou de 24 h, não entra mais.
+      clock.advanceHours(23 + 59 / 60);
+      assert.equal((await loginAs(base, user.email, user.temporary)).status, 204);
+      clock.advanceHours(1 / 60 + 1 / 3600);
       const expired = await loginAs(base, user.email, user.temporary);
       assert.equal(expired.status, 401);
       assert.equal(expired.body.codigo, 'provisoria-vencida');

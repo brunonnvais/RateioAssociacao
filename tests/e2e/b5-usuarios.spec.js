@@ -127,6 +127,8 @@ test('2. DA-39: o admin2 gera a senha provisória pela tela; ela aparece uma vez
   await expect(shown).toHaveText(/^\S{16}$/);
   temporary = await shown.textContent();
   await expect(page.locator('#pf-senha-validade')).toContainText('Vale até');
+  // QA da E0: a situação da senha no detalhe muda na hora, com o diálogo ainda aberto (sem recarregar).
+  await expect(page.locator('#pf-usuario-senha-situacao')).toHaveText('Provisória (1º acesso pendente)');
   await page.getByRole('button', { name: 'Já anotei, fechar' }).click();
   // Fechou: a senha some da página e não volta; a situação passa a "Provisória".
   await expect(page.locator('.pf-flash')).toContainText('Senha provisória gerada');

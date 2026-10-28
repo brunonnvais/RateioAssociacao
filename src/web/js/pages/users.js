@@ -119,7 +119,7 @@ export function userDetailPage(id, { navigate, takeFlash }) {
    * DA-39: gera a senha provisória e a mostra UMA vez (some ao fechar e nunca volta). Confirmação antes: a anterior deixa de
    * valer e a sessão da pessoa cai.
    */
-  function issuePasswordControls(data) {
+  function issuePasswordControls(data, passwordField) {
     const open = el('button', { type: 'button', class: 'pf-button' }, ['Gerar senha provisória']);
     const confirm = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Gerar']);
     const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar']);
@@ -158,6 +158,8 @@ export function userDetailPage(id, { navigate, takeFlash }) {
       const { status: code, body: answer } = await requestJson('POST', `/api/usuarios/${encodeURIComponent(id)}/senha-provisoria`);
       confirm.disabled = false;
       if (code === 200) {
+        // QA da E0: a situação da senha muda já, com o diálogo ainda aberto (não espera fechar e recarregar).
+        passwordField.textContent = PASSWORD_LABELS.provisoria;
         shown.textContent = answer.senhaProvisoria;
         result.querySelector('#pf-senha-validade').textContent =
           `Vale até ${new Date(answer.validade).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`;
@@ -200,13 +202,14 @@ export function userDetailPage(id, { navigate, takeFlash }) {
 
     title.textContent = data.email;
     const details = el('dl', { class: 'pf-details' });
+    const passwordField = el('dd', { id: 'pf-usuario-senha-situacao' }, [PASSWORD_LABELS[data.senha] ?? '—']);
     for (const [label, value] of [
       ['E-mail', data.email],
       ['Situação', data.ativo ? 'Ativo' : 'Inativo'],
-      ['Senha', PASSWORD_LABELS[data.senha] ?? '—'],
+      ['Senha', passwordField],
       ['Perfis', data.perfis.map((profile) => profile.codigo).join(', ') || '—'],
     ]) {
-      details.append(el('dt', {}, [label]), el('dd', {}, [value]));
+      details.append(el('dt', {}, [label]), value instanceof Node ? value : el('dd', {}, [value]));
     }
 
     const actions = el('div', { class: 'pf-detail-actions' }, [back()]);
@@ -244,7 +247,7 @@ export function userDetailPage(id, { navigate, takeFlash }) {
         confirm.disabled = false;
       });
       actions.append(toggle, dialog);
-      if (data.podeGerarSenha) actions.append(...issuePasswordControls(data));
+      if (data.podeGerarSenha) actions.append(...issuePasswordControls(data, passwordField));
       children.push(
         el('p', { class: 'pf-muted' }, [
           'Perfis: para incluir ou tirar a pessoa de um perfil, use "Pessoas no perfil" na tela do perfil. Inativar derruba a sessão da pessoa na próxima ação.',

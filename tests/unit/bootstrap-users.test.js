@@ -11,6 +11,8 @@ import { createAuditTrail } from '../../src/server/core/audit/audit-trail.js';
 import { createAuthorizer, unionOfActiveProfiles } from '../../src/server/core/access/authorizer.js';
 import { accessInvariantProblem } from '../../src/server/core/access/access-invariants.js';
 import { verifyPassword } from '../../src/server/core/auth/password.js';
+import { createProfileHistoryService } from '../../src/server/core/access/profile-history.js';
+import { INITIAL_GRANTS, SEED_ACTOR } from '../../src/server/core/access/seed.js';
 import { sequentialIds } from '../helpers/synthetic.js';
 
 function setup() {
@@ -90,7 +92,7 @@ test('BOOT-TC-003 cria os dois ADMIN ativos com provisória (troca obrigatória,
   assert.equal(accessInvariantProblem({ users, profiles, grants }), null);
   // Trilha sem a senha.
   const trail = await env.auditStore.list();
-  assert.equal(trail.length, 2);
+  assert.equal(trail.filter((entry) => entry.entityType === 'user').length, 2);
   assert.ok(!JSON.stringify(trail).includes('Senha'));
   // Já há administrador ativo: o comando não roda de novo.
   await assert.rejects(bootstrapInitialUsers({ ...env.deps, people: [person(3), person(4)] }), /Já existe administrador ativo/);
@@ -117,4 +119,29 @@ test('BOOT-TC-004 argumentos: trios --email/--perfis/--arquivo; --perfis ausente
   );
   assert.throws(() => parseBootstrapArgs(['--perfis', 'ADMIN', '--email', 'a@empresa.example']), /depois do --email/);
   assert.throws(() => parseBootstrapArgs(['--email']), /Falta o valor/);
+});
+
+test('BOOT-TC-005 QA da E0: o histórico do perfil ADMIN começa com o cadastro e as permissões da semente (autor: semente inicial)', async () => {
+  const env = setup();
+  await bootstrapInitialUsers({ ...env.deps, people: [person(1), person(2)] });
+  const authorizer = createAuthorizer({ store: env.access, combineProfiles: unionOfActiveProfiles });
+  const history = createProfileHistoryService({ audit: env.auditStore, store: env.access, authorizer, currentLoginOf: async () => null });
+  const admin = (await env.access.listProfiles()).find((profile) => profile.code === 'ADMIN');
+  const viewer = { userId: (await env.credentials.findByLogin('pessoa1@empresa.example')).userId };
+  const { itens, total } = await history.history(viewer, admin.id);
+  const grantsOfAdmin = INITIAL_GRANTS.filter((grant) => grant.profile === 'ADMIN').length;
+  assert.equal(total, 1 + grantsOfAdmin);
+  const operations = itens.map((item) => item.operacao);
+  assert.ok(operations.includes('Cadastro'));
+  assert.ok(operations.includes('Permissão concedida'));
+  const creation = itens.find((item) => item.operacao === 'Cadastro');
+  assert.deepEqual(
+    creation.mudancas.map((change) => [change.campo, change.depois]),
+    [
+      ['Código', 'ADMIN'],
+      ['Nome', 'Administrador'],
+      ['Situação', 'Ativo'],
+    ],
+  );
+  assert.ok(itens.every((item) => JSON.stringify(item).includes(SEED_ACTOR.login)));
 });
