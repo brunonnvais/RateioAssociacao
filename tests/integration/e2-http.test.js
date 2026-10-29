@@ -200,3 +200,38 @@ test('E2-IT-003 MySQL: cadastros do G3 pela fila, com vigência (DA-49): criar, 
   const [{ n }] = await query("SELECT COUNT(*) AS n FROM `audit_entries` WHERE `entity_type` = 'g3-linha' AND `entity_id` = ?", line.id);
   assert.equal(Number(n), 3, 'criação, alteração e cancelamento na trilha');
 });
+
+test('E2-IT-004 MySQL: entradas do mês do G3 — seção inteira, pt-BR, versão do mês, 409 no mês fechado, só OPERADOR lança', async () => {
+  const listed = await (await get('/api/g3/cadastros', 'operador')).json();
+  const line = listed.linhas[0]; // "Consumo ponta TUSD" desde 10/2026 (E2-IT-003)
+  const put = (who, section, body, mes = '2026-10') => send('PUT', `/api/g3/meses/${mes}/entradas/${section}`, who, body);
+  assert.equal((await put('financeiro', 'espelho', { itens: [], versao: 0 })).status, 403);
+  assert.equal((await put('operador', 'espelho', { itens: [], versao: 0 }, '2026-09')).status, 409, 'G3 de 09/2026 fechado');
+  const saved = await put('operador', 'espelho', {
+    itens: [{ linha: line.id, quantidade: '1.000.000,5', valor: '400.000,00' }],
+    versao: 0,
+  });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await saved.json(), { versao: 1 });
+  assert.equal(
+    (await put('operador', 'mes', { cmFonte: 'REGRA', manutencaoDesignada: '5.544,33', versao: 0 })).status,
+    409,
+    'versão velha',
+  );
+  assert.equal((await put('operador', 'mes', { cmFonte: 'REGRA', manutencaoDesignada: '5.544,33', versao: 1 })).status, 200);
+  assert.equal((await put('operador', 'espelho', { itens: [{ linha: line.id, valor: '1.234' }], versao: 2 })).status, 400, 'ambíguo');
+
+  const body = await (await get('/api/g3/meses/2026-10/entradas', 'diretoria')).json();
+  assert.deepEqual([body.versao, body.podeEditar], [2, false]);
+  assert.deepEqual(
+    body.espelho.map((l) => [l.nome, l.quantidade, l.valor]),
+    [['Consumo ponta TUSD', '1.000.000,5', '400.000']],
+  );
+  assert.deepEqual(body.campos, { baseAj9: '', cmFonte: 'REGRA', vucKwh: '', manutencaoDesignada: '5.544,33' });
+  const [row] = await query('SELECT `quantidade`, `valor` FROM `g3_espelho_enel` WHERE `mes` = ?', '2026-10');
+  assert.deepEqual([row.quantidade, row.valor], ['1000000.5', '400000'], 'texto canônico no banco');
+  const [{ n }] = await query(
+    "SELECT COUNT(*) AS n FROM `audit_entries` WHERE `entity_type` LIKE 'g3-entrada-%' AND `entity_id` = '2026-10'",
+  );
+  assert.equal(Number(n), 2, 'cada seção gravada na trilha');
+});

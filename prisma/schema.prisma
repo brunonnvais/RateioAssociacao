@@ -379,3 +379,81 @@ model G3Relogio {
   @@index([itemId])
   @@map("g3_relogios")
 }
+
+/// E2 — cabeçalho das entradas do mês do G3 (versão otimista) e os campos do mês: base AJ9 digitada (DA-09), fonte do CM %
+/// (DA-11; nulo = padrão do parâmetro), kWh do VUC e a manutenção designada (DA-06). Números em texto canônico.
+model G3Mes {
+  mes                 String  @id @db.Char(7)
+  baseAj9             String? @map("base_aj9") @db.VarChar(40)
+  cmFonte             String? @map("cm_fonte") @db.VarChar(16)
+  vucKwh              String? @map("vuc_kwh") @db.VarChar(40)
+  manutencaoDesignada String? @map("manutencao_designada") @db.VarChar(40)
+  version             Int
+
+  @@map("g3_meses")
+}
+
+/// E2 — valor do mês de uma linha do espelho ENEL (o id é o do ITEM do cadastro; a vigência vale no mês).
+model G3EspelhoEnel {
+  id         String  @id @db.VarChar(36)
+  mes        String  @db.Char(7)
+  ordem      Int
+  linhaId    String  @map("linha_id") @db.VarChar(36)
+  quantidade String? @db.VarChar(40)
+  valor      String  @db.VarChar(40)
+
+  @@unique([mes, linhaId])
+  @@map("g3_espelho_enel")
+}
+
+/// E2+ — custo do mês por categoria de um rateio.
+model CustoMes {
+  id          String @id @db.VarChar(36)
+  mes         String @db.Char(7)
+  rateio      String @db.VarChar(16)
+  ordem       Int
+  categoriaId String @map("categoria_id") @db.VarChar(36)
+  valor       String @db.VarChar(40)
+
+  @@unique([mes, rateio, categoriaId])
+  @@map("custos_mes")
+}
+
+/// E2 — leitura do mês de um relógio (leitura ou kWh, pela unidade do cadastro).
+model LeituraRelogio {
+  id        String @id @db.VarChar(36)
+  mes       String @db.Char(7)
+  ordem     Int
+  relogioId String @map("relogio_id") @db.VarChar(36)
+  valor     String @db.VarChar(40)
+
+  @@unique([mes, relogioId])
+  @@map("leituras_relogio")
+}
+
+/// E2 — consumo do mês por cliente: apoio e CM em kWh e o CM % da planilha (coluna L, opcional).
+model G3Consumo {
+  id        String  @id @db.VarChar(36)
+  mes       String  @db.Char(7)
+  ordem     Int
+  clienteId String  @map("cliente_id") @db.VarChar(36)
+  apoioKwh  String  @map("apoio_kwh") @db.VarChar(40)
+  cmKwh     String  @map("cm_kwh") @db.VarChar(40)
+  cmPct     String? @map("cm_pct") @db.VarChar(40)
+
+  @@unique([mes, clienteId])
+  @@map("g3_consumos")
+}
+
+/// E2 — câmara do mês (kWh por código), usada no ajuste AC do modo "regra" do CM % (DA-10).
+model G3Camara {
+  id        String @id @db.VarChar(36)
+  mes       String @db.Char(7)
+  ordem     Int
+  clienteId String @map("cliente_id") @db.VarChar(36)
+  codigo    String @db.VarChar(40)
+  kwh       String @db.VarChar(40)
+
+  @@unique([mes, clienteId, codigo])
+  @@map("g3_camaras")
+}

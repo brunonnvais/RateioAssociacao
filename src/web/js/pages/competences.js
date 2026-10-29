@@ -94,7 +94,7 @@ export function competencesPage({ navigate, takeFlash }) {
 // ------------------------------------------------------------------------------------------------------------- detalhe
 
 /** @param {string} month @param {{ navigate: Function, takeFlash: () => string|null }} context */
-export function competenceDetailPage(month, { navigate, takeFlash }) {
+export function competenceDetailPage(month, { navigate, takeFlash, user }) {
   const title = el('h1', {}, ['Competência']);
   const status = createStatusRegion({ notice: takeFlash() });
   const body = el('div', { class: 'pf-detail' }, [stateView('loading', 'Carregando o mês…')]);
@@ -262,6 +262,10 @@ export function competenceDetailPage(month, { navigate, takeFlash }) {
         el('h2', { id: `pf-rateio-${entry.rateio}` }, [entry.rateioRotulo]),
         el('p', {}, ['Estado: ', stateBadge(entry)]),
         el('div', { class: 'pf-detail-actions' }, stateActions(data, entry)),
+        // E2: as entradas e o cálculo do G3 têm tela própria (a permissão é conferida de novo na API).
+        ...(entry.rateio === 'G3' && user?.permissions?.includes('g3:view')
+          ? [el('p', {}, [el('a', { href: `/g3/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir Energia G3 do mês'])])]
+          : []),
         ...(entry.ajustes === null
           ? []
           : [

@@ -47,6 +47,8 @@ export const MODULES = Object.freeze({
     feature: 'E2',
     actions: Object.freeze(['view', 'edit']),
   }),
+  // E2: entradas do mês do G3 e o cálculo. Lançar e calcular não vão para a fila: a revisão é o fechamento, que é aprovado.
+  g3: Object.freeze({ label: 'Energia G3 do mês (entradas e cálculo)', feature: 'E2', actions: Object.freeze(['view', 'edit']) }),
   // DA-41: o gestor (APROVADOR) decide cadastro, parâmetros e o fechamento/reabertura do mês.
   'approvals-registry': Object.freeze({
     label: 'Aprovações de cadastro (clientes e grupos)',

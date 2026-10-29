@@ -11,7 +11,8 @@ import { createRegistryService, registryExecutor } from '../../src/server/core/r
 import { createParametersService, parametersExecutor } from '../../src/server/core/parameters/parameters-service.js';
 import { competencesExecutor, createCompetencesService, listClosedMonths } from '../../src/server/core/competences/competences-service.js';
 import { PendingApprovalError } from '../../src/server/core/shared/errors.js';
-import { createMemoryG3SetupStore } from '../../src/server/adapters/memory/memory-g3-stores.js';
+import { createMemoryG3EntriesStore, createMemoryG3SetupStore } from '../../src/server/adapters/memory/memory-g3-stores.js';
+import { createG3EntriesService } from '../../src/server/core/g3/entries-service.js';
 import { createG3SetupService, g3SetupExecutor } from '../../src/server/core/g3/setup-service.js';
 
 export async function createE1World({ clock = () => new Date('2026-10-15T12:00:00.000Z'), conference } = {}) {
@@ -55,6 +56,8 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     newId: sequentialIds('g3'),
   });
   approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
+  const g3EntriesStore = world.track(createMemoryG3EntriesStore());
+  const g3Entries = createG3EntriesService({ ...deps, store: g3EntriesStore, setup: g3Setup, clients: registryStore, competences });
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {
@@ -109,6 +112,8 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     competenceStore,
     g3Setup,
     g3SetupStore,
+    g3Entries,
+    g3EntriesStore,
     submit,
     approve,
     passThrough,

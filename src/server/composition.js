@@ -32,7 +32,8 @@ import { createUserRoutes } from './http/user-routes.js';
 import { createE1Routes } from './http/e1-routes.js';
 import { createG3Routes } from './http/g3-routes.js';
 import { createG3SetupService, g3SetupExecutor } from './core/g3/setup-service.js';
-import { createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
+import { createPrismaG3EntriesStore, createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
+import { createG3EntriesService } from './core/g3/entries-service.js';
 
 /**
  * @param {{ prisma: object, logger: object,
@@ -93,6 +94,14 @@ export function composeApp({ prisma, logger, config }) {
   // E2: estrutura do G3 (espelho, custos, relógios), pela fila de cadastro, com vigência que não cobre mês fechado (DA-49).
   const g3Setup = createG3SetupService({ store: createPrismaG3SetupStore(context), clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
+  // Entradas do mês do G3: sem fila, só com o G3 do mês aberto ou em conferência (a revisão é o fechamento aprovado).
+  const g3Entries = createG3EntriesService({
+    store: createPrismaG3EntriesStore(context),
+    setup: g3Setup,
+    clients: registryStore,
+    competences,
+    ...e1,
+  });
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -122,7 +131,7 @@ export function composeApp({ prisma, logger, config }) {
       createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger, authorizer }),
       createUserRoutes({ userService, authorizer, logger }),
       createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
-      createG3Routes({ g3Setup, clients: registryStore, authorizer }),
+      createG3Routes({ g3Setup, g3Entries, clients: registryStore, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({

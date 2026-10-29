@@ -302,8 +302,8 @@ test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acess
     'approvals-parameters',
     'approvals-competence',
   ]);
-  assert.deepEqual(byFeature('E2'), ['g3-setup']);
-  assert.equal(Object.keys(MODULES).length, 13, 'nenhum módulo sem entrega');
+  assert.deepEqual(byFeature('E2'), ['g3-setup', 'g3']);
+  assert.equal(Object.keys(MODULES).length, 14, 'nenhum módulo sem entrega');
 
   assert.deepEqual(SEGREGATION_RULES, []);
   assert.equal(SELF_GRANT_FORBIDDEN.size, 0);
@@ -326,7 +326,7 @@ test('F35-TC-019 seed só em repositório vazio; identidade técnica (systemKey)
 
 test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN mantém acesso; OPERADOR lança; APROVADOR decide; FINANCEIRO e DIRETORIA consultam', async () => {
   const { authorizer, identity } = await createAccessWorld();
-  const consult = ['clients:view', 'parameters:view', 'competences:view', 'g3-setup:view'];
+  const consult = ['clients:view', 'parameters:view', 'competences:view', 'g3-setup:view', 'g3:view'];
   const adminPermissions = [
     'access-profiles:view',
     'access-profiles:create',
@@ -359,6 +359,8 @@ test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN m
       'adjustments:create',
       'g3-setup:view',
       'g3-setup:edit',
+      'g3:view',
+      'g3:edit',
     ].sort(),
   );
   assert.deepEqual(

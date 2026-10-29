@@ -1,0 +1,251 @@
+// Energia G3 do mês (E2, plano da E2, seções 4 e 6): as entradas da competência — campos do mês, espelho da fatura ENEL,
+// custos por categoria, leituras dos relógios, consumos e CM % da planilha, câmaras. Cada seção é gravada inteira, sem fila
+// (a revisão é o fechamento, aprovado), e só com o G3 do mês aberto ou em conferência; o servidor decide e a tela só mostra.
+// O cadastro (linhas, categorias, relógios) é o que vale no mês (DA-49). Números em pt-BR pelo leitor único do servidor.
+import { el } from '../dom.js';
+import { stateView } from '../components/state.js';
+import { createStatusRegion } from '../components/form-status.js';
+import { createRows, field, select } from '../components/rows.js';
+import { requestJson } from '../api.js';
+
+const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
+const SAVED = 'Seção gravada. Ela entra no próximo cálculo do mês.';
+
+/**
+ * @param {string} month AAAA-MM
+ * @param {{ navigate: Function, takeFlash: () => string|null }} context
+ */
+export function g3MonthPage(month, { navigate, takeFlash }) {
+  const title = el('h1', {}, [`Energia G3 — ${monthText(month)}`]);
+  const status = createStatusRegion({ notice: takeFlash() });
+  const body = el('div', { class: 'pf-detail' }, [stateView('loading', 'Carregando as entradas do mês…')]);
+  const path = `/g3/meses/${encodeURIComponent(month)}`;
+  const back = () =>
+    el('a', { href: `/competencias/${encodeURIComponent(month)}`, 'data-link': '', class: 'pf-button' }, ['Voltar à competência']);
+
+  (async () => {
+    const { status: code, body: data } = await requestJson('GET', `/api/g3/meses/${encodeURIComponent(month)}/entradas`);
+    if (code !== 200) {
+      const kind = code === 403 ? 'denied' : code === 404 ? 'notFound' : 'error';
+      body.replaceChildren(
+        stateView(kind, code === 404 ? 'A competência deste mês não está aberta.' : (data?.error ?? 'Não foi possível carregar.'), [
+          back(),
+        ]),
+      );
+      return;
+    }
+
+    const editable = data.podeEditar;
+    let clients = [];
+    if (editable) {
+      const answer = await requestJson('GET', '/api/clientes/opcoes');
+      clients = answer.status === 200 ? answer.body.itens.map((c) => ({ valor: c.id, rotulo: c.nome })) : [];
+    }
+
+    const input = (id, value, attributes = {}) =>
+      el('input', { id, type: 'text', inputmode: 'decimal', value: value ?? '', ...(editable ? {} : { disabled: '' }), ...attributes });
+
+    /** Uma seção recolhível com o formulário; `read` monta o corpo da API. */
+    const section = ({ key, heading, saveLabel, hint, nodes, read, open = false }) => {
+      const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, [saveLabel]);
+      const form = el('form', { class: 'pf-form', novalidate: '' }, [
+        ...(hint ? [el('p', { class: 'pf-muted' }, [hint])] : []),
+        ...nodes,
+        ...(editable ? [el('div', { class: 'pf-form-actions' }, [save])] : []),
+      ]);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (save.disabled) return;
+        status.clear();
+        save.disabled = true;
+        const url = `/api/g3/meses/${encodeURIComponent(month)}/entradas/${key}`;
+        const { status: result, body: reply } = await requestJson('PUT', url, { ...read(), versao: data.versao });
+        save.disabled = false;
+        if (result === 200) {
+          navigate(path, { notice: reply.semMudanca ? 'Nenhuma alteração para gravar.' : SAVED });
+          return;
+        }
+
+        const reload = el('a', { href: path, 'data-link': '' }, ['Recarregar os dados']);
+        status.error(
+          result === 0 ? 'Não foi possível conectar ao servidor.' : (reply?.error ?? 'Não foi possível gravar.'),
+          result === 409 ? [reload] : [],
+        );
+      });
+      return el('details', { class: 'pf-disclosure', ...(open ? { open: '' } : {}) }, [el('summary', {}, [heading]), form]);
+    };
+
+    // Campos do mês (DA-06, DA-09, DA-11).
+    const fields = {
+      cmFonte: select('pf-g3-cmFonte', data.opcoes.fontesCm, data.campos.cmFonte, 'Padrão do parâmetro'),
+      baseAj9: input('pf-g3-baseAj9', data.campos.baseAj9),
+      vucKwh: input('pf-g3-vucKwh', data.campos.vucKwh),
+      manutencaoDesignada: input('pf-g3-manutencaoDesignada', data.campos.manutencaoDesignada),
+    };
+    if (!editable) fields.cmFonte.setAttribute('disabled', '');
+    const monthSection = section({
+      key: 'mes',
+      saveLabel: 'Gravar campos do mês',
+      heading: 'Campos do mês',
+      open: true,
+      nodes: [
+        field(fields.cmFonte, 'Fonte do CM % deste mês', 'Planilha (coluna L), regra (ALVO ± ajuste AC) ou simples. Vazio = o parâmetro.'),
+        field(fields.baseAj9, 'Base AJ9 do modo regra (kWh)', 'Digitada (DA-09).'),
+        field(fields.vucKwh, 'kWh das tomadas de carro elétrico (VUC)', 'Vazio = usa o custo da categoria VUC.'),
+        field(fields.manutencaoDesignada, 'Manutenção designada (R$)', 'Cobrada só do cliente designado (DA-06).'),
+      ],
+      read: () => Object.fromEntries(Object.entries(fields).map(([key, control]) => [key, control.value])),
+    });
+
+    // Espelho ENEL: R$ de todas as linhas; quantidade só nas linhas com unidade.
+    const mirror = data.espelho.map((line, index) => {
+      const quantity = line.unidade ? input(`pf-g3-espelho-${index}-q`, line.quantidade) : null;
+      const value = input(`pf-g3-espelho-${index}-v`, line.valor);
+      return { line, quantity, value };
+    });
+    const mirrorSection = section({
+      key: 'espelho',
+      saveLabel: 'Gravar espelho',
+      heading: 'Espelho da fatura ENEL',
+      hint: 'Tarifa = (soma do R$ + Mercado Livre) ÷ (kWh ponta + fora ponta). Linha em branco não é gravada.',
+      nodes: mirror.length
+        ? mirror.map(({ line, quantity, value }) =>
+            el('fieldset', { class: 'pf-row' }, [
+              el('legend', {}, [line.nome]),
+              ...(quantity ? [field(quantity, `Quantidade (${line.unidade})`)] : []),
+              field(value, 'Valor (R$)'),
+            ]),
+          )
+        : [el('p', { class: 'pf-muted' }, ['Nenhuma linha do espelho vale neste mês (veja "Cadastros do G3").'])],
+      read: () => ({
+        itens: mirror.map(({ line, quantity, value }) => ({ linha: line.linha, quantidade: quantity?.value ?? '', valor: value.value })),
+      }),
+    });
+
+    const simpleList = ({ key, heading, saveLabel, hint, rows, idKey, labelOf }) => {
+      const controls = rows.map((row, index) => ({ row, control: input(`pf-g3-${key}-${index}`, row.valor) }));
+      return section({
+        key,
+        heading,
+        saveLabel,
+        hint,
+        nodes: controls.length
+          ? controls.map(({ row, control }) => field(control, labelOf(row)))
+          : [el('p', { class: 'pf-muted' }, ['Nenhum item do cadastro vale neste mês (veja "Cadastros do G3").'])],
+        read: () => ({ itens: controls.map(({ row, control }) => ({ [idKey]: row[idKey], valor: control.value })) }),
+      });
+    };
+    const costSection = simpleList({
+      key: 'custos',
+      heading: 'Custos do mês',
+      saveLabel: 'Gravar custos',
+      hint: 'A = soma das categorias que entram em A. Linha em branco não é gravada.',
+      rows: data.custos,
+      idKey: 'categoria',
+      labelOf: (row) => `${row.nome} (R$)${row.entraEmA ? ' — entra em A' : ''}`,
+    });
+    const meterSection = simpleList({
+      key: 'relogios',
+      heading: 'Leituras dos relógios',
+      saveLabel: 'Gravar leituras',
+      hint: 'Leitura (× fator dos relógios) ou kWh direto, conforme o cadastro.',
+      rows: data.relogios,
+      idKey: 'relogio',
+      labelOf: (row) => `${row.nome} — ${row.unidadeRotulo}`,
+    });
+
+    /** Linhas por cliente (consumos e câmaras): repetíveis na edição, lista na consulta. */
+    const clientRows = ({ key, heading, saveLabel, hint, item, rows, columns }) => {
+      if (!editable) {
+        return section({
+          key,
+          heading,
+          saveLabel,
+          hint,
+          nodes: rows.length
+            ? [
+                el(
+                  'ul',
+                  { class: 'pf-list-cards' },
+                  rows.map((row) =>
+                    el('li', { class: 'pf-card pf-list-card' }, [
+                      el('p', { class: 'pf-list-card-title' }, [row.clienteNome, ...(row.codigo ? [` — ${row.codigo}`] : [])]),
+                      ...columns
+                        .filter(([name]) => name !== 'codigo')
+                        .map(([name, label]) => el('p', { class: 'pf-muted' }, [`${label}: ${row[name] || '—'}`])),
+                    ]),
+                  ),
+                ),
+              ]
+            : [el('p', { class: 'pf-muted' }, ['Nada lançado.'])],
+          read: () => ({}),
+        });
+      }
+
+      const list = createRows({
+        title: heading,
+        item,
+        addLabel: `Adicionar ${item.toLowerCase()}`,
+        emptyText: 'Nada lançado.',
+        initial: rows,
+        fields: (values, prefix) => {
+          const client = select(`${prefix}-cliente`, clients, values.cliente ?? '', 'Escolha o cliente');
+          const controls = columns.map(([name]) => [
+            name,
+            input(`${prefix}-${name}`, values[name], name === 'codigo' ? { inputmode: 'text', maxlength: '40' } : {}),
+          ]);
+          return {
+            nodes: [field(client, 'Cliente'), ...controls.map(([name, control]) => field(control, columns.find(([n]) => n === name)[1]))],
+            read: () => ({ cliente: client.value, ...Object.fromEntries(controls.map(([name, control]) => [name, control.value])) }),
+            first: client,
+          };
+        },
+      });
+      return section({ key, heading, saveLabel, hint, nodes: [list.node], read: () => ({ itens: list.read() }) });
+    };
+    const consumptionSection = clientRows({
+      key: 'consumos',
+      saveLabel: 'Gravar consumos',
+      heading: 'Consumos e CM % da planilha',
+      hint: 'Apoio e CM em kWh; o CM % da planilha (coluna L) é usado quando a fonte do mês é "planilha".',
+      item: 'Cliente',
+      rows: data.consumos,
+      columns: [
+        ['apoioKwh', 'Apoio (kWh)'],
+        ['cmKwh', 'CM (kWh)'],
+        ['cmPct', 'CM % da planilha'],
+      ],
+    });
+    const chamberSection = clientRows({
+      key: 'camaras',
+      saveLabel: 'Gravar câmaras',
+      heading: 'Câmaras',
+      hint: 'kWh por câmara: entra no ajuste AC do modo "regra" do CM % (parâmetros do ajuste AC).',
+      item: 'Câmara',
+      rows: data.camaras,
+      columns: [
+        ['codigo', 'Código da câmara'],
+        ['kwh', 'kWh'],
+      ],
+    });
+
+    body.replaceChildren(
+      el('div', { class: 'pf-detail-actions' }, [back()]),
+      ...(editable
+        ? []
+        : [
+            el('p', { class: 'pf-d10', role: 'note' }, [
+              'Só consulta: o G3 deste mês está fechado, com fechamento pendente, ou você não lança no G3.',
+            ]),
+          ]),
+      monthSection,
+      mirrorSection,
+      costSection,
+      meterSection,
+      consumptionSection,
+      chamberSection,
+    );
+  })();
+
+  return [title, status.node, body];
+}

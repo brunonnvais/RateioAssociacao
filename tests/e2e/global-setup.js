@@ -41,7 +41,17 @@ export default async function globalSetup() {
     // A fila recomeça a cada execução (pedido pendente antigo trava o registro: uma pendência por registro).
     // E1: cadastros, parâmetros e competências também recomeçam (filhas antes das mães).
     const e1Tables = ['ajustes', 'competencia_rateios', 'competencias', 'distribuicao_itens', 'distribuicoes', 'parametro_valores'];
-    const e2Tables = ['g3_relogios', 'categorias_custo', 'g3_linhas_espelho'];
+    const e2Tables = [
+      'g3_camaras',
+      'g3_consumos',
+      'leituras_relogio',
+      'custos_mes',
+      'g3_espelho_enel',
+      'g3_meses',
+      'g3_relogios',
+      'categorias_custo',
+      'g3_linhas_espelho',
+    ];
     const registry = ['cliente_contatos', 'cliente_aliases', 'cliente_codigos', 'cliente_fiscal', 'cliente_grupos', 'clientes', 'grupos'];
     for (const table of [
       'approval_requests',

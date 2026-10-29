@@ -62,8 +62,12 @@ Plano geral: `docs/plano.md` (seções 2.4, 2.5, 3.1, 5 e 6). Regra do Bruno: na
 
 ## 4. Entradas do mês do G3 (plano 2.4)
 Tabelas: `g3_espelho_enel` (linha, quantidade, valor), `custos_mes` (categoria, valor), `leituras_relogio` (relógio, leitura
-ou kWh), `g3_consumos` (cliente, apoio kWh, CM kWh, CM % da planilha), `g3_camaras` (cliente, código, kWh, semanas 1 a 5) e
-`g3_regra_cm_mes` (base AJ9 digitada, DA-09; fonte do CM % do mês, DA-11).
+ou kWh), `g3_consumos` (cliente, apoio kWh, CM kWh, CM % da planilha), `g3_camaras` (cliente, código, kWh) e `g3_meses`
+(base AJ9 digitada, DA-09; fonte do CM % do mês, DA-11; kWh do VUC; manutenção designada, DA-06; versão do mês).
+- **Ajuste na implementação:** as semanas 1 a 5 das câmaras e dos clientes ficaram fora. Nenhuma fórmula de cálculo do SIGA
+  as lê (`g3rsCalc` e `energiaG3Cm*` usam só o kWh). Entram se a importação das planilhas (DA-28) precisar delas.
+- Cada seção é gravada inteira, sem fila, com a versão do mês e a trilha. A tela fica em `/g3/meses/AAAA-MM`, aberta a partir
+  do detalhe da competência.
 - Só com o rateio G3 ABERTO ou EM CONFERÊNCIA (porta `assertWritable` da E1, com a trava de fechamento pendente).
 - Números pelo leitor pt-BR único. Clientes sempre por ID.
 - **Importação de planilhas:** fora, até as planilhas reais chegarem (DA-28). Até lá: digitação na tela e a carga das

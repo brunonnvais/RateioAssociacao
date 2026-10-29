@@ -21,15 +21,15 @@ const service = (world, overrides = {}) =>
   });
 /** Consultas da E1 e da E2 que a DIRETORIA já tem (DA-41): repetidas nas matrizes salvas para não serem retiradas. */
 const DIRETORIA_E1 = Object.freeze(
-  ['clients', 'parameters', 'competences', 'adjustments', 'g3-setup'].map((module) => Object.freeze({ module, action: 'view' })),
+  ['clients', 'parameters', 'competences', 'adjustments', 'g3-setup', 'g3'].map((module) => Object.freeze({ module, action: 'view' })),
 );
 const marked = (detail) =>
   detail.matrix.flatMap((entry) => entry.actions.filter((a) => a.granted).map((a) => `${entry.module}:${a.action}`));
 
-test('F35-TC-030 a matriz vem do catálogo do código: 26 caixas (só ações usadas: 9 da E0 + 15 da E1 + 2 da E2); "aprovar" só nas aprovações; "excluir" não aparece', () => {
+test('F35-TC-030 a matriz vem do catálogo do código: 28 caixas (só ações usadas: 9 da E0 + 15 da E1 + 4 da E2); "aprovar" só nas aprovações; "excluir" não aparece', () => {
   assert.equal(
     PERMISSION_MATRIX.reduce((total, entry) => total + entry.actions.length, 0),
-    26,
+    28,
   );
   assert.ok(PERMISSION_MATRIX.every((entry) => !entry.actions.includes('delete')));
   assert.deepEqual(
@@ -56,11 +56,12 @@ test('F35-TC-031 detalhe: matriz marcada do perfil; ADMIN oficial não pode ser 
     'competences:view',
     'adjustments:view',
     'g3-setup:view',
+    'g3:view',
   ]);
   assert.deepEqual([diretoria.official, diretoria.canDeactivate, diretoria.canEdit], [true, true, true]);
   const adminProfile = await service(world).getProfile(admin, world.profileIds.get('ADMIN'));
   assert.equal(adminProfile.canDeactivate, false);
-  assert.equal(marked(adminProfile).length, 13); // 9 da E0 + consulta de clientes, parâmetros, competências e cadastros do G3
+  assert.equal(marked(adminProfile).length, 14); // 9 da E0 + consulta de clientes, parâmetros, competências, cadastros e mês do G3
   assert.ok(
     marked(await service(world).getProfile(admin, world.profileIds.get('OPERADOR'))).every(
       (key) => !key.startsWith('access-') && !key.startsWith('users'),
