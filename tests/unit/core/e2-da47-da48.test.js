@@ -117,3 +117,99 @@ test('DA47-TC-005 cliente novo não pode nascer valendo num mês fechado (recusa
   await assert.rejects(create('2026-01'), (error) => error.code === 'closed-month' && error.message.includes('10/2026'));
   await env.passThrough(() => create('2026-10'));
 });
+
+// ------------------------------------------------------------------------------------------------------------------ DA-48
+/** lixo.adm_pct: 10% desde 01/2026 e 12,5% desde 01/2027 (a futura, lançada por engano). */
+async function seedValues(env) {
+  const operador = env.as('operador');
+  const propose = (valor, inicio) =>
+    env.passThrough(() => env.parameters.proposeValue(operador, { chave: 'lixo.adm_pct', valor, inicio, justificativa: 'Fictício' }, 'c'));
+  await propose('10', '2026-01');
+  await propose('12,5', '2027-01');
+  const { vigencias } = await env.parameters.get(operador, 'lixo.adm_pct');
+  return { future: vigencias.find((v) => v.inicio === '2027-01'), first: vigencias.find((v) => v.inicio === '2026-01') };
+}
+
+const cancel = (env, id, justificativa = 'Início lançado em 2027 por engano', key = 'lixo.adm_pct') =>
+  env.parameters.cancelVigencia(env.as('operador'), { chave: key, id, justificativa }, 'c');
+
+test('DA48-TC-001 cancelar a vigência futura pela fila: nada é apagado, a anterior volta a valer e a correção pode começar antes', async () => {
+  const env = await createE1World();
+  const { future } = await seedValues(env);
+  assert.equal(future.podeCancelar, true);
+  await assert.rejects(cancel(env, future.id, '  '), code('justification-required'));
+  const requestId = await env.submit(() => cancel(env, future.id));
+  await assert.rejects(env.approve(requestId, 'operador')); // quem pede não aprova
+  assert.equal(await env.parameters.valueAt('lixo.adm_pct', '2027-03'), '12.5', 'nada muda antes de aprovar');
+  await env.approve(requestId);
+
+  assert.equal(await env.parameters.valueAt('lixo.adm_pct', '2027-03'), '10');
+  const { vigencias } = await env.parameters.get(env.as('diretoria'), 'lixo.adm_pct');
+  assert.deepEqual(
+    vigencias.map((v) => [v.inicio, v.fim, v.situacao ?? 'VIGENTE', v.motivoCancelamento ?? null]),
+    [
+      ['2027-01', null, 'CANCELADA', 'Início lançado em 2027 por engano'],
+      ['2026-01', null, 'VIGENTE', null],
+    ],
+  );
+  // A correção do achado M3: a vigência certa agora pode começar em 11/2026.
+  await env.passThrough(() =>
+    env.parameters.proposeValue(env.as('operador'), { chave: 'lixo.adm_pct', valor: '12,5', inicio: '2026-11', justificativa: 'x' }, 'c'),
+  );
+  assert.equal(await env.parameters.valueAt('lixo.adm_pct', '2026-10'), '10');
+  assert.equal(await env.parameters.valueAt('lixo.adm_pct', '2026-11'), '12.5');
+  await assert.rejects(cancel(env, future.id), code('already-canceled'));
+  const entries = (await env.world.auditStore.listPage({ entityType: 'parameter', entityId: 'lixo.adm_pct', offset: 0, limit: 50 }))
+    .entries;
+  assert.ok(
+    entries.some((entry) => entry.after?.['Situação'] === 'Cancelada'),
+    'o cancelamento fica na trilha',
+  );
+});
+
+test('DA48-TC-002 vigência usada em mês FECHADO é imutável (409); fechar o mês depois do pedido derruba a aprovação', async () => {
+  const env = await createE1World();
+  const { first, future } = await seedValues(env);
+  await close(env, '2026-09', 'LIXO');
+  const { vigencias } = await env.parameters.get(env.as('operador'), 'lixo.adm_pct');
+  assert.equal(vigencias.find((v) => v.id === first.id).podeCancelar, false);
+  await assert.rejects(cancel(env, first.id), (error) => error.code === 'used-in-closed-month' && error.message.includes('09/2026'));
+
+  // A futura ainda pode; mas se um mês do período dela fechar antes da aprovação, a aprovação é recusada.
+  const requestId = await env.submit(() => cancel(env, future.id));
+  for (const month of ['2026-10', '2026-11', '2026-12', '2027-01']) await close(env, month, 'LIXO');
+  await assert.rejects(env.approve(requestId), code('used-in-closed-month'));
+  assert.equal(await env.parameters.valueAt('lixo.adm_pct', '2027-01'), '12.5');
+});
+
+test('DA48-TC-003 tabela de divisão: cancelar a futura devolve a anterior no período; rateio de outro tipo fechado não impede', async () => {
+  const env = await createE1World();
+  const { ids } = await env.seedClients(2);
+  const operador = env.as('operador');
+  const table = (a, b, inicio) =>
+    env.passThrough(() =>
+      env.parameters.proposeDistribution(
+        operador,
+        {
+          chave: 'g3.vestiario',
+          itens: [
+            { cliente: ids[0], percentual: a },
+            { cliente: ids[1], percentual: b },
+          ],
+          inicio,
+          justificativa: 'x',
+        },
+        'c',
+      ),
+    );
+  await table('50', '50', '2026-01');
+  await table('60', '40', '2026-12');
+  await close(env, '2026-09', 'LIXO'); // fechado num rateio que não é o da tabela (G3)
+  const future = (await env.parameters.get(operador, 'g3.vestiario')).vigencias.find((v) => v.inicio === '2026-12');
+  await env.passThrough(() => cancel(env, future.id, 'Divisão errada', 'g3.vestiario'));
+  const items = await env.parameters.distributionAt('g3.vestiario', '2027-02');
+  assert.deepEqual(
+    items.map((item) => item.percentual),
+    ['50', '50'],
+  );
+});

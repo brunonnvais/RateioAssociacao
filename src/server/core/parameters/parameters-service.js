@@ -3,7 +3,7 @@
 // a vigência nova só começa depois do último mês fechado do rateio. Os cálculos (E2–E5) leem valueAt/distributionAt.
 import { randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
-import { NotFoundError, ValidationError } from '../shared/errors.js';
+import { NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
 import { covers, isMonth, monthInSaoPaulo, monthLabel, previousMonth } from '../shared/vigencia.js';
 import { RATEIO_KEYS, rateioLabel } from '../shared/rateios.js';
 import { add, compare, fromDecimal, ratio, sum, toFixed } from '../money/rational.js';
@@ -45,6 +45,19 @@ function assertRange(definition, canonical, field, label) {
 }
 
 const NUMERIC = new Set(['percentual', 'reais', 'decimal', 'inteiro']);
+
+/** DA-48: vigência cancelada não vale para nada (cálculo, lista, próxima vigência); só aparece no detalhe e na trilha. */
+const VIGENTE = 'VIGENTE';
+const CANCELADA = 'CANCELADA';
+const active = (rows) => rows.filter((row) => (row.situacao ?? VIGENTE) === VIGENTE);
+
+const cancelReason = (value) => {
+  const text = typeof value === 'string' ? value.normalize('NFC').trim() : '';
+  if (text === '')
+    throw new ValidationError('justification-required', 'Informe a justificativa do cancelamento.', { field: 'justificativa' });
+  if (text.length > 500) throw new ValidationError('too-long', 'A justificativa pode ter até 500 caracteres.', { field: 'justificativa' });
+  return text;
+};
 
 /**
  * @param {{ store: object, clients: { getClient(id: string): Promise<object|null>, listClients(): Promise<object[]> },
@@ -159,13 +172,31 @@ export function createParametersService({
     return parts.join('; ') || '—';
   }
 
+  /** DA-48: o primeiro mês FECHADO dentro do período da vigência (ela já foi usada e é imutável), ou null. */
+  async function usedInClosedMonth(definition, period) {
+    const rateios = definition.rateio === 'TODOS' ? RATEIO_KEYS : [definition.rateio];
+    const closed = await competences.closedFrom(period.inicio, rateios);
+    return closed && (period.fim === null || period.fim === undefined || closed <= period.fim) ? closed : null;
+  }
+
+  async function assertCancelable(definition, period) {
+    if ((period.situacao ?? VIGENTE) === CANCELADA) throw new StateConflictError('already-canceled', 'Esta vigência já foi cancelada.');
+    const closed = await usedInClosedMonth(definition, period);
+    if (closed) {
+      throw new StateConflictError(
+        'used-in-closed-month',
+        `Esta vigência já valeu em ${monthLabel(closed)}, competência fechada: ela não muda mais. Para corrigir daqui para frente, lance uma nova vigência a partir do próximo mês aberto.`,
+      );
+    }
+  }
+
   return Object.freeze({
     /** Catálogo com o que vale no mês (padrão: o mês atual). */
     async list(identity, month = monthInSaoPaulo(clock())) {
       await authorizer.ensure(identity, MODULE, 'view');
       if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
-      const values = await store.listValues();
-      const tables = await store.listDistributions();
+      const values = active(await store.listValues());
+      const tables = active(await store.listDistributions());
       const result = [];
       for (const definition of PARAMETER_DEFINITIONS) {
         const entry = { definition, rateioLabel: definition.rateio === 'TODOS' ? 'Todos' : rateioLabel(definition.rateio) };
@@ -203,7 +234,8 @@ export function createParametersService({
           }
 
           const total = sum(t.itens.map((item) => fromDecimal(item.percentual)));
-          vigencias.push({ ...t, itens, somaPercentual: total });
+          const podeCancelar = canEdit && (t.situacao ?? VIGENTE) === VIGENTE && !(await usedInClosedMonth(definition, t));
+          vigencias.push({ ...t, itens, somaPercentual: total, podeCancelar });
         }
 
         return { definition, vigencias, canEdit };
@@ -214,6 +246,7 @@ export function createParametersService({
       for (const v of values) {
         vigencias.push({
           ...v,
+          podeCancelar: canEdit && (v.situacao ?? VIGENTE) === VIGENTE && !(await usedInClosedMonth(definition, v)),
           texto: await display(definition, v.valor),
           cliente: v.clienteId ? ((await clients.getClient(v.clienteId))?.shortName ?? '(cliente removido)') : null,
         });
@@ -236,7 +269,7 @@ export function createParametersService({
 
       const valor = await parseValue(definition, input?.valor);
       const reason = justification(input?.justificativa);
-      const scope = (await store.listValues(definition.key)).filter((v) => (v.clienteId ?? null) === clientId);
+      const scope = active(await store.listValues(definition.key)).filter((v) => (v.clienteId ?? null) === clientId);
       const latest = latestOf(scope);
       await assertStart(definition, input?.inicio, latest);
       const start = input.inicio;
@@ -263,7 +296,7 @@ export function createParametersService({
           },
         },
         async () => {
-          const current = latestOf((await store.listValues(definition.key)).filter((v) => (v.clienteId ?? null) === clientId));
+          const current = latestOf(active(await store.listValues(definition.key)).filter((v) => (v.clienteId ?? null) === clientId));
           await assertStart(definition, start, current); // de novo na transação (concorrência)
           if (current && (current.fim === null || current.fim >= start)) await store.closeValue(current.id, previousMonth(start));
           await store.insertValue({
@@ -275,6 +308,7 @@ export function createParametersService({
             fim: null,
             justificativa: reason,
             criadoEm: clock().toISOString(),
+            situacao: VIGENTE,
           });
           return { before, after, result: { id } };
         },
@@ -324,7 +358,7 @@ export function createParametersService({
       }
 
       const reason = justification(input?.justificativa);
-      const latest = latestOf(await store.listDistributions(definition.key));
+      const latest = latestOf(active(await store.listDistributions(definition.key)));
       await assertStart(definition, input?.inicio, latest);
       const start = input.inicio;
       const before = latest
@@ -350,7 +384,7 @@ export function createParametersService({
           },
         },
         async () => {
-          const current = latestOf(await store.listDistributions(definition.key));
+          const current = latestOf(active(await store.listDistributions(definition.key)));
           await assertStart(definition, start, current);
           if (current && (current.fim === null || current.fim >= start)) await store.closeDistribution(current.id, previousMonth(start));
           await store.insertDistribution({
@@ -360,6 +394,7 @@ export function createParametersService({
             fim: null,
             justificativa: reason,
             criadoEm: clock().toISOString(),
+            situacao: VIGENTE,
             itens: items.map((item) => ({ ...item, id: newId() })),
           });
           return { before, after, result: { id } };
@@ -367,17 +402,73 @@ export function createParametersService({
       );
     },
 
+    /**
+     * DA-48: cancelar uma vigência ainda não usada por nenhum mês fechado (pela fila, com justificativa). Nada é apagado: a
+     * vigência fica "cancelada" e a anterior volta a cobrir o período dela. Usada em mês fechado: imutável (409).
+     */
+    async cancelVigencia(identity, input, correlationId, { approval } = {}) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const definition = requireDefinition(input?.chave);
+      const isTable = definition.kind === 'distribuicao';
+      const read = async () => (isTable ? store.listDistributions(definition.key) : store.listValues(definition.key));
+      const target = (await read()).find((row) => row.id === input?.id);
+      if (!target) throw new NotFoundError();
+      const reason = cancelReason(input?.justificativa);
+      await assertCancelable(definition, target);
+      const clientId = isTable ? null : (target.clienteId ?? null);
+      const clientName = clientId ? ((await clients.getClient(clientId))?.shortName ?? '(cliente removido)') : null;
+      const subject = `${definition.label}${clientName ? ` — ${clientName}` : ''}`;
+      const shown = isTable ? await itemsDisplay(definition, target.itens) : await display(definition, target.valor);
+      const period = target.fim ? `${monthLabel(target.inicio)} a ${monthLabel(target.fim)}` : `desde ${monthLabel(target.inicio)}`;
+      const before = { [subject]: `${shown} (${period})`, Situação: 'Vigente' };
+      const after = { ...before, Situação: 'Cancelada', 'Motivo do cancelamento': reason };
+      return write(
+        identity,
+        {
+          operation: 'update',
+          entityType: 'parameter',
+          entityId: isTable ? definition.key : `${definition.key}${clientId ? `:${clientId}` : ''}`,
+          correlationId,
+          approval,
+          proposal: {
+            label: `Cancelar vigência: ${subject} (${period})`,
+            lockKey: isTable ? `distribution:${definition.key}` : `parameter:${definition.key}:${clientId ?? '-'}`,
+            before,
+            after,
+            routing: ROUTING,
+            replay: { action: 'cancelVigencia', args: { input } },
+          },
+        },
+        async () => {
+          const rows = await read();
+          const current = rows.find((row) => row.id === target.id);
+          await assertCancelable(definition, current); // de novo na transação: um mês pode ter fechado depois do pedido
+          // A anterior da mesma chave (e do mesmo cliente) volta a cobrir o período da cancelada.
+          const previous = latestOf(
+            active(rows).filter((row) => row.id !== current.id && row.inicio < current.inicio && (row.clienteId ?? null) === clientId),
+          );
+          if (previous && previous.fim === previousMonth(current.inicio)) {
+            await (isTable ? store.closeDistribution(previous.id, current.fim) : store.closeValue(previous.id, current.fim));
+          }
+
+          const info = { canceladaEm: clock().toISOString(), canceladaPor: identity.userId, motivoCancelamento: reason };
+          await (isTable ? store.cancelDistribution(current.id, info) : store.cancelValue(current.id, info));
+          return { before, after, result: { id: current.id } };
+        },
+      );
+    },
+
     /** Para os cálculos (E2–E5): o valor canônico vigente no mês (null se não houver). Sem identidade: o rateio já autorizou. */
     async valueAt(key, month, clientId = null) {
       requireDefinition(key);
-      const found = (await store.listValues(key)).find((v) => (v.clienteId ?? null) === clientId && covers(v, month));
+      const found = active(await store.listValues(key)).find((v) => (v.clienteId ?? null) === clientId && covers(v, month));
       return found ? found.valor : null;
     },
 
     /** Para os cálculos: os itens da tabela vigente no mês (null se não houver). */
     async distributionAt(key, month) {
       requireDefinition(key);
-      return (await store.listDistributions(key)).find((t) => covers(t, month))?.itens ?? null;
+      return active(await store.listDistributions(key)).find((t) => covers(t, month))?.itens ?? null;
     },
   });
 }
@@ -389,5 +480,6 @@ export const parametersExecutor = (service) => (request, approval) => {
   const options = { approval };
   if (action === 'proposeValue') return service.proposeValue(identity, args.input, request.correlationId, options);
   if (action === 'proposeDistribution') return service.proposeDistribution(identity, args.input, request.correlationId, options);
+  if (action === 'cancelVigencia') return service.cancelVigencia(identity, args.input, request.correlationId, options);
   throw new TypeError(`Ação desconhecida na fila: ${action}`);
 };

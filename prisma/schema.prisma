@@ -215,14 +215,18 @@ model ClienteContato {
 /// Valor de parâmetro com vigência (catálogo em core/parameters/definitions.js; nenhum valor no código, DA-43).
 /// valor: decimal canônico em texto ("40", "0.135") ou o texto/opção/id de cliente, conforme o tipo da definição.
 model ParametroValor {
-  id            String   @id @db.VarChar(36)
-  chave         String   @db.VarChar(80)
-  clienteId     String?  @map("cliente_id") @db.VarChar(36)
-  valor         String   @db.VarChar(120)
-  inicio        String   @db.Char(7)
-  fim           String?  @db.Char(7)
-  justificativa String   @db.VarChar(500)
-  criadoEm      DateTime @map("criado_em") @db.DateTime(3)
+  id                 String    @id @db.VarChar(36)
+  chave              String    @db.VarChar(80)
+  clienteId          String?   @map("cliente_id") @db.VarChar(36)
+  valor              String    @db.VarChar(120)
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
 
   @@index([chave, clienteId])
   @@map("parametro_valores")
@@ -230,13 +234,17 @@ model ParametroValor {
 
 /// Tabela de divisão versionada como conjunto (a vigência é da tabela inteira).
 model Distribuicao {
-  id            String             @id @db.VarChar(36)
-  chave         String             @db.VarChar(80)
-  inicio        String             @db.Char(7)
-  fim           String?            @db.Char(7)
-  justificativa String             @db.VarChar(500)
-  criadoEm      DateTime           @map("criado_em") @db.DateTime(3)
-  itens         DistribuicaoItem[]
+  id                 String             @id @db.VarChar(36)
+  chave              String             @db.VarChar(80)
+  inicio             String             @db.Char(7)
+  fim                String?            @db.Char(7)
+  justificativa      String             @db.VarChar(500)
+  criadoEm           DateTime           @map("criado_em") @db.DateTime(3)
+  situacao           String             @default("VIGENTE") @db.VarChar(16)
+  canceladaEm        DateTime?          @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?            @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?            @map("motivo_cancelamento") @db.VarChar(500)
+  itens              DistribuicaoItem[]
 
   @@index([chave])
   @@map("distribuicoes")
