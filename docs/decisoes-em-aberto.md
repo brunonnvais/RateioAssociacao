@@ -374,6 +374,26 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - Um rateio usa o valor vigente no mês da competência.
   - Não existe parâmetro com data no meio do mês, porque o SIGA também calcula por mês.
 
+### DA-45 — O que FINANCEIRO e DIRETORIA veem na E1
+- **Situação:** PROPOSTA ADOTADA na E1 (Bruno, 29/10/2026, ao pedir o registro). **Decide:** Bruno (com a DA-33).
+- **Contexto:** o plano (seção 4, DA-33) diz só "FINANCEIRO consulta e exporta mês fechado" e "DIRETORIA consulta tudo,
+  inclusive a trilha". Não detalha os módulos da E1. A semente da E1 (plano da E1, seção 6) deu "ver" a esses perfis sem
+  decisão registrada.
+- **Proposta:**
+  - DIRETORIA e FINANCEIRO **só consultam**: "ver" em Clientes e grupos, Parâmetros, Competências e Ajustes. Nenhuma
+    gravação, nenhuma aprovação.
+  - FINANCEIRO **também exporta**: na E1, o CSV da lista de clientes (`clients × export`); na E6, o PDF e o Excel do mês
+    fechado.
+  - FINANCEIRO vê os **contatos** dos clientes (dado pessoal), porque prepara o comunicado. A DIRETORIA não vê contatos.
+  - O ADMIN mantém "ver" em Clientes, Parâmetros e Competências para dar suporte, sem gravar nem aprovar (DA-41).
+- **Perguntas:** FINANCEIRO precisa mesmo dos contatos? A DIRETORIA deve exportar?
+
+### DA-46 — Dois pedidos de cadastro com o mesmo nome
+- **Situação:** DECIDIDA (Bruno, 29/10/2026).
+- **Regra:** enquanto um pedido de cadastro de cliente está pendente, outro pedido com o mesmo nome curto (sem diferenciar
+  maiúsculas) é recusado com **409 "pendente"** ("Já existe uma alteração deste registro esperando aprovação"). É a regra
+  da E0 de uma pendência por registro. As chaves únicas do banco são a última barreira (teste E1-IT-002).
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

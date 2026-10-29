@@ -323,7 +323,7 @@ test('F35-TC-019 seed só em repositório vazio; identidade técnica (systemKey)
   assert.equal(official.length, 1);
 });
 
-test('F35-TC-020 permissões iniciais (DA-33 e DA-41, propostas): ADMIN mantém acesso; OPERADOR lança; APROVADOR decide; FINANCEIRO e DIRETORIA consultam', async () => {
+test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN mantém acesso; OPERADOR lança; APROVADOR decide; FINANCEIRO e DIRETORIA consultam', async () => {
   const { authorizer, identity } = await createAccessWorld();
   const consult = ['clients:view', 'parameters:view', 'competences:view'];
   const adminPermissions = [
@@ -362,6 +362,7 @@ test('F35-TC-020 permissões iniciais (DA-33 e DA-41, propostas): ADMIN mantém 
     await sorted('aprovador'),
     [...consult, 'adjustments:view', 'approvals-registry:approve', 'approvals-parameters:approve', 'approvals-competence:approve'].sort(),
   );
-  assert.deepEqual(await sorted('financeiro'), [...consult, 'adjustments:view', 'client-contacts:view'].sort());
+  // DA-45: o FINANCEIRO também exporta (CSV de clientes) e vê os contatos para o comunicado.
+  assert.deepEqual(await sorted('financeiro'), [...consult, 'adjustments:view', 'clients:export', 'client-contacts:view'].sort());
   assert.deepEqual(await sorted('diretoria'), [...consult, 'adjustments:view', 'audit:view'].sort());
 });

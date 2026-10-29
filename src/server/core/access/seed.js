@@ -40,13 +40,17 @@ export const INITIAL_GRANTS = Object.freeze([
   ...grants('OPERADOR', 'parameters', ['view', 'edit'], 'E1 §6 (DA-41, proposta)'),
   ...grants('OPERADOR', 'competences', ['view', 'edit'], 'E1 §6 (DA-41, proposta)'),
   ...grants('OPERADOR', 'adjustments', ['view', 'create'], 'E1 §6 (DA-41, proposta)'),
+  // DA-45 (proposta): FINANCEIRO e DIRETORIA só consultam; FINANCEIRO também exporta e vê os contatos (comunicado).
   ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA', 'ADMIN'].flatMap((profile) => [
-    ...grants(profile, 'clients', ['view'], 'E1 §6 (DA-41, proposta)'),
-    ...grants(profile, 'parameters', ['view'], 'E1 §6 (DA-41, proposta)'),
-    ...grants(profile, 'competences', ['view'], 'E1 §6 (DA-41, proposta)'),
+    ...grants(profile, 'clients', ['view'], 'E1 §6 (DA-41, DA-45, propostas)'),
+    ...grants(profile, 'parameters', ['view'], 'E1 §6 (DA-41, DA-45, propostas)'),
+    ...grants(profile, 'competences', ['view'], 'E1 §6 (DA-41, DA-45, propostas)'),
   ]),
-  ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA'].flatMap((profile) => grants(profile, 'adjustments', ['view'], 'E1 §6 (DA-41, proposta)')),
-  ...grants('FINANCEIRO', 'client-contacts', ['view'], 'E1 §6 (DA-41, proposta): comunicado aos clientes'),
+  ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA'].flatMap((profile) =>
+    grants(profile, 'adjustments', ['view'], 'E1 §6 (DA-41, DA-45, propostas)'),
+  ),
+  ...grants('FINANCEIRO', 'clients', ['export'], 'DA-45 (proposta): Financeiro consulta e exporta'),
+  ...grants('FINANCEIRO', 'client-contacts', ['view'], 'DA-45 (proposta): comunicado aos clientes'),
   ...grants('APROVADOR', 'approvals-registry', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-parameters', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-competence', ['approve'], 'DA-41 (proposta)'),
