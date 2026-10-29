@@ -22,7 +22,9 @@ const TYPE_LABELS = Object.freeze({
   distribuicao: 'Tabela de divisão (cliente → %)',
 });
 const back = () => el('a', { href: '/parametros', 'data-link': '', class: 'pf-back-link' }, ['‹ Voltar aos parâmetros']);
-const currentMonth = () => new Date().toISOString().slice(0, 7);
+// Mês no horário de Brasília (no último dia do mês, à noite, o UTC já estaria no mês seguinte).
+const currentMonth = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(new Date());
 
 /** Exemplo do formato aceito, por tipo (a mesma regra do leitor único). */
 const HINTS = Object.freeze({
@@ -36,7 +38,9 @@ const HINTS = Object.freeze({
 function checkNumber(input, error, definition) {
   input.addEventListener('blur', () => {
     if (input.value.trim() === '') return;
-    const result = lerNumeroPtBr(input.value, { tipo: definition.tipo, casas: definition.casas ?? undefined });
+    // Mesma regra do servidor: negativo só quando a faixa permite.
+    const negativo = definition.minimo === null || definition.minimo.startsWith('-');
+    const result = lerNumeroPtBr(input.value, { tipo: definition.tipo, casas: definition.casas ?? undefined, negativo });
     if (result.ok) input.removeAttribute('aria-invalid');
     else input.setAttribute('aria-invalid', 'true');
     error.textContent = result.ok ? '' : result.erro;
@@ -127,7 +131,7 @@ function definitionDetails(data) {
     .filter(Boolean)
     .join(', ');
   for (const [label, value] of [
-    ['Rateio', data.rateio],
+    ['Rateio', data.rateioRotulo],
     ['Tipo', TYPE_LABELS[data.tipo] ?? data.tipo],
     ['Vale para', data.escopo === 'por-cliente' ? 'Cada cliente' : 'Todos'],
     ...(data.unidade ? [['Unidade', data.unidade]] : []),
@@ -225,6 +229,7 @@ function newVigenciaForm(data, clients, navigate, status) {
     }
 
     const valor = valueControl(data, clients, 'pf-vigencia-valor');
+    valor.setAttribute('aria-describedby', `${valor.id}-erro`);
     const error = errorOf(valor.id);
     if (NUMERIC.has(data.tipo)) checkNumber(valor, error, data);
     nodes.push(

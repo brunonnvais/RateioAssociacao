@@ -4,6 +4,13 @@ import { ValidationError } from './errors.js';
 
 export const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
+/**
+ * Mês (AAAA-MM) de um instante no horário de Brasília (achado B2 da revisão): em UTC, o último dia do mês depois das 21h já
+ * seria o mês seguinte. O instante vem do relógio injetado; aqui é só formatação.
+ */
+export const monthInSaoPaulo = (date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(date);
+
 export const isMonth = (value) => typeof value === 'string' && MONTH.test(value);
 
 /** Mês anterior ("2026-01" → "2025-12"). */

@@ -60,6 +60,7 @@ export function createRows({ title, item, addLabel, emptyText, initial = [], fie
 
 /** Campo com rótulo (input ou select já criado), dica opcional. */
 export function field(control, label, hint = null) {
+  if (hint) control.setAttribute('aria-describedby', `${control.id}-dica`);
   return el('div', { class: 'pf-field' }, [
     el('label', { for: control.id }, [label]),
     ...(hint ? [el('p', { class: 'pf-field-hint', id: `${control.id}-dica` }, [hint])] : []),

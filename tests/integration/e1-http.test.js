@@ -212,3 +212,51 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
     ],
   );
 });
+
+test('E1-IT-005 MySQL: pedido de contatos — o APROVADOR decide sem ver nome e e-mail; quem pediu (com "Contatos × ver") vê (achado A1)', async () => {
+  const id = await clientId('CLI-01');
+  const sent = await send('PUT', `/api/clientes/${id}/contatos`, 'operador', {
+    contatos: [{ nome: 'Contato Fictício', email: 'contato.ficticio@example.com' }],
+  });
+  assert.equal(sent.status, 202);
+  const { aprovacao } = await sent.clone().json();
+  const seenBy = async (who) => JSON.stringify((await (await get(`/api/aprovacoes/${aprovacao}`, who)).json()).mudancas);
+  const approver = await seenBy('aprovador');
+  assert.ok(!approver.includes('example.com') && !approver.includes('Fictício'), approver);
+  assert.match(approver, /Dado pessoal/);
+  assert.match(await seenBy('operador'), /contato\.ficticio@example\.com/);
+  await approve(sent);
+  const detail = await (await get(`/api/clientes/${id}`, 'operador')).json();
+  assert.deepEqual(
+    detail.contatos.map((c) => c.email),
+    ['contato.ficticio@example.com'],
+  );
+  assert.equal((await (await get(`/api/clientes/${id}`, 'diretoria')).json()).contatos, null);
+});
+
+test('E1-IT-006 MySQL: cliente num grupo que foi inativado continua editável (o grupo inativo aparece nas opções dele)', async () => {
+  await approve(await send('POST', '/api/grupos', 'operador', { codigo: 'G9', nome: 'Galpão G9' }));
+  const g9 = (await query("SELECT `id`, `version` AS v FROM `grupos` WHERE `code` = 'G9'"))[0];
+  await approve(
+    await send('POST', '/api/clientes', 'operador', { nome: 'CLI-09', grupos: [{ grupo: g9.id, inicio: '2026-01', fim: '2026-06' }] }),
+  );
+  await approve(await send('PUT', `/api/grupos/${g9.id}`, 'operador', { nome: 'Galpão G9', ativo: false, versao: Number(g9.v) }));
+  const id = await clientId('CLI-09');
+  const detail = await (await get(`/api/clientes/${id}`, 'operador')).json();
+  assert.deepEqual(
+    detail.opcoes.grupos.filter((g) => g.codigo === 'G9').map((g) => g.nome),
+    ['Galpão G9 (inativo)'],
+  );
+  assert.equal(
+    (await (await get('/api/clientes/formulario', 'operador')).json()).grupos.some((g) => g.codigo === 'G9'),
+    false,
+  );
+  const { versao, grupos } = detail;
+  const edited = await send('PUT', `/api/clientes/${id}`, 'operador', {
+    nome: 'CLI-09',
+    razaoSocial: 'Cliente Nove (fictício)',
+    grupos: grupos.map((g) => ({ grupo: g.grupo, inicio: g.inicio, fim: g.fim })),
+    versao,
+  });
+  assert.equal(edited.status, 202, await edited.clone().text());
+});

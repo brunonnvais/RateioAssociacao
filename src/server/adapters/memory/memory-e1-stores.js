@@ -1,5 +1,5 @@
 // Repositórios em memória da E1 (cadastros, parâmetros e competência), para os testes rápidos. Mesmo contrato dos
-// repositórios Prisma (adapters/prisma/prisma-e1-stores.js; tests/contracts/e1-store-contracts.js).
+// repositórios Prisma (adapters/prisma/prisma-e1-stores.js), que os testes de integração da E1 exercitam no MySQL.
 import { transactional } from './memory-transaction.js';
 import { ConcurrencyError, ValidationError } from '../../core/shared/errors.js';
 

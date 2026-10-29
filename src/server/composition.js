@@ -48,7 +48,8 @@ export function composeApp({ prisma, logger, config }) {
   const transaction = context.transaction;
 
   // Dupla aprovação (K06): toda gravação de usuários e perfis vira pedido; outra pessoa aprova.
-  const approvals = createApprovalService({ store: createPrismaApprovalStore(context), users, authorizer, audit, transaction });
+  const approvalStore = createPrismaApprovalStore(context);
+  const approvals = createApprovalService({ store: approvalStore, users, authorizer, audit, transaction });
   const gate = createApprovalQueueGate({ approvals });
   const readUser = createCurrentUserReader({ accessStore, credentials, authorizer });
 
@@ -73,7 +74,13 @@ export function composeApp({ prisma, logger, config }) {
   const e1 = { authorizer, gate, audit, transaction };
   const registry = createRegistryService({ store: registryStore, ...e1 });
   approvals.registerExecutor('clients', registryExecutor(registry));
-  const competences = createCompetencesService({ store: createPrismaCompetenceStore(context), clients: registryStore, ...e1 });
+  const competences = createCompetencesService({
+    store: createPrismaCompetenceStore(context),
+    clients: registryStore,
+    // Fechamento pendente congela os ajustes do rateio (DA-42, achado A2 da revisão).
+    pendingByLock: (lockKey) => approvalStore.findPendingByLock(lockKey),
+    ...e1,
+  });
   approvals.registerExecutor('competences', competencesExecutor(competences));
   // Vigência nova não pode começar num mês já fechado (closedFrom vem da competência).
   const parameters = createParametersService({ store: createPrismaParameterStore(context), clients: registryStore, competences, ...e1 });
@@ -104,7 +111,7 @@ export function composeApp({ prisma, logger, config }) {
         authorizer,
         logger,
       }),
-      createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger }),
+      createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger, authorizer }),
       createUserRoutes({ userService, authorizer, logger }),
       createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
     ],

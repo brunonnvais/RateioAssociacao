@@ -77,9 +77,12 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     ok(response, { itens: (await registry.clientOptions(identity)).map((c) => ({ id: c.id, nome: c.shortName })) });
   }
 
-  // Opções do formulário de cliente (novo e editar): grupos ativos, rateios e tipos de código.
-  const formOptions = (groups) => ({
-    grupos: groups.filter((g) => g.active).map((g) => ({ id: g.id, codigo: g.code, nome: g.name })),
+  // Opções do formulário de cliente (novo e editar): grupos ativos, rateios e tipos de código. Na edição, também os grupos
+  // inativos que o cliente já usa (achado M1 da revisão): sem eles, a linha antiga não teria opção e não daria para salvar.
+  const formOptions = (groups, used = new Set()) => ({
+    grupos: groups
+      .filter((g) => g.active || used.has(g.id))
+      .map((g) => ({ id: g.id, codigo: g.code, nome: g.active ? g.name : `${g.name} (inativo)` })),
     rateios: Object.entries(RATEIOS).map(([valor, rotulo]) => ({ valor, rotulo })),
     tiposCodigo: Object.entries(CODE_TYPES).map(([valor, rotulo]) => ({ valor, rotulo })),
   });
@@ -106,7 +109,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       contatos: contacts, // null = sem "Contatos de clientes × ver"
       podeEditar: canEdit,
       podeEditarContatos: canEditContacts,
-      opcoes: formOptions(groups),
+      opcoes: formOptions(groups, new Set(client.grupos.map((p) => p.grupoId))),
     });
   }
 
@@ -141,6 +144,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     chave: definition.key,
     rotulo: definition.label,
     rateio: definition.rateio,
+    rateioRotulo: definition.rateio === 'TODOS' ? 'Todos' : RATEIOS[definition.rateio],
     tipo: definition.kind === 'distribuicao' ? 'distribuicao' : definition.tipo,
     escopo: definition.escopo ?? 'global',
     unidade: definition.unidade ?? null,

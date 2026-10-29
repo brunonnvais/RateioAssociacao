@@ -99,7 +99,8 @@ export function competencesPage({ navigate, takeFlash }) {
 function reasonDialog({ id, buttonLabel, buttonClass, heading, text, label, confirmLabel, onConfirm }) {
   const button = el('button', { type: 'button', class: `pf-button ${buttonClass}` }, [buttonLabel]);
   const input = el('textarea', { id, maxlength: '500', rows: '3' });
-  const error = el('p', { class: 'pf-field-error', hidden: '' });
+  const error = el('p', { id: `${id}-erro`, class: 'pf-field-error', hidden: '' });
+  input.setAttribute('aria-describedby', error.id);
   const confirm = el('button', { type: 'submit', class: `pf-button ${buttonClass}` }, [confirmLabel]);
   const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar']);
   const form = el('form', { method: 'dialog', novalidate: '' }, [

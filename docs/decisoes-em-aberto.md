@@ -394,6 +394,24 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   maiúsculas) é recusado com **409 "pendente"** ("Já existe uma alteração deste registro esperando aprovação"). É a regra
   da E0 de uma pendência por registro. As chaves únicas do banco são a última barreira (teste E1-IT-002).
 
+### DA-47 — Mudar o cadastro do cliente depois de um mês fechado
+- **Situação:** ABERTA (achado M2 da revisão independente da E1). **Decide:** Bruno. **Bloqueia:** E2 (o primeiro cálculo
+  que lê grupo, fiscal e código do cliente).
+- **Contexto:** os parâmetros não mudam em mês fechado (a vigência nova só começa em mês aberto). O cadastro do cliente
+  (grupos, % de imposto, códigos CV/UC, todos com vigência) ainda não tem essa trava: uma edição aprovada pode trocar o
+  imposto de uma vigência que cobre set/2026 já fechado, e o que valeu naquele mês muda.
+- **Proposta:** a mesma regra dos parâmetros. Linha de vigência que cobre um mês fechado de algum rateio não muda nem sai;
+  a correção é uma linha nova a partir do primeiro mês aberto (ou reabrir o mês, com justificativa).
+- **Alternativa:** guardar no fechamento uma cópia do cadastro usado no mês (o cálculo da E2+ leria a cópia).
+
+### DA-48 — Corrigir uma vigência de parâmetro lançada errada
+- **Situação:** ABERTA (achado M3 da revisão independente da E1). **Decide:** Bruno.
+- **Contexto:** hoje a vigência nova precisa começar depois da última. Se alguém aprovar início 2027-10 por engano, em vez de
+  2026-10, nenhuma correção pode começar antes de 2027-10. O mesmo vale para corrigir um mês aberto anterior à última
+  vigência.
+- **Proposta:** permitir, pela fila e com justificativa, **substituir ou cancelar** uma vigência cujo início seja depois do
+  último mês fechado do rateio. O que já valeu em mês fechado continua imutável.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

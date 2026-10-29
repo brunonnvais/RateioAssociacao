@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createE1World } from '../../helpers/e1-world.js';
-import { assertPeriods, covers, effectiveAt, nextMonth, previousMonth } from '../../../src/server/core/shared/vigencia.js';
+import { assertPeriods, covers, effectiveAt, monthInSaoPaulo, nextMonth, previousMonth } from '../../../src/server/core/shared/vigencia.js';
 import { formatCnpj, isValidCnpj } from '../../../src/server/core/registry/cnpj.js';
 import { AccessDeniedError, NotFoundError, StateConflictError, ValidationError } from '../../../src/server/core/shared/errors.js';
 
@@ -349,4 +349,97 @@ test('E1-TC-033 ajustes: centavos exatos, justificativa, zero recusado, exclusã
   assert.ok(entries.every((entry) => entry.context.exception === 'DA-42'));
   // FINANCEIRO vê os ajustes; quem não tem "Ajustes × ver" não recebe a lista
   assert.ok((await env.competences.get(env.as('financeiro'), '2026-09')).competence.rateios[0].ajustes);
+});
+
+// ---------------------------------------------------------------------------------------------- revisão independente da E1
+test('E1-TC-034 achado A2: com o fechamento pedido, ajuste, exclusão e "voltar" esperam a decisão (409)', async () => {
+  const env = await createE1World();
+  const { ids } = await env.seedClients(1);
+  const operador = env.as('operador');
+  await env.competences.open(operador, '2026-09', 'c');
+  const base = { mes: '2026-09', rateio: 'G3', cliente: ids[0], tipo: 'VALOR', justificativa: 'Fictício' };
+  const { id: adjustmentId } = await env.competences.addAdjustment(operador, { ...base, valor: '10' }, 'c');
+  await env.competences.sendToReview(operador, '2026-09', 'G3', 'c');
+  const requestId = await env.submit(() => env.competences.requestClose(operador, '2026-09', 'G3', 'c'));
+
+  await assert.rejects(env.competences.addAdjustment(operador, { ...base, valor: '-50.000,00' }, 'c'), code('pending-close'));
+  await assert.rejects(env.competences.removeAdjustment(operador, adjustmentId, 'Mudei de ideia', 'c'), code('pending-close'));
+  await assert.rejects(env.competences.backToOpen(operador, '2026-09', 'G3', 'Corrigir', 'c'), code('pending-close'));
+  // Outro rateio do mesmo mês segue livre.
+  await env.competences.addAdjustment(operador, { ...base, rateio: 'ABL', valor: '1' }, 'c');
+
+  await env.approve(requestId);
+  const { competence } = await env.competences.get(env.as('diretoria'), '2026-09');
+  assert.equal(competence.rateios.find((r) => r.rateio === 'G3').estado, 'FECHADO');
+});
+
+test('E1-TC-035 achado A2: se os ajustes mudarem por outro caminho depois do pedido, a aprovação do fechamento é recusada', async () => {
+  const env = await createE1World();
+  const { ids } = await env.seedClients(1);
+  const operador = env.as('operador');
+  await env.competences.open(operador, '2026-09', 'c');
+  const base = { mes: '2026-09', rateio: 'LIXO', cliente: ids[0], tipo: 'VALOR', justificativa: 'Fictício' };
+  const { id: adjustmentId } = await env.competences.addAdjustment(operador, { ...base, valor: '10' }, 'c');
+  await env.competences.sendToReview(operador, '2026-09', 'LIXO', 'c');
+  const requestId = await env.submit(() => env.competences.requestClose(operador, '2026-09', 'LIXO', 'c'));
+  // Fora da porta do serviço (ex.: uma importação futura que esqueça a trava): o executor confere a lista de novo.
+  await env.competenceStore.markAdjustmentRemoved(adjustmentId, {
+    excluidoPor: 'x',
+    excluidoEm: '2026-10-15T12:00:00.000Z',
+    motivoExclusao: 'x',
+  });
+  await assert.rejects(env.approve(requestId), code('adjustments-changed'));
+  const { competence } = await env.competences.get(env.as('diretoria'), '2026-09');
+  assert.equal(competence.rateios.find((r) => r.rateio === 'LIXO').estado, 'EM_CONFERENCIA');
+});
+
+test('E1-TC-015 achado M4: salvar o cliente com as mesmas linhas em outra ordem não vira pedido (snapshot em ordem fixa)', async () => {
+  const env = await createE1World();
+  const { groupId } = await env.seedClients(0);
+  const operador = env.as('operador');
+  const grupos = [
+    { grupo: groupId, inicio: '2026-07' },
+    { grupo: groupId, inicio: '2026-01', fim: '2026-06' },
+  ];
+  const aliases = [
+    { origem: 'LIXO', texto: 'CLI UM' },
+    { origem: 'G3', texto: 'CLI UM' },
+  ];
+  await env.passThrough(() => env.registry.createClient(operador, { nome: 'CLI-01', grupos, aliases }, 'c'));
+  const client = await env.registryStore.findClientByShortName('CLI-01');
+  const result = await env.registry.updateClient(
+    operador,
+    client.id,
+    { nome: 'CLI-01', grupos: [...grupos].reverse(), aliases: [...aliases].reverse() },
+    client.version,
+    'c',
+  );
+  assert.deepEqual(result, { unchanged: true });
+});
+
+test('E1-TC-016 revisão: % de imposto comparado sem ponto flutuante; extra em branco da tabela de divisão vale 0', async () => {
+  const env = await createE1World();
+  const { ids } = await env.seedClients(1);
+  const operador = env.as('operador');
+  const fiscal = [{ emiteNf: true, pctImposto: '99,999999999999999', inicio: '2026-01' }];
+  await env.passThrough(() => env.registry.createClient(operador, { nome: 'CLI-08', fiscal }, 'c'));
+  assert.equal((await env.registryStore.findClientByShortName('CLI-08')).fiscal[0].pctImposto, '99.999999999999999');
+  await env.passThrough(() =>
+    env.parameters.proposeDistribution(
+      operador,
+      {
+        chave: 'lixo.clientes',
+        itens: [{ cliente: ids[0], percentual: '40', extras: { ajusteAdm: ' ' } }],
+        inicio: '2026-01',
+        justificativa: 'x',
+      },
+      'c',
+    ),
+  );
+  assert.equal((await env.parameters.distributionAt('lixo.clientes', '2026-01'))[0].extras.ajusteAdm, '0');
+});
+
+test('E1-TC-003 achado B2: o "mês atual" é o de Brasília (31/10 às 23h30 ainda é outubro, embora em UTC já seja novembro)', () => {
+  assert.equal(monthInSaoPaulo(new Date('2026-11-01T02:30:00.000Z')), '2026-10');
+  assert.equal(monthInSaoPaulo(new Date('2026-11-01T03:00:00.000Z')), '2026-11');
 });

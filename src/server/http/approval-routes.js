@@ -14,7 +14,14 @@ import {
   ValidationError,
 } from '../core/shared/errors.js';
 import { ExportTooLargeError } from '../core/grid/grid.js';
-import { presentChanges, presentEvents, presentSteps, statusLabel, operationLabelOf } from '../core/approvals/approval-presenter.js';
+import {
+  SENSITIVE_ENTITIES,
+  presentChangesFor,
+  presentEvents,
+  presentSteps,
+  statusLabel,
+  operationLabelOf,
+} from '../core/approvals/approval-presenter.js';
 import { formatDateTime } from '../core/audit/entity-history.js';
 import { sendCsv } from './csv-response.js';
 import { sendApprovalOutcome } from './approval-responses.js';
@@ -49,7 +56,13 @@ const toApiColumn = (column) => ({
 });
 
 /** @param {{ approvals: object, listService: object, logger: object }} deps */
-export function createApprovalRoutes({ approvals, listService, logger }) {
+export function createApprovalRoutes({ approvals, listService, logger, authorizer }) {
+  /** Quem está vendo pode ver o dado pessoal do pedido? (só pedidos listados em SENSITIVE_ENTITIES) */
+  const canSeeSensitive = async (identity, request) => {
+    const needed = SENSITIVE_ENTITIES[request.entityType];
+    return needed ? authorizer.can(identity, needed.module, needed.action) : true;
+  };
+
   function handleError(error, response) {
     if (sendApprovalOutcome(error, response)) return;
     if (error instanceof UnsupportedMediaError) {
@@ -138,7 +151,7 @@ export function createApprovalRoutes({ approvals, listService, logger }) {
       pedidoEm: formatDateTime(request.requestedAt),
       decididoEm: request.decidedAt ? formatDateTime(request.decidedAt) : null,
       motivo: request.reason ?? null,
-      mudancas: presentChanges(request),
+      mudancas: presentChangesFor(request, await canSeeSensitive(identity, request)),
       etapas: presentSteps(request, currentStep),
       etapaAtual: currentStep >= 0 ? currentStep : null,
       eventos: presentEvents(request),

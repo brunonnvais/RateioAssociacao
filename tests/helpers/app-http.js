@@ -96,7 +96,7 @@ export async function withAppServer(
         authorizer: world.authorizer,
         logger,
       }),
-      createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger }),
+      createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger, authorizer: world.authorizer }),
       createUserRoutes({ userService, authorizer: world.authorizer, logger }),
     ],
   });

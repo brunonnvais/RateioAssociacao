@@ -5,9 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
-import { assertPeriods, covers, monthLabel } from '../shared/vigencia.js';
+import { assertPeriods, covers, monthInSaoPaulo, monthLabel } from '../shared/vigencia.js';
 import { RATEIOS, isRateio } from '../shared/rateios.js';
 import { lerNumeroPtBr, formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
+import { compare, fromDecimal, ratio } from '../money/rational.js';
 import { cnpjChars, formatCnpj, isValidCnpj } from './cnpj.js';
 import { ExportTooLargeError, defineGrid, parseGridQuery, projectRow } from '../grid/grid.js';
 import { CSV_MAX_ROWS, csvFileName, csvHeader, csvRow } from '../grid/csv.js';
@@ -61,7 +62,7 @@ export function createRegistryService({
 }) {
   const write = (identity, change, persist) =>
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
-  const currentMonth = () => clock().toISOString().slice(0, 7);
+  const currentMonth = () => monthInSaoPaulo(clock());
 
   // ------------------------------------------------------------------ grupos
   async function groupSnapshot(group) {
@@ -108,7 +109,7 @@ export function createRegistryService({
     const fiscal = (Array.isArray(input?.fiscal) ? input.fiscal : []).map((item) => {
       const pct = lerNumeroPtBr(String(item?.pctImposto ?? '0'), { tipo: 'percentual', negativo: false });
       if (!pct.ok) throw new ValidationError('invalid-tax', `% de imposto: ${pct.erro}`, { field: 'fiscal' });
-      if (Number(pct.valor) >= 100)
+      if (compare(fromDecimal(pct.valor), ratio(100n)) >= 0)
         throw new ValidationError('invalid-tax', 'O % de imposto precisa ser menor que 100.', { field: 'fiscal' });
       return { emiteNf: item?.emiteNf === true, pctImposto: pct.valor, inicio: item?.inicio, fim: item?.fim || null };
     });
@@ -178,6 +179,13 @@ export function createRegistryService({
   }
 
   /** Retrato legível (pedido e trilha): o "de → para" em português, sem ids. */
+  /**
+   * Linhas em ordem fixa (achado M4 da revisão): o banco devolve as vigências por início e a tela manda na ordem digitada;
+   * sem ordenar, salvar sem mudança viraria um pedido "vazio" na fila.
+   */
+  const ordered = (items, keyOf) => [...items].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
+  const byPeriod = (items, rest) => ordered(items, (p) => `${p.inicio}|${p.fim ?? ''}|${rest(p)}`);
+
   async function clientSnapshot(client) {
     if (!client) return null;
     const groups = new Map((await store.listGroups()).map((group) => [group.id, group.code]));
@@ -186,13 +194,22 @@ export function createRegistryService({
       'Razão social': client.legalName ?? '—',
       CNPJ: client.cnpj ? formatCnpj(client.cnpj) : '—',
       Situação: client.active ? 'Ativo' : 'Inativo',
-      Grupos: client.grupos.map((p) => `${groups.get(p.grupoId) ?? '?'} (${periodText(p)})`).join('; ') || '—',
+      Grupos:
+        byPeriod(client.grupos, (p) => groups.get(p.grupoId) ?? '')
+          .map((p) => `${groups.get(p.grupoId) ?? '?'} (${periodText(p)})`)
+          .join('; ') || '—',
       Fiscal:
-        client.fiscal
+        byPeriod(client.fiscal, (p) => `${p.emiteNf}|${p.pctImposto}`)
           .map((p) => `${p.emiteNf ? 'emite NF' : 'sem NF'}, imposto ${formatarNumeroPtBr(p.pctImposto)}% (${periodText(p)})`)
           .join('; ') || '—',
-      Códigos: client.codigos.map((p) => `${p.tipo} ${p.codigo} no ${RATEIOS[p.rateio]} (${periodText(p)})`).join('; ') || '—',
-      'Nomes nas planilhas': client.aliases.map((a) => `${RATEIOS[a.origem]}: "${a.texto}"`).join('; ') || '—',
+      Códigos:
+        byPeriod(client.codigos, (p) => `${p.rateio}|${p.tipo}|${p.codigo}`)
+          .map((p) => `${p.tipo} ${p.codigo} no ${RATEIOS[p.rateio]} (${periodText(p)})`)
+          .join('; ') || '—',
+      'Nomes nas planilhas':
+        ordered(client.aliases, (a) => `${a.origem}|${a.texto}`)
+          .map((a) => `${RATEIOS[a.origem]}: "${a.texto}"`)
+          .join('; ') || '—',
     };
   }
 
@@ -428,7 +445,12 @@ export function createRegistryService({
       const client = await requireClient(id);
       const contacts = normalizeContacts(list);
       const current = await store.getContacts(id);
-      const show = (items) => ({ Contatos: items.map((c) => `${c.nome} <${c.email}>`).join('; ') || '—' });
+      const show = (items) => ({
+        Contatos:
+          ordered(items, (c) => c.email)
+            .map((c) => `${c.nome} <${c.email}>`)
+            .join('; ') || '—',
+      });
       if (JSON.stringify(show(current)) === JSON.stringify(show(contacts))) return { unchanged: true };
       return write(
         identity,

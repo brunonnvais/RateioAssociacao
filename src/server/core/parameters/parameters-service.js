@@ -4,10 +4,13 @@
 import { randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
-import { covers, isMonth, monthLabel, previousMonth } from '../shared/vigencia.js';
+import { covers, isMonth, monthInSaoPaulo, monthLabel, previousMonth } from '../shared/vigencia.js';
 import { RATEIO_KEYS, rateioLabel } from '../shared/rateios.js';
 import { add, compare, fromDecimal, ratio, sum, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
+
+/** Campo extra em branco (linha nova da tabela) vale 0, como o campo ausente. */
+const blankAsZero = (value) => (value === undefined || value === null || (typeof value === 'string' && value.trim() === '') ? '0' : value);
 import { DEFINITION_BY_KEY, PARAMETER_DEFINITIONS } from './definitions.js';
 
 const MODULE = 'parameters';
@@ -158,7 +161,7 @@ export function createParametersService({
 
   return Object.freeze({
     /** Catálogo com o que vale no mês (padrão: o mês atual). */
-    async list(identity, month = clock().toISOString().slice(0, 7)) {
+    async list(identity, month = monthInSaoPaulo(clock())) {
       await authorizer.ensure(identity, MODULE, 'view');
       if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
       const values = await store.listValues();
@@ -299,7 +302,7 @@ export function createParametersService({
         assertRange({ min: '0', max: '100' }, pct.valor, 'itens', client.shortName);
         const extras = {};
         for (const extra of definition.extras) {
-          const parsed = lerNumeroPtBr(item?.extras?.[extra.key] ?? '0', { tipo: extra.tipo, negativo: true });
+          const parsed = lerNumeroPtBr(blankAsZero(item?.extras?.[extra.key]), { tipo: extra.tipo, negativo: true });
           if (!parsed.ok)
             throw new ValidationError('invalid-extra', `${client.shortName} — ${extra.label}: ${parsed.erro}`, { field: 'itens' });
           assertRange(extra, parsed.valor, 'itens', `${client.shortName} — ${extra.label}`);

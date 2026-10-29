@@ -34,7 +34,9 @@ export const NO_CONFERENCE = Object.freeze({ errorsOf: async () => [] });
 /**
  * @param {{ store: object, clients: { getClient(id: string): Promise<object|null> }, authorizer: object, gate: object,
  *           audit: object, transaction?: Function, newId?: () => string, clock?: () => Date,
- *           conference?: { errorsOf(month: string, rateio: string): Promise<string[]> } }} deps
+ *           conference?: { errorsOf(month: string, rateio: string): Promise<string[]> },
+ *           pendingByLock?: (lockKey: string) => Promise<object|null> }} deps
+ *   pendingByLock: o pedido pendente da fila com essa trava (a composição liga à fila; sem ela, nenhum).
  */
 export function createCompetencesService({
   store,
@@ -46,6 +48,7 @@ export function createCompetencesService({
   newId = randomUUID,
   clock = () => new Date(),
   conference = NO_CONFERENCE,
+  pendingByLock = async () => null,
 }) {
   const write = (identity, change, persist) =>
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
@@ -89,6 +92,31 @@ export function createCompetencesService({
     }
 
     await store.updateState(entry.id, next, entry.version);
+  }
+
+  /**
+   * Revisão da DA-42 (achado A2): com o fechamento pedido, os ajustes ficam congelados até a decisão. Sem isso o gestor
+   * aprovaria uma lista de ajustes diferente da que viu no pedido.
+   */
+  async function assertNoPendingClose(month, rateio) {
+    const pending = await pendingByLock(`competence:${month}:${rateio}`);
+    if (pending) {
+      throw new StateConflictError(
+        'pending-close',
+        `${rateioLabel(rateio)} de ${monthLabel(month)} tem um pedido esperando aprovação: aguarde a decisão (ou peça para recusar) antes de mudar os ajustes ou voltar para lançamento.`,
+      );
+    }
+  }
+
+  /** Os ajustes que valem, como o gestor os vê no pedido de fechamento. */
+  async function adjustmentsText(entry) {
+    const listed = [];
+    for (const adjustment of (await store.listAdjustments(entry.id)).filter((a) => !a.excluidoEm)) {
+      const view = await adjustmentView(adjustment);
+      listed.push(`${view.cliente}: ${view.valorTexto} — ${adjustment.justificativa}`);
+    }
+
+    return listed.join('; ') || 'Nenhum';
   }
 
   async function adjustmentView(adjustment) {
@@ -201,6 +229,7 @@ export function createCompetencesService({
       await authorizer.ensure(identity, MODULE, 'edit');
       const { entry } = await requireRateio(month, rateio);
       const text = reasonOf(reason, 'motivo', 'Informe por que o rateio volta para lançamento.');
+      await assertNoPendingClose(month, rateio);
       return direct(
         identity,
         {
@@ -219,7 +248,7 @@ export function createCompetencesService({
     },
 
     /** EM CONFERÊNCIA → FECHADO: pedido na fila; recusado se a conferência tiver ERRO (agora e de novo ao aprovar). */
-    async requestClose(identity, month, rateio, correlationId, { approval } = {}) {
+    async requestClose(identity, month, rateio, correlationId, { approval, adjustmentsSeen } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
       const { entry } = await requireRateio(month, rateio);
       if (entry.estado !== 'EM_CONFERENCIA') {
@@ -231,16 +260,9 @@ export function createCompetencesService({
         throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${errors.join(' · ')}`, { field: 'conferencia' });
       }
 
-      const adjustments = (await store.listAdjustments(entry.id)).filter((a) => !a.excluidoEm);
-      const listed = [];
-      for (const adjustment of adjustments) {
-        const view = await adjustmentView(adjustment);
-        listed.push(`${view.cliente}: ${view.valorTexto} — ${adjustment.justificativa}`);
-      }
-
       const before = stateSnapshot(month, rateio, 'EM_CONFERENCIA');
       // O gestor vê no pedido todos os ajustes do mês (DA-42: a revisão dos ajustes é o fechamento).
-      const after = { ...stateSnapshot(month, rateio, 'FECHADO'), 'Ajustes do mês': listed.join('; ') || 'Nenhum' };
+      const after = { ...stateSnapshot(month, rateio, 'FECHADO'), 'Ajustes do mês': await adjustmentsText(entry) };
       return write(
         identity,
         {
@@ -256,7 +278,8 @@ export function createCompetencesService({
             before,
             after,
             routing: ROUTING,
-            replay: { action: 'requestClose', args: { month, rateio } },
+            // A lista que o gestor vê no pedido vai junto: ao aprovar, o fechamento só vale para ela (achado A2).
+            replay: { action: 'requestClose', args: { month, rateio, ajustes: after['Ajustes do mês'] } },
           },
         },
         async () => {
@@ -266,6 +289,14 @@ export function createCompetencesService({
             throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${now.join(' · ')}`, {
               field: 'conferencia',
             });
+          }
+
+          // O gestor decide sobre a lista que viu: se os ajustes mudaram depois do pedido, recusa (achado A2).
+          if (adjustmentsSeen !== undefined && (await adjustmentsText(current)) !== adjustmentsSeen) {
+            throw new StateConflictError(
+              'adjustments-changed',
+              'Os ajustes do mês mudaram depois do pedido de fechamento: recuse este pedido e peça o fechamento de novo.',
+            );
           }
 
           await moveTo(current, 'EM_CONFERENCIA', 'FECHADO');
@@ -314,6 +345,8 @@ export function createCompetencesService({
       if (entry.estado === 'FECHADO') {
         throw new StateConflictError('closed', `${rateioLabel(rateio)} de ${monthLabel(month)} está fechado: reabra o mês para corrigir.`);
       }
+
+      await assertNoPendingClose(month, rateio);
 
       return entry;
     },
@@ -432,7 +465,14 @@ export const competencesExecutor = (service) => (request, approval) => {
   const identity = { userId: request.requestedBy, login: request.requestedByLogin };
   const { action, args } = request.replay;
   const options = { approval };
-  if (action === 'requestClose') return service.requestClose(identity, args.month, args.rateio, request.correlationId, options);
+  if (action === 'requestClose') {
+    // Pedido anterior a esta regra (sem a lista) recebe "" e é recusado: o gestor pede de novo e vê a lista.
+    return service.requestClose(identity, args.month, args.rateio, request.correlationId, {
+      ...options,
+      adjustmentsSeen: args.ajustes ?? '',
+    });
+  }
+
   if (action === 'requestReopen') {
     return service.requestReopen(identity, args.month, args.rateio, args.reason, request.correlationId, options);
   }

@@ -26,6 +26,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     store: competenceStore,
     clients: registryStore,
     newId: sequentialIds('comp'),
+    pendingByLock: (lockKey) => env.approvalStore.findPendingByLock(lockKey),
     ...(conference ? { conference } : {}),
   });
   approvals.registerExecutor('competences', competencesExecutor(competences));
