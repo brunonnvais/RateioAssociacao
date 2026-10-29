@@ -1,5 +1,5 @@
 // E2 — cadastros do G3 no navegador real (Edge), servidor real e banco de TESTE ra_test_e2e. O OPERADOR cadastra pela tela
-// uma linha do espelho, uma categoria e um relógio; o APROVADOR aprova. Depois, a tela em 390×844 sem rolagem horizontal,
+// uma linha do espelho, uma categoria e um relógio, com vigência e justificativa (DA-49); o APROVADOR aprova. Depois, a tela em 390×844 sem rolagem horizontal,
 // com o print em docs/qa/e2-celular/. Clientes FICTÍCIOS (CLI-xx). Sem retry.
 import { mkdirSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
@@ -68,6 +68,7 @@ test('cadastros do G3 pela tela: linha do espelho, categoria e relógio vão par
   await lines.getByLabel('Ordem na lista').fill('5');
   await lines.getByLabel('Unidade da quantidade').selectOption('kWh');
   await lines.getByLabel('Papel na tarifa').selectOption('KWH_PONTA');
+  await lines.getByLabel('Justificativa').fill('Cadastro inicial');
   await lines.getByRole('button', { name: 'Enviar para aprovação' }).click();
   await approver.decide(await sentForApproval(page));
 
@@ -77,6 +78,7 @@ test('cadastros do G3 pela tela: linha do espelho, categoria e relógio vão par
   await costs.getByLabel('Nome').fill('Mercado Livre');
   await costs.getByLabel('Ordem na lista').fill('2');
   await costs.getByLabel('Papel no cálculo').selectOption('MERCADO_LIVRE');
+  await costs.getByLabel('Justificativa').fill('Cadastro inicial');
   await costs.getByRole('button', { name: 'Enviar para aprovação' }).click(); // sem "entra em A": recusado (SIGA)
   await expect(page.getByRole('alert')).toContainText('entra em A');
   await costs.getByLabel('Entra em A (custo da conta)').check();
@@ -91,17 +93,23 @@ test('cadastros do G3 pela tela: linha do espelho, categoria e relógio vão par
   await meters.getByLabel('Unidade', { exact: true }).selectOption('KWH');
   await meters.getByLabel('Destino do valor').selectOption('CLIENTE');
   await meters.getByLabel('Cliente (destino "um cliente")').selectOption({ label: clientName });
+  await meters.getByLabel('Justificativa').fill('Cadastro inicial');
   await meters.getByRole('button', { name: 'Enviar para aprovação' }).click();
   await approver.decide(await sentForApproval(page));
 
   await page.goto('/g3/cadastros');
   await expect(lines.getByText('5. Consumo ponta TUSD')).toBeVisible();
-  await expect(costs.getByText('Entra em A', { exact: true })).toBeVisible();
-  await expect(meters.getByText(`Destino: ${clientName}`)).toBeVisible();
+  await expect(costs.getByText('Entra em A', { exact: true }).first()).toBeVisible();
+  await expect(meters.getByText(`Destino: ${clientName}`).first()).toBeVisible();
+  // DA-49: cada item mostra a vigência e o histórico; a vigência ainda não usada em mês fechado pode ser cancelada.
+  await expect(lines.getByText(/^Vigência: desde \d{2}\/\d{4}$/)).toBeVisible();
+  await lines.getByText('Vigências (1)').click();
+  await expect(lines.getByText('Justificativa: Cadastro inicial')).toBeVisible();
+  await expect(lines.getByRole('button', { name: 'Cancelar vigência' })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await expect(meters.getByText(`Destino: ${clientName}`)).toBeVisible();
+  await expect(meters.getByText(`Destino: ${clientName}`).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const widths = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,

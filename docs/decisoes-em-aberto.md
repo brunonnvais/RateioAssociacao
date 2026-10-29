@@ -427,6 +427,22 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Proposta:** permitir, pela fila e com justificativa, **substituir ou cancelar** uma vigência cujo início seja depois do
   último mês fechado do rateio. O que já valeu em mês fechado continua imutável.
 
+### DA-49 — Cadastros do G3 com vigência e foto do mês fechado
+- **Situação:** DECIDIDA (Bruno, 29/10/2026).
+- **Decisão:**
+  - As linhas do espelho ENEL, as categorias de custo e os relógios do G3 têm **vigência**, com a mesma regra da DA-47 e
+    da DA-48.
+  - A alteração vale a partir da **próxima competência aberta do G3**.
+  - Vigência que cubra mês **FECHADO** do G3 é recusada (**409**).
+  - Vigência ainda não usada em mês fechado pode ser **cancelada** pela fila, com justificativa. Nada é apagado.
+  - Mês reaberto e recalculado usa o cadastro **que valia naquele mês**, não o atual.
+  - **Teste obrigatório:** reabrir e recalcular um mês fechado dá o mesmo resultado se nada mudou nas entradas daquele mês.
+  - **Ao fechar um mês, grava-se uma foto** das vigências (parâmetros, cadastro do cliente e do G3) e das entradas usadas
+    no cálculo, para conferência e auditoria.
+- **Implementação:** o mecanismo dos parâmetros (E1 e DA-48). Cada alteração é uma vigência nova, que fecha a anterior no mês
+  de antes. O cálculo lê o cadastro pelo mês da competência. A foto do fechamento entra junto com o cálculo (plano da E2,
+  seção 5).
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

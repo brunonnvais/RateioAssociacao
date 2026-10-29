@@ -311,45 +311,71 @@ model Ajuste {
   @@map("ajustes")
 }
 
-/// E2 — linha do espelho da fatura ENEL (só o nome e o papel; o valor é do mês).
+/// E2 — linha do espelho da fatura ENEL do G3, uma linha por VIGÊNCIA do item (DA-49). O papel diz de onde vem o kWh da tarifa.
 model G3LinhaEspelho {
-  id      String  @id @db.VarChar(36)
-  nome    String  @unique @db.VarChar(80)
-  unidade String  @db.VarChar(8)
-  papel   String? @db.VarChar(24)
-  ordem   Int
-  ativo   Boolean
-  version Int
+  id                 String    @id @db.VarChar(36)
+  itemId             String    @map("item_id") @db.VarChar(36)
+  nome               String    @db.VarChar(80)
+  unidade            String    @db.VarChar(8)
+  papel              String?   @db.VarChar(24)
+  ordem              Int
+  ativo              Boolean
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
 
+  @@index([itemId])
   @@map("g3_linhas_espelho")
 }
 
-/// E2 — categoria de custo de um rateio; "entra em A" e o papel no cálculo (nunca pelo nome).
+/// E2 — categoria de custo de um rateio, por vigência (DA-49); "entra em A" e o papel no cálculo (nunca pelo nome).
 model CategoriaCusto {
-  id       String  @id @db.VarChar(36)
-  rateio   String  @db.VarChar(16)
-  nome     String  @db.VarChar(80)
-  entraEmA Boolean @map("entra_em_a")
-  papel    String? @db.VarChar(24)
-  ordem    Int
-  ativo    Boolean
-  version  Int
+  id                 String    @id @db.VarChar(36)
+  itemId             String    @map("item_id") @db.VarChar(36)
+  rateio             String    @db.VarChar(16)
+  nome               String    @db.VarChar(80)
+  entraEmA           Boolean   @map("entra_em_a")
+  papel              String?   @db.VarChar(24)
+  ordem              Int
+  ativo              Boolean
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
 
-  @@unique([rateio, nome])
+  @@index([itemId])
   @@map("categorias_custo")
 }
 
-/// E2 — relógio interno do G3: unidade (leitura × fator ou kWh) e destino do valor.
+/// E2 — relógio interno do G3, por vigência (DA-49): unidade (leitura × fator ou kWh) e destino do valor.
 model G3Relogio {
-  id           String  @id @db.VarChar(36)
-  nome         String  @unique @db.VarChar(80)
-  unidade      String  @db.VarChar(20)
-  destino      String  @db.VarChar(16)
-  clienteId    String? @map("cliente_id") @db.VarChar(36)
-  distribuicao String? @db.VarChar(80)
-  ordem        Int
-  ativo        Boolean
-  version      Int
+  id                 String    @id @db.VarChar(36)
+  itemId             String    @map("item_id") @db.VarChar(36)
+  nome               String    @db.VarChar(80)
+  unidade            String    @db.VarChar(20)
+  destino            String    @db.VarChar(16)
+  clienteId          String?   @map("cliente_id") @db.VarChar(36)
+  distribuicao       String?   @db.VarChar(80)
+  ordem              Int
+  ativo              Boolean
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
 
+  @@index([itemId])
   @@map("g3_relogios")
 }

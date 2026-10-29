@@ -368,6 +368,17 @@ export function createCompetencesService({
       );
     },
 
+    /** Para os cadastros com vigência (DA-49): o último mês com o rateio FECHADO, ou null. */
+    async lastClosed(rateio) {
+      return (
+        (await store.list())
+          .filter((c) => c.rateios.some((r) => r.rateio === rateio && r.estado === 'FECHADO'))
+          .map((c) => c.mes)
+          .sort()
+          .at(-1) ?? null
+      );
+    },
+
     /** Ajuste manual (DA-42): justificativa obrigatória, trilha; só com o rateio aberto ou em conferência. */
     async addAdjustment(identity, input, correlationId) {
       await authorizer.ensure(identity, ADJUSTMENTS, 'create');

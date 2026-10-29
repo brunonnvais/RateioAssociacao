@@ -146,8 +146,9 @@ test('E2-IT-002 MySQL (DA-48): cancelar a vigência futura pela fila (linha fica
   assert.match(listed.itens.find((item) => item.chave === 'abl.tx_adm_padrao').vigente.texto, /^15%/);
 });
 
-test('E2-IT-003 MySQL: cadastros do G3 pela fila — linha, categoria e relógio; papel único e nome único também no banco', async () => {
-  const create = async (type, body) => send('POST', `/api/g3/cadastros/${type}`, 'operador', body);
+test('E2-IT-003 MySQL: cadastros do G3 pela fila, com vigência (DA-49): criar, alterar, 409 em mês fechado e cancelar', async () => {
+  const VIG = { inicio: '2026-10', justificativa: 'Cadastro inicial' }; // set/2026 do G3 está fechado (E2-IT-001)
+  const create = async (type, body) => send('POST', `/api/g3/cadastros/${type}`, 'operador', { ...VIG, ...body });
   await approve(await create('linhas', { nome: 'Consumo ponta TUSD', unidade: 'kWh', papel: 'KWH_PONTA', ordem: 5 }));
   await approve(await create('categorias', { nome: 'Mercado Livre', entraEmA: true, papel: 'MERCADO_LIVRE', ordem: 2 }));
   const cli = await clientId('CLI-01');
@@ -155,31 +156,47 @@ test('E2-IT-003 MySQL: cadastros do G3 pela fila — linha, categoria e relógio
 
   const listed = await (await get('/api/g3/cadastros', 'financeiro')).json();
   assert.equal(listed.podeEditar, false);
+  assert.ok(listed.proximoInicio >= '2026-10', 'depois do último mês fechado do G3');
   assert.deepEqual(
-    [listed.linhas[0].papel, listed.categorias[0].papel, listed.relogios[0].clienteNome],
-    ['KWH_PONTA', 'MERCADO_LIVRE', 'CLI-01'],
+    [listed.linhas[0].papel, listed.categorias[0].papel, listed.relogios[0].clienteNome, listed.linhas[0].inicio],
+    ['KWH_PONTA', 'MERCADO_LIVRE', 'CLI-01', '2026-10'],
   );
   assert.equal((await create('linhas', { nome: 'Outra', unidade: 'kWh', papel: 'KWH_PONTA', ordem: 6 })).status, 400);
   assert.equal((await send('POST', '/api/g3/cadastros/linhas', 'financeiro', { nome: 'X', unidade: '', ordem: 1 })).status, 403);
-  await assert.rejects(
-    query(
-      "INSERT INTO `g3_linhas_espelho` (`id`, `nome`, `unidade`, `ordem`, `ativo`, `version`) VALUES (UUID(), 'Consumo ponta TUSD', 'kWh', 9, 1, 1)",
-    ),
-    /Duplicate entry|Unique constraint/,
-  );
+  assert.equal((await create('linhas', { nome: 'Nova', unidade: '', ordem: 7, inicio: '2026-09' })).status, 409, 'mês fechado do G3');
 
   const line = listed.linhas[0];
-  await approve(
-    await send('PUT', `/api/g3/cadastros/linhas/${line.id}`, 'operador', {
+  const edit = (inicio, versao = line.versao) =>
+    send('PUT', `/api/g3/cadastros/linhas/${line.id}`, 'operador', {
       nome: line.nome,
       unidade: 'kWh',
       papel: 'KWH_PONTA',
       ordem: 1,
-      versao: line.versao,
-    }),
+      inicio,
+      justificativa: 'Reordenar',
+      versao,
+    });
+  assert.equal((await edit('2026-11', 'versao-velha')).status, 409);
+  await approve(await edit('2026-11'));
+  const rows = await query(
+    'SELECT `id`, `inicio`, `fim`, `ordem`, `situacao` FROM `g3_linhas_espelho` WHERE `item_id` = ? ORDER BY `inicio`',
+    line.id,
   );
-  const [row] = await query('SELECT `ordem`, `version` AS v FROM `g3_linhas_espelho` WHERE `id` = ?', line.id);
-  assert.deepEqual([row.ordem, Number(row.v)], [1, 2]);
+  assert.deepEqual(
+    rows.map((r) => [r.inicio, r.fim, r.ordem, r.situacao]),
+    [
+      ['2026-10', '2026-10', 5, 'VIGENTE'],
+      ['2026-11', null, 1, 'VIGENTE'],
+    ],
+  );
+  await approve(
+    await send('POST', `/api/g3/cadastros/linhas/vigencias/${rows[1].id}/cancelamento`, 'operador', { justificativa: 'Errado' }),
+  );
+  const [first, canceled] = await query(
+    'SELECT `fim`, `situacao`, `motivo_cancelamento` AS m FROM `g3_linhas_espelho` WHERE `item_id` = ? ORDER BY `inicio`',
+    line.id,
+  );
+  assert.deepEqual([first.fim, canceled.situacao, canceled.m], [null, 'CANCELADA', 'Errado'], 'a anterior volta a valer');
   const [{ n }] = await query("SELECT COUNT(*) AS n FROM `audit_entries` WHERE `entity_type` = 'g3-linha' AND `entity_id` = ?", line.id);
-  assert.equal(Number(n), 2, 'criação e alteração na trilha');
+  assert.equal(Number(n), 3, 'criação, alteração e cancelamento na trilha');
 });

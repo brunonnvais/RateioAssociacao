@@ -50,6 +50,15 @@ Plano geral: `docs/plano.md` (seções 2.4, 2.5, 3.1, 5 e 6). Regra do Bruno: na
 
 - "Restaurante" e "Ediva" não viram categoria (DA-13).
 - Toda gravação desses cadastros passa pela fila (K06), como os demais cadastros.
+- **Vigência (DA-49, decidida em 29/10):** cada item tem vigências, com a regra dos parâmetros.
+  - A alteração é uma vigência nova com início (padrão: o mês seguinte ao último fechado do G3) e justificativa. Ela fecha
+    a anterior no mês de antes.
+  - Início que cubra mês FECHADO do G3 → recusa (409), no pedido e de novo na aprovação.
+  - Cancelar uma vigência não usada em mês fechado: pela fila, com justificativa, e a anterior volta a valer (DA-48).
+  - Nome e papel são conferidos mês a mês: dois itens ativos não podem ter o mesmo papel em nenhum mês.
+  - O cálculo lê o cadastro **do mês da competência**.
+  - **Banco:** as três tabelas passam a guardar uma linha por vigência (`item_id`, `inicio`, `fim`, `situacao`,
+    justificativa e cancelamento). As tabelas da 1ª versão só tinham dados de teste e são recriadas.
 
 ## 4. Entradas do mês do G3 (plano 2.4)
 Tabelas: `g3_espelho_enel` (linha, quantidade, valor), `custos_mes` (categoria, valor), `leituras_relogio` (relógio, leitura
@@ -77,6 +86,11 @@ Racional exato do começo ao fim; centavos só no fim, por linha, fechando cada 
    mostra os dois valores). Os sinais do painel e o bloqueio do fechamento entram na E6.
 - **Resultado gravado** em `calculos` e `calculo_linhas` (plano 2.5): versão, hash das entradas e dos parâmetros, linhas
   por cliente e componente com o valor exato (texto racional) e os centavos. Recalcular gera nova versão.
+- **Foto do fechamento (DA-49):** ao aprovar o fechamento do G3, grava-se a foto das vigências usadas (parâmetros,
+  cadastro do cliente e do G3) e das entradas do mês, com o hash do último cálculo. A foto fica no mês e aparece na
+  conferência e na auditoria.
+- **Teste obrigatório (DA-49):** reabrir e recalcular um mês fechado dá o mesmo resultado (centavo a centavo, mesmo hash
+  das entradas), se nada mudou nas entradas daquele mês, mesmo com cadastros e parâmetros alterados para os meses seguintes.
 - **Quem calcula:** OPERADOR (módulo novo `g3`, ações ver e editar). Calcular não precisa de aprovação. A revisão é o
   fechamento, que já é aprovado.
 
@@ -107,6 +121,7 @@ Todas em 390×844, sem rolagem horizontal, com prints em `docs/qa/e2-celular/`.
 | ID | Situação | Efeito |
 |---|---|---|
 | DA-47, DA-48 | decididas (29/10) | seções 1 e 2 |
+| DA-49 | decidida (29/10) | cadastros do G3 com vigência (seção 3); foto do fechamento e teste de recálculo (seção 5) |
 | DA-01, DA-05, DA-06 | decididas | cálculo como o SIGA |
 | DA-07, DA-08, DA-11, DA-13 | propostas adotadas | relógios por cadastro; sem tarifa é erro; fonte padrão "planilha"; sem "Restaurante" e "Ediva" |
 | DA-04, DA-09, DA-10 | abertas | DA-04: só mostra os dois valores. DA-09: base AJ9 digitada. DA-10: reproduz o SIGA |

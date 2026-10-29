@@ -1,23 +1,30 @@
 // Cadastros do G3 (E2, plano da E2, seção 3): linhas do espelho da fatura ENEL, categorias de custo e relógios. Só a
 // estrutura; os valores são do mês. O PAPEL de cada item é o que o cálculo usa (nunca o nome). Criar e editar viram pedido
-// de aprovação (o gestor decide, DA-41) e a tela leva ao pedido.
+// de aprovação (o gestor decide, DA-41) e a tela leva ao pedido. DA-49: cada alteração é uma vigência nova (a partir de um
+// mês, com justificativa); a vigência ainda não usada em mês fechado do G3 pode ser cancelada.
 import { el } from '../dom.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
-import { field, select } from '../components/rows.js';
+import { field, monthInput, periodText, select } from '../components/rows.js';
+import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
 
 const SENT = 'Enviado para aprovação. O cadastro só muda depois de aprovado (acompanhe em "Aprovações").';
+const SENT_CANCEL = 'Enviado para aprovação. A vigência só é cancelada depois de aprovada (acompanhe em "Aprovações").';
 const NO_ROLE = { valor: '', rotulo: 'Nenhum' };
 const labelOf = (options, value, empty = '—') => options.find((option) => option.valor === (value ?? ''))?.rotulo ?? empty;
 
 /** Os campos de cada tipo: [chave do corpo, rótulo, controle a partir do valor atual]. */
-function fieldsOf(type, options, clients, item, prefix) {
+function fieldsOf(type, options, clients, item, prefix, start) {
   const text = (key, value, attributes = {}) => el('input', { id: `${prefix}-${key}`, type: 'text', value: value ?? '', ...attributes });
   const check = (key, checked) => el('input', { id: `${prefix}-${key}`, type: 'checkbox', ...(checked ? { checked: '' } : {}) });
   const common = [
     ['nome', 'Nome', text('nome', item?.nome, { maxlength: '80' })],
     ['ordem', 'Ordem na lista', text('ordem', item?.ordem, { inputmode: 'numeric', maxlength: '3' })],
+  ];
+  const vigencia = [
+    ['inicio', 'Vale a partir de (mês)', monthInput(`${prefix}-inicio`, start)],
+    ['justificativa', 'Justificativa', el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '2' })],
   ];
   const active = ['ativo', 'Ativo', check('ativo', item ? item.ativo : true)];
   if (type === 'linhas') {
@@ -26,6 +33,7 @@ function fieldsOf(type, options, clients, item, prefix) {
       ['unidade', 'Unidade da quantidade', select(`${prefix}-unidade`, options.unidadesLinha, item?.unidade ?? 'kWh')],
       ['papel', 'Papel na tarifa', select(`${prefix}-papel`, [NO_ROLE, ...options.papeisLinha], item?.papel ?? '')],
       active,
+      ...vigencia,
     ];
   }
 
@@ -35,6 +43,7 @@ function fieldsOf(type, options, clients, item, prefix) {
       ['entraEmA', 'Entra em A (custo da conta)', check('entraEmA', item?.entraEmA)],
       ['papel', 'Papel no cálculo', select(`${prefix}-papel`, [NO_ROLE, ...options.papeisCategoria], item?.papel ?? '')],
       active,
+      ...vigencia,
     ];
   }
 
@@ -49,6 +58,7 @@ function fieldsOf(type, options, clients, item, prefix) {
       select(`${prefix}-distribuicao`, options.distribuicoes, item?.distribuicao ?? '', 'Escolha'),
     ],
     active,
+    ...vigencia,
   ];
 }
 
@@ -63,8 +73,8 @@ function readFields(fields) {
 }
 
 /** Formulário de um item (novo ou editar), com o lugar do erro de cada campo. */
-function itemForm({ type, options, clients, item, prefix, submitLabel, onSubmit, onCancel }) {
-  const fields = fieldsOf(type, options, clients, item, prefix);
+function itemForm({ type, options, clients, item, prefix, start, submitLabel, onSubmit, onCancel }) {
+  const fields = fieldsOf(type, options, clients, item, prefix, start);
   const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, [submitLabel]);
   const nodes = fields.map(([, label, control]) => {
     control.setAttribute('aria-describedby', `${control.id}-erro`);
@@ -75,6 +85,9 @@ function itemForm({ type, options, clients, item, prefix, submitLabel, onSubmit,
     node.append(error);
     return node;
   });
+  const note = el('p', { class: 'pf-d10', role: 'note' }, [
+    'A vigência anterior termina no mês de antes. Mês já fechado do G3 não muda. Vai para aprovação do gestor; quem pede não aprova.',
+  ]);
   const actions = el('div', { class: 'pf-form-actions' }, [save]);
   if (onCancel) {
     const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar']);
@@ -82,7 +95,7 @@ function itemForm({ type, options, clients, item, prefix, submitLabel, onSubmit,
     actions.prepend(cancel);
   }
 
-  const form = el('form', { class: 'pf-form', novalidate: '' }, [...nodes, actions]);
+  const form = el('form', { class: 'pf-form', novalidate: '' }, [...nodes, note, actions]);
   const inputs = Object.fromEntries(fields.map(([key, , control]) => [key, control]));
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -162,6 +175,54 @@ export function g3SetupPage({ navigate, takeFlash }) {
     return undefined;
   }
 
+  /** DA-49: cancelar vai para a fila; aprovado, a vigência fica "cancelada" e a anterior volta a valer no período. */
+  const cancelControl = (section, v) => {
+    const { button, dialog } = reasonDialog({
+      id: `pf-g3-cancelar-${v.id}`,
+      buttonLabel: 'Cancelar vigência',
+      buttonClass: 'pf-button--danger pf-button--small',
+      heading: `Cancelar a vigência ${periodText(v.inicio, v.fim)}?`,
+      text: 'Vai para aprovação do gestor. Aprovado, ela deixa de valer e a vigência anterior volta a cobrir o período. Nada é apagado: fica registrada como cancelada.',
+      label: 'Justificativa',
+      confirmLabel: 'Enviar para aprovação',
+      onConfirm: async (justificativa) => {
+        status.clear();
+        const path = `/api/g3/cadastros/${section.type}/vigencias/${encodeURIComponent(v.id)}/cancelamento`;
+        const { status: code, body: reply } = await requestJson('POST', path, { justificativa });
+        if (code === 202) {
+          navigate(`/aprovacoes/${encodeURIComponent(reply.aprovacao)}`, { notice: SENT_CANCEL });
+          return null;
+        }
+
+        return code === 0 ? 'Não foi possível conectar ao servidor.' : (reply?.error ?? 'Não foi possível enviar.');
+      },
+    });
+    return el('div', { class: 'pf-form-actions' }, [button, dialog]);
+  };
+
+  /** As vigências do item (a mais nova primeiro), recolhidas. */
+  const history = (section, item, options) =>
+    el('details', { class: 'pf-disclosure' }, [
+      el('summary', {}, [`Vigências (${item.vigencias.length})`, el('span', { class: 'pf-visually-hidden' }, [` de ${item.nome}`])]),
+      el(
+        'ul',
+        { class: 'pf-list-cards' },
+        item.vigencias.map((v) => {
+          const canceled = v.situacao === 'cancelada';
+          return el('li', { class: `pf-card pf-list-card${canceled ? ' pf-list-card--removed' : ''}` }, [
+            el('p', {}, [
+              el('strong', {}, [periodText(v.inicio, v.fim)]),
+              ...(canceled ? [' · ', el('span', { class: 'pf-status pf-status--reprovada' }, ['Cancelada'])] : []),
+            ]),
+            ...section.describe(v, options).map((line) => el('p', { class: 'pf-muted' }, [line])),
+            el('p', { class: 'pf-muted' }, [`Justificativa: ${v.justificativa}`]),
+            ...(canceled ? [el('p', { class: 'pf-muted' }, [`Motivo do cancelamento: ${v.motivoCancelamento}`])] : []),
+            ...(v.podeCancelar ? [cancelControl(section, v)] : []),
+          ]);
+        }),
+      ),
+    ]);
+
   (async () => {
     const { status: code, body: data } = await requestJson('GET', '/api/g3/cadastros');
     if (code !== 200) {
@@ -186,6 +247,8 @@ export function g3SetupPage({ navigate, takeFlash }) {
         const node = el('li', { class: `pf-card pf-list-card${item.ativo ? '' : ' pf-list-card--removed'}` }, [
           el('p', { class: 'pf-list-card-title' }, [`${item.ordem}. ${item.nome}`, ...(item.ativo ? [] : [' (inativo)'])]),
           ...section.describe(item, data.opcoes).map((line) => el('p', { class: 'pf-muted' }, [line])),
+          el('p', { class: 'pf-muted' }, [`Vigência: ${periodText(item.inicio, item.fim)}`]),
+          history(section, item, data.opcoes),
         ]);
         if (!data.podeEditar) return node;
         const edit = el('button', { type: 'button', class: 'pf-button pf-button--view pf-button--small' }, [
@@ -199,6 +262,7 @@ export function g3SetupPage({ navigate, takeFlash }) {
             clients,
             item,
             prefix: `pf-g3-${section.type}-${item.id}`,
+            start: data.proximoInicio,
             submitLabel: 'Enviar para aprovação',
             onSubmit: (values, inputs) =>
               send('PUT', `/api/g3/cadastros/${section.type}/${encodeURIComponent(item.id)}`)({ ...values, versao: item.versao }, inputs),
@@ -228,6 +292,7 @@ export function g3SetupPage({ navigate, takeFlash }) {
           clients,
           item: null,
           prefix: `pf-g3-${section.type}-novo`,
+          start: data.proximoInicio,
           submitLabel: 'Enviar para aprovação',
           onSubmit: send('POST', `/api/g3/cadastros/${section.type}`),
         });
@@ -242,7 +307,7 @@ export function g3SetupPage({ navigate, takeFlash }) {
   return [
     el('h1', {}, ['Cadastros do G3']),
     el('p', { class: 'pf-muted' }, [
-      'A estrutura da conta de energia do G3: as linhas do espelho da fatura, as categorias de custo e os relógios internos. Os valores são lançados em cada mês.',
+      'A estrutura da conta de energia do G3: as linhas do espelho da fatura, as categorias de custo e os relógios internos. Os valores são lançados em cada mês. Cada alteração vale a partir de um mês (vigência): o cálculo de cada mês usa o cadastro que valia nele.',
     ]),
     status.node,
     body,

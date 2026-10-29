@@ -47,7 +47,13 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   approvals.registerExecutor('parameters', parametersExecutor(parameters));
   // E2: cadastros do G3, pela mesma fila (aprovação de cadastro).
   const g3SetupStore = world.track(createMemoryG3SetupStore());
-  const g3Setup = createG3SetupService({ ...deps, store: g3SetupStore, clients: registryStore, newId: sequentialIds('g3') });
+  const g3Setup = createG3SetupService({
+    ...deps,
+    store: g3SetupStore,
+    clients: registryStore,
+    competences,
+    newId: sequentialIds('g3'),
+  });
   approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
 
   /** Envia para a fila e devolve o id do pedido. */
@@ -70,6 +76,14 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
 
   /** Pede como OPERADOR e aprova como APROVADOR. */
   const passThrough = async (work) => approve(await submit(work));
+
+  /** Fecha um rateio do mês pela fila (abre o mês se preciso). */
+  async function closeMonth(month, rateio) {
+    const operador = env.as('operador');
+    if (!(await competenceStore.getByMonth(month))) await competences.open(operador, month, 'c');
+    await competences.sendToReview(operador, month, rateio, 'c');
+    await passThrough(() => competences.requestClose(operador, month, rateio, 'c'));
+  }
 
   /** Grupo G3 e clientes CLI-01..n (fictícios) já aprovados. */
   async function seedClients(count = 3, { group = 'G3', start = '2026-01' } = {}) {
@@ -98,6 +112,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     submit,
     approve,
     passThrough,
+    closeMonth,
     seedClients,
   };
 }
