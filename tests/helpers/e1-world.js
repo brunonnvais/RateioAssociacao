@@ -9,7 +9,7 @@ import {
 } from '../../src/server/adapters/memory/memory-e1-stores.js';
 import { createRegistryService, registryExecutor } from '../../src/server/core/registry/registry-service.js';
 import { createParametersService, parametersExecutor } from '../../src/server/core/parameters/parameters-service.js';
-import { competencesExecutor, createCompetencesService } from '../../src/server/core/competences/competences-service.js';
+import { competencesExecutor, createCompetencesService, listClosedMonths } from '../../src/server/core/competences/competences-service.js';
 import { PendingApprovalError } from '../../src/server/core/shared/errors.js';
 
 export async function createE1World({ clock = () => new Date('2026-10-15T12:00:00.000Z'), conference } = {}) {
@@ -19,7 +19,12 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   const parameterStore = world.track(createMemoryParameterStore());
   const competenceStore = world.track(createMemoryCompetenceStore());
   const deps = { authorizer: world.authorizer, gate, audit: world.audit, transaction: world.transaction, clock };
-  const registry = createRegistryService({ ...deps, store: registryStore, newId: sequentialIds('cad') });
+  const registry = createRegistryService({
+    ...deps,
+    store: registryStore,
+    newId: sequentialIds('cad'),
+    closedMonths: () => listClosedMonths(competenceStore),
+  });
   approvals.registerExecutor('clients', registryExecutor(registry));
   const competences = createCompetencesService({
     ...deps,

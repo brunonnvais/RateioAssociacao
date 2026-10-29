@@ -23,7 +23,7 @@ import { createUserDirectory } from './user-directory.js';
 import { createPrismaCompetenceStore, createPrismaParameterStore, createPrismaRegistryStore } from './adapters/prisma/prisma-e1-stores.js';
 import { createRegistryService, registryExecutor } from './core/registry/registry-service.js';
 import { createParametersService, parametersExecutor } from './core/parameters/parameters-service.js';
-import { competencesExecutor, createCompetencesService } from './core/competences/competences-service.js';
+import { competencesExecutor, createCompetencesService, listClosedMonths } from './core/competences/competences-service.js';
 import { createFlatHistoryService } from './core/audit/flat-history.js';
 import { createApp } from './http/app.js';
 import { createProfileRoutes } from './http/profile-routes.js';
@@ -72,10 +72,12 @@ export function composeApp({ prisma, logger, config }) {
   // E1: cadastros, parâmetros com vigência e competência. Gravações pela mesma fila (cadastro, parametros, competencia).
   const registryStore = createPrismaRegistryStore(context);
   const e1 = { authorizer, gate, audit, transaction };
-  const registry = createRegistryService({ store: registryStore, ...e1 });
+  const competenceStore = createPrismaCompetenceStore(context);
+  // DA-47: o cadastro do cliente não reescreve mês fechado (os meses vêm da competência).
+  const registry = createRegistryService({ store: registryStore, closedMonths: () => listClosedMonths(competenceStore), ...e1 });
   approvals.registerExecutor('clients', registryExecutor(registry));
   const competences = createCompetencesService({
-    store: createPrismaCompetenceStore(context),
+    store: competenceStore,
     clients: registryStore,
     // Fechamento pendente congela os ajustes do rateio (DA-42, achado A2 da revisão).
     pendingByLock: (lockKey) => approvalStore.findPendingByLock(lockKey),
