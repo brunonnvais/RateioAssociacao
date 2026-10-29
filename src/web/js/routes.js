@@ -8,6 +8,8 @@ export const APP_NAME = 'Rateio da Associação';
 export const LOGIN_PATH = '/login';
 
 const ID = '([A-Za-z0-9-]{1,64})';
+const KEY = '([a-z0-9_.]{1,80})';
+const MONTH = '([0-9]{4}-[0-9]{2})';
 
 export const ROUTES = Object.freeze([
   { path: '/', title: 'Início', page: 'home' },
@@ -15,6 +17,28 @@ export const ROUTES = Object.freeze([
   { path: '/aprovacoes', title: 'Aprovações', page: 'approvals' },
   { path: '/aprovacoes/minhas', title: 'Minhas solicitações', page: 'approvalsMine', section: '/aprovacoes' },
   { pattern: new RegExp(`^/aprovacoes/${ID}$`), title: 'Pedido de aprovação', page: 'approvalDetail', section: '/aprovacoes' },
+  // E1: cadastros, parâmetros com vigência e competência (plano da E1, seção 7).
+  { path: '/clientes', title: 'Clientes', page: 'clients', permission: 'clients:view' },
+  { path: '/clientes/novo', title: 'Novo cliente', page: 'clientNew', section: '/clientes' },
+  { pattern: new RegExp(`^/clientes/${ID}/editar$`), title: 'Editar cliente', page: 'clientEdit', section: '/clientes' },
+  { pattern: new RegExp(`^/clientes/${ID}$`), title: 'Cliente', page: 'clientDetail', section: '/clientes' },
+  { path: '/grupos', title: 'Grupos', page: 'groups', permission: 'clients:view' },
+  { path: '/parametros', title: 'Parâmetros', page: 'parameters', permission: 'parameters:view' },
+  {
+    pattern: new RegExp(`^/parametros/${KEY}$`),
+    title: 'Parâmetro',
+    page: 'parameterDetail',
+    section: '/parametros',
+    paramNames: ['chave'],
+  },
+  { path: '/competencias', title: 'Competências', page: 'competences', permission: 'competences:view' },
+  {
+    pattern: new RegExp(`^/competencias/${MONTH}$`),
+    title: 'Competência',
+    page: 'competenceDetail',
+    section: '/competencias',
+    paramNames: ['mes'],
+  },
   { path: '/perfis', title: 'Perfis de acesso', page: 'profiles', permission: 'access-profiles:view' },
   { path: '/perfis/novo', title: 'Novo perfil', page: 'profileNew', section: '/perfis' },
   { pattern: new RegExp(`^/perfis/${ID}$`), title: 'Perfil de acesso', page: 'profileDetail', section: '/perfis' },

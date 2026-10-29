@@ -269,15 +269,15 @@ test('PERFIS-TC-049 histórico: inativar e ativar aparecem como "Inativação" e
   });
 });
 
-test('PERFIS-TC-050 /api/grupos não existe (o nome é "perfis"); a tela /perfis é página do app, sem redirecionamento', async () => {
+// /grupos e /api/grupos são os grupos de CLIENTES da E1 (cobertos em tests/integration/e1-http.test.js), nunca um apelido dos
+// perfis; este servidor de teste monta só as rotas de acesso, então /api/grupos não existe aqui.
+test('PERFIS-TC-050 perfis se chamam "perfis" (sem apelido "grupos"); as telas são páginas do app, sem redirecionamento', async () => {
   await withAppServer(async ({ get }) => {
     assert.equal((await get('/api/grupos', 'admin')).status, 404);
     assert.equal((await get('/api/perfis', 'admin')).status, 200);
-    for (const path of ['/perfis', '/perfis/novo', '/perfis/abc-123']) {
+    for (const path of ['/perfis', '/perfis/novo', '/perfis/abc-123', '/grupos']) {
       assert.equal((await get(path, 'admin', { redirect: 'manual' })).status, 200, path);
     }
-
-    assert.equal((await get('/grupos', 'admin', { redirect: 'manual' })).status, 404); // sem endereço antigo
   });
 });
 

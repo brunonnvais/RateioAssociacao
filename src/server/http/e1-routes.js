@@ -2,7 +2,8 @@
 // de ler o corpo e traduz para o contrato em português. Gravações de cadastro, parâmetros, fechamento e reabertura viram
 // pedido (202); transições diretas e ajustes respondem 200 (trilha). Números sempre em TEXTO pt-BR (leitor único).
 //   Grupos      GET/POST /api/grupos · PUT /api/grupos/:id
-//   Clientes    GET /api/clientes (grid) · GET /api/clientes/exportar.csv · GET /api/clientes/opcoes · POST /api/clientes
+//   Clientes    GET /api/clientes (grid) · GET /api/clientes/exportar.csv · GET /api/clientes/opcoes · GET /api/clientes/formulario
+//               POST /api/clientes
 //               GET/PUT /api/clientes/:id · PUT /api/clientes/:id/contatos · GET /api/clientes/:id/historico
 //   Parâmetros  GET /api/parametros?mes= · GET /api/parametros/:chave · POST /api/parametros/:chave/vigencias
 //   Competência GET/POST /api/competencias · GET /api/competencias/:mes
@@ -15,6 +16,8 @@ import { monthLabel } from '../core/shared/vigencia.js';
 import { ADJUSTMENT_TYPES, STATES } from '../core/competences/competences-service.js';
 import { createRouter, gridParams, readBody, readVersion, sendJson, toApiColumn } from './route-helpers.js';
 import { sendCsv } from './csv-response.js';
+import { toFixed } from '../core/money/rational.js';
+import { formatarNumeroPtBr } from '../../shared/numero-ptbr.js';
 
 const ID = '([A-Za-z0-9-]{1,64})';
 const MONTH = '(\\d{4}-\\d{2})';
@@ -74,6 +77,17 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     ok(response, { itens: (await registry.clientOptions(identity)).map((c) => ({ id: c.id, nome: c.shortName })) });
   }
 
+  // Opções do formulário de cliente (novo e editar): grupos ativos, rateios e tipos de código.
+  const formOptions = (groups) => ({
+    grupos: groups.filter((g) => g.active).map((g) => ({ id: g.id, codigo: g.code, nome: g.name })),
+    rateios: Object.entries(RATEIOS).map(([valor, rotulo]) => ({ valor, rotulo })),
+    tiposCodigo: Object.entries(CODE_TYPES).map(([valor, rotulo]) => ({ valor, rotulo })),
+  });
+
+  async function clientForm(_request, response, identity) {
+    ok(response, formOptions(await registry.listGroups(identity)));
+  }
+
   async function clientDetail(_request, response, identity, id) {
     const { client, groups, contacts, canEdit, canEditContacts } = await registry.getClient(identity, id);
     const code = new Map(groups.map((group) => [group.id, group.code]));
@@ -92,11 +106,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       contatos: contacts, // null = sem "Contatos de clientes × ver"
       podeEditar: canEdit,
       podeEditarContatos: canEditContacts,
-      opcoes: {
-        grupos: groups.filter((g) => g.active).map((g) => ({ id: g.id, codigo: g.code, nome: g.name })),
-        rateios: Object.entries(RATEIOS).map(([valor, rotulo]) => ({ valor, rotulo })),
-        tiposCodigo: Object.entries(CODE_TYPES).map(([valor, rotulo]) => ({ valor, rotulo })),
-      },
+      opcoes: formOptions(groups),
     });
   }
 
@@ -164,6 +174,8 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
               id: v.id,
               ...period(v),
               justificativa: v.justificativa,
+              // Soma exata da tabela, já formatada (o front não faz conta).
+              soma: formatarNumeroPtBr(toFixed(v.somaPercentual, 15).replace(/\.?0+$/, '')),
               itens: v.itens.map((item) => ({
                 cliente: item.cliente,
                 clienteId: item.clienteId,
@@ -279,6 +291,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       ['GET', re('/api/clientes'), ['clients', 'view'], listClients],
       ['GET', re('/api/clientes/exportar\\.csv'), ['clients', 'export'], exportClients],
       ['GET', re('/api/clientes/opcoes'), ['clients', 'view'], clientOptions],
+      ['GET', re('/api/clientes/formulario'), ['clients', 'view'], clientForm],
       ['POST', re('/api/clientes'), ['clients', 'create'], createClient],
       ['GET', re(`/api/clientes/${ID}/historico`), ['clients', 'view'], history],
       ['PUT', re(`/api/clientes/${ID}/contatos`), ['client-contacts', 'edit'], setContacts],

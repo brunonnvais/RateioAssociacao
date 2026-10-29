@@ -3,7 +3,11 @@
 // A mesma tabela de rotas do front-end decide o status: página desconhecida recebe o index.html com 404.
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { resolveRoute } from '../../web/js/routes.js';
+
+const SHARED_PREFIX = '/js/compartilhado/';
+const SHARED_ROOT = fileURLToPath(new URL('../../shared/', import.meta.url));
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -44,6 +48,17 @@ export function resolvePublicPath(root, urlPath) {
  * estático e é rota de página conhecida também recebe o index.html.
  */
 export async function serveStatic(root, urlPath) {
+  // Módulos compartilhados com o servidor (src/shared; ex.: o leitor único de números pt-BR, plano 3.6).
+  if (urlPath.startsWith(SHARED_PREFIX)) {
+    const shared = resolvePublicPath(SHARED_ROOT, urlPath.slice(SHARED_PREFIX.length));
+    if (!shared || extname(shared) !== '.js') return { status: 404 };
+    try {
+      return { status: 200, body: await readFile(shared), contentType: CONTENT_TYPES['.js'] };
+    } catch {
+      return { status: 404 };
+    }
+  }
+
   const extension = extname(urlPath);
   const isPageRoute = extension === '' || (!Object.hasOwn(CONTENT_TYPES, extension) && resolveRoute(urlPath).page !== 'notFound');
   const target = isPageRoute ? join(resolve(root), 'index.html') : resolvePublicPath(root, urlPath);
