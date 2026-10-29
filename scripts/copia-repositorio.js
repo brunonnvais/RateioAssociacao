@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isTemporaryFolder, TEMPORARY_FOLDER_MESSAGE } from './lib/copia-destino.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const destination = (process.env.RA_COPIA_REPOSITORIO_DESTINO ?? '').trim();
@@ -19,6 +20,11 @@ if (destination === '') {
 const folder = resolve(destination);
 if (folder.startsWith(resolve(root))) {
   console.error('A pasta de destino não pode ficar dentro do próprio repositório.');
+  process.exit(1);
+}
+
+if (isTemporaryFolder(folder)) {
+  console.error(TEMPORARY_FOLDER_MESSAGE);
   process.exit(1);
 }
 
