@@ -289,7 +289,7 @@ test('F35-TC-014 portão recusando: perfil não é criado nem auditado', async (
   assert.equal((await world.audit.list()).length, 0);
 });
 
-test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acesso) + E1 (cadastros, parâmetros, competência, ajustes e as três aprovações); sem segregação nem permissão restrita ainda', () => {
+test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acesso) + E1 (cadastros, parâmetros, competência, ajustes e as três aprovações) + E2 (cadastros do G3); sem segregação nem permissão restrita ainda', () => {
   const byFeature = (feature) => Object.keys(MODULES).filter((key) => MODULES[key].feature === feature);
   assert.deepEqual(byFeature('E0'), ['access-profiles', 'users', 'audit', 'approvals-access']);
   assert.deepEqual(byFeature('E1'), [
@@ -302,7 +302,8 @@ test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acess
     'approvals-parameters',
     'approvals-competence',
   ]);
-  assert.equal(Object.keys(MODULES).length, 12, 'nenhum módulo sem entrega');
+  assert.deepEqual(byFeature('E2'), ['g3-setup']);
+  assert.equal(Object.keys(MODULES).length, 13, 'nenhum módulo sem entrega');
 
   assert.deepEqual(SEGREGATION_RULES, []);
   assert.equal(SELF_GRANT_FORBIDDEN.size, 0);
@@ -325,7 +326,7 @@ test('F35-TC-019 seed só em repositório vazio; identidade técnica (systemKey)
 
 test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN mantém acesso; OPERADOR lança; APROVADOR decide; FINANCEIRO e DIRETORIA consultam', async () => {
   const { authorizer, identity } = await createAccessWorld();
-  const consult = ['clients:view', 'parameters:view', 'competences:view'];
+  const consult = ['clients:view', 'parameters:view', 'competences:view', 'g3-setup:view'];
   const adminPermissions = [
     'access-profiles:view',
     'access-profiles:create',
@@ -356,6 +357,8 @@ test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN m
       'competences:edit',
       'adjustments:view',
       'adjustments:create',
+      'g3-setup:view',
+      'g3-setup:edit',
     ].sort(),
   );
   assert.deepEqual(

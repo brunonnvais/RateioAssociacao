@@ -30,6 +30,9 @@ import { createProfileRoutes } from './http/profile-routes.js';
 import { createApprovalRoutes } from './http/approval-routes.js';
 import { createUserRoutes } from './http/user-routes.js';
 import { createE1Routes } from './http/e1-routes.js';
+import { createG3Routes } from './http/g3-routes.js';
+import { createG3SetupService, g3SetupExecutor } from './core/g3/setup-service.js';
+import { createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
 
 /**
  * @param {{ prisma: object, logger: object,
@@ -87,6 +90,9 @@ export function composeApp({ prisma, logger, config }) {
   // Vigência nova não pode começar num mês já fechado (closedFrom vem da competência).
   const parameters = createParametersService({ store: createPrismaParameterStore(context), clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('parameters', parametersExecutor(parameters));
+  // E2: estrutura do G3 (espelho, custos, relógios), pela fila de cadastro.
+  const g3Setup = createG3SetupService({ store: createPrismaG3SetupStore(context), clients: registryStore, ...e1 });
+  approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -116,6 +122,7 @@ export function composeApp({ prisma, logger, config }) {
       createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger, authorizer }),
       createUserRoutes({ userService, authorizer, logger }),
       createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
+      createG3Routes({ g3Setup, clients: registryStore, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({

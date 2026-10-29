@@ -51,6 +51,9 @@ export const INITIAL_GRANTS = Object.freeze([
   ),
   ...grants('FINANCEIRO', 'clients', ['export'], 'DA-45 (proposta): Financeiro consulta e exporta'),
   ...grants('FINANCEIRO', 'client-contacts', ['view'], 'DA-45 (proposta): comunicado aos clientes'),
+  // E2 (plano da E2, seção 3): Facilities mantém a estrutura do G3; os demais consultam; o gestor aprova (cadastro).
+  ...grants('OPERADOR', 'g3-setup', ['view', 'edit'], 'E2 §3 (DA-41)'),
+  ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA', 'ADMIN'].flatMap((profile) => grants(profile, 'g3-setup', ['view'], 'E2 §3 (DA-41, DA-45)')),
   ...grants('APROVADOR', 'approvals-registry', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-parameters', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-competence', ['approve'], 'DA-41 (proposta)'),

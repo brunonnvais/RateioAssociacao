@@ -310,3 +310,46 @@ model Ajuste {
   @@index([competenciaRateioId])
   @@map("ajustes")
 }
+
+/// E2 — linha do espelho da fatura ENEL (só o nome e o papel; o valor é do mês).
+model G3LinhaEspelho {
+  id      String  @id @db.VarChar(36)
+  nome    String  @unique @db.VarChar(80)
+  unidade String  @db.VarChar(8)
+  papel   String? @db.VarChar(24)
+  ordem   Int
+  ativo   Boolean
+  version Int
+
+  @@map("g3_linhas_espelho")
+}
+
+/// E2 — categoria de custo de um rateio; "entra em A" e o papel no cálculo (nunca pelo nome).
+model CategoriaCusto {
+  id       String  @id @db.VarChar(36)
+  rateio   String  @db.VarChar(16)
+  nome     String  @db.VarChar(80)
+  entraEmA Boolean @map("entra_em_a")
+  papel    String? @db.VarChar(24)
+  ordem    Int
+  ativo    Boolean
+  version  Int
+
+  @@unique([rateio, nome])
+  @@map("categorias_custo")
+}
+
+/// E2 — relógio interno do G3: unidade (leitura × fator ou kWh) e destino do valor.
+model G3Relogio {
+  id           String  @id @db.VarChar(36)
+  nome         String  @unique @db.VarChar(80)
+  unidade      String  @db.VarChar(20)
+  destino      String  @db.VarChar(16)
+  clienteId    String? @map("cliente_id") @db.VarChar(36)
+  distribuicao String? @db.VarChar(80)
+  ordem        Int
+  ativo        Boolean
+  version      Int
+
+  @@map("g3_relogios")
+}
