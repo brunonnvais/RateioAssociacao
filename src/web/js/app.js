@@ -15,6 +15,7 @@ import { groupsPage } from './pages/groups.js';
 import { clientDetailPage, clientEditPage, clientNewPage, clientsPage } from './pages/clients.js';
 import { parameterDetailPage, parametersPage } from './pages/parameters.js';
 import { competenceDetailPage, competencesPage } from './pages/competences.js';
+import { g3SetupPage } from './pages/g3-setup.js';
 
 let currentUser = null;
 let returnTo = '/';
@@ -50,6 +51,7 @@ const pages = {
   parameterDetail: (route, context) => parameterDetailPage(route.params.chave, context),
   competences: (_route, context) => competencesPage(context),
   competenceDetail: (route, context) => competenceDetailPage(route.params.mes, context),
+  g3Setup: (_route, context) => g3SetupPage(context),
   changePassword: (_route, context) => changePasswordPage(context),
   login: (_route, context) => loginPage({ onSuccess: () => start(returnTo, { focus: true }), notice: context.takeFlash() }),
   notFound: () => [

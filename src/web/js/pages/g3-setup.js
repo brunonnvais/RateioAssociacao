@@ -1,0 +1,250 @@
+// Cadastros do G3 (E2, plano da E2, seção 3): linhas do espelho da fatura ENEL, categorias de custo e relógios. Só a
+// estrutura; os valores são do mês. O PAPEL de cada item é o que o cálculo usa (nunca o nome). Criar e editar viram pedido
+// de aprovação (o gestor decide, DA-41) e a tela leva ao pedido.
+import { el } from '../dom.js';
+import { stateView } from '../components/state.js';
+import { createStatusRegion } from '../components/form-status.js';
+import { field, select } from '../components/rows.js';
+import { requestJson } from '../api.js';
+
+const SENT = 'Enviado para aprovação. O cadastro só muda depois de aprovado (acompanhe em "Aprovações").';
+const NO_ROLE = { valor: '', rotulo: 'Nenhum' };
+const labelOf = (options, value, empty = '—') => options.find((option) => option.valor === (value ?? ''))?.rotulo ?? empty;
+
+/** Os campos de cada tipo: [chave do corpo, rótulo, controle a partir do valor atual]. */
+function fieldsOf(type, options, clients, item, prefix) {
+  const text = (key, value, attributes = {}) => el('input', { id: `${prefix}-${key}`, type: 'text', value: value ?? '', ...attributes });
+  const check = (key, checked) => el('input', { id: `${prefix}-${key}`, type: 'checkbox', ...(checked ? { checked: '' } : {}) });
+  const common = [
+    ['nome', 'Nome', text('nome', item?.nome, { maxlength: '80' })],
+    ['ordem', 'Ordem na lista', text('ordem', item?.ordem, { inputmode: 'numeric', maxlength: '3' })],
+  ];
+  const active = ['ativo', 'Ativo', check('ativo', item ? item.ativo : true)];
+  if (type === 'linhas') {
+    return [
+      ...common,
+      ['unidade', 'Unidade da quantidade', select(`${prefix}-unidade`, options.unidadesLinha, item?.unidade ?? 'kWh')],
+      ['papel', 'Papel na tarifa', select(`${prefix}-papel`, [NO_ROLE, ...options.papeisLinha], item?.papel ?? '')],
+      active,
+    ];
+  }
+
+  if (type === 'categorias') {
+    return [
+      ...common,
+      ['entraEmA', 'Entra em A (custo da conta)', check('entraEmA', item?.entraEmA)],
+      ['papel', 'Papel no cálculo', select(`${prefix}-papel`, [NO_ROLE, ...options.papeisCategoria], item?.papel ?? '')],
+      active,
+    ];
+  }
+
+  return [
+    ...common,
+    ['unidade', 'Unidade', select(`${prefix}-unidade`, options.unidadesRelogio, item?.unidade ?? '', 'Escolha')],
+    ['destino', 'Destino do valor', select(`${prefix}-destino`, options.destinosRelogio, item?.destino ?? '', 'Escolha')],
+    ['cliente', 'Cliente (destino "um cliente")', select(`${prefix}-cliente`, clients, item?.cliente ?? '', 'Escolha o cliente')],
+    [
+      'distribuicao',
+      'Tabela de divisão (destino "tabela")',
+      select(`${prefix}-distribuicao`, options.distribuicoes, item?.distribuicao ?? '', 'Escolha'),
+    ],
+    active,
+  ];
+}
+
+/** Lê os campos para o corpo da API (checkbox → booleano; select vazio → null). */
+function readFields(fields) {
+  return Object.fromEntries(
+    fields.map(([key, , control]) => [
+      key,
+      control.type === 'checkbox' ? control.checked : control.value === '' && key !== 'nome' ? null : control.value,
+    ]),
+  );
+}
+
+/** Formulário de um item (novo ou editar), com o lugar do erro de cada campo. */
+function itemForm({ type, options, clients, item, prefix, submitLabel, onSubmit, onCancel }) {
+  const fields = fieldsOf(type, options, clients, item, prefix);
+  const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, [submitLabel]);
+  const nodes = fields.map(([, label, control]) => {
+    control.setAttribute('aria-describedby', `${control.id}-erro`);
+    const error = el('p', { id: `${control.id}-erro`, class: 'pf-field-error', hidden: '' });
+    if (control.type === 'checkbox')
+      return el('div', { class: 'pf-picker-option' }, [control, el('label', { for: control.id }, [label]), error]);
+    const node = field(control, label);
+    node.append(error);
+    return node;
+  });
+  const actions = el('div', { class: 'pf-form-actions' }, [save]);
+  if (onCancel) {
+    const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar']);
+    cancel.addEventListener('click', onCancel);
+    actions.prepend(cancel);
+  }
+
+  const form = el('form', { class: 'pf-form', novalidate: '' }, [...nodes, actions]);
+  const inputs = Object.fromEntries(fields.map(([key, , control]) => [key, control]));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    for (const control of Object.values(inputs)) control.removeAttribute('aria-invalid');
+    for (const error of form.querySelectorAll('.pf-field-error')) error.hidden = true;
+    save.disabled = true;
+    await onSubmit(readFields(fields), inputs);
+    save.disabled = false;
+  });
+  return { form, first: fields[0][2] };
+}
+
+const SECTIONS = Object.freeze([
+  {
+    type: 'linhas',
+    title: 'Linhas do espelho da fatura ENEL',
+    newLabel: 'Nova linha do espelho',
+    hint: 'Todas as linhas somam R$ na tarifa. O papel diz de onde vem o kWh que divide a tarifa (ponta e fora ponta).',
+    describe: (line, options) => [
+      `Unidade: ${labelOf(options.unidadesLinha, line.unidade)}`,
+      `Papel: ${labelOf(options.papeisLinha, line.papel, 'nenhum')}`,
+    ],
+  },
+  {
+    type: 'categorias',
+    title: 'Categorias de custo do G3',
+    newLabel: 'Nova categoria de custo',
+    hint: 'A = soma das categorias que entram em A. A manutenção 85% G3 sai da base de um cliente; a manutenção designada é cobrada só do cliente designado (DA-06).',
+    describe: (category, options) => [
+      category.entraEmA ? 'Entra em A' : 'Fora de A',
+      `Papel: ${labelOf(options.papeisCategoria, category.papel, 'nenhum')}`,
+    ],
+  },
+  {
+    type: 'relogios',
+    title: 'Relógios internos',
+    newLabel: 'Novo relógio',
+    hint: 'kWh = leitura × fator (parâmetro "Fator dos relógios") ou kWh direto. O valor (kWh × tarifa) vai para o destino; os cobrados formam B.',
+    describe: (meter, options) => [
+      `Unidade: ${labelOf(options.unidadesRelogio, meter.unidade)}`,
+      `Destino: ${
+        meter.destino === 'CLIENTE'
+          ? (meter.clienteNome ?? '—')
+          : meter.destino === 'DISTRIBUICAO'
+            ? labelOf(options.distribuicoes, meter.distribuicao)
+            : labelOf(options.destinosRelogio, meter.destino)
+      }`,
+    ],
+  },
+]);
+
+/** @param {{ navigate: Function, takeFlash: () => string|null }} context */
+export function g3SetupPage({ navigate, takeFlash }) {
+  const status = createStatusRegion({ notice: takeFlash() });
+  const body = el('div', {}, [stateView('loading', 'Carregando os cadastros do G3…')]);
+
+  /** Resposta de uma gravação: 202 leva ao pedido; 200 "sem mudança"; erro com campo marca o campo. */
+  function answer(code, result, inputs) {
+    if (code === 202) return navigate(`/aprovacoes/${encodeURIComponent(result.aprovacao)}`, { notice: SENT });
+    if (code === 200) return navigate('/g3/cadastros', { notice: 'Nenhuma alteração para enviar.' });
+    const link =
+      code === 409 && result?.aprovacao
+        ? [el('a', { href: `/aprovacoes/${encodeURIComponent(result.aprovacao)}`, 'data-link': '' }, ['Ver o pedido pendente'])]
+        : [];
+    if (result?.erros) {
+      status.fieldErrors({
+        errors: result.erros,
+        inputs,
+        idOf: (campo) => inputs[campo]?.id ?? campo,
+        fallback: result.error ?? 'Não foi possível enviar.',
+      });
+    } else {
+      status.error(code === 0 ? 'Não foi possível conectar ao servidor.' : (result?.error ?? 'Não foi possível enviar agora.'), link);
+    }
+
+    return undefined;
+  }
+
+  (async () => {
+    const { status: code, body: data } = await requestJson('GET', '/api/g3/cadastros');
+    if (code !== 200) {
+      body.replaceChildren(stateView(code === 403 ? 'denied' : 'error', data?.error ?? 'Não foi possível carregar os cadastros.'));
+      return;
+    }
+
+    let clients = [];
+    if (data.podeEditar) {
+      const listed = await requestJson('GET', '/api/clientes/opcoes');
+      clients = listed.status === 200 ? listed.body.itens.map((c) => ({ valor: c.id, rotulo: c.nome })) : [];
+    }
+
+    const sections = SECTIONS.map((section) => {
+      const items = data[section.type];
+      const send = (method, path) => async (values, inputs) => {
+        status.clear();
+        const { status: result, body: reply } = await requestJson(method, path, values);
+        answer(result, reply, inputs);
+      };
+      const card = (item) => {
+        const node = el('li', { class: `pf-card pf-list-card${item.ativo ? '' : ' pf-list-card--removed'}` }, [
+          el('p', { class: 'pf-list-card-title' }, [`${item.ordem}. ${item.nome}`, ...(item.ativo ? [] : [' (inativo)'])]),
+          ...section.describe(item, data.opcoes).map((line) => el('p', { class: 'pf-muted' }, [line])),
+        ]);
+        if (!data.podeEditar) return node;
+        const edit = el('button', { type: 'button', class: 'pf-button pf-button--view pf-button--small' }, [
+          'Editar',
+          el('span', { class: 'pf-visually-hidden' }, [` ${item.nome}`]),
+        ]);
+        edit.addEventListener('click', () => {
+          const { form, first } = itemForm({
+            type: section.type,
+            options: data.opcoes,
+            clients,
+            item,
+            prefix: `pf-g3-${section.type}-${item.id}`,
+            submitLabel: 'Enviar para aprovação',
+            onSubmit: (values, inputs) =>
+              send('PUT', `/api/g3/cadastros/${section.type}/${encodeURIComponent(item.id)}`)({ ...values, versao: item.versao }, inputs),
+            onCancel: () => {
+              form.replaceWith(edit);
+              edit.focus();
+            },
+          });
+          edit.replaceWith(form);
+          first.focus();
+        });
+        node.append(edit);
+        return node;
+      };
+
+      const children = [
+        el('h2', { id: `pf-g3-${section.type}` }, [section.title]),
+        el('p', { class: 'pf-muted' }, [section.hint]),
+        items.length === 0
+          ? el('p', { class: 'pf-muted' }, ['Nenhum item cadastrado.'])
+          : el('ul', { class: 'pf-list-cards' }, items.map(card)),
+      ];
+      if (data.podeEditar) {
+        const { form } = itemForm({
+          type: section.type,
+          options: data.opcoes,
+          clients,
+          item: null,
+          prefix: `pf-g3-${section.type}-novo`,
+          submitLabel: 'Enviar para aprovação',
+          onSubmit: send('POST', `/api/g3/cadastros/${section.type}`),
+        });
+        children.push(el('details', { class: 'pf-disclosure' }, [el('summary', {}, [section.newLabel]), form]));
+      }
+
+      return el('section', { class: 'pf-block', 'aria-labelledby': `pf-g3-${section.type}` }, children);
+    });
+    body.replaceChildren(...sections);
+  })();
+
+  return [
+    el('h1', {}, ['Cadastros do G3']),
+    el('p', { class: 'pf-muted' }, [
+      'A estrutura da conta de energia do G3: as linhas do espelho da fatura, as categorias de custo e os relógios internos. Os valores são lançados em cada mês.',
+    ]),
+    status.node,
+    body,
+  ];
+}

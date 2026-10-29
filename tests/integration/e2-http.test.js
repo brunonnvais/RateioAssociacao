@@ -145,3 +145,41 @@ test('E2-IT-002 MySQL (DA-48): cancelar a vigência futura pela fila (linha fica
   const listed = await (await get('/api/parametros?mes=2027-03', 'operador')).json();
   assert.match(listed.itens.find((item) => item.chave === 'abl.tx_adm_padrao').vigente.texto, /^15%/);
 });
+
+test('E2-IT-003 MySQL: cadastros do G3 pela fila — linha, categoria e relógio; papel único e nome único também no banco', async () => {
+  const create = async (type, body) => send('POST', `/api/g3/cadastros/${type}`, 'operador', body);
+  await approve(await create('linhas', { nome: 'Consumo ponta TUSD', unidade: 'kWh', papel: 'KWH_PONTA', ordem: 5 }));
+  await approve(await create('categorias', { nome: 'Mercado Livre', entraEmA: true, papel: 'MERCADO_LIVRE', ordem: 2 }));
+  const cli = await clientId('CLI-01');
+  await approve(await create('relogios', { nome: 'Relógio 3', unidade: 'KWH', destino: 'CLIENTE', cliente: cli, ordem: 2 }));
+
+  const listed = await (await get('/api/g3/cadastros', 'financeiro')).json();
+  assert.equal(listed.podeEditar, false);
+  assert.deepEqual(
+    [listed.linhas[0].papel, listed.categorias[0].papel, listed.relogios[0].clienteNome],
+    ['KWH_PONTA', 'MERCADO_LIVRE', 'CLI-01'],
+  );
+  assert.equal((await create('linhas', { nome: 'Outra', unidade: 'kWh', papel: 'KWH_PONTA', ordem: 6 })).status, 400);
+  assert.equal((await send('POST', '/api/g3/cadastros/linhas', 'financeiro', { nome: 'X', unidade: '', ordem: 1 })).status, 403);
+  await assert.rejects(
+    query(
+      "INSERT INTO `g3_linhas_espelho` (`id`, `nome`, `unidade`, `ordem`, `ativo`, `version`) VALUES (UUID(), 'Consumo ponta TUSD', 'kWh', 9, 1, 1)",
+    ),
+    /Duplicate entry|Unique constraint/,
+  );
+
+  const line = listed.linhas[0];
+  await approve(
+    await send('PUT', `/api/g3/cadastros/linhas/${line.id}`, 'operador', {
+      nome: line.nome,
+      unidade: 'kWh',
+      papel: 'KWH_PONTA',
+      ordem: 1,
+      versao: line.versao,
+    }),
+  );
+  const [row] = await query('SELECT `ordem`, `version` AS v FROM `g3_linhas_espelho` WHERE `id` = ?', line.id);
+  assert.deepEqual([row.ordem, Number(row.v)], [1, 2]);
+  const [{ n }] = await query("SELECT COUNT(*) AS n FROM `audit_entries` WHERE `entity_type` = 'g3-linha' AND `entity_id` = ?", line.id);
+  assert.equal(Number(n), 2, 'criação e alteração na trilha');
+});
