@@ -402,6 +402,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - A alteração vale a partir da **próxima competência ABERTA daquele rateio**.
   - Vigência que cubra mês **FECHADO** é recusada (**409**), com mensagem orientando a reabrir o mês pelo fluxo justificado.
   - O histórico fica na trilha.
+- **Confirmação (Bruno, 29/10/2026):** "ativo" fica sem vigência por enquanto. Se a E2 mostrar que ele entra no cálculo,
+  ganha vigência e o Bruno é avisado.
 - **Contexto:** os parâmetros não mudam em mês fechado (a vigência nova só começa em mês aberto). O cadastro do cliente
   (grupos, % de imposto, códigos CV/UC, todos com vigência) ainda não tem essa trava: uma edição aprovada pode trocar o
   imposto de uma vigência que cobre set/2026 já fechado, e o que valeu naquele mês muda.
@@ -417,6 +419,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - Nada é apagado: a vigência fica com a situação "cancelada" na trilha.
   - Vigência usada em mês fechado é **imutável**.
   - Teste dos dois casos.
+- **Confirmação (Bruno, 29/10/2026):** o critério é "nenhum mês fechado no período da vigência", inclusive para vigência que
+  começou num mês ainda aberto.
 - **Contexto:** hoje a vigência nova precisa começar depois da última. Se alguém aprovar início 2027-10 por engano, em vez de
   2026-10, nenhuma correção pode começar antes de 2027-10. O mesmo vale para corrigir um mês aberto anterior à última
   vigência.
