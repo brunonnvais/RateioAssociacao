@@ -34,6 +34,22 @@ export const INITIAL_GRANTS = Object.freeze([
   // Trilha: ADMIN e DIRETORIA ("consulta tudo, inclusive a trilha").
   ...grants('ADMIN', 'audit', ['view'], 'plano §4 (DA-33, proposta)'),
   ...grants('DIRETORIA', 'audit', ['view'], 'plano §4 (DA-33, proposta)'),
+  // E1 (plano da E1, seção 6; DA-41, proposta): Facilities lança; o gestor aprova; Financeiro e Diretoria consultam.
+  ...grants('OPERADOR', 'clients', ['view', 'create', 'edit', 'export'], 'E1 §6 (DA-41, proposta)'),
+  ...grants('OPERADOR', 'client-contacts', ['view', 'edit'], 'E1 §6 (DA-41, proposta)'),
+  ...grants('OPERADOR', 'parameters', ['view', 'edit'], 'E1 §6 (DA-41, proposta)'),
+  ...grants('OPERADOR', 'competences', ['view', 'edit'], 'E1 §6 (DA-41, proposta)'),
+  ...grants('OPERADOR', 'adjustments', ['view', 'create'], 'E1 §6 (DA-41, proposta)'),
+  ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA', 'ADMIN'].flatMap((profile) => [
+    ...grants(profile, 'clients', ['view'], 'E1 §6 (DA-41, proposta)'),
+    ...grants(profile, 'parameters', ['view'], 'E1 §6 (DA-41, proposta)'),
+    ...grants(profile, 'competences', ['view'], 'E1 §6 (DA-41, proposta)'),
+  ]),
+  ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA'].flatMap((profile) => grants(profile, 'adjustments', ['view'], 'E1 §6 (DA-41, proposta)')),
+  ...grants('FINANCEIRO', 'client-contacts', ['view'], 'E1 §6 (DA-41, proposta): comunicado aos clientes'),
+  ...grants('APROVADOR', 'approvals-registry', ['approve'], 'DA-41 (proposta)'),
+  ...grants('APROVADOR', 'approvals-parameters', ['approve'], 'DA-41 (proposta)'),
+  ...grants('APROVADOR', 'approvals-competence', ['approve'], 'DA-41 (proposta)'),
 ]);
 
 /** Autor da trilha para o que a semente grava (não é uma pessoa; o histórico mostra o texto de context.actorLogin). */

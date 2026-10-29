@@ -1,0 +1,115 @@
+// Catálogo dos parâmetros com vigência (plano 2.3; prompt, regra 2: "zero constante de negócio no código"). Aqui só está O
+// QUE cada parâmetro é — tipo, unidade, faixa, escopo e de onde vem no SIGA —, NUNCA o valor (DA-43): os valores entram
+// pela tela, com vigência e aprovação (DA-31). As chaves não citam clientes: quem é "o cliente do contrato fixo" ou "o da
+// base menos a manutenção" é, ele mesmo, um parâmetro do tipo cliente.
+//
+// Tipos: percentual (guardado em %, ex.: "33.05"), reais, decimal (casas da definição), inteiro, texto, opcao, cliente.
+// Distribuições: tabela cliente → % versionada como conjunto; regra de soma "soma-100" (recusa ao gravar) ou "livre" (o
+// rateio confere; ex.: lixo, em que a soma dos clientes + a parte do cliente G2/G3 dá 100).
+
+const value = (key, rateio, label, tipo, extra = {}) =>
+  Object.freeze({ key, rateio, label, kind: 'valor', tipo, escopo: 'global', ...extra });
+const table = (key, rateio, label, soma, extra = {}) =>
+  Object.freeze({ key, rateio, label, kind: 'distribuicao', soma, extras: [], ...extra });
+
+export const PARAMETER_DEFINITIONS = Object.freeze([
+  // ------------------------------------------------------------------ Energia G3 (15-energia-g3-rateio-rs.js, 14-energia-g3.js)
+  value('g3.cm_fonte_padrao', 'G3', 'Fonte do CM % de um mês novo', 'opcao', {
+    opcoes: { PLANILHA: 'Planilha (coluna L)', REGRA: 'Regra ALVO ± ajuste AC', SIMPLES: 'Simples (CM kWh ÷ total)' },
+    origem: '14:138-143 (DA-11)',
+  }),
+  value('g3.base_modo', 'G3', 'Base do CM %', 'opcao', {
+    opcoes: { COMO_PLANILHA: 'Como na planilha (a soma pode passar de 100%, DA-01)', NORMALIZADO: 'Normalizado (soma = 100%)' },
+    origem: '15:164 (DA-01)',
+  }),
+  value('g3.cm_pct_alvo', 'G3', 'CM % ALVO do cliente', 'percentual', {
+    escopo: 'por-cliente',
+    min: '0',
+    max: '100',
+    origem: '14:82 (regraCm.alvo)',
+  }),
+  value('g3.ajuste_ac_cliente_cede', 'G3', 'Ajuste AC: cliente que cede', 'cliente', { origem: '14:122' }),
+  value('g3.ajuste_ac_cliente_recebe', 'G3', 'Ajuste AC: cliente que recebe', 'cliente', { origem: '14:122' }),
+  value('g3.ajuste_ac_prefixo_camara', 'G3', 'Ajuste AC: prefixo das câmaras', 'texto', { origem: '14:122' }),
+  value('g3.fator_relogio', 'G3', 'Fator dos relógios lidos por leitura', 'decimal', {
+    casas: 4,
+    min: '0',
+    unidade: 'kWh por unidade de leitura',
+    origem: '15:37 (fp)',
+  }),
+  value('g3.ml_tarifa_fonte', 'G3', 'Mercado Livre usado na tarifa', 'opcao', {
+    opcoes: { FIXO: 'Valor fixo', DO_MES: 'Custo de Mercado Livre do mês' },
+    origem: '15:117 (mlFonte; DA-05)',
+  }),
+  value('g3.ml_tarifa_fixo', 'G3', 'Mercado Livre fixo da tarifa', 'reais', { min: '0', origem: '15:36 (mlTarifa; DA-05)' }),
+  value('g3.cliente_manutencao_designada', 'G3', 'Cliente que paga a manutenção designada', 'cliente', { origem: '15:39, 15:170 (DA-06)' }),
+  value('g3.cliente_base_menos_manutencao_85', 'G3', 'Cliente com base C − manutenção 85% G3', 'cliente', {
+    origem: '15:110, 15:150 (DA-06)',
+  }),
+  value('g3.relogios_outros_clientes_no_pdf', 'G3', 'Relógios de outros clientes no demonstrativo', 'opcao', {
+    opcoes: { AGRUPADOS: 'Agrupados ("relógios internos de outros clientes")', NOMINAIS: 'Nominais' },
+    origem: '15:482-508 (DA-03)',
+  }),
+  table('g3.vestiario', 'G3', 'Divisão do Relógio 6 (vestiário)', 'soma-100', { origem: '15:40' }),
+  table('g3.vuc', 'G3', 'Divisão das tomadas de carro elétrico (VUC)', 'soma-100', { origem: '15:40' }),
+  // ------------------------------------------------------------------ Rateio por área (18-rateios.js)
+  value('abl.tx_adm_padrao', 'ABL', 'Taxa de administração padrão', 'percentual', { min: '0', max: '99.99', origem: '18:158' }),
+  value('abl.percentual_fixo', 'ABL', '% fixo do cliente no rateio por área', 'percentual', {
+    escopo: 'por-cliente',
+    min: '0',
+    max: '99.99',
+    origem: '18:410-416 (DA-21)',
+  }),
+  // ------------------------------------------------------------------ Gerador G3 (06-rateios-gerador.js)
+  value('gerador.litros_hora', 'GERADOR', 'Consumo do gerador', 'decimal', { casas: 4, min: '0', unidade: 'L/h', origem: '06:13' }),
+  value('gerador.kw_hora', 'GERADOR', 'Geração do gerador', 'decimal', { casas: 4, min: '0', unidade: 'kW/h', origem: '06:13' }),
+  value('gerador.preco_diesel', 'GERADOR', 'Preço médio do diesel', 'decimal', { casas: 6, min: '0', unidade: 'R$/L', origem: '06:13' }),
+  value('gerador.manutencao_kw', 'GERADOR', 'Manutenção por kW', 'decimal', { casas: 15, min: '0', unidade: 'R$/kW', origem: '06:14' }),
+  value('gerador.depreciacao_kw', 'GERADOR', 'Depreciação por kW', 'decimal', { casas: 15, min: '0', unidade: 'R$/kW', origem: '06:15' }),
+  table('gerador.clientes', 'GERADOR', 'Divisão do gerador entre os clientes', 'soma-100', { origem: '06:17-20' }),
+  // ------------------------------------------------------------------ Lixo orgânico (07-rateios-lixo.js; docs/regras/lixo.md na E5)
+  value('lixo.adm_pct', 'LIXO', 'Taxa de administração do lixo', 'percentual', { min: '0', max: '99.99', origem: '07:15' }),
+  value('lixo.caminhao', 'LIXO', 'Caminhão (valor mensal)', 'reais', { min: '0', origem: '07:15' }),
+  value('lixo.pragas', 'LIXO', 'Controle de pragas (valor mensal)', 'reais', { min: '0', origem: '07:15' }),
+  value('lixo.peso_g12', 'LIXO', 'Peso do bloco G1/G2', 'percentual', { min: '0', max: '100', origem: '07:16' }),
+  value('lixo.peso_cliente_g2g3', 'LIXO', 'Peso do cliente dividido G2/G3', 'percentual', { min: '0', max: '100', origem: '07:16' }),
+  value('lixo.peso_cliente_contrato', 'LIXO', 'Peso do cliente com contrato fixo', 'percentual', { min: '0', max: '100', origem: '07:16' }),
+  value('lixo.peso_via', 'LIXO', 'Peso da Via', 'percentual', { min: '0', max: '100', origem: '07:16' }),
+  value('lixo.ajuste_peso_g12', 'LIXO', 'Ajuste do peso do bloco G1/G2', 'percentual', { min: '-100', max: '100', origem: '07:17' }),
+  value('lixo.ajuste_peso_cliente_g2g3', 'LIXO', 'Ajuste do peso do cliente dividido G2/G3', 'percentual', {
+    min: '-100',
+    max: '100',
+    origem: '07:17',
+  }),
+  value('lixo.cliente_g2g3', 'LIXO', 'Cliente dividido entre G2 e G3', 'cliente', { origem: '07:110' }),
+  value('lixo.cliente_g2g3_pct_g12', 'LIXO', '% do bloco G1/G2 que vai ao cliente dividido G2/G3', 'percentual', {
+    min: '0',
+    max: '100',
+    origem: '07:18',
+  }),
+  value('lixo.cliente_g2g3_parte_g2', 'LIXO', 'Parte G2 do cliente dividido G2/G3 (informativa)', 'percentual', {
+    min: '0',
+    max: '100',
+    origem: '07:18 (DA-16)',
+  }),
+  value('lixo.cliente_contrato', 'LIXO', 'Cliente com contrato fixo', 'cliente', { origem: '07:111' }),
+  value('lixo.contrato_valor', 'LIXO', 'Valor do contrato fixo', 'reais', { min: '0', origem: '07:18 (DA-15)' }),
+  value('lixo.contrato_parte_g12', 'LIXO', 'Parte do excedente do contrato que vai ao bloco G1/G2', 'percentual', {
+    min: '0',
+    max: '100',
+    origem: '07:18 (DA-14)',
+  }),
+  table('lixo.clientes', 'LIXO', 'Clientes do bloco G1/G2 (% e ajuste de ADM)', 'livre', {
+    extras: [{ key: 'ajusteAdm', label: 'Ajuste de ADM (p.p.)', tipo: 'percentual', min: '-100', max: '100' }],
+    origem: '07:21-26',
+  }),
+  // ------------------------------------------------------------------ Conferência (04-sinaleiros-conferencia.js)
+  value('conferencia.variacao_max', 'TODOS', 'Variação máxima por cliente antes do alerta', 'percentual', {
+    min: '0',
+    max: '1000',
+    origem: '04:144',
+  }),
+]);
+
+export const DEFINITION_BY_KEY = new Map(PARAMETER_DEFINITIONS.map((definition) => [definition.key, definition]));
+export const PARAMETER_TYPES = Object.freeze(['percentual', 'reais', 'decimal', 'inteiro', 'texto', 'opcao', 'cliente']);

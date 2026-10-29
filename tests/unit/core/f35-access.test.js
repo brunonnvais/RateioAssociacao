@@ -289,11 +289,20 @@ test('F35-TC-014 portão recusando: perfil não é criado nem auditado', async (
   assert.equal((await world.audit.list()).length, 0);
 });
 
-test('F35-TC-015 catálogo do E0: só perfis, usuários, trilha e aprovações de acesso; sem segregação nem permissão restrita ainda', () => {
-  assert.deepEqual(Object.keys(MODULES), ['access-profiles', 'users', 'audit', 'approvals-access']);
-  for (const module of Object.values(MODULES)) {
-    assert.equal(module.feature, 'E0', module.label);
-  }
+test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acesso) + E1 (cadastros, parâmetros, competência, ajustes e as três aprovações); sem segregação nem permissão restrita ainda', () => {
+  const byFeature = (feature) => Object.keys(MODULES).filter((key) => MODULES[key].feature === feature);
+  assert.deepEqual(byFeature('E0'), ['access-profiles', 'users', 'audit', 'approvals-access']);
+  assert.deepEqual(byFeature('E1'), [
+    'clients',
+    'client-contacts',
+    'parameters',
+    'competences',
+    'adjustments',
+    'approvals-registry',
+    'approvals-parameters',
+    'approvals-competence',
+  ]);
+  assert.equal(Object.keys(MODULES).length, 12, 'nenhum módulo sem entrega');
 
   assert.deepEqual(SEGREGATION_RULES, []);
   assert.equal(SELF_GRANT_FORBIDDEN.size, 0);
@@ -314,8 +323,9 @@ test('F35-TC-019 seed só em repositório vazio; identidade técnica (systemKey)
   assert.equal(official.length, 1);
 });
 
-test('F35-TC-020 permissões iniciais (DA-33, proposta): ADMIN mantém usuários e perfis e aprova acesso; DIRETORIA vê a trilha; os demais nada no E0', async () => {
+test('F35-TC-020 permissões iniciais (DA-33 e DA-41, propostas): ADMIN mantém acesso; OPERADOR lança; APROVADOR decide; FINANCEIRO e DIRETORIA consultam', async () => {
   const { authorizer, identity } = await createAccessWorld();
+  const consult = ['clients:view', 'parameters:view', 'competences:view'];
   const adminPermissions = [
     'access-profiles:view',
     'access-profiles:create',
@@ -326,11 +336,32 @@ test('F35-TC-020 permissões iniciais (DA-33, proposta): ADMIN mantém usuários
     'users:edit',
     'audit:view',
     'approvals-access:approve',
+    ...consult,
   ];
-  assert.deepEqual(await authorizer.permissionsOf(identity('admin')), adminPermissions);
-  assert.deepEqual(await authorizer.permissionsOf(identity('admin2')), adminPermissions);
-  assert.deepEqual(await authorizer.permissionsOf(identity('diretoria')), ['audit:view']);
-  for (const key of ['operador', 'aprovador', 'financeiro']) {
-    assert.deepEqual(await authorizer.permissionsOf(identity(key)), [], key); // os módulos dos rateios entram do E1 em diante
-  }
+  const sorted = async (key) => [...(await authorizer.permissionsOf(identity(key)))].sort();
+  assert.deepEqual(await sorted('admin'), [...adminPermissions].sort());
+  assert.deepEqual(await sorted('admin2'), [...adminPermissions].sort());
+  assert.deepEqual(
+    await sorted('operador'),
+    [
+      'clients:view',
+      'clients:create',
+      'clients:edit',
+      'clients:export',
+      'client-contacts:view',
+      'client-contacts:edit',
+      'parameters:view',
+      'parameters:edit',
+      'competences:view',
+      'competences:edit',
+      'adjustments:view',
+      'adjustments:create',
+    ].sort(),
+  );
+  assert.deepEqual(
+    await sorted('aprovador'),
+    [...consult, 'adjustments:view', 'approvals-registry:approve', 'approvals-parameters:approve', 'approvals-competence:approve'].sort(),
+  );
+  assert.deepEqual(await sorted('financeiro'), [...consult, 'adjustments:view', 'client-contacts:view'].sort());
+  assert.deepEqual(await sorted('diretoria'), [...consult, 'adjustments:view', 'audit:view'].sort());
 });

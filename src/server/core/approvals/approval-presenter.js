@@ -69,7 +69,12 @@ export function presentChanges(request) {
     ]);
   }
 
-  return [];
+  // E1+ (cadastros, parâmetros, competência): o caso de uso já grava o "de → para" com rótulos em português e valores
+  // prontos para a tela (sem ids). Mostra só os campos que mudam (no cadastro, todos).
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
+  return keys
+    .filter((key) => before === null || !same(before[key], after?.[key]))
+    .map((key) => ({ campo: key, antes: before === null ? null : text(before[key]), depois: text(after?.[key]) }));
 }
 
 const STEP_STATES = Object.freeze({

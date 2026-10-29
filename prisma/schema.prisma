@@ -114,3 +114,191 @@ model ApprovalRequest {
   @@index([requestedBy])
   @@map("approval_requests")
 }
+
+// ---------------------------------------------------------------- E1: cadastros, parâmetros e competência
+// Vigência em competências (AAAA-MM; DA-44): início incluso, fim opcional; sem sobreposição (validado no núcleo).
+
+/// Grupo de clientes (G1, G2, G3…): dado, não enum.
+model Grupo {
+  id      String  @id @db.VarChar(36)
+  code    String  @unique @db.VarChar(20)
+  name    String  @db.VarChar(100)
+  active  Boolean
+  version Int
+
+  @@map("grupos")
+}
+
+/// Cliente por ID (nunca vínculo por nome em texto). short_name único sem diferenciar maiúsculas (collation na migration).
+model Cliente {
+  id        String           @id @db.VarChar(36)
+  shortName String           @unique @map("short_name") @db.VarChar(60)
+  legalName String?          @map("legal_name") @db.VarChar(200)
+  cnpj      String?          @unique @db.VarChar(14)
+  active    Boolean
+  version   Int
+  grupos    ClienteGrupo[]
+  fiscal    ClienteFiscal[]
+  codigos   ClienteCodigo[]
+  aliases   ClienteAlias[]
+  contatos  ClienteContato[]
+
+  @@map("clientes")
+}
+
+model ClienteGrupo {
+  id        String  @id @db.VarChar(36)
+  clienteId String  @map("cliente_id") @db.VarChar(36)
+  grupoId   String  @map("grupo_id") @db.VarChar(36)
+  inicio    String  @db.Char(7)
+  fim       String? @db.Char(7)
+  cliente   Cliente @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+
+  @@index([clienteId])
+  @@map("cliente_grupos")
+}
+
+/// Emite NF e % de imposto com vigência (substitui a regex do SIGA, 18:161). pct_imposto: decimal canônico em texto.
+model ClienteFiscal {
+  id         String  @id @db.VarChar(36)
+  clienteId  String  @map("cliente_id") @db.VarChar(36)
+  emiteNf    Boolean @map("emite_nf")
+  pctImposto String  @map("pct_imposto") @db.VarChar(40)
+  inicio     String  @db.Char(7)
+  fim        String? @db.Char(7)
+  cliente    Cliente @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+
+  @@index([clienteId])
+  @@map("cliente_fiscal")
+}
+
+/// Códigos do cliente por rateio (CV do gerador/lixo, UC dos demonstrativos), com vigência.
+model ClienteCodigo {
+  id        String  @id @db.VarChar(36)
+  clienteId String  @map("cliente_id") @db.VarChar(36)
+  rateio    String  @db.VarChar(16)
+  tipo      String  @db.VarChar(8)
+  codigo    String  @db.VarChar(40)
+  inicio    String  @db.Char(7)
+  fim       String? @db.Char(7)
+  cliente   Cliente @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+
+  @@index([clienteId])
+  @@map("cliente_codigos")
+}
+
+/// Como o cliente aparece numa origem (planilha do G3, ABL…): texto exato, único por origem (importação, E2+).
+model ClienteAlias {
+  id        String  @id @db.VarChar(36)
+  clienteId String  @map("cliente_id") @db.VarChar(36)
+  origem    String  @db.VarChar(16)
+  texto     String  @db.VarChar(120)
+  cliente   Cliente @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+
+  @@unique([origem, texto])
+  @@index([clienteId])
+  @@map("cliente_aliases")
+}
+
+/// Contatos do cliente — DADO PESSOAL: permissão própria; e-mail mascarado no log.
+model ClienteContato {
+  id        String  @id @db.VarChar(36)
+  clienteId String  @map("cliente_id") @db.VarChar(36)
+  nome      String  @db.VarChar(120)
+  email     String  @db.VarChar(254)
+  cliente   Cliente @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+
+  @@index([clienteId])
+  @@map("cliente_contatos")
+}
+
+/// Valor de parâmetro com vigência (catálogo em core/parameters/definitions.js; nenhum valor no código, DA-43).
+/// valor: decimal canônico em texto ("40", "0.135") ou o texto/opção/id de cliente, conforme o tipo da definição.
+model ParametroValor {
+  id            String   @id @db.VarChar(36)
+  chave         String   @db.VarChar(80)
+  clienteId     String?  @map("cliente_id") @db.VarChar(36)
+  valor         String   @db.VarChar(120)
+  inicio        String   @db.Char(7)
+  fim           String?  @db.Char(7)
+  justificativa String   @db.VarChar(500)
+  criadoEm      DateTime @map("criado_em") @db.DateTime(3)
+
+  @@index([chave, clienteId])
+  @@map("parametro_valores")
+}
+
+/// Tabela de divisão versionada como conjunto (a vigência é da tabela inteira).
+model Distribuicao {
+  id            String             @id @db.VarChar(36)
+  chave         String             @db.VarChar(80)
+  inicio        String             @db.Char(7)
+  fim           String?            @db.Char(7)
+  justificativa String             @db.VarChar(500)
+  criadoEm      DateTime           @map("criado_em") @db.DateTime(3)
+  itens         DistribuicaoItem[]
+
+  @@index([chave])
+  @@map("distribuicoes")
+}
+
+model DistribuicaoItem {
+  id             String       @id @db.VarChar(36)
+  distribuicaoId String       @map("distribuicao_id") @db.VarChar(36)
+  clienteId      String       @map("cliente_id") @db.VarChar(36)
+  /// percentual do cliente em texto decimal exato (na unidade da definição: %, ex.: "33.05")
+  percentual     String       @db.VarChar(40)
+  extras         Json
+  ordem          Int
+  distribuicao   Distribuicao @relation(fields: [distribuicaoId], references: [id], onDelete: Restrict)
+
+  @@index([distribuicaoId])
+  @@map("distribuicao_itens")
+}
+
+/// Mês de competência (AAAA-MM).
+model Competencia {
+  id       String              @id @db.VarChar(36)
+  mes      String              @unique @db.Char(7)
+  criadoEm DateTime            @map("criado_em") @db.DateTime(3)
+  rateios  CompetenciaRateio[]
+
+  @@map("competencias")
+}
+
+/// Estado de cada rateio da competência (DA-32): ABERTO → EM_CONFERENCIA → FECHADO (aprovado); reabertura pela fila.
+model CompetenciaRateio {
+  id            String      @id @db.VarChar(36)
+  competenciaId String      @map("competencia_id") @db.VarChar(36)
+  rateio        String      @db.VarChar(16)
+  estado        String      @db.VarChar(16)
+  version       Int
+  competencia   Competencia @relation(fields: [competenciaId], references: [id], onDelete: Restrict)
+  ajustes       Ajuste[]
+
+  @@unique([competenciaId, rateio])
+  @@map("competencia_rateios")
+}
+
+/// Ajuste manual (prompt, item 5): justificativa obrigatória; excluir = marcar com motivo (nunca apagar).
+model Ajuste {
+  id                  String            @id @db.VarChar(36)
+  competenciaRateioId String            @map("competencia_rateio_id") @db.VarChar(36)
+  clienteId           String            @map("cliente_id") @db.VarChar(36)
+  tipo                String            @db.VarChar(16)
+  /// VALOR: centavos; KWH_EXIBICAO: nulo
+  valorCentavos       BigInt?           @map("valor_centavos")
+  /// KWH_EXIBICAO: kWh decimal canônico em texto
+  kwh                 String?           @db.VarChar(40)
+  justificativa       String            @db.VarChar(500)
+  mostrar             Boolean
+  criadoPor           String            @map("criado_por") @db.VarChar(36)
+  criadoEm            DateTime          @map("criado_em") @db.DateTime(3)
+  excluidoPor         String?           @map("excluido_por") @db.VarChar(36)
+  excluidoEm          DateTime?         @map("excluido_em") @db.DateTime(3)
+  motivoExclusao      String?           @map("motivo_exclusao") @db.VarChar(500)
+  competenciaRateio   CompetenciaRateio @relation(fields: [competenciaRateioId], references: [id], onDelete: Restrict)
+
+  @@index([competenciaRateioId])
+  @@map("ajustes")
+}

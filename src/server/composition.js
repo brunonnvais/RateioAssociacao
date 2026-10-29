@@ -20,10 +20,16 @@ import { createApprovalQueueGate } from './core/approvals/approval-queue-gate.js
 import { createApprovalListService } from './core/approvals/approval-list-service.js';
 import { createUserAdminService, userAdminExecutor } from './core/users/user-admin-service.js';
 import { createUserDirectory } from './user-directory.js';
+import { createPrismaCompetenceStore, createPrismaParameterStore, createPrismaRegistryStore } from './adapters/prisma/prisma-e1-stores.js';
+import { createRegistryService, registryExecutor } from './core/registry/registry-service.js';
+import { createParametersService, parametersExecutor } from './core/parameters/parameters-service.js';
+import { competencesExecutor, createCompetencesService } from './core/competences/competences-service.js';
+import { createFlatHistoryService } from './core/audit/flat-history.js';
 import { createApp } from './http/app.js';
 import { createProfileRoutes } from './http/profile-routes.js';
 import { createApprovalRoutes } from './http/approval-routes.js';
 import { createUserRoutes } from './http/user-routes.js';
+import { createE1Routes } from './http/e1-routes.js';
 
 /**
  * @param {{ prisma: object, logger: object,
@@ -62,6 +68,25 @@ export function composeApp({ prisma, logger, config }) {
     limiter: createAttemptLimiter({ maxAttempts: 5 }), // senha atual errada na troca: por usuário
   });
 
+  // E1: cadastros, parâmetros com vigência e competência. Gravações pela mesma fila (cadastro, parametros, competencia).
+  const registryStore = createPrismaRegistryStore(context);
+  const e1 = { authorizer, gate, audit, transaction };
+  const registry = createRegistryService({ store: registryStore, ...e1 });
+  approvals.registerExecutor('clients', registryExecutor(registry));
+  const competences = createCompetencesService({ store: createPrismaCompetenceStore(context), clients: registryStore, ...e1 });
+  approvals.registerExecutor('competences', competencesExecutor(competences));
+  // Vigência nova não pode começar num mês já fechado (closedFrom vem da competência).
+  const parameters = createParametersService({ store: createPrismaParameterStore(context), clients: registryStore, competences, ...e1 });
+  approvals.registerExecutor('parameters', parametersExecutor(parameters));
+  const clientHistory = createFlatHistoryService({
+    audit: auditReader,
+    authorizer,
+    currentLoginOf: (userId) => credentials.findLoginByUserId(userId),
+    entityType: 'client',
+    viewPermission: { module: 'clients', action: 'view' },
+    exists: async (id) => (await registryStore.getClient(id)) !== null,
+  });
+
   const app = createApp({
     environmentInfo: { environment: config.environment, version: config.version ?? null },
     logger,
@@ -81,6 +106,7 @@ export function composeApp({ prisma, logger, config }) {
       }),
       createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger }),
       createUserRoutes({ userService, authorizer, logger }),
+      createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
     ],
     auth: {
       service: createAuthenticationService({
