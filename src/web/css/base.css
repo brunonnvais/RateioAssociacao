@@ -2210,3 +2210,20 @@ button.pf-org-box[data-nivel]:hover {
   margin: 1rem 0 0.5rem;
   font-size: 1rem;
 }
+
+.pf-disclosure {
+  margin-top: 1rem;
+}
+
+.pf-disclosure > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--pf-touch);
+  color: var(--pf-accent-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf-disclosure[open] > summary {
+  margin-bottom: 0.75rem;
+}

@@ -323,8 +323,8 @@ function contactsSection(data, status, navigate) {
   return section;
 }
 
-/** @param {string} id @param {{ navigate: Function, takeFlash: () => string|null }} context */
-export function clientDetailPage(id, { navigate, takeFlash }) {
+/** @param {string} id @param {{ user: object, navigate: Function, takeFlash: () => string|null }} context */
+export function clientDetailPage(id, { user, navigate, takeFlash }) {
   const title = el('h1', {}, ['Cliente']);
   const status = createStatusRegion({ notice: takeFlash() });
   const body = el('div', { class: 'pf-detail' }, [stateView('loading', 'Carregando o cliente…')]);
@@ -382,7 +382,8 @@ export function clientDetailPage(id, { navigate, takeFlash }) {
         'Sem nome de planilha.',
       ),
       ...(data.contatos === null ? [] : [contactsSection(data, status, navigate)]),
-      historySection(`/api/clientes/${encodeURIComponent(id)}/historico`),
+      // O histórico é a trilha: só para quem tem "Auditoria × ver" (o servidor confere de novo).
+      ...(can(user, 'audit:view') ? [historySection(`/api/clientes/${encodeURIComponent(id)}/historico`)] : []),
     );
   });
 

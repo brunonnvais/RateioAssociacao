@@ -39,7 +39,10 @@ export default async function globalSetup() {
   const prisma = createPrismaClient({ environment: 'test', database });
   try {
     // A fila recomeça a cada execução (pedido pendente antigo trava o registro: uma pendência por registro).
-    for (const table of ['approval_requests', 'user_profiles', 'profile_grants', 'users', 'profiles']) {
+    // E1: cadastros, parâmetros e competências também recomeçam (filhas antes das mães).
+    const e1Tables = ['ajustes', 'competencia_rateios', 'competencias', 'distribuicao_itens', 'distribuicoes', 'parametro_valores'];
+    const registry = ['cliente_contatos', 'cliente_aliases', 'cliente_codigos', 'cliente_fiscal', 'cliente_grupos', 'clientes', 'grupos'];
+    for (const table of ['approval_requests', ...e1Tables, ...registry, 'user_profiles', 'profile_grants', 'users', 'profiles']) {
       await prisma.$executeRawUnsafe(`DELETE FROM \`${table}\``);
     }
 

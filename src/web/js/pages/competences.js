@@ -244,7 +244,6 @@ export function competenceDetailPage(month, { navigate, takeFlash }) {
     const errorOf = (control) => el('p', { id: `${control.id}-erro`, class: 'pf-field-error', hidden: '' });
     const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, ['Lançar ajuste']);
     const form = el('form', { class: 'pf-form', novalidate: '' }, [
-      el('h3', {}, [`Lançar ajuste em ${entry.rateioRotulo}`]),
       el('div', { class: 'pf-field' }, [el('label', { for: cliente.id }, ['Cliente']), cliente, errorOf(cliente)]),
       field(tipo, 'Tipo'),
       el('div', { class: 'pf-field' }, [
@@ -281,7 +280,8 @@ export function competenceDetailPage(month, { navigate, takeFlash }) {
       });
       return undefined;
     });
-    return form;
+    // Recolhido: o mês tem 5 rateios e o formulário aberto em todos alongaria a tela (QA do celular).
+    return el('details', { class: 'pf-disclosure' }, [el('summary', {}, [`Lançar ajuste em ${entry.rateioRotulo}`]), form]);
   }
 
   (async () => {
