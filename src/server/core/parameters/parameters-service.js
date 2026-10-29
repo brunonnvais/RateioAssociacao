@@ -1,0 +1,393 @@
+// Parâmetros e distribuições com vigência (plano 2.3; DA-31, DA-43, DA-44). Uma vigência nova SEMPRE vai para a fila e,
+// aprovada, fecha a anterior no mês de antes (sem buraco nem sobreposição). Não muda o que vale numa competência FECHADA:
+// a vigência nova só começa depois do último mês fechado do rateio. Os cálculos (E2–E5) leem valueAt/distributionAt.
+import { randomUUID } from 'node:crypto';
+import { applyChange } from '../shared/apply-change.js';
+import { NotFoundError, ValidationError } from '../shared/errors.js';
+import { covers, isMonth, monthInSaoPaulo, monthLabel, previousMonth } from '../shared/vigencia.js';
+import { RATEIO_KEYS, rateioLabel } from '../shared/rateios.js';
+import { add, compare, fromDecimal, ratio, sum, toFixed } from '../money/rational.js';
+import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
+
+/** Campo extra em branco (linha nova da tabela) vale 0, como o campo ausente. */
+const blankAsZero = (value) => (value === undefined || value === null || (typeof value === 'string' && value.trim() === '') ? '0' : value);
+import { DEFINITION_BY_KEY, PARAMETER_DEFINITIONS } from './definitions.js';
+
+const MODULE = 'parameters';
+const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'parametros' })] });
+const MAX_TEXT = 120;
+const HUNDRED = ratio(100n);
+
+const requireDefinition = (key) => {
+  const definition = typeof key === 'string' ? DEFINITION_BY_KEY.get(key) : null;
+  if (!definition) throw new NotFoundError();
+  return definition;
+};
+
+const justification = (value) => {
+  const text = typeof value === 'string' ? value.normalize('NFC').trim() : '';
+  if (text === '')
+    throw new ValidationError('justification-required', 'Informe a justificativa da nova vigência.', { field: 'justificativa' });
+  if (text.length > 500) throw new ValidationError('too-long', 'A justificativa pode ter até 500 caracteres.', { field: 'justificativa' });
+  return text;
+};
+
+/** Número na faixa da definição (comparação exata). */
+function assertRange(definition, canonical, field, label) {
+  const valueR = fromDecimal(canonical);
+  if (definition.min !== undefined && compare(valueR, fromDecimal(definition.min)) < 0) {
+    throw new ValidationError('out-of-range', `${label}: o mínimo é ${formatarNumeroPtBr(definition.min)}.`, { field });
+  }
+
+  if (definition.max !== undefined && compare(valueR, fromDecimal(definition.max)) > 0) {
+    throw new ValidationError('out-of-range', `${label}: o máximo é ${formatarNumeroPtBr(definition.max)}.`, { field });
+  }
+}
+
+const NUMERIC = new Set(['percentual', 'reais', 'decimal', 'inteiro']);
+
+/**
+ * @param {{ store: object, clients: { getClient(id: string): Promise<object|null>, listClients(): Promise<object[]> },
+ *           competences: { closedFrom(month: string, rateios: string[]): Promise<string|null> },
+ *           authorizer: object, gate: object, audit: object, transaction?: Function, newId?: () => string, clock?: () => Date }} deps
+ *   competences.closedFrom: o primeiro mês ≥ month com algum dos rateios FECHADO, ou null.
+ */
+export function createParametersService({
+  store,
+  clients,
+  competences,
+  authorizer,
+  gate,
+  audit,
+  transaction = (work) => work(),
+  newId = randomUUID,
+  clock = () => new Date(),
+}) {
+  const write = (identity, change, persist) =>
+    applyChange(
+      { gate, audit, transaction },
+      { actorUserId: identity.userId, actorLogin: identity.login, module: MODULE, ...change },
+      persist,
+    );
+
+  /** Valor digitado (texto pt-BR, opção ou cliente) → valor canônico guardado. */
+  async function parseValue(definition, raw) {
+    if (NUMERIC.has(definition.tipo)) {
+      const parsed = lerNumeroPtBr(raw, {
+        tipo: definition.tipo === 'decimal' ? 'decimal' : definition.tipo,
+        casas: definition.casas,
+        negativo: definition.min === undefined || definition.min.startsWith('-'),
+      });
+      if (!parsed.ok) throw new ValidationError('invalid-value', `${definition.label}: ${parsed.erro}`, { field: 'valor' });
+      assertRange(definition, parsed.valor, 'valor', definition.label);
+      return parsed.valor;
+    }
+
+    if (definition.tipo === 'opcao') {
+      if (typeof raw !== 'string' || !Object.hasOwn(definition.opcoes, raw)) {
+        throw new ValidationError('invalid-option', `${definition.label}: escolha uma das opções.`, { field: 'valor' });
+      }
+
+      return raw;
+    }
+
+    if (definition.tipo === 'cliente') {
+      if (typeof raw !== 'string' || !(await clients.getClient(raw))) {
+        throw new ValidationError('invalid-client', `${definition.label}: escolha um cliente cadastrado.`, { field: 'valor' });
+      }
+
+      return raw;
+    }
+
+    const text = typeof raw === 'string' ? raw.normalize('NFC').trim() : '';
+    if (text === '' || text.length > MAX_TEXT) {
+      throw new ValidationError('invalid-value', `${definition.label}: informe o texto (até ${MAX_TEXT} caracteres).`, { field: 'valor' });
+    }
+
+    return text;
+  }
+
+  /** Valor canônico → texto da tela/trilha ("33,05%", "R$ 1.172.958,20", nome do cliente). */
+  async function display(definition, valueText) {
+    if (valueText === null || valueText === undefined) return '—';
+    if (definition.tipo === 'percentual') return `${formatarNumeroPtBr(valueText)}%`;
+    if (definition.tipo === 'reais') return `R$ ${formatarNumeroPtBr(valueText, { casas: 2 })}`;
+    if (definition.tipo === 'decimal' || definition.tipo === 'inteiro') {
+      return `${formatarNumeroPtBr(valueText)}${definition.unidade ? ` ${definition.unidade}` : ''}`;
+    }
+
+    if (definition.tipo === 'opcao') return definition.opcoes[valueText] ?? valueText;
+    if (definition.tipo === 'cliente') return (await clients.getClient(valueText))?.shortName ?? '(cliente removido)';
+    return valueText;
+  }
+
+  /**
+   * Início válido para uma vigência nova: mês AAAA-MM, depois do início da última vigência da mesma chave/cliente e depois do
+   * último mês FECHADO do(s) rateio(s) da definição (o que vale num mês fechado não muda).
+   */
+  async function assertStart(definition, start, latest) {
+    if (!isMonth(start)) throw new ValidationError('invalid-month', 'Informe o mês de início (AAAA-MM).', { field: 'inicio' });
+    if (latest && start <= latest.inicio) {
+      throw new ValidationError(
+        'start-before-latest',
+        `A nova vigência precisa começar depois de ${monthLabel(latest.inicio)} (início da vigência atual).`,
+        { field: 'inicio' },
+      );
+    }
+
+    const rateios = definition.rateio === 'TODOS' ? RATEIO_KEYS : [definition.rateio];
+    const closed = await competences.closedFrom(start, rateios);
+    if (closed) {
+      throw new ValidationError(
+        'closed-month',
+        `A competência ${monthLabel(closed)} já está fechada: a nova vigência só pode começar depois dela (reabra o mês se precisar corrigir).`,
+        { field: 'inicio' },
+      );
+    }
+  }
+
+  const latestOf = (periods) => [...periods].sort((a, b) => b.inicio.localeCompare(a.inicio))[0] ?? null;
+
+  async function itemsDisplay(definition, items) {
+    const parts = [];
+    for (const item of items) {
+      const name = (await clients.getClient(item.clienteId))?.shortName ?? '(cliente removido)';
+      const extras = definition.extras.map((extra) => `${extra.label} ${formatarNumeroPtBr(item.extras?.[extra.key] ?? '0')}`).join(', ');
+      parts.push(`${name}: ${formatarNumeroPtBr(item.percentual)}%${extras ? ` (${extras})` : ''}`);
+    }
+
+    return parts.join('; ') || '—';
+  }
+
+  return Object.freeze({
+    /** Catálogo com o que vale no mês (padrão: o mês atual). */
+    async list(identity, month = monthInSaoPaulo(clock())) {
+      await authorizer.ensure(identity, MODULE, 'view');
+      if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
+      const values = await store.listValues();
+      const tables = await store.listDistributions();
+      const result = [];
+      for (const definition of PARAMETER_DEFINITIONS) {
+        const entry = { definition, rateioLabel: definition.rateio === 'TODOS' ? 'Todos' : rateioLabel(definition.rateio) };
+        if (definition.kind === 'distribuicao') {
+          const current = tables.find((t) => t.chave === definition.key && covers(t, month)) ?? null;
+          entry.vigente = current
+            ? { inicio: current.inicio, fim: current.fim, texto: await itemsDisplay(definition, current.itens) }
+            : null;
+        } else if (definition.escopo === 'por-cliente') {
+          const current = values.filter((v) => v.chave === definition.key && covers(v, month));
+          entry.vigente = current.length ? { porCliente: current.length } : null;
+        } else {
+          const current = values.find((v) => v.chave === definition.key && !v.clienteId && covers(v, month)) ?? null;
+          entry.vigente = current ? { inicio: current.inicio, fim: current.fim, texto: await display(definition, current.valor) } : null;
+        }
+
+        result.push(entry);
+      }
+
+      return { month, items: result, canEdit: await authorizer.can(identity, MODULE, 'edit') };
+    },
+
+    /** Uma chave com TODAS as vigências (por cliente, quando for o caso). */
+    async get(identity, key) {
+      await authorizer.ensure(identity, MODULE, 'view');
+      const definition = requireDefinition(key);
+      const canEdit = await authorizer.can(identity, MODULE, 'edit');
+      if (definition.kind === 'distribuicao') {
+        const tables = (await store.listDistributions(key)).sort((a, b) => b.inicio.localeCompare(a.inicio));
+        const vigencias = [];
+        for (const t of tables) {
+          const itens = [];
+          for (const item of t.itens) {
+            itens.push({ ...item, cliente: (await clients.getClient(item.clienteId))?.shortName ?? '(cliente removido)' });
+          }
+
+          const total = sum(t.itens.map((item) => fromDecimal(item.percentual)));
+          vigencias.push({ ...t, itens, somaPercentual: total });
+        }
+
+        return { definition, vigencias, canEdit };
+      }
+
+      const values = (await store.listValues(key)).sort((a, b) => b.inicio.localeCompare(a.inicio));
+      const vigencias = [];
+      for (const v of values) {
+        vigencias.push({
+          ...v,
+          texto: await display(definition, v.valor),
+          cliente: v.clienteId ? ((await clients.getClient(v.clienteId))?.shortName ?? '(cliente removido)') : null,
+        });
+      }
+
+      return { definition, vigencias, canEdit };
+    },
+
+    /** Nova vigência de um valor (global ou do cliente): pedido na fila (DA-31). */
+    async proposeValue(identity, input, correlationId, { approval } = {}) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const definition = requireDefinition(input?.chave);
+      if (definition.kind !== 'valor')
+        throw new ValidationError('wrong-kind', 'Este parâmetro é uma tabela de divisão.', { field: 'chave' });
+      let clientId = null;
+      if (definition.escopo === 'por-cliente') {
+        clientId = typeof input?.cliente === 'string' ? input.cliente : '';
+        if (!(await clients.getClient(clientId))) throw new ValidationError('invalid-client', 'Escolha o cliente.', { field: 'cliente' });
+      }
+
+      const valor = await parseValue(definition, input?.valor);
+      const reason = justification(input?.justificativa);
+      const scope = (await store.listValues(definition.key)).filter((v) => (v.clienteId ?? null) === clientId);
+      const latest = latestOf(scope);
+      await assertStart(definition, input?.inicio, latest);
+      const start = input.inicio;
+      const clientName = clientId ? (await clients.getClient(clientId)).shortName : null;
+      const subject = `${definition.label}${clientName ? ` — ${clientName}` : ''}`;
+      const before = latest ? { [subject]: `${await display(definition, latest.valor)} (desde ${monthLabel(latest.inicio)})` } : null;
+      const after = { [subject]: `${await display(definition, valor)} (desde ${monthLabel(start)})`, Justificativa: reason };
+      const id = newId();
+      return write(
+        identity,
+        {
+          operation: 'create',
+          entityType: 'parameter',
+          entityId: `${definition.key}${clientId ? `:${clientId}` : ''}`,
+          correlationId,
+          approval,
+          proposal: {
+            label: `Nova vigência: ${subject}`,
+            lockKey: `parameter:${definition.key}:${clientId ?? '-'}`,
+            before,
+            after,
+            routing: ROUTING,
+            replay: { action: 'proposeValue', args: { input } },
+          },
+        },
+        async () => {
+          const current = latestOf((await store.listValues(definition.key)).filter((v) => (v.clienteId ?? null) === clientId));
+          await assertStart(definition, start, current); // de novo na transação (concorrência)
+          if (current && (current.fim === null || current.fim >= start)) await store.closeValue(current.id, previousMonth(start));
+          await store.insertValue({
+            id,
+            chave: definition.key,
+            clienteId: clientId,
+            valor,
+            inicio: start,
+            fim: null,
+            justificativa: reason,
+            criadoEm: clock().toISOString(),
+          });
+          return { before, after, result: { id } };
+        },
+      );
+    },
+
+    /** Nova vigência de uma tabela de divisão (o conjunto inteiro): pedido na fila. */
+    async proposeDistribution(identity, input, correlationId, { approval } = {}) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const definition = requireDefinition(input?.chave);
+      if (definition.kind !== 'distribuicao')
+        throw new ValidationError('wrong-kind', 'Este parâmetro não é uma tabela de divisão.', { field: 'chave' });
+      const raw = Array.isArray(input?.itens) ? input.itens : [];
+      if (raw.length === 0) throw new ValidationError('empty-table', 'Informe pelo menos um cliente.', { field: 'itens' });
+      const items = [];
+      for (const [index, item] of raw.entries()) {
+        const client = typeof item?.cliente === 'string' ? await clients.getClient(item.cliente) : null;
+        if (!client) throw new ValidationError('invalid-client', `Linha ${index + 1}: escolha um cliente cadastrado.`, { field: 'itens' });
+        if (items.some((other) => other.clienteId === client.id)) {
+          throw new ValidationError('duplicate-client', `${client.shortName} aparece duas vezes.`, { field: 'itens' });
+        }
+
+        const pct = lerNumeroPtBr(item?.percentual, { tipo: 'percentual', negativo: false });
+        if (!pct.ok) throw new ValidationError('invalid-percent', `${client.shortName}: ${pct.erro}`, { field: 'itens' });
+        assertRange({ min: '0', max: '100' }, pct.valor, 'itens', client.shortName);
+        const extras = {};
+        for (const extra of definition.extras) {
+          const parsed = lerNumeroPtBr(blankAsZero(item?.extras?.[extra.key]), { tipo: extra.tipo, negativo: true });
+          if (!parsed.ok)
+            throw new ValidationError('invalid-extra', `${client.shortName} — ${extra.label}: ${parsed.erro}`, { field: 'itens' });
+          assertRange(extra, parsed.valor, 'itens', `${client.shortName} — ${extra.label}`);
+          extras[extra.key] = parsed.valor;
+        }
+
+        items.push({ clienteId: client.id, percentual: pct.valor, extras, ordem: index });
+      }
+
+      if (definition.soma === 'soma-100') {
+        const total = items.map((item) => fromDecimal(item.percentual)).reduce(add);
+        if (compare(total, HUNDRED) !== 0) {
+          throw new ValidationError(
+            'sum-not-100',
+            `A soma dos percentuais precisa ser exatamente 100% (está em ${formatarNumeroPtBr(toFixed(total, 6).replace(/\.?0+$/, ''))}%).`,
+            { field: 'itens' },
+          );
+        }
+      }
+
+      const reason = justification(input?.justificativa);
+      const latest = latestOf(await store.listDistributions(definition.key));
+      await assertStart(definition, input?.inicio, latest);
+      const start = input.inicio;
+      const before = latest
+        ? { [definition.label]: `${await itemsDisplay(definition, latest.itens)} (desde ${monthLabel(latest.inicio)})` }
+        : null;
+      const after = { [definition.label]: `${await itemsDisplay(definition, items)} (desde ${monthLabel(start)})`, Justificativa: reason };
+      const id = newId();
+      return write(
+        identity,
+        {
+          operation: 'create',
+          entityType: 'parameter',
+          entityId: definition.key,
+          correlationId,
+          approval,
+          proposal: {
+            label: `Nova vigência: ${definition.label}`,
+            lockKey: `distribution:${definition.key}`,
+            before,
+            after,
+            routing: ROUTING,
+            replay: { action: 'proposeDistribution', args: { input } },
+          },
+        },
+        async () => {
+          const current = latestOf(await store.listDistributions(definition.key));
+          await assertStart(definition, start, current);
+          if (current && (current.fim === null || current.fim >= start)) await store.closeDistribution(current.id, previousMonth(start));
+          await store.insertDistribution({
+            id,
+            chave: definition.key,
+            inicio: start,
+            fim: null,
+            justificativa: reason,
+            criadoEm: clock().toISOString(),
+            itens: items.map((item) => ({ ...item, id: newId() })),
+          });
+          return { before, after, result: { id } };
+        },
+      );
+    },
+
+    /** Para os cálculos (E2–E5): o valor canônico vigente no mês (null se não houver). Sem identidade: o rateio já autorizou. */
+    async valueAt(key, month, clientId = null) {
+      requireDefinition(key);
+      const found = (await store.listValues(key)).find((v) => (v.clienteId ?? null) === clientId && covers(v, month));
+      return found ? found.valor : null;
+    },
+
+    /** Para os cálculos: os itens da tabela vigente no mês (null se não houver). */
+    async distributionAt(key, month) {
+      requireDefinition(key);
+      return (await store.listDistributions(key)).find((t) => covers(t, month))?.itens ?? null;
+    },
+  });
+}
+
+/** Executor da fila: reaplica a vigência aprovada como quem pediu. */
+export const parametersExecutor = (service) => (request, approval) => {
+  const identity = { userId: request.requestedBy, login: request.requestedByLogin };
+  const { action, args } = request.replay;
+  const options = { approval };
+  if (action === 'proposeValue') return service.proposeValue(identity, args.input, request.correlationId, options);
+  if (action === 'proposeDistribution') return service.proposeDistribution(identity, args.input, request.correlationId, options);
+  throw new TypeError(`Ação desconhecida na fila: ${action}`);
+};

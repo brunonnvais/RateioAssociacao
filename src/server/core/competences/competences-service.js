@@ -1,0 +1,481 @@
+// Mês de competência com estado POR RATEIO (plano 2.4; DA-32) e os ajustes manuais (prompt, item 5; DA-42).
+//   ABERTO → EM_CONFERENCIA (direto, trilha) → FECHADO (pedido na fila; o gestor aprova, DA-41; recusado com ERRO na conferência)
+//   EM_CONFERENCIA → ABERTO ("voltar para lançamento", com motivo)     FECHADO → ABERTO (reabertura: pedido com justificativa)
+// Mês FECHADO não muda: assertWritable é a porta que todo lançamento e ajuste usa (409). A conferência é porta injetada: na
+// E1 não há sinais (entram na E6), mas o fechamento já respeita "erro bloqueia".
+import { randomUUID } from 'node:crypto';
+import { applyChange } from '../shared/apply-change.js';
+import { NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
+import { isMonth, monthLabel, nextMonth } from '../shared/vigencia.js';
+import { RATEIO_KEYS, isRateio, rateioLabel } from '../shared/rateios.js';
+import { centsToDecimal, fromDecimal, toCents } from '../money/rational.js';
+import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
+
+const MODULE = 'competences';
+const ADJUSTMENTS = 'adjustments';
+const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'competencia' })] });
+
+export const STATES = Object.freeze({ ABERTO: 'Aberto', EM_CONFERENCIA: 'Em conferência', FECHADO: 'Fechado' });
+export const ADJUSTMENT_TYPES = Object.freeze({
+  VALOR: 'Valor (R$)',
+  KWH_EXIBICAO: 'kWh de exibição (não muda o valor)',
+});
+
+const reasonOf = (value, field, emptyMessage) => {
+  const text = typeof value === 'string' ? value.normalize('NFC').trim() : '';
+  if (text === '') throw new ValidationError('reason-required', emptyMessage, { field });
+  if (text.length > 500) throw new ValidationError('too-long', 'O texto pode ter até 500 caracteres.', { field });
+  return text;
+};
+
+/** Sem conferência configurada (E1): nenhum sinal. A E6 injeta os sinais reais (nível ERRO bloqueia o fechamento). */
+export const NO_CONFERENCE = Object.freeze({ errorsOf: async () => [] });
+
+/**
+ * @param {{ store: object, clients: { getClient(id: string): Promise<object|null> }, authorizer: object, gate: object,
+ *           audit: object, transaction?: Function, newId?: () => string, clock?: () => Date,
+ *           conference?: { errorsOf(month: string, rateio: string): Promise<string[]> },
+ *           pendingByLock?: (lockKey: string) => Promise<object|null> }} deps
+ *   pendingByLock: o pedido pendente da fila com essa trava (a composição liga à fila; sem ela, nenhum).
+ */
+export function createCompetencesService({
+  store,
+  clients,
+  authorizer,
+  gate,
+  audit,
+  transaction = (work) => work(),
+  newId = randomUUID,
+  clock = () => new Date(),
+  conference = NO_CONFERENCE,
+  pendingByLock = async () => null,
+}) {
+  const write = (identity, change, persist) =>
+    applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
+
+  /** Gravação direta com trilha (transições que não precisam de segunda pessoa; ajustes com a exceção DA-42 marcada). */
+  const direct = (identity, { entityType, entityId, operation, before, after, correlationId, context = {} }, persist) =>
+    transaction(async () => {
+      const result = await persist();
+      await audit.record({
+        actorUserId: identity.userId,
+        operation,
+        entityType,
+        entityId,
+        before,
+        after,
+        correlationId,
+        context: { actorLogin: identity.login, ...context },
+      });
+      return result;
+    });
+
+  async function requireRateio(month, rateio) {
+    if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
+    if (!isRateio(rateio)) throw new ValidationError('invalid-rateio', 'Rateio inválido.', { field: 'rateio' });
+    const competence = await store.getByMonth(month);
+    const entry = competence?.rateios.find((r) => r.rateio === rateio);
+    if (!entry) throw new NotFoundError();
+    return { competence, entry };
+  }
+
+  const stateSnapshot = (month, rateio, state) => ({
+    Competência: monthLabel(month),
+    Rateio: rateioLabel(rateio),
+    Situação: STATES[state],
+  });
+
+  /** Trocar o estado de um rateio (com versão otimista); `expected` = o estado que precisa estar agora. */
+  async function moveTo(entry, expected, next) {
+    if (entry.estado !== expected) {
+      throw new StateConflictError('wrong-state', `O rateio está "${STATES[entry.estado]}": a ação não vale nesse estado.`);
+    }
+
+    await store.updateState(entry.id, next, entry.version);
+  }
+
+  /**
+   * Revisão da DA-42 (achado A2): com o fechamento pedido, os ajustes ficam congelados até a decisão. Sem isso o gestor
+   * aprovaria uma lista de ajustes diferente da que viu no pedido.
+   */
+  async function assertNoPendingClose(month, rateio) {
+    const pending = await pendingByLock(`competence:${month}:${rateio}`);
+    if (pending) {
+      throw new StateConflictError(
+        'pending-close',
+        `${rateioLabel(rateio)} de ${monthLabel(month)} tem um pedido esperando aprovação: aguarde a decisão (ou peça para recusar) antes de mudar os ajustes ou voltar para lançamento.`,
+      );
+    }
+  }
+
+  /** Os ajustes que valem, como o gestor os vê no pedido de fechamento. */
+  async function adjustmentsText(entry) {
+    const listed = [];
+    for (const adjustment of (await store.listAdjustments(entry.id)).filter((a) => !a.excluidoEm)) {
+      const view = await adjustmentView(adjustment);
+      listed.push(`${view.cliente}: ${view.valorTexto} — ${adjustment.justificativa}`);
+    }
+
+    return listed.join('; ') || 'Nenhum';
+  }
+
+  async function adjustmentView(adjustment) {
+    const client = await clients.getClient(adjustment.clienteId);
+    return {
+      ...adjustment,
+      cliente: client?.shortName ?? '(cliente removido)',
+      valorTexto:
+        adjustment.tipo === 'VALOR'
+          ? `R$ ${formatarNumeroPtBr(centsToDecimal(BigInt(adjustment.valorCentavos)), { casas: 2 })}`
+          : `${formatarNumeroPtBr(adjustment.kwh)} kWh`,
+    };
+  }
+
+  const service = Object.freeze({
+    /** Meses, do mais novo ao mais antigo, com o estado de cada rateio. */
+    async list(identity) {
+      await authorizer.ensure(identity, MODULE, 'view');
+      return {
+        items: (await store.list()).sort((a, b) => b.mes.localeCompare(a.mes)),
+        canEdit: await authorizer.can(identity, MODULE, 'edit'),
+      };
+    },
+
+    /** Um mês: estados e ajustes de cada rateio (ajustes só para quem tem "Ajustes × ver"). */
+    async get(identity, month) {
+      await authorizer.ensure(identity, MODULE, 'view');
+      if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
+      const competence = await store.getByMonth(month);
+      if (!competence) throw new NotFoundError();
+      const seesAdjustments = await authorizer.can(identity, ADJUSTMENTS, 'view');
+      const rateios = [];
+      for (const entry of [...competence.rateios].sort((a, b) => RATEIO_KEYS.indexOf(a.rateio) - RATEIO_KEYS.indexOf(b.rateio))) {
+        const adjustments = seesAdjustments ? await store.listAdjustments(entry.id) : null;
+        const views = [];
+        for (const adjustment of adjustments ?? []) views.push(await adjustmentView(adjustment));
+        rateios.push({ ...entry, ajustes: adjustments ? views : null });
+      }
+
+      return {
+        competence: { ...competence, rateios },
+        canEdit: await authorizer.can(identity, MODULE, 'edit'),
+        canAdjust: await authorizer.can(identity, ADJUSTMENTS, 'create'),
+      };
+    },
+
+    /** Abre o mês: a competência e os 5 rateios em ABERTO. Só o primeiro mês ou o seguinte ao último aberto. */
+    async open(identity, month, correlationId) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      if (!isMonth(month)) throw new ValidationError('invalid-month', 'Informe o mês (AAAA-MM).', { field: 'mes' });
+      const existing = await store.list();
+      if (existing.some((c) => c.mes === month))
+        throw new ValidationError('already-open', `A competência ${monthLabel(month)} já existe.`, { field: 'mes' });
+      const latest = existing
+        .map((c) => c.mes)
+        .sort()
+        .at(-1);
+      if (latest && month !== nextMonth(latest)) {
+        throw new ValidationError('not-next-month', `Abra os meses em ordem: o próximo é ${monthLabel(nextMonth(latest))}.`, {
+          field: 'mes',
+        });
+      }
+
+      const competence = {
+        id: newId(),
+        mes: month,
+        criadoEm: clock().toISOString(),
+        rateios: RATEIO_KEYS.map((rateio) => ({ id: newId(), rateio, estado: 'ABERTO', version: 1 })),
+      };
+      return direct(
+        identity,
+        {
+          entityType: 'competence',
+          entityId: month,
+          operation: 'create',
+          before: null,
+          after: { Competência: monthLabel(month), Rateios: RATEIO_KEYS.map(rateioLabel).join(', '), Situação: STATES.ABERTO },
+          correlationId,
+        },
+        async () => {
+          await store.insert(competence);
+          return { id: competence.id, mes: month };
+        },
+      );
+    },
+
+    /** ABERTO → EM CONFERÊNCIA. */
+    async sendToReview(identity, month, rateio, correlationId) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const { entry } = await requireRateio(month, rateio);
+      return direct(
+        identity,
+        {
+          entityType: 'competence-rateio',
+          entityId: `${month}:${rateio}`,
+          operation: 'update',
+          before: stateSnapshot(month, rateio, entry.estado),
+          after: stateSnapshot(month, rateio, 'EM_CONFERENCIA'),
+          correlationId,
+        },
+        async () => {
+          await moveTo(entry, 'ABERTO', 'EM_CONFERENCIA');
+          return { estado: 'EM_CONFERENCIA' };
+        },
+      );
+    },
+
+    /** EM CONFERÊNCIA → ABERTO ("voltar para lançamento"), com motivo. */
+    async backToOpen(identity, month, rateio, reason, correlationId) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const { entry } = await requireRateio(month, rateio);
+      const text = reasonOf(reason, 'motivo', 'Informe por que o rateio volta para lançamento.');
+      await assertNoPendingClose(month, rateio);
+      return direct(
+        identity,
+        {
+          entityType: 'competence-rateio',
+          entityId: `${month}:${rateio}`,
+          operation: 'update',
+          before: stateSnapshot(month, rateio, entry.estado),
+          after: { ...stateSnapshot(month, rateio, 'ABERTO'), Motivo: text },
+          correlationId,
+        },
+        async () => {
+          await moveTo(entry, 'EM_CONFERENCIA', 'ABERTO');
+          return { estado: 'ABERTO' };
+        },
+      );
+    },
+
+    /** EM CONFERÊNCIA → FECHADO: pedido na fila; recusado se a conferência tiver ERRO (agora e de novo ao aprovar). */
+    async requestClose(identity, month, rateio, correlationId, { approval, adjustmentsSeen } = {}) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const { entry } = await requireRateio(month, rateio);
+      if (entry.estado !== 'EM_CONFERENCIA') {
+        throw new StateConflictError('wrong-state', 'Só fecha um rateio que está "Em conferência".');
+      }
+
+      const errors = await conference.errorsOf(month, rateio);
+      if (errors.length > 0) {
+        throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${errors.join(' · ')}`, { field: 'conferencia' });
+      }
+
+      const before = stateSnapshot(month, rateio, 'EM_CONFERENCIA');
+      // O gestor vê no pedido todos os ajustes do mês (DA-42: a revisão dos ajustes é o fechamento).
+      const after = { ...stateSnapshot(month, rateio, 'FECHADO'), 'Ajustes do mês': await adjustmentsText(entry) };
+      return write(
+        identity,
+        {
+          module: MODULE,
+          operation: 'update',
+          entityType: 'competence-rateio',
+          entityId: `${month}:${rateio}`,
+          correlationId,
+          approval,
+          proposal: {
+            label: `Fechar ${rateioLabel(rateio)} de ${monthLabel(month)}`,
+            lockKey: `competence:${month}:${rateio}`,
+            before,
+            after,
+            routing: ROUTING,
+            // A lista que o gestor vê no pedido vai junto: ao aprovar, o fechamento só vale para ela (achado A2).
+            replay: { action: 'requestClose', args: { month, rateio, ajustes: after['Ajustes do mês'] } },
+          },
+        },
+        async () => {
+          const { entry: current } = await requireRateio(month, rateio);
+          const now = await conference.errorsOf(month, rateio);
+          if (now.length > 0) {
+            throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${now.join(' · ')}`, {
+              field: 'conferencia',
+            });
+          }
+
+          // O gestor decide sobre a lista que viu: se os ajustes mudaram depois do pedido, recusa (achado A2).
+          if (adjustmentsSeen !== undefined && (await adjustmentsText(current)) !== adjustmentsSeen) {
+            throw new StateConflictError(
+              'adjustments-changed',
+              'Os ajustes do mês mudaram depois do pedido de fechamento: recuse este pedido e peça o fechamento de novo.',
+            );
+          }
+
+          await moveTo(current, 'EM_CONFERENCIA', 'FECHADO');
+          return { before, after, result: { estado: 'FECHADO' } };
+        },
+      );
+    },
+
+    /** FECHADO → ABERTO: pedido com justificativa obrigatória; o gestor aprova. */
+    async requestReopen(identity, month, rateio, reason, correlationId, { approval } = {}) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const { entry } = await requireRateio(month, rateio);
+      if (entry.estado !== 'FECHADO') throw new StateConflictError('wrong-state', 'Só reabre um rateio fechado.');
+      const text = reasonOf(reason, 'justificativa', 'Informe a justificativa da reabertura.');
+      const before = stateSnapshot(month, rateio, 'FECHADO');
+      const after = { ...stateSnapshot(month, rateio, 'ABERTO'), 'Justificativa da reabertura': text };
+      return write(
+        identity,
+        {
+          module: MODULE,
+          operation: 'update',
+          entityType: 'competence-rateio',
+          entityId: `${month}:${rateio}`,
+          correlationId,
+          approval,
+          proposal: {
+            label: `Reabrir ${rateioLabel(rateio)} de ${monthLabel(month)}`,
+            lockKey: `competence:${month}:${rateio}`,
+            before,
+            after,
+            routing: ROUTING,
+            replay: { action: 'requestReopen', args: { month, rateio, reason: text } },
+          },
+        },
+        async () => {
+          const { entry: current } = await requireRateio(month, rateio);
+          await moveTo(current, 'FECHADO', 'ABERTO');
+          return { before, after, result: { estado: 'ABERTO' } };
+        },
+      );
+    },
+
+    /** Porta para todo lançamento e ajuste (E1+): o rateio do mês existe e NÃO está fechado. */
+    async assertWritable(month, rateio) {
+      const { entry } = await requireRateio(month, rateio);
+      if (entry.estado === 'FECHADO') {
+        throw new StateConflictError('closed', `${rateioLabel(rateio)} de ${monthLabel(month)} está fechado: reabra o mês para corrigir.`);
+      }
+
+      await assertNoPendingClose(month, rateio);
+
+      return entry;
+    },
+
+    /** Para os parâmetros: o primeiro mês ≥ month com algum dos rateios fechado, ou null. */
+    async closedFrom(month, rateios) {
+      return (
+        (await store.list())
+          .filter((c) => c.mes >= month && c.rateios.some((r) => rateios.includes(r.rateio) && r.estado === 'FECHADO'))
+          .map((c) => c.mes)
+          .sort()[0] ?? null
+      );
+    },
+
+    /** Ajuste manual (DA-42): justificativa obrigatória, trilha; só com o rateio aberto ou em conferência. */
+    async addAdjustment(identity, input, correlationId) {
+      await authorizer.ensure(identity, ADJUSTMENTS, 'create');
+      const month = input?.mes;
+      const rateio = input?.rateio;
+      const entry = await service.assertWritable(month, rateio);
+      const client = typeof input?.cliente === 'string' ? await clients.getClient(input.cliente) : null;
+      if (!client) throw new ValidationError('invalid-client', 'Escolha o cliente do ajuste.', { field: 'cliente' });
+      if (!Object.hasOwn(ADJUSTMENT_TYPES, input?.tipo))
+        throw new ValidationError('invalid-type', 'Escolha o tipo do ajuste.', { field: 'tipo' });
+      let valorCentavos = null;
+      let kwh = null;
+      if (input.tipo === 'VALOR') {
+        const parsed = lerNumeroPtBr(input?.valor, { tipo: 'reais', negativo: true });
+        if (!parsed.ok) throw new ValidationError('invalid-value', `Valor: ${parsed.erro}`, { field: 'valor' });
+        valorCentavos = toCents(fromDecimal(parsed.valor));
+        if (valorCentavos === 0n) throw new ValidationError('zero-value', 'O ajuste não pode ser zero.', { field: 'valor' });
+      } else {
+        const parsed = lerNumeroPtBr(input?.valor, { tipo: 'kwh', negativo: false });
+        if (!parsed.ok) throw new ValidationError('invalid-value', `kWh: ${parsed.erro}`, { field: 'valor' });
+        kwh = parsed.valor;
+      }
+
+      const reason = reasonOf(input?.justificativa, 'justificativa', 'Informe a justificativa do ajuste.');
+      const adjustment = {
+        id: newId(),
+        competenciaRateioId: entry.id,
+        clienteId: client.id,
+        tipo: input.tipo,
+        valorCentavos: valorCentavos === null ? null : valorCentavos.toString(),
+        kwh,
+        justificativa: reason,
+        mostrar: input?.mostrar === true,
+        criadoPor: identity.userId,
+        criadoEm: clock().toISOString(),
+        excluidoPor: null,
+        excluidoEm: null,
+        motivoExclusao: null,
+      };
+      const view = await adjustmentView(adjustment);
+      return direct(
+        identity,
+        {
+          entityType: 'adjustment',
+          entityId: adjustment.id,
+          operation: 'create',
+          before: null,
+          after: {
+            Competência: monthLabel(month),
+            Rateio: rateioLabel(rateio),
+            Cliente: client.shortName,
+            Tipo: ADJUSTMENT_TYPES[adjustment.tipo],
+            Valor: view.valorTexto,
+            Justificativa: reason,
+            'Mostrar no demonstrativo': adjustment.mostrar ? 'Sim' : 'Não',
+          },
+          correlationId,
+          context: { exception: 'DA-42' },
+        },
+        async () => {
+          await service.assertWritable(month, rateio); // de novo na transação: o mês não pode ter fechado no meio
+          await store.insertAdjustment(adjustment);
+          return { id: adjustment.id };
+        },
+      );
+    },
+
+    /** Excluir = marcar com motivo (nunca apagar); só com o rateio aberto ou em conferência. */
+    async removeAdjustment(identity, id, reason, correlationId) {
+      await authorizer.ensure(identity, ADJUSTMENTS, 'create');
+      const adjustment = typeof id === 'string' ? await store.getAdjustment(id) : null;
+      if (!adjustment) throw new NotFoundError();
+      if (adjustment.excluidoEm) throw new StateConflictError('already-removed', 'Este ajuste já foi excluído.');
+      const owner = await store.getRateioById(adjustment.competenciaRateioId);
+      await service.assertWritable(owner.mes, owner.rateio);
+      const text = reasonOf(reason, 'motivo', 'Informe o motivo da exclusão do ajuste.');
+      const view = await adjustmentView(adjustment);
+      return direct(
+        identity,
+        {
+          entityType: 'adjustment',
+          entityId: id,
+          operation: 'update',
+          before: { Cliente: view.cliente, Valor: view.valorTexto, Situação: 'Ativo' },
+          after: { Cliente: view.cliente, Valor: view.valorTexto, Situação: 'Excluído', 'Motivo da exclusão': text },
+          correlationId,
+          context: { exception: 'DA-42' },
+        },
+        async () => {
+          await service.assertWritable(owner.mes, owner.rateio);
+          await store.markAdjustmentRemoved(id, { excluidoPor: identity.userId, excluidoEm: clock().toISOString(), motivoExclusao: text });
+          return { id };
+        },
+      );
+    },
+  });
+  return service;
+}
+
+/** Executor da fila: fechamento e reabertura aprovados, como quem pediu. */
+export const competencesExecutor = (service) => (request, approval) => {
+  const identity = { userId: request.requestedBy, login: request.requestedByLogin };
+  const { action, args } = request.replay;
+  const options = { approval };
+  if (action === 'requestClose') {
+    // Pedido anterior a esta regra (sem a lista) recebe "" e é recusado: o gestor pede de novo e vê a lista.
+    return service.requestClose(identity, args.month, args.rateio, request.correlationId, {
+      ...options,
+      adjustmentsSeen: args.ajustes ?? '',
+    });
+  }
+
+  if (action === 'requestReopen') {
+    return service.requestReopen(identity, args.month, args.rateio, args.reason, request.correlationId, options);
+  }
+
+  throw new TypeError(`Ação desconhecida na fila: ${action}`);
+};

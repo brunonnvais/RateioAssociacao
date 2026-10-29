@@ -2071,3 +2071,159 @@ button.pf-org-box[data-nivel]:hover {
   user-select: all;
   overflow-wrap: anywhere;
 }
+
+/* E1 — cadastros, parâmetros e competência. Listas em cartões (uma coluna no celular), linhas repetíveis de formulário
+   (vigências, itens de tabela) e o campo de texto longo (justificativa, motivo). */
+.pf-field textarea {
+  min-height: 5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--pf-field-border);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+  color: var(--pf-text-primary);
+  font: inherit;
+  resize: vertical;
+}
+
+.pf-field textarea[aria-invalid='true'],
+.pf-field select[aria-invalid='true'] {
+  border-color: var(--pf-danger);
+  outline: 1px solid var(--pf-danger);
+}
+
+.pf-list-cards {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48.0625rem) {
+  .pf-list-cards {
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  }
+}
+
+.pf-list-card {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pf-list-card p {
+  margin: 0;
+}
+
+.pf-list-card > .pf-button {
+  justify-self: start;
+}
+
+.pf-list-card-title {
+  font-weight: 700;
+}
+
+.pf-list-card--removed {
+  opacity: 0.7;
+  border-style: dashed;
+}
+
+.pf-plain-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.pf-state-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-state-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pf-rows {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+}
+
+.pf-rows > legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+}
+
+.pf-rows > .pf-button {
+  justify-self: start;
+}
+
+.pf-rows-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.pf-row {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+}
+
+.pf-row > legend {
+  padding: 0 0.35rem;
+  color: var(--pf-text-secondary);
+}
+
+.pf-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.pf-inline-form .pf-field {
+  min-width: 0;
+}
+
+.pf-detail h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.pf-disclosure {
+  margin-top: 1rem;
+}
+
+.pf-disclosure > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--pf-touch);
+  color: var(--pf-accent-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf-disclosure[open] > summary {
+  margin-bottom: 0.75rem;
+}

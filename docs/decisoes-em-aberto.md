@@ -340,6 +340,89 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Pergunta:** confirmar a exceção para o Rateio.
 - **Em 05/11:** atualizar o body-parser junto com o PeopleFlow.
 
+## E1 — Cadastros, parâmetros e competência (propostas para o Bruno)
+
+### DA-41 — Quem aprova cadastro, parâmetros e competência
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
+- **Proposta:** quem decide é o perfil **APROVADOR** (gestor):
+  - cadastro de clientes e grupos;
+  - novas vigências de parâmetros;
+  - fechamento e reabertura do mês.
+
+  O ADMIN decide só acesso (usuários e perfis). Assim a TI não aprova cobrança, e Facilities não aprova acesso.
+
+### DA-42 — Ajustes manuais sem fila individual
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
+- **Proposta:**
+  - O ajuste exige justificativa e vai para a trilha (autor, data, antes e depois).
+  - Pode aparecer no demonstrativo, conforme a opção do próprio ajuste.
+  - Não passa pela fila um a um: a revisão é o **fechamento do mês**, que é aprovado e mostra todos os ajustes.
+  - Mês fechado não aceita ajuste.
+- **Alternativa:** cada ajuste vai para a fila. É mais seguro, mas dobra o trabalho do gestor no fim do mês.
+
+### DA-43 — Valores iniciais dos parâmetros
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
+- **Proposta:**
+  - O código só tem o catálogo, isto é, o que cada parâmetro é (tipo, unidade, faixa). Nenhum valor.
+  - Os valores reais (fator 40, divisão do vestiário, taxa de 13,5% etc.) entram na homologação pela tela, com aprovação, a partir de uma lista que o operador confere com o SIGA.
+  - Testes e desenvolvimento usam valores fictícios ou os das fixtures do oráculo (clientes como códigos).
+
+### DA-44 — Vigência por competência
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
+- **Proposta:**
+  - Vigência em meses (AAAA-MM): início incluso, fim opcional, nunca sobrepostos.
+  - Um rateio usa o valor vigente no mês da competência.
+  - Não existe parâmetro com data no meio do mês, porque o SIGA também calcula por mês.
+
+### DA-45 — O que FINANCEIRO e DIRETORIA veem na E1
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
+- **Contexto:** o plano (seção 4, DA-33) diz só "FINANCEIRO consulta e exporta mês fechado" e "DIRETORIA consulta tudo,
+  inclusive a trilha". Não detalha os módulos da E1. A semente da E1 (plano da E1, seção 6) deu "ver" a esses perfis sem
+  decisão registrada.
+- **Proposta:**
+  - DIRETORIA e FINANCEIRO **só consultam**: "ver" em Clientes e grupos, Parâmetros, Competências e Ajustes. Nenhuma
+    gravação, nenhuma aprovação.
+  - FINANCEIRO **também exporta**: na E1, o CSV da lista de clientes (`clients × export`); na E6, o PDF e o Excel do mês
+    fechado.
+  - FINANCEIRO vê os **contatos** dos clientes (dado pessoal), porque prepara o comunicado. A DIRETORIA não vê contatos.
+  - O ADMIN mantém "ver" em Clientes, Parâmetros e Competências para dar suporte, sem gravar nem aprovar (DA-41).
+- **Perguntas:** FINANCEIRO precisa mesmo dos contatos? A DIRETORIA deve exportar?
+
+### DA-46 — Dois pedidos de cadastro com o mesmo nome
+- **Situação:** DECIDIDA (Bruno, 29/10/2026).
+- **Regra:** enquanto um pedido de cadastro de cliente está pendente, outro pedido com o mesmo nome curto (sem diferenciar
+  maiúsculas) é recusado com **409 "pendente"** ("Já existe uma alteração deste registro esperando aprovação"). É a regra
+  da E0 de uma pendência por registro. As chaves únicas do banco são a última barreira (teste E1-IT-002).
+
+### DA-47 — Mudar o cadastro do cliente depois de um mês fechado
+- **Situação:** DECIDIDA (Bruno, 29/10/2026). Achado M2 da revisão independente da E1. Implementar no início da E2, antes
+  do cálculo, com teste.
+- **Decisão:**
+  - Grupo, imposto, códigos e **qualquer atributo do cliente que entra no cálculo** têm vigência.
+  - A alteração vale a partir da **próxima competência ABERTA daquele rateio**.
+  - Vigência que cubra mês **FECHADO** é recusada (**409**), com mensagem orientando a reabrir o mês pelo fluxo justificado.
+  - O histórico fica na trilha.
+- **Contexto:** os parâmetros não mudam em mês fechado (a vigência nova só começa em mês aberto). O cadastro do cliente
+  (grupos, % de imposto, códigos CV/UC, todos com vigência) ainda não tem essa trava: uma edição aprovada pode trocar o
+  imposto de uma vigência que cobre set/2026 já fechado, e o que valeu naquele mês muda.
+- **Proposta:** a mesma regra dos parâmetros. Linha de vigência que cobre um mês fechado de algum rateio não muda nem sai;
+  a correção é uma linha nova a partir do primeiro mês aberto (ou reabrir o mês, com justificativa).
+- **Alternativa:** guardar no fechamento uma cópia do cadastro usado no mês (o cálculo da E2+ leria a cópia).
+
+### DA-48 — Corrigir uma vigência de parâmetro lançada errada
+- **Situação:** DECIDIDA (Bruno, 29/10/2026). Achado M3 da revisão independente da E1.
+- **Decisão:**
+  - Vigência futura **ainda não usada por nenhum mês fechado** pode ser **CANCELADA** pela fila de aprovação, com
+    justificativa obrigatória.
+  - Nada é apagado: a vigência fica com a situação "cancelada" na trilha.
+  - Vigência usada em mês fechado é **imutável**.
+  - Teste dos dois casos.
+- **Contexto:** hoje a vigência nova precisa começar depois da última. Se alguém aprovar início 2027-10 por engano, em vez de
+  2026-10, nenhuma correção pode começar antes de 2027-10. O mesmo vale para corrigir um mês aberto anterior à última
+  vigência.
+- **Proposta:** permitir, pela fila e com justificativa, **substituir ou cancelar** uma vigência cujo início seja depois do
+  último mês fechado do rateio. O que já valeu em mês fechado continua imutável.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

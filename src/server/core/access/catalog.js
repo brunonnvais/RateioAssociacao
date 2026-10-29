@@ -29,6 +29,30 @@ export const MODULES = Object.freeze({
     feature: 'E0',
     actions: Object.freeze(['approve']),
   }),
+  // E1: cadastros por ID (plano 2.2), parâmetros com vigência (2.3) e competência por rateio (2.4).
+  clients: Object.freeze({ label: 'Clientes e grupos', feature: 'E1', actions: Object.freeze(['view', 'create', 'edit', 'export']) }),
+  'client-contacts': Object.freeze({
+    label: 'Contatos de clientes',
+    feature: 'E1',
+    sensitive: true,
+    sensitiveNote: 'Dado pessoal (nome e e-mail de funcionários dos clientes): só quem prepara ou consulta os comunicados.',
+    actions: Object.freeze(['view', 'edit']),
+  }),
+  parameters: Object.freeze({ label: 'Parâmetros com vigência', feature: 'E1', actions: Object.freeze(['view', 'edit']) }),
+  competences: Object.freeze({ label: 'Competências (mês)', feature: 'E1', actions: Object.freeze(['view', 'edit']) }),
+  adjustments: Object.freeze({ label: 'Ajustes manuais', feature: 'E1', actions: Object.freeze(['view', 'create']) }),
+  // DA-41: o gestor (APROVADOR) decide cadastro, parâmetros e o fechamento/reabertura do mês.
+  'approvals-registry': Object.freeze({
+    label: 'Aprovações de cadastro (clientes e grupos)',
+    feature: 'E1',
+    actions: Object.freeze(['approve']),
+  }),
+  'approvals-parameters': Object.freeze({ label: 'Aprovações de parâmetros', feature: 'E1', actions: Object.freeze(['approve']) }),
+  'approvals-competence': Object.freeze({
+    label: 'Aprovações de fechamento e reabertura do mês',
+    feature: 'E1',
+    actions: Object.freeze(['approve']),
+  }),
 });
 
 /** Matriz da tela de perfis: módulo × ações usadas, na ordem do catálogo. */

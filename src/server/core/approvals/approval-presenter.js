@@ -37,6 +37,27 @@ const fieldChanges = (before, after, fields) =>
     }));
 
 /** Mudanças "campo: de → para" de um pedido, conforme o módulo. */
+/**
+ * Pedidos com dado pessoal (achado A1 da revisão da E1): o "de → para" só aparece para quem tem a permissão de ver aquele
+ * dado. Quem decide sem ela vê que é dado pessoal, mas não o conteúdo.
+ */
+export const SENSITIVE_ENTITIES = Object.freeze({
+  'client-contacts': Object.freeze({ module: 'client-contacts', action: 'view' }),
+});
+
+export const HIDDEN_PERSONAL_DATA = 'Dado pessoal: só quem tem "Contatos de clientes × ver" vê o conteúdo.';
+
+/** "De → para" para quem está vendo: oculta o conteúdo dos pedidos com dado pessoal quando `canSeeSensitive` é falso. */
+export function presentChangesFor(request, canSeeSensitive) {
+  const changes = presentChanges(request);
+  if (!Object.hasOwn(SENSITIVE_ENTITIES, request.entityType) || canSeeSensitive) return changes;
+  return changes.map((change) => ({
+    campo: change.campo,
+    antes: change.antes === null ? null : HIDDEN_PERSONAL_DATA,
+    depois: HIDDEN_PERSONAL_DATA,
+  }));
+}
+
 export function presentChanges(request) {
   const before = request.before ?? null;
   const after = request.after ?? null;
@@ -69,7 +90,12 @@ export function presentChanges(request) {
     ]);
   }
 
-  return [];
+  // E1+ (cadastros, parâmetros, competência): o caso de uso já grava o "de → para" com rótulos em português e valores
+  // prontos para a tela (sem ids). Mostra só os campos que mudam (no cadastro, todos).
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
+  return keys
+    .filter((key) => before === null || !same(before[key], after?.[key]))
+    .map((key) => ({ campo: key, antes: before === null ? null : text(before[key]), depois: text(after?.[key]) }));
 }
 
 const STEP_STATES = Object.freeze({

@@ -70,9 +70,16 @@ test('B1-TC-002 quem gerou não aprova nem reprova, mesmo tendo a permissão de 
   assert.equal((await env.approvalStore.get(id)).status, 'pending');
 });
 
-test('B1-TC-003 a única etapa ("access") é decidida pela permissão do catálogo, nunca pelo nome do perfil', async () => {
-  assert.deepEqual(Object.keys(STEP_PERMISSIONS), ['access']);
-  assert.deepEqual({ ...STEP_PERMISSIONS.access }, { module: 'approvals-access', action: 'approve' });
+test('B1-TC-003 cada etapa é decidida pela permissão do catálogo, nunca pelo nome do perfil (E0: access; E1: cadastro, parametros, competencia)', async () => {
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(STEP_PERMISSIONS).map(([kind, permission]) => [kind, `${permission.module}:${permission.action}`])),
+    {
+      access: 'approvals-access:approve',
+      cadastro: 'approvals-registry:approve',
+      parametros: 'approvals-parameters:approve',
+      competencia: 'approvals-competence:approve',
+    },
+  );
   const env = await createApprovalWorld();
   const id = await requestMembership(env);
   for (const key of ['operador', 'aprovador', 'financeiro', 'diretoria']) {
@@ -211,6 +218,8 @@ test('B1-TC-010 apresentação: "de → para" de perfis e usuários, sem id téc
       [
         { module: 'audit', action: 'view' },
         { module: 'users', action: 'view' },
+        // consultas da E1 que a DIRETORIA já tem (DA-41): continuam marcadas
+        ...['clients', 'parameters', 'competences', 'adjustments'].map((module) => ({ module, action: 'view' })),
       ],
       1,
       'c',

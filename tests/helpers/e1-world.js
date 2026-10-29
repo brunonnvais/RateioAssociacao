@@ -1,0 +1,90 @@
+// Ambiente de teste da E1: a fila de aprovação de verdade (approval-world) + cadastros, parâmetros e competência sobre os
+// repositórios em memória, ligados como na composição. Clientes FICTÍCIOS (CLI-xx, DA-35); nenhum valor real.
+import { createApprovalWorld } from './approval-world.js';
+import { sequentialIds } from './synthetic.js';
+import {
+  createMemoryCompetenceStore,
+  createMemoryParameterStore,
+  createMemoryRegistryStore,
+} from '../../src/server/adapters/memory/memory-e1-stores.js';
+import { createRegistryService, registryExecutor } from '../../src/server/core/registry/registry-service.js';
+import { createParametersService, parametersExecutor } from '../../src/server/core/parameters/parameters-service.js';
+import { competencesExecutor, createCompetencesService } from '../../src/server/core/competences/competences-service.js';
+import { PendingApprovalError } from '../../src/server/core/shared/errors.js';
+
+export async function createE1World({ clock = () => new Date('2026-10-15T12:00:00.000Z'), conference } = {}) {
+  const env = await createApprovalWorld();
+  const { world, approvals, gate } = env;
+  const registryStore = world.track(createMemoryRegistryStore());
+  const parameterStore = world.track(createMemoryParameterStore());
+  const competenceStore = world.track(createMemoryCompetenceStore());
+  const deps = { authorizer: world.authorizer, gate, audit: world.audit, transaction: world.transaction, clock };
+  const registry = createRegistryService({ ...deps, store: registryStore, newId: sequentialIds('cad') });
+  approvals.registerExecutor('clients', registryExecutor(registry));
+  const competences = createCompetencesService({
+    ...deps,
+    store: competenceStore,
+    clients: registryStore,
+    newId: sequentialIds('comp'),
+    pendingByLock: (lockKey) => env.approvalStore.findPendingByLock(lockKey),
+    ...(conference ? { conference } : {}),
+  });
+  approvals.registerExecutor('competences', competencesExecutor(competences));
+  const parameters = createParametersService({
+    ...deps,
+    store: parameterStore,
+    clients: registryStore,
+    competences,
+    newId: sequentialIds('par'),
+  });
+  approvals.registerExecutor('parameters', parametersExecutor(parameters));
+
+  /** Envia para a fila e devolve o id do pedido. */
+  async function submit(work) {
+    try {
+      await work();
+    } catch (error) {
+      if (error instanceof PendingApprovalError) return error.details.requestId;
+      throw error;
+    }
+
+    throw new Error('Esperava o envio para aprovação.');
+  }
+
+  /** Aprova como `key` (padrão: o APROVADOR) e devolve o resultado do executor. */
+  async function approve(id, key = 'aprovador') {
+    const { version } = await env.approvalStore.get(id);
+    return approvals.approve(env.as(key), id, { version, correlationId: `corr-${key}` });
+  }
+
+  /** Pede como OPERADOR e aprova como APROVADOR. */
+  const passThrough = async (work) => approve(await submit(work));
+
+  /** Grupo G3 e clientes CLI-01..n (fictícios) já aprovados. */
+  async function seedClients(count = 3, { group = 'G3', start = '2026-01' } = {}) {
+    await passThrough(() => registry.createGroup(env.as('operador'), { codigo: group, nome: `Galpão ${group}` }, 'c'));
+    const groupId = (await registryStore.listGroups()).find((g) => g.code === group).id;
+    const ids = [];
+    for (let i = 1; i <= count; i += 1) {
+      const nome = `CLI-${String(i).padStart(2, '0')}`;
+      await passThrough(() => registry.createClient(env.as('operador'), { nome, grupos: [{ grupo: groupId, inicio: start }] }, 'c'));
+      ids.push((await registryStore.findClientByShortName(nome)).id);
+    }
+
+    return { groupId, ids };
+  }
+
+  return {
+    ...env,
+    registry,
+    parameters,
+    competences,
+    registryStore,
+    parameterStore,
+    competenceStore,
+    submit,
+    approve,
+    passThrough,
+    seedClients,
+  };
+}

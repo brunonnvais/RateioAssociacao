@@ -129,12 +129,13 @@ test('PERFIS-IT-050 MySQL: só o ADMIN administra perfis; dar "Usuários × ver"
 test('PERFIS-IT-052 MySQL produção: a fila vale em todo ambiente — a matriz vira pedido (202) e nada muda até aprovar', async () => {
   await withApp('production', async ({ put }) => {
     const financeiro = await profileId('FINANCEIRO');
+    const before = await matrixOf('FINANCEIRO');
     const response = await put(`/api/perfis/${financeiro}/permissoes`, 'admin.ficticio', {
-      permissoes: [{ modulo: 'audit', acao: 'view' }],
+      permissoes: [...before, { modulo: 'audit', acao: 'view' }],
       versao: await versionOf(financeiro),
     });
     assert.equal(response.status, 202);
-    assert.deepEqual(await matrixOf('FINANCEIRO'), []); // nada mudou
+    assert.deepEqual(await matrixOf('FINANCEIRO'), before); // nada mudou
     const [{ n }] = await query("SELECT COUNT(*) AS n FROM `approval_requests` WHERE `status` = 'pending' AND `entity_id` = ?", financeiro);
     assert.equal(Number(n), 1);
     // Uma pendência por registro, também no banco: o segundo pedido no mesmo perfil espera (409).

@@ -19,33 +19,46 @@ const service = (world, overrides = {}) =>
     newId: sequentialIds('p'),
     ...overrides,
   });
+/** Consultas da E1 que a DIRETORIA já tem (DA-41): repetidas nas matrizes salvas para não serem retiradas. */
+const DIRETORIA_E1 = Object.freeze(
+  ['clients', 'parameters', 'competences', 'adjustments'].map((module) => Object.freeze({ module, action: 'view' })),
+);
 const marked = (detail) =>
   detail.matrix.flatMap((entry) => entry.actions.filter((a) => a.granted).map((a) => `${entry.module}:${a.action}`));
 
-test('F35-TC-030 a matriz vem do catálogo do código: 9 caixas (só ações usadas); "aprovar" só nas aprovações de acesso; "excluir" não aparece', () => {
+test('F35-TC-030 a matriz vem do catálogo do código: 24 caixas (só ações usadas: 9 da E0 + 15 da E1); "aprovar" só nas aprovações; "excluir" não aparece', () => {
   assert.equal(
     PERMISSION_MATRIX.reduce((total, entry) => total + entry.actions.length, 0),
-    9,
+    24,
   );
   assert.ok(PERMISSION_MATRIX.every((entry) => !entry.actions.includes('delete')));
   assert.deepEqual(
     PERMISSION_MATRIX.filter((entry) => entry.actions.includes('approve')).map((entry) => entry.module),
-    ['approvals-access'],
+    ['approvals-access', 'approvals-registry', 'approvals-parameters', 'approvals-competence'],
   );
   assert.deepEqual(PERMISSION_MATRIX.find((entry) => entry.module === 'users').actions, ['view', 'create', 'edit']);
-  assert.ok(PERMISSION_MATRIX.every((entry) => entry.sensitive === false && entry.sensitiveNote === null));
+  // Só os contatos de clientes (dado pessoal) são sensíveis, com o aviso da tela de perfis.
+  assert.deepEqual(
+    PERMISSION_MATRIX.filter((entry) => entry.sensitive).map((entry) => entry.module),
+    ['client-contacts'],
+  );
+  assert.ok(PERMISSION_MATRIX.every((entry) => entry.sensitive === (entry.sensitiveNote !== null)));
 });
 
 test('F35-TC-031 detalhe: matriz marcada do perfil; ADMIN oficial não pode ser inativado; os demais sem acesso à tela', async () => {
   const world = await createAccessWorld();
   const admin = world.identity('admin');
   const diretoria = await service(world).getProfile(admin, world.profileIds.get('DIRETORIA'));
-  assert.deepEqual(marked(diretoria), ['audit:view']);
+  assert.deepEqual(marked(diretoria), ['audit:view', 'clients:view', 'parameters:view', 'competences:view', 'adjustments:view']);
   assert.deepEqual([diretoria.official, diretoria.canDeactivate, diretoria.canEdit], [true, true, true]);
   const adminProfile = await service(world).getProfile(admin, world.profileIds.get('ADMIN'));
   assert.equal(adminProfile.canDeactivate, false);
-  assert.equal(marked(adminProfile).length, 9);
-  assert.deepEqual(marked(await service(world).getProfile(admin, world.profileIds.get('OPERADOR'))), []);
+  assert.equal(marked(adminProfile).length, 12); // 9 da E0 + consulta de clientes, parâmetros e competências
+  assert.ok(
+    marked(await service(world).getProfile(admin, world.profileIds.get('OPERADOR'))).every(
+      (key) => !key.startsWith('access-') && !key.startsWith('users'),
+    ),
+  );
   for (const key of ['operador', 'aprovador', 'financeiro', 'diretoria']) {
     await assert.rejects(service(world).getProfile(world.identity(key), world.profileIds.get('DIRETORIA')), { code: 'access-denied' });
   }
@@ -64,6 +77,7 @@ test('F35-TC-032 salvar a matriz: concede e retira de uma vez, um item de audito
     [
       { module: 'users', action: 'view' }, // nova
       { module: 'access-profiles', action: 'view' }, // nova
+      ...DIRETORIA_E1,
     ], // "trilha × ver" foi desmarcada → retirada
     1,
     'c1',
@@ -88,7 +102,7 @@ test('F35-TC-033 salvar sem mudança não grava (nem trilha nem versão); versã
   const admin = world.identity('admin');
   const diretoria = world.profileIds.get('DIRETORIA');
   const before = (await world.audit.list()).length;
-  const same = await service(world).saveMatrix(admin, diretoria, [{ module: 'audit', action: 'view' }], 1, 'c1');
+  const same = await service(world).saveMatrix(admin, diretoria, [{ module: 'audit', action: 'view' }, ...DIRETORIA_E1], 1, 'c1');
   assert.deepEqual([same.unchanged, same.profile.version], [true, 1]);
   assert.equal((await world.audit.list()).length, before);
   await assert.rejects(service(world).saveMatrix(admin, diretoria, [{ module: 'users', action: 'view' }], 9, 'c2'), ConcurrencyError);

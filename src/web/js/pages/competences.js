@@ -1,0 +1,328 @@
+// Competências (E1, plano 2.4; DA-32): o mês tem um estado POR RATEIO. ABERTO → EM CONFERÊNCIA é direto (trilha); voltar
+// para lançamento pede motivo; fechamento e reabertura (com justificativa) viram pedido para o gestor (DA-41). Ajustes
+// manuais (DA-42) só com o rateio aberto ou em conferência; excluir pede motivo e nada some da trilha.
+import { el } from '../dom.js';
+import { stateView } from '../components/state.js';
+import { createStatusRegion } from '../components/form-status.js';
+import { field, monthInput, select } from '../components/rows.js';
+import { requestJson } from '../api.js';
+
+const SENT = 'Enviado para aprovação. O estado só muda depois de aprovado (acompanhe em "Aprovações").';
+const back = () => el('a', { href: '/competencias', 'data-link': '', class: 'pf-back-link' }, ['‹ Voltar às competências']);
+const STATE_TONES = Object.freeze({ ABERTO: 'pendente', EM_CONFERENCIA: 'aguardando', FECHADO: 'aprovada' });
+const stateBadge = (entry) =>
+  el('span', { class: `pf-status pf-status--${STATE_TONES[entry.estado] ?? 'pendente'}` }, [entry.estadoRotulo]);
+const monthPath = (mes) => `/competencias/${encodeURIComponent(mes)}`;
+
+// ------------------------------------------------------------------------------------------------------------- lista
+
+/** @param {{ navigate: Function, takeFlash: () => string|null }} context */
+export function competencesPage({ navigate, takeFlash }) {
+  const status = createStatusRegion({ notice: takeFlash() });
+  const list = el('div', {}, [stateView('loading', 'Carregando as competências…')]);
+
+  function openForm() {
+    const month = monthInput('pf-competencia-mes');
+    const error = el('p', { id: `${month.id}-erro`, class: 'pf-field-error', hidden: '' });
+    const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, ['Abrir mês']);
+    const form = el('form', { class: 'pf-form', novalidate: '', 'aria-labelledby': 'pf-competencia-abrir-titulo' }, [
+      el('h2', { id: 'pf-competencia-abrir-titulo' }, ['Abrir mês']),
+      el('div', { class: 'pf-field' }, [
+        el('label', { for: month.id }, ['Mês de competência']),
+        el('p', { class: 'pf-field-hint' }, ['Abre os 5 rateios do mês. Só abre o mês seguinte ao último (ou o primeiro).']),
+        month,
+        error,
+      ]),
+      el('div', { class: 'pf-form-actions' }, [save]),
+    ]);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (save.disabled) return;
+      status.clear();
+      save.disabled = true;
+      const { status: code, body } = await requestJson('POST', '/api/competencias', { mes: month.value });
+      save.disabled = false;
+      if (code === 200) return navigate(monthPath(body.mes), { notice: 'Mês aberto. Os 5 rateios começam em "Aberto".' });
+      status.fieldErrors({
+        errors: body?.erros ?? [],
+        inputs: { mes: month },
+        idOf: () => month.id,
+        fallback: code === 0 ? 'Não foi possível conectar ao servidor.' : (body?.error ?? 'Não foi possível abrir o mês.'),
+      });
+      return undefined;
+    });
+    return el('div', { class: 'pf-block' }, [form]);
+  }
+
+  (async () => {
+    const { status: code, body } = await requestJson('GET', '/api/competencias');
+    if (code !== 200) {
+      list.replaceChildren(stateView(code === 403 ? 'denied' : 'error', body?.error ?? 'Não foi possível carregar as competências.'));
+      return;
+    }
+
+    const cards = body.itens.map((c) =>
+      el('li', { class: 'pf-card pf-list-card' }, [
+        el('p', { class: 'pf-list-card-title' }, [el('a', { href: monthPath(c.mes), 'data-link': '' }, [`Competência ${c.rotulo}`])]),
+        el(
+          'ul',
+          { class: 'pf-state-list' },
+          c.rateios.map((r) => el('li', {}, [el('span', {}, [r.rateioRotulo]), stateBadge(r)])),
+        ),
+      ]),
+    );
+    list.replaceChildren(
+      el('section', { class: 'pf-block' }, [
+        el('h2', {}, ['Meses']),
+        cards.length === 0 ? stateView('empty', 'Nenhum mês aberto ainda.') : el('ul', { class: 'pf-list-cards' }, cards),
+      ]),
+      ...(body.podeEditar ? [openForm()] : []),
+    );
+  })();
+
+  return [
+    el('h1', {}, ['Competências']),
+    el('p', { class: 'pf-muted' }, [
+      'Cada mês tem os 5 rateios, cada um com o seu estado: Aberto → Em conferência → Fechado. Mês fechado não muda; reabrir pede justificativa e aprovação.',
+    ]),
+    status.node,
+    list,
+  ];
+}
+
+// ------------------------------------------------------------------------------------------------------------- detalhe
+
+/**
+ * Diálogo com um campo de texto obrigatório (motivo ou justificativa). Foco no campo; Esc cancela; o foco volta ao botão.
+ * @returns {{ button: HTMLButtonElement, dialog: HTMLDialogElement }}
+ */
+function reasonDialog({ id, buttonLabel, buttonClass, heading, text, label, confirmLabel, onConfirm }) {
+  const button = el('button', { type: 'button', class: `pf-button ${buttonClass}` }, [buttonLabel]);
+  const input = el('textarea', { id, maxlength: '500', rows: '3' });
+  const error = el('p', { id: `${id}-erro`, class: 'pf-field-error', hidden: '' });
+  input.setAttribute('aria-describedby', error.id);
+  const confirm = el('button', { type: 'submit', class: `pf-button ${buttonClass}` }, [confirmLabel]);
+  const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar']);
+  const form = el('form', { method: 'dialog', novalidate: '' }, [
+    el('h2', { id: `${id}-titulo` }, [heading]),
+    el('p', {}, [text]),
+    el('div', { class: 'pf-field' }, [el('label', { for: id }, [label]), input, error]),
+    el('div', { class: 'pf-dialog-actions' }, [cancel, confirm]),
+  ]);
+  const dialog = el('dialog', { class: 'pf-dialog', 'aria-labelledby': `${id}-titulo` }, [form]);
+  button.addEventListener('click', () => {
+    input.value = '';
+    error.hidden = true;
+    dialog.showModal();
+    input.focus();
+  });
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => button.focus());
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (confirm.disabled) return;
+    confirm.disabled = true;
+    const message = await onConfirm(input.value);
+    confirm.disabled = false;
+    if (message) {
+      error.textContent = message;
+      error.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      return;
+    }
+
+    dialog.close();
+  });
+  return { button, dialog };
+}
+
+/** @param {string} month @param {{ navigate: Function, takeFlash: () => string|null }} context */
+export function competenceDetailPage(month, { navigate, takeFlash }) {
+  const title = el('h1', {}, ['Competência']);
+  const status = createStatusRegion({ notice: takeFlash() });
+  const body = el('div', { class: 'pf-detail' }, [stateView('loading', 'Carregando o mês…')]);
+  const reload = (notice) => navigate(monthPath(month), { notice });
+  const api = (rateio, action) => `/api/competencias/${encodeURIComponent(month)}/${encodeURIComponent(rateio)}/${action}`;
+
+  /** Resposta de uma ação: 202 leva ao pedido; 200 recarrega com o aviso; erro: devolve a mensagem (o diálogo mostra). */
+  async function act(method, path, payload, notice) {
+    status.clear();
+    const { status: code, body: answer } = await requestJson(method, path, payload);
+    if (code === 202) {
+      navigate(`/aprovacoes/${encodeURIComponent(answer.aprovacao)}`, { notice: SENT });
+      return null;
+    }
+
+    if (code === 200) {
+      reload(notice);
+      return null;
+    }
+
+    return code === 0 ? 'Não foi possível conectar ao servidor.' : (answer?.error ?? 'Não foi possível concluir agora.');
+  }
+
+  /** Mesma ação, sem diálogo: o erro vai para a região de status da tela. */
+  async function actDirect(button, method, path, payload, notice) {
+    button.disabled = true;
+    const message = await act(method, path, payload, notice);
+    button.disabled = false;
+    if (message) status.error(message);
+  }
+
+  function stateActions(data, entry) {
+    if (!data.podeEditar) return [];
+    const nodes = [];
+    if (entry.estado === 'ABERTO') {
+      const send = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Enviar para conferência']);
+      send.addEventListener('click', () =>
+        actDirect(send, 'POST', api(entry.rateio, 'conferencia'), {}, `${entry.rateioRotulo}: em conferência.`),
+      );
+      nodes.push(send);
+    } else if (entry.estado === 'EM_CONFERENCIA') {
+      const backToOpen = reasonDialog({
+        id: `pf-voltar-${entry.rateio}`,
+        buttonLabel: 'Voltar para lançamento',
+        buttonClass: 'pf-button--cancel',
+        heading: `Voltar ${entry.rateioRotulo} para lançamento?`,
+        text: 'O rateio volta a "Aberto" para corrigir os lançamentos. O motivo fica na trilha.',
+        label: 'Motivo',
+        confirmLabel: 'Voltar para lançamento',
+        onConfirm: (motivo) => act('POST', api(entry.rateio, 'voltar'), { motivo }, `${entry.rateioRotulo}: de volta ao lançamento.`),
+      });
+      const close = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Pedir fechamento']);
+      close.addEventListener('click', () => actDirect(close, 'POST', api(entry.rateio, 'fechamento'), {}, ''));
+      nodes.push(backToOpen.button, backToOpen.dialog, close);
+    } else if (entry.estado === 'FECHADO') {
+      const reopen = reasonDialog({
+        id: `pf-reabrir-${entry.rateio}`,
+        buttonLabel: 'Pedir reabertura',
+        buttonClass: 'pf-button--danger',
+        heading: `Pedir a reabertura de ${entry.rateioRotulo}?`,
+        text: 'Vai para aprovação do gestor. Aprovada, o rateio volta a "Aberto" e aceita lançamentos e ajustes de novo.',
+        label: 'Justificativa',
+        confirmLabel: 'Enviar para aprovação',
+        onConfirm: (justificativa) => act('POST', api(entry.rateio, 'reabertura'), { justificativa }, ''),
+      });
+      nodes.push(reopen.button, reopen.dialog);
+    }
+
+    return nodes;
+  }
+
+  function adjustmentItem(data, entry, adjustment) {
+    const item = el('li', { class: `pf-card pf-list-card${adjustment.excluido ? ' pf-list-card--removed' : ''}` }, [
+      el('p', { class: 'pf-list-card-title' }, [el('strong', {}, [adjustment.cliente]), ' · ', adjustment.valor]),
+      el('p', {}, [`Justificativa: ${adjustment.justificativa}`]),
+      el('p', { class: 'pf-muted' }, [adjustment.mostrar ? 'Aparece no demonstrativo' : 'Não aparece no demonstrativo']),
+    ]);
+    if (adjustment.excluido) {
+      item.append(el('p', { class: 'pf-muted' }, [`Excluído. Motivo: ${adjustment.motivoExclusao}`]));
+    } else if (data.podeAjustar && entry.estado !== 'FECHADO') {
+      const remove = reasonDialog({
+        id: `pf-excluir-${adjustment.id}`,
+        buttonLabel: 'Excluir ajuste',
+        buttonClass: 'pf-button--danger pf-button--small',
+        heading: `Excluir o ajuste de ${adjustment.cliente} (${adjustment.valor})?`,
+        text: 'O ajuste deixa de valer, mas continua registrado com o motivo (nada se apaga da trilha).',
+        label: 'Motivo da exclusão',
+        confirmLabel: 'Excluir',
+        onConfirm: (motivo) => act('POST', `/api/ajustes/${encodeURIComponent(adjustment.id)}/exclusao`, { motivo }, 'Ajuste excluído.'),
+      });
+      item.append(el('div', { class: 'pf-form-actions' }, [remove.button, remove.dialog]));
+    }
+
+    return item;
+  }
+
+  function adjustmentForm(data, entry, clients) {
+    const prefix = `pf-ajuste-${entry.rateio}`;
+    const cliente = select(`${prefix}-cliente`, clients, '', 'Escolha o cliente');
+    const tipo = select(`${prefix}-tipo`, data.tiposAjuste, 'VALOR');
+    const valor = el('input', { id: `${prefix}-valor`, type: 'text', inputmode: 'decimal' });
+    const justificativa = el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '3' });
+    const mostrar = el('input', { type: 'checkbox', id: `${prefix}-mostrar`, checked: '' });
+    const errorOf = (control) => el('p', { id: `${control.id}-erro`, class: 'pf-field-error', hidden: '' });
+    const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, ['Lançar ajuste']);
+    const form = el('form', { class: 'pf-form', novalidate: '' }, [
+      el('div', { class: 'pf-field' }, [el('label', { for: cliente.id }, ['Cliente']), cliente, errorOf(cliente)]),
+      field(tipo, 'Tipo'),
+      el('div', { class: 'pf-field' }, [
+        el('label', { for: valor.id }, ['Valor']),
+        el('p', { class: 'pf-field-hint' }, ['Em R$ (negativo para crédito) ou em kWh. Ex.: -150,25']),
+        valor,
+        errorOf(valor),
+      ]),
+      el('div', { class: 'pf-field' }, [el('label', { for: justificativa.id }, ['Justificativa']), justificativa, errorOf(justificativa)]),
+      el('div', { class: 'pf-picker-option' }, [mostrar, el('label', { for: mostrar.id }, ['Mostrar no demonstrativo'])]),
+      el('div', { class: 'pf-form-actions' }, [save]),
+    ]);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (save.disabled) return;
+      status.clear();
+      save.disabled = true;
+      const payload = {
+        cliente: cliente.value,
+        tipo: tipo.value,
+        valor: valor.value,
+        justificativa: justificativa.value,
+        mostrar: mostrar.checked,
+      };
+      const { status: code, body: answer } = await requestJson('POST', api(entry.rateio, 'ajustes'), payload);
+      save.disabled = false;
+      if (code === 200) return reload('Ajuste lançado e registrado na trilha.');
+      const inputs = { cliente, valor, justificativa };
+      status.fieldErrors({
+        errors: answer?.erros ?? [],
+        inputs,
+        idOf: (campo) => inputs[campo]?.id ?? campo,
+        fallback: code === 0 ? 'Não foi possível conectar ao servidor.' : (answer?.error ?? 'Não foi possível lançar o ajuste.'),
+      });
+      return undefined;
+    });
+    // Recolhido: o mês tem 5 rateios e o formulário aberto em todos alongaria a tela (QA do celular).
+    return el('details', { class: 'pf-disclosure' }, [el('summary', {}, [`Lançar ajuste em ${entry.rateioRotulo}`]), form]);
+  }
+
+  (async () => {
+    const { status: code, body: data } = await requestJson('GET', `/api/competencias/${encodeURIComponent(month)}`);
+    if (code !== 200) {
+      const kind = code === 404 ? 'notFound' : code === 403 ? 'denied' : 'error';
+      body.replaceChildren(stateView(kind, data?.error ?? 'Não foi possível carregar o mês.', [back()]));
+      return;
+    }
+
+    title.textContent = `Competência ${data.rotulo}`;
+    let clients = [];
+    if (data.podeAjustar) {
+      const answer = await requestJson('GET', '/api/clientes/opcoes');
+      clients = answer.status === 200 ? answer.body.itens.map((c) => ({ valor: c.id, rotulo: c.nome })) : [];
+    }
+
+    const sections = data.rateios.map((entry) => {
+      const adjustments = entry.ajustes ?? [];
+      return el('section', { class: 'pf-block', 'aria-labelledby': `pf-rateio-${entry.rateio}` }, [
+        el('h2', { id: `pf-rateio-${entry.rateio}` }, [entry.rateioRotulo]),
+        el('p', {}, ['Estado: ', stateBadge(entry)]),
+        el('div', { class: 'pf-detail-actions' }, stateActions(data, entry)),
+        ...(entry.ajustes === null
+          ? []
+          : [
+              el('h3', {}, ['Ajustes']),
+              adjustments.length === 0
+                ? el('p', { class: 'pf-muted' }, ['Nenhum ajuste.'])
+                : el(
+                    'ul',
+                    { class: 'pf-list-cards' },
+                    adjustments.map((a) => adjustmentItem(data, entry, a)),
+                  ),
+            ]),
+        ...(data.podeAjustar && entry.estado !== 'FECHADO' ? [adjustmentForm(data, entry, clients)] : []),
+      ]);
+    });
+    body.replaceChildren(el('div', { class: 'pf-detail-actions' }, [back()]), ...sections);
+  })();
+
+  return [title, status.node, body];
+}

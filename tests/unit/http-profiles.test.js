@@ -68,7 +68,7 @@ test('PERFIS-TC-042 novo perfil: todos os erros de uma vez; nome único sem mai�
     assert.equal(created.status, 201);
     const body = await created.json();
     assert.deepEqual([body.codigo, body.ativo, body.oficial, body.podeInativar], ['AUDITORIA', true, false, true]);
-    // Matriz do catálogo: perfis (ver, criar, editar, exportar), usuários (ver, criar, editar), trilha (ver), aprovações de acesso.
+    // Matriz do catálogo: acesso e trilha (E0); cadastros, parâmetros, competência, ajustes e as aprovações da E1.
     assert.deepEqual(
       body.matriz.map((entry) => [entry.modulo, entry.acoes.map((item) => item.acao)]),
       [
@@ -76,6 +76,14 @@ test('PERFIS-TC-042 novo perfil: todos os erros de uma vez; nome único sem mai�
         ['users', ['view', 'create', 'edit']],
         ['audit', ['view']],
         ['approvals-access', ['approve']],
+        ['clients', ['view', 'create', 'edit', 'export']],
+        ['client-contacts', ['view', 'edit']],
+        ['parameters', ['view', 'edit']],
+        ['competences', ['view', 'edit']],
+        ['adjustments', ['view', 'create']],
+        ['approvals-registry', ['approve']],
+        ['approvals-parameters', ['approve']],
+        ['approvals-competence', ['approve']],
       ],
     );
     assert.ok(body.matriz.flatMap((entry) => entry.acoes).every((item) => item.concedida === false));
@@ -87,7 +95,13 @@ test('PERFIS-TC-043 efeito imediato: dar "Usuários × ver" à DIRETORIA libera 
     assert.equal((await get('/api/usuarios', 'diretoria')).status, 403); // sessão da diretoria aberta
     const diretoriaId = await profileIdByCode(get, 'DIRETORIA');
     const detail = await (await get(`/api/perfis/${diretoriaId}`, 'admin')).json();
-    assert.deepEqual(granted(detail), [{ modulo: 'audit', acao: 'view' }]);
+    assert.deepEqual(granted(detail), [
+      { modulo: 'audit', acao: 'view' },
+      { modulo: 'clients', acao: 'view' },
+      { modulo: 'parameters', acao: 'view' },
+      { modulo: 'competences', acao: 'view' },
+      { modulo: 'adjustments', acao: 'view' },
+    ]);
     const withUsers = [...granted(detail), { modulo: 'users', acao: 'view' }];
     const added = await send('PUT', `/api/perfis/${diretoriaId}/permissoes`, 'admin', { permissoes: withUsers, versao: 1 });
     assert.equal(added.status, 200);
@@ -163,10 +177,8 @@ test('PERFIS-TC-046 portão que recusa (fora da fila): 409 explicando a dupla ap
 test('PERFIS-TC-047 histórico do perfil: "Permissão concedida · Usuários · ver: de Não para Sim", por admin; só com a trilha', async () => {
   await withAppServer(async ({ get, send }) => {
     const diretoriaId = await profileIdByCode(get, 'DIRETORIA');
-    const permissoes = [
-      { modulo: 'audit', acao: 'view' },
-      { modulo: 'users', acao: 'view' },
-    ];
+    const current = granted(await (await get(`/api/perfis/${diretoriaId}`, 'admin')).json());
+    const permissoes = [...current, { modulo: 'users', acao: 'view' }];
     await send('PUT', `/api/perfis/${diretoriaId}/permissoes`, 'admin', { permissoes, versao: 1 });
     const body = await (await get(`/api/perfis/${diretoriaId}/historico`, 'admin')).json();
     assert.equal(body.total, 1);
@@ -257,15 +269,15 @@ test('PERFIS-TC-049 histórico: inativar e ativar aparecem como "Inativação" e
   });
 });
 
-test('PERFIS-TC-050 /api/grupos não existe (o nome é "perfis"); a tela /perfis é página do app, sem redirecionamento', async () => {
+// /grupos e /api/grupos são os grupos de CLIENTES da E1 (cobertos em tests/integration/e1-http.test.js), nunca um apelido dos
+// perfis; este servidor de teste monta só as rotas de acesso, então /api/grupos não existe aqui.
+test('PERFIS-TC-050 perfis se chamam "perfis" (sem apelido "grupos"); as telas são páginas do app, sem redirecionamento', async () => {
   await withAppServer(async ({ get }) => {
     assert.equal((await get('/api/grupos', 'admin')).status, 404);
     assert.equal((await get('/api/perfis', 'admin')).status, 200);
-    for (const path of ['/perfis', '/perfis/novo', '/perfis/abc-123']) {
+    for (const path of ['/perfis', '/perfis/novo', '/perfis/abc-123', '/grupos']) {
       assert.equal((await get(path, 'admin', { redirect: 'manual' })).status, 200, path);
     }
-
-    assert.equal((await get('/grupos', 'admin', { redirect: 'manual' })).status, 404); // sem endereço antigo
   });
 });
 

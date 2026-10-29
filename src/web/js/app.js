@@ -11,6 +11,10 @@ import { profilesPage, profileDetailPage, profileFormPage } from './pages/profil
 import { approvalDetailPage, approvalsPage } from './pages/approvals.js';
 import { changePasswordPage } from './pages/account.js';
 import { userDetailPage, userNewPage, usersPage } from './pages/users.js';
+import { groupsPage } from './pages/groups.js';
+import { clientDetailPage, clientEditPage, clientNewPage, clientsPage } from './pages/clients.js';
+import { parameterDetailPage, parametersPage } from './pages/parameters.js';
+import { competenceDetailPage, competencesPage } from './pages/competences.js';
 
 let currentUser = null;
 let returnTo = '/';
@@ -25,7 +29,7 @@ const pages = {
     createStatusRegion({ notice: context.takeFlash() }).node,
     el('p', {}, ['Rateios do Centro Logístico VSA Anhanguera (Grupo Serbom).']),
     el('p', { class: 'pf-muted' }, [
-      'Base técnica (entrega E0): login, perfis de acesso, usuários e aprovações. Os rateios entram nas próximas entregas.',
+      'Cadastros, parâmetros com vigência e competências (entrega E1). Os cálculos dos rateios entram nas próximas entregas.',
     ]),
   ],
   profiles: (_route, context) => profilesPage(context),
@@ -37,6 +41,15 @@ const pages = {
   users: (_route, context) => usersPage(context),
   userNew: (_route, context) => userNewPage(context),
   userDetail: (route, context) => userDetailPage(route.params.id, context),
+  clients: (_route, context) => clientsPage(context),
+  clientNew: (_route, context) => clientNewPage(context),
+  clientEdit: (route, context) => clientEditPage(route.params.id, context),
+  clientDetail: (route, context) => clientDetailPage(route.params.id, context),
+  groups: (_route, context) => groupsPage(context),
+  parameters: (_route, context) => parametersPage(context),
+  parameterDetail: (route, context) => parameterDetailPage(route.params.chave, context),
+  competences: (_route, context) => competencesPage(context),
+  competenceDetail: (route, context) => competenceDetailPage(route.params.mes, context),
   changePassword: (_route, context) => changePasswordPage(context),
   login: (_route, context) => loginPage({ onSuccess: () => start(returnTo, { focus: true }), notice: context.takeFlash() }),
   notFound: () => [

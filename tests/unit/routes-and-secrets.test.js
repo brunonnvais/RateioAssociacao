@@ -26,10 +26,18 @@ test('rotas resolvem pela URL; desconhecida vira "não encontrado" sem repetir o
   assert.equal(documentTitle(unknown), 'Página não encontrada · Rateio da Associação');
   assert.ok(!documentTitle(unknown).includes('123'));
   assert.equal(resolveRoute('/usuarios/a.b').page, 'notFound'); // id com caractere fora do padrão
-  // Telas que não existem no Rateio (removidas do PeopleFlow): grupos, colaboradores, esqueci a senha.
-  for (const path of ['/grupos', '/colaboradores', '/esqueci-a-senha', '/redefinir-senha', '/sobre']) {
+  // Telas que não existem no Rateio (removidas do PeopleFlow): colaboradores, esqueci a senha.
+  for (const path of ['/colaboradores', '/esqueci-a-senha', '/redefinir-senha', '/sobre']) {
     assert.equal(resolveRoute(path).page, 'notFound', path);
   }
+
+  // E1: "/grupos" são os grupos de CLIENTES (G1, G2, G3…), nunca o nome antigo dos perfis no PeopleFlow.
+  assert.equal(resolveRoute('/grupos').page, 'groups');
+  assert.equal(resolveRoute('/grupos').permission, 'clients:view');
+  assert.deepEqual(resolveRoute('/parametros/g3.vestiario').params, { chave: 'g3.vestiario' });
+  assert.deepEqual(resolveRoute('/competencias/2026-09').params, { mes: '2026-09' });
+  assert.equal(resolveRoute('/competencias/2026-9').page, 'notFound');
+  assert.equal(resolveRoute('/clientes/abc-123/editar').page, 'clientEdit');
 });
 
 // Os exemplos fictícios são montados em tempo de execução para não existirem literalmente no repositório.

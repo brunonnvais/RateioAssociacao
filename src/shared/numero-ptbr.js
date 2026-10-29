@@ -1,0 +1,108 @@
+// O ÚNICO leitor de números do sistema (prompt, regra 6; plano 3.6), usado pelo servidor e pelo navegador
+// (servido em /js/compartilhado/numero-ptbr.js). Corrige o SIGA, que tinha três leitores diferentes (achado M09): ali "1.234"
+// virava 1,234 num lugar e 1234 noutro. Aqui o formato ambíguo é RECUSADO com mensagem; nunca se adivinha.
+// Formato aceito: pt-BR (vírgula decimal, ponto só como separador de milhar em grupos de 3). Sem dependências: módulo puro.
+// Devolve o decimal canônico em TEXTO ("1234.56"), nunca Number — o cálculo é exato (core/money).
+
+/** Casas decimais máximas por tipo de campo. "decimal" usa as casas da definição (padrão 6). */
+export const MAX_PLACES = Object.freeze({ reais: 2, kwh: 6, percentual: 15, inteiro: 0 });
+
+const INTEGER_PLAIN = /^\d+$/;
+const INTEGER_GROUPED = /^\d{1,3}(\.\d{3})+$/;
+
+/**
+ * @param {unknown} input texto digitado ou lido de planilha
+ * @param {{ tipo?: 'reais'|'kwh'|'percentual'|'inteiro'|'decimal', casas?: number, negativo?: boolean }} [options]
+ *   negativo: aceita valor negativo (padrão: sim; ex.: ajuste). Use false para kWh, áreas etc.
+ * @returns {{ ok: true, valor: string } | { ok: false, erro: string }}
+ */
+export function lerNumeroPtBr(input, { tipo = 'decimal', casas, negativo = true } = {}) {
+  const max = tipo === 'decimal' ? (casas ?? 6) : MAX_PLACES[tipo];
+  if (max === undefined) return { ok: false, erro: 'Tipo de número desconhecido.' };
+  if (typeof input !== 'string' && typeof input !== 'number') return { ok: false, erro: 'Informe um número.' };
+  if (typeof input === 'number') {
+    // Número vindo de planilha (célula numérica) já é exato no seu valor decimal; o texto pt-BR é o caminho normal.
+    if (!Number.isFinite(input)) return { ok: false, erro: 'Número inválido.' };
+    return fromCanonical(String(input).includes('e') ? input.toFixed(max) : String(input), max, tipo, negativo);
+  }
+
+  let text = input.trim().replace(/\u00a0/g, ' ');
+  if (text === '') return { ok: false, erro: 'Informe um número.' };
+  let negative = false;
+  if (/^\(.*\)$/.test(text)) {
+    negative = true;
+    text = text.slice(1, -1).trim();
+  }
+
+  if (text.startsWith('-')) {
+    if (negative) return { ok: false, erro: 'Use parênteses ou o sinal de menos, não os dois.' };
+    negative = true;
+    text = text.slice(1).trim();
+  }
+
+  if (tipo === 'reais') text = text.replace(/^R\$\s*/, '');
+  if (tipo === 'percentual') text = text.replace(/\s*%$/, '');
+  if (!/^[\d.,]+$/.test(text)) return { ok: false, erro: 'Use só números, ponto de milhar e vírgula decimal (ex.: 1.234,56).' };
+
+  const commas = (text.match(/,/g) ?? []).length;
+  if (commas > 1) return { ok: false, erro: 'Use vírgula só para os decimais (uma vírgula).' };
+  let integer = text;
+  let fraction = '';
+  if (commas === 1) {
+    [integer, fraction] = text.split(',');
+    if (fraction === '' || !/^\d+$/.test(fraction)) return { ok: false, erro: 'Depois da vírgula, só dígitos (ex.: 1.234,56).' };
+  } else if (text.includes('.')) {
+    // "1.234" pode ser mil duzentos e trinta e quatro ou um vírgula dois três quatro: ambíguo, recusado (achado M09).
+    return {
+      ok: false,
+      erro: 'Número ambíguo: use vírgula para os decimais (ex.: 1,234 ou 1.234,00). O ponto só separa milhares quando há vírgula.',
+    };
+  }
+
+  if (integer === '') return { ok: false, erro: 'Falta a parte inteira (ex.: 0,5).' };
+  if (!INTEGER_PLAIN.test(integer) && !INTEGER_GROUPED.test(integer)) {
+    return { ok: false, erro: 'Ponto de milhar fora do lugar: use grupos de 3 dígitos (ex.: 1.234.567,89).' };
+  }
+
+  if (fraction.length > max) {
+    return {
+      ok: false,
+      erro: max === 0 ? 'Informe um número inteiro, sem casas decimais.' : `No máximo ${max} casas decimais para este campo.`,
+    };
+  }
+
+  return fromCanonical(`${negative ? '-' : ''}${integer.replace(/\./g, '')}${fraction ? `.${fraction}` : ''}`, max, tipo, negativo);
+}
+
+/** Normaliza "-0001234.5600" → "-1234.56" e aplica as regras de casas e de sinal. */
+function fromCanonical(text, max, tipo, allowNegative) {
+  const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!match) return { ok: false, erro: 'Número inválido.' };
+  const integer = match[2].replace(/^0+(?=\d)/, '');
+  const fraction = (match[3] ?? '').replace(/0+$/, '');
+  if (fraction.length > max) {
+    return {
+      ok: false,
+      erro: max === 0 ? 'Informe um número inteiro, sem casas decimais.' : `No máximo ${max} casas decimais para este campo.`,
+    };
+  }
+
+  const zero = /^0+$/.test(integer) && fraction === '';
+  const negative = Boolean(match[1]) && !zero;
+  if (negative && !allowNegative) return { ok: false, erro: 'Este campo não aceita valor negativo.' };
+  if (tipo === 'inteiro' && fraction !== '') return { ok: false, erro: 'Informe um número inteiro, sem casas decimais.' };
+  return { ok: true, valor: `${negative ? '-' : ''}${integer}${fraction ? `.${fraction}` : ''}` };
+}
+
+/**
+ * Decimal canônico ("1234.56") → texto pt-BR para exibir ("1.234,56"). `casas` só COMPLETA com zeros (nunca corta: para
+ * arredondar, use toFixed do core/money antes — cortar em silêncio mudaria o valor mostrado).
+ */
+export function formatarNumeroPtBr(valor, { casas } = {}) {
+  const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(String(valor));
+  if (!match) return String(valor);
+  let fraction = match[3] ?? '';
+  if (casas !== undefined && fraction.length < casas) fraction = fraction.padEnd(casas, '0');
+  const integer = match[2].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${match[1] ?? ''}${integer}${fraction ? `,${fraction}` : ''}`;
+}
