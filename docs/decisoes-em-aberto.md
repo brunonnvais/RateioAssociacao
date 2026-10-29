@@ -343,7 +343,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 ## E1 — Cadastros, parâmetros e competência (propostas para o Bruno)
 
 ### DA-41 — Quem aprova cadastro, parâmetros e competência
-- **Situação:** PROPOSTA ADOTADA na E1. **Decide:** Bruno (com a DA-33).
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
 - **Proposta:** quem decide é o perfil **APROVADOR** (gestor):
   - cadastro de clientes e grupos;
   - novas vigências de parâmetros;
@@ -352,7 +352,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   O ADMIN decide só acesso (usuários e perfis). Assim a TI não aprova cobrança, e Facilities não aprova acesso.
 
 ### DA-42 — Ajustes manuais sem fila individual
-- **Situação:** PROPOSTA ADOTADA na E1. **Decide:** Bruno.
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
 - **Proposta:**
   - O ajuste exige justificativa e vai para a trilha (autor, data, antes e depois).
   - Pode aparecer no demonstrativo, conforme a opção do próprio ajuste.
@@ -361,21 +361,21 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Alternativa:** cada ajuste vai para a fila. É mais seguro, mas dobra o trabalho do gestor no fim do mês.
 
 ### DA-43 — Valores iniciais dos parâmetros
-- **Situação:** PROPOSTA ADOTADA na E1. **Decide:** Bruno.
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
 - **Proposta:**
   - O código só tem o catálogo, isto é, o que cada parâmetro é (tipo, unidade, faixa). Nenhum valor.
   - Os valores reais (fator 40, divisão do vestiário, taxa de 13,5% etc.) entram na homologação pela tela, com aprovação, a partir de uma lista que o operador confere com o SIGA.
   - Testes e desenvolvimento usam valores fictícios ou os das fixtures do oráculo (clientes como códigos).
 
 ### DA-44 — Vigência por competência
-- **Situação:** PROPOSTA ADOTADA na E1. **Decide:** Bruno.
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
 - **Proposta:**
   - Vigência em meses (AAAA-MM): início incluso, fim opcional, nunca sobrepostos.
   - Um rateio usa o valor vigente no mês da competência.
   - Não existe parâmetro com data no meio do mês, porque o SIGA também calcula por mês.
 
 ### DA-45 — O que FINANCEIRO e DIRETORIA veem na E1
-- **Situação:** PROPOSTA ADOTADA na E1 (Bruno, 29/10/2026, ao pedir o registro). **Decide:** Bruno (com a DA-33).
+- **Situação:** DECIDIDA (Bruno, 29/10/2026, na aprovação da E1): aprovada como está.
 - **Contexto:** o plano (seção 4, DA-33) diz só "FINANCEIRO consulta e exporta mês fechado" e "DIRETORIA consulta tudo,
   inclusive a trilha". Não detalha os módulos da E1. A semente da E1 (plano da E1, seção 6) deu "ver" a esses perfis sem
   decisão registrada.
@@ -395,8 +395,13 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   da E0 de uma pendência por registro. As chaves únicas do banco são a última barreira (teste E1-IT-002).
 
 ### DA-47 — Mudar o cadastro do cliente depois de um mês fechado
-- **Situação:** ABERTA (achado M2 da revisão independente da E1). **Decide:** Bruno. **Bloqueia:** E2 (o primeiro cálculo
-  que lê grupo, fiscal e código do cliente).
+- **Situação:** DECIDIDA (Bruno, 29/10/2026). Achado M2 da revisão independente da E1. Implementar no início da E2, antes
+  do cálculo, com teste.
+- **Decisão:**
+  - Grupo, imposto, códigos e **qualquer atributo do cliente que entra no cálculo** têm vigência.
+  - A alteração vale a partir da **próxima competência ABERTA daquele rateio**.
+  - Vigência que cubra mês **FECHADO** é recusada (**409**), com mensagem orientando a reabrir o mês pelo fluxo justificado.
+  - O histórico fica na trilha.
 - **Contexto:** os parâmetros não mudam em mês fechado (a vigência nova só começa em mês aberto). O cadastro do cliente
   (grupos, % de imposto, códigos CV/UC, todos com vigência) ainda não tem essa trava: uma edição aprovada pode trocar o
   imposto de uma vigência que cobre set/2026 já fechado, e o que valeu naquele mês muda.
@@ -405,7 +410,13 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Alternativa:** guardar no fechamento uma cópia do cadastro usado no mês (o cálculo da E2+ leria a cópia).
 
 ### DA-48 — Corrigir uma vigência de parâmetro lançada errada
-- **Situação:** ABERTA (achado M3 da revisão independente da E1). **Decide:** Bruno.
+- **Situação:** DECIDIDA (Bruno, 29/10/2026). Achado M3 da revisão independente da E1.
+- **Decisão:**
+  - Vigência futura **ainda não usada por nenhum mês fechado** pode ser **CANCELADA** pela fila de aprovação, com
+    justificativa obrigatória.
+  - Nada é apagado: a vigência fica com a situação "cancelada" na trilha.
+  - Vigência usada em mês fechado é **imutável**.
+  - Teste dos dois casos.
 - **Contexto:** hoje a vigência nova precisa começar depois da última. Se alguém aprovar início 2027-10 por engano, em vez de
   2026-10, nenhuma correção pode começar antes de 2027-10. O mesmo vale para corrigir um mês aberto anterior à última
   vigência.
