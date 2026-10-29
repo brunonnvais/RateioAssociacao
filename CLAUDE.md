@@ -30,6 +30,8 @@ competência → E2 Energia G3 → E3 G1+G2 → E4 ABL → E5 gerador e lixo →
 - **Dupla aprovação**: toda gravação de usuários, perfis e parâmetros vira pedido; quem pede não aprova (K06).
 - **Trilha append-only** (trigger), na mesma transação da alteração.
 - Front em JavaScript puro, DOM montado com `el()` — **nunca `innerHTML` com dado**.
+- **Migrations preservam dados (DA-50):** nunca apagar ou recriar tabela com dados; a partir da E7, toda migration com teste
+  de migração sobre base preenchida.
 - Dados reais só em homologação. Nenhum dado pessoal no repositório (SIGA tem seeds com nomes e e-mails: ficam fora).
 
 ## 4. Segurança

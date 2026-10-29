@@ -10,6 +10,7 @@ import { requestJson } from '../api.js';
 
 const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
 const SAVED = 'Seção gravada. Ela entra no próximo cálculo do mês.';
+const WEEKS = Object.freeze(['sem1', 'sem2', 'sem3', 'sem4', 'sem5']);
 
 /**
  * @param {string} month AAAA-MM
@@ -154,8 +155,17 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
       labelOf: (row) => `${row.nome} — ${row.unidadeRotulo}`,
     });
 
-    /** Linhas por cliente (consumos e câmaras): repetíveis na edição, lista na consulta. */
-    const clientRows = ({ key, heading, saveLabel, hint, item, rows, columns }) => {
+    /**
+     * Linhas por cliente (consumos e câmaras): repetíveis na edição, lista na consulta. As semanas 1 a 5 viram as colunas
+     * sem1..sem5 na tela e voltam como a lista "semanas" da API (demonstrativo e Excel interno; fora do cálculo).
+     */
+    const clientRows = ({ key, heading, saveLabel, hint, item, rows: apiRows, columns: own }) => {
+      const columns = [...own, ...WEEKS.map((week, index) => [week, `SEM ${index + 1} (kWh)`])];
+      const rows = apiRows.map((row) => ({ ...row, ...Object.fromEntries(WEEKS.map((week, index) => [week, row.semanas[index]])) }));
+      const pack = (values) => ({
+        ...Object.fromEntries(Object.entries(values).filter(([name]) => !WEEKS.includes(name))),
+        semanas: WEEKS.map((week) => values[week]),
+      });
       if (!editable) {
         return section({
           key,
@@ -196,7 +206,7 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
           ]);
           return {
             nodes: [field(client, 'Cliente'), ...controls.map(([name, control]) => field(control, columns.find(([n]) => n === name)[1]))],
-            read: () => ({ cliente: client.value, ...Object.fromEntries(controls.map(([name, control]) => [name, control.value])) }),
+            read: () => pack({ cliente: client.value, ...Object.fromEntries(controls.map(([name, control]) => [name, control.value])) }),
             first: client,
           };
         },
@@ -220,7 +230,7 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
       key: 'camaras',
       saveLabel: 'Gravar câmaras',
       heading: 'Câmaras',
-      hint: 'kWh por câmara: entra no ajuste AC do modo "regra" do CM % (parâmetros do ajuste AC).',
+      hint: 'kWh por câmara: entra no ajuste AC do modo "regra" do CM %. As semanas 1 a 5 vão para o demonstrativo ("Consumo por câmara").',
       item: 'Câmara',
       rows: data.camaras,
       columns: [

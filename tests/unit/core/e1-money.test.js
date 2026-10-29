@@ -117,7 +117,7 @@ test('PTBR-TC-002 recusa formato ambíguo e inválido com mensagem (achado M09 d
     assert.equal(result.ok, false, `${input} deveria ser recusado`);
     assert.match(result.erro, message);
   };
-  refused('1.234', { tipo: 'reais' }, /ambíguo/);
+  refused('1.234', { tipo: 'reais' }, /^Valor ambíguo\. Digite 1234 ou 1\.234,00\.$/);
   refused('1.145', { tipo: 'reais' }, /ambíguo/);
   refused('1234.56', { tipo: 'reais' }, /ambíguo/);
   refused('1.2345,00', { tipo: 'reais' }, /grupos de 3/);

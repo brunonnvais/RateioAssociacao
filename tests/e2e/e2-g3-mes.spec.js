@@ -89,7 +89,7 @@ test('Energia G3 do mês: campos do mês, espelho e consumo pela tela; número a
   await mirror.getByLabel('Quantidade (kW)').fill('1.234'); // ambíguo: recusado
   await mirror.getByLabel('Valor (R$)').fill('48.000,00');
   await page.getByRole('button', { name: 'Gravar espelho' }).click();
-  await expect(page.getByRole('alert')).toContainText('ambíguo');
+  await expect(page.getByRole('alert')).toContainText('Valor ambíguo. Digite 1234 ou 1.234,00.');
   await mirror.getByLabel('Quantidade (kW)').fill('6.200,00');
   await page.getByRole('button', { name: 'Gravar espelho' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
@@ -101,6 +101,7 @@ test('Energia G3 do mês: campos do mês, espelho e consumo pela tela; número a
   await consumption.getByLabel('Apoio (kWh)').fill('177.866,12');
   await consumption.getByLabel('CM (kWh)').fill('750.821,38');
   await consumption.getByLabel('CM % da planilha').fill('16,171569309944184');
+  await consumption.getByLabel('SEM 1 (kWh)').fill('148.368,55');
   await page.getByRole('button', { name: 'Gravar consumos' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
 

@@ -64,8 +64,11 @@ Plano geral: `docs/plano.md` (seções 2.4, 2.5, 3.1, 5 e 6). Regra do Bruno: na
 Tabelas: `g3_espelho_enel` (linha, quantidade, valor), `custos_mes` (categoria, valor), `leituras_relogio` (relógio, leitura
 ou kWh), `g3_consumos` (cliente, apoio kWh, CM kWh, CM % da planilha), `g3_camaras` (cliente, código, kWh) e `g3_meses`
 (base AJ9 digitada, DA-09; fonte do CM % do mês, DA-11; kWh do VUC; manutenção designada, DA-06; versão do mês).
-- **Ajuste na implementação:** as semanas 1 a 5 das câmaras e dos clientes ficaram fora. Nenhuma fórmula de cálculo do SIGA
-  as lê (`g3rsCalc` e `energiaG3Cm*` usam só o kWh). Entram se a importação das planilhas (DA-28) precisar delas.
+- **Migrations (DA-50):** a partir daqui, sempre preservando os dados (ALTER com valor padrão).
+- **Semanas 1 a 5 (pedido do Bruno, 29/10):** nas câmaras e nos consumos (`sem1`..`sem5`). Não entram no cálculo, mas o
+  demonstrativo G3 mostra "Consumo por câmara (kWh)" com SEM 1 a SEM 5 (SIGA 15:467-728) e o Excel interno mostra as semanas
+  dos clientes e das câmaras (14:455-495). Os `pesosSemana` do SIGA só são carregados e copiados (14:73, 96, 230): nenhuma
+  tela, cálculo ou saída os lê, e ficam fora.
 - Cada seção é gravada inteira, sem fila, com a versão do mês e a trilha. A tela fica em `/g3/meses/AAAA-MM`, aberta a partir
   do detalhe da competência.
 - Só com o rateio G3 ABERTO ou EM CONFERÊNCIA (porta `assertWritable` da E1, com a trava de fechamento pendente).

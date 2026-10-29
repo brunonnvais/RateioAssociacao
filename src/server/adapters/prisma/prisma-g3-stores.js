@@ -39,13 +39,20 @@ const SECTIONS = Object.freeze({
   espelho: { model: 'g3EspelhoEnel', fields: ['linhaId', 'quantidade', 'valor'] },
   custos: { model: 'custoMes', fields: ['categoriaId', 'valor'], extra: { rateio: 'G3' } },
   relogios: { model: 'leituraRelogio', fields: ['relogioId', 'valor'] },
-  consumos: { model: 'g3Consumo', fields: ['clienteId', 'apoioKwh', 'cmKwh', 'cmPct'] },
-  camaras: { model: 'g3Camara', fields: ['clienteId', 'codigo', 'kwh'] },
+  consumos: { model: 'g3Consumo', fields: ['clienteId', 'apoioKwh', 'cmKwh', 'cmPct'], weeks: true },
+  camaras: { model: 'g3Camara', fields: ['clienteId', 'codigo', 'kwh'], weeks: true },
 });
 
 /** Entradas do mês do G3: cabeçalho com versão otimista; cada seção é substituída inteira na transação do serviço. */
 export function createPrismaG3EntriesStore({ db }) {
   const pick = (row, fields) => Object.fromEntries(fields.map((field) => [field, row[field] ?? null]));
+  const WEEKS = ['sem1', 'sem2', 'sem3', 'sem4', 'sem5'];
+  /** Linha do banco → contrato do serviço (semanas como lista de 5) e de volta. */
+  const fromRow = (row, { fields, weeks }) => ({ ...pick(row, fields), ...(weeks ? { semanas: WEEKS.map((week) => row[week]) } : {}) });
+  const toRow = (row, { fields, weeks }) => ({
+    ...pick(row, fields),
+    ...(weeks ? Object.fromEntries(WEEKS.map((week, index) => [week, row.semanas[index]])) : {}),
+  });
   return Object.freeze({
     async getMonth(mes) {
       return db().g3Mes.findUnique({ where: { mes } });
@@ -61,15 +68,17 @@ export function createPrismaG3EntriesStore({ db }) {
       if (count === 0) throw new ConcurrencyError();
     },
     async listSection(section, mes) {
-      const { model, fields, extra = {} } = SECTIONS[section];
-      return (await db()[model].findMany({ where: { mes, ...extra }, orderBy: { ordem: 'asc' } })).map((row) => pick(row, fields));
+      const { model, extra = {} } = SECTIONS[section];
+      return (await db()[model].findMany({ where: { mes, ...extra }, orderBy: { ordem: 'asc' } })).map((row) =>
+        fromRow(row, SECTIONS[section]),
+      );
     },
     async replaceSection(section, mes, rows) {
-      const { model, fields, extra = {} } = SECTIONS[section];
+      const { model, extra = {} } = SECTIONS[section];
       await db()[model].deleteMany({ where: { mes, ...extra } });
       if (rows.length === 0) return;
       await db()[model].createMany({
-        data: rows.map((row, ordem) => ({ id: randomUUID(), mes, ...extra, ordem, ...pick(row, fields) })),
+        data: rows.map((row, ordem) => ({ id: randomUUID(), mes, ...extra, ordem, ...toRow(row, SECTIONS[section]) })),
       });
     },
   });

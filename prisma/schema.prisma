@@ -440,12 +440,18 @@ model G3Consumo {
   apoioKwh  String  @map("apoio_kwh") @db.VarChar(40)
   cmKwh     String  @map("cm_kwh") @db.VarChar(40)
   cmPct     String? @map("cm_pct") @db.VarChar(40)
+  sem1      String  @default("0") @db.VarChar(40)
+  sem2      String  @default("0") @db.VarChar(40)
+  sem3      String  @default("0") @db.VarChar(40)
+  sem4      String  @default("0") @db.VarChar(40)
+  sem5      String  @default("0") @db.VarChar(40)
 
   @@unique([mes, clienteId])
   @@map("g3_consumos")
 }
 
-/// E2 — câmara do mês (kWh por código), usada no ajuste AC do modo "regra" do CM % (DA-10).
+/// E2 — câmara do mês (kWh por código), usada no ajuste AC do modo "regra" do CM % (DA-10); semanas 1 a 5 para o
+/// demonstrativo e o Excel interno (não entram no cálculo).
 model G3Camara {
   id        String @id @db.VarChar(36)
   mes       String @db.Char(7)
@@ -453,6 +459,11 @@ model G3Camara {
   clienteId String @map("cliente_id") @db.VarChar(36)
   codigo    String @db.VarChar(40)
   kwh       String @db.VarChar(40)
+  sem1      String @default("0") @db.VarChar(40)
+  sem2      String @default("0") @db.VarChar(40)
+  sem3      String @default("0") @db.VarChar(40)
+  sem4      String @default("0") @db.VarChar(40)
+  sem5      String @default("0") @db.VarChar(40)
 
   @@unique([mes, clienteId, codigo])
   @@map("g3_camaras")

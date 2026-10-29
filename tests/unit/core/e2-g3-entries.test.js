@@ -88,7 +88,13 @@ test('G3ENT-TC-002 consumos, câmaras e campos do mês: cliente por id, sem repe
   await save(
     'consumos',
     [
-      { cliente: ids[0], apoioKwh: '177.866,12', cmKwh: '750.821,38', cmPct: '16,171569309944184' },
+      {
+        cliente: ids[0],
+        apoioKwh: '177.866,12',
+        cmKwh: '750.821,38',
+        cmPct: '16,171569309944184',
+        semanas: ['148.368,55', '169.791,71', '175.365,64', '257.295,49', ''],
+      },
       { cliente: ids[1], apoioKwh: '10', cmKwh: '20' },
     ],
     0,
@@ -104,15 +110,28 @@ test('G3ENT-TC-002 consumos, câmaras e campos do mês: cliente por id, sem repe
     ),
     code('duplicate-row'),
   );
-  await save('camaras', [{ cliente: ids[1], codigo: 'AC1_PV01', kwh: '5.000,25' }], 1);
+  await assert.rejects(
+    save('camaras', [{ cliente: ids[1], codigo: 'AC1_PV01', kwh: '5', semanas: ['1', '2', '3', '4', '5', '6'] }], 1),
+    code('invalid-weeks'),
+  );
+  await assert.rejects(save('camaras', [{ cliente: ids[1], codigo: 'AC1_PV01', kwh: '5', semanas: ['1.234'] }], 1), /SEM 1/);
+  await save('camaras', [{ cliente: ids[1], codigo: 'AC1_PV01', kwh: '5.000,25', semanas: ['1.000,25'] }], 1);
   await assert.rejects(save('mes', { cmFonte: 'OUTRA' }, 2), code('invalid-option'));
   await save('mes', { baseAj9: '5.742.717,26', cmFonte: 'REGRA', vucKwh: '', manutencaoDesignada: '5.544,33' }, 2);
   const entries = await env.g3Entries.entriesAt('2026-09');
   assert.deepEqual(entries.consumos, [
-    { clienteId: ids[0], apoioKwh: '177866.12', cmKwh: '750821.38', cmPct: '16.171569309944184' },
-    { clienteId: ids[1], apoioKwh: '10', cmKwh: '20', cmPct: null },
+    {
+      clienteId: ids[0],
+      apoioKwh: '177866.12',
+      cmKwh: '750821.38',
+      cmPct: '16.171569309944184',
+      semanas: ['148368.55', '169791.71', '175365.64', '257295.49', '0'],
+    },
+    { clienteId: ids[1], apoioKwh: '10', cmKwh: '20', cmPct: null, semanas: ['0', '0', '0', '0', '0'] },
   ]);
-  assert.deepEqual(entries.camaras, [{ clienteId: ids[1], codigo: 'AC1_PV01', kwh: '5000.25' }]);
+  assert.deepEqual(entries.camaras, [
+    { clienteId: ids[1], codigo: 'AC1_PV01', kwh: '5000.25', semanas: ['1000.25', '0', '0', '0', '0'] }, // semana ausente = 0, como no SIGA
+  ]);
   assert.deepEqual(entries.mes, { baseAj9: '5742717.26', cmFonte: 'REGRA', vucKwh: null, manutencaoDesignada: '5544.33' });
   assert.equal(entries.version, 3);
 });

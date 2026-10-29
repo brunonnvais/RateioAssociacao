@@ -443,6 +443,17 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   de antes. O cálculo lê o cadastro pelo mês da competência. A foto do fechamento entra junto com o cálculo (plano da E2,
   seção 5).
 
+### DA-50 — Migrations preservam os dados
+- **Situação:** DECIDIDA (Bruno, 29/10/2026).
+- **Decisão:**
+  - Nenhuma migration pode apagar ou recriar tabela com dados.
+  - **Durante o desenvolvimento (até a E6)** ainda pode, como na DA-49 (as tabelas recriadas só tinham dados de teste).
+  - **A partir do pacote de homologação (E7)**, toda migration precisa preservar os dados (ALTER com valor padrão, cópia
+    para tabela nova e só depois a troca, nunca DROP de tabela com dados) e vem com **teste de migração sobre uma base
+    preenchida**: aplica as migrations anteriores, carrega dados, aplica a nova e confere que nada se perdeu.
+- **Desde já:** as migrations novas da E2 em diante já são escritas preservando os dados (ex.: as semanas das câmaras entram
+  com ALTER TABLE ... ADD COLUMN e valor padrão). O teste de migração sobre base preenchida entra no portão da E7.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

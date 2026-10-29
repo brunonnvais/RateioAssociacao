@@ -173,8 +173,13 @@ export function createG3Routes({ g3Setup, g3Entries, clients, authorizer }) {
         unidadeRotulo: METER_UNITS[meter.unidade],
         valor: ptbr(readings.get(meter.id)?.valor),
       })),
-      consumos: await named(data.consumos, (row) => ({ apoioKwh: ptbr(row.apoioKwh), cmKwh: ptbr(row.cmKwh), cmPct: ptbr(row.cmPct) })),
-      camaras: await named(data.camaras, (row) => ({ codigo: row.codigo, kwh: ptbr(row.kwh) })),
+      consumos: await named(data.consumos, (row) => ({
+        apoioKwh: ptbr(row.apoioKwh),
+        cmKwh: ptbr(row.cmKwh),
+        cmPct: ptbr(row.cmPct),
+        semanas: row.semanas.map(ptbr),
+      })),
+      camaras: await named(data.camaras, (row) => ({ codigo: row.codigo, kwh: ptbr(row.kwh), semanas: row.semanas.map(ptbr) })),
       campos: {
         baseAj9: ptbr(data.mes.baseAj9),
         cmFonte: data.mes.cmFonte ?? '',

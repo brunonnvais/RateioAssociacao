@@ -55,7 +55,8 @@ export function lerNumeroPtBr(input, { tipo = 'decimal', casas, negativo = true 
     // "1.234" pode ser mil duzentos e trinta e quatro ou um vírgula dois três quatro: ambíguo, recusado (achado M09).
     return {
       ok: false,
-      erro: 'Número ambíguo: use vírgula para os decimais (ex.: 1,234 ou 1.234,00). O ponto só separa milhares quando há vírgula.',
+      // Texto pedido pelo Bruno (29/10/2026): orienta as duas formas aceitas. Exemplo fixo: a mensagem nunca repete o valor.
+      erro: 'Valor ambíguo. Digite 1234 ou 1.234,00.',
     };
   }
 

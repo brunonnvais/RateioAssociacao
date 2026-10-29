@@ -1,10 +1,11 @@
 // Entradas do mês do G3 (docs/planos/e2-energia-g3.md, seção 4): espelho da fatura ENEL, custos por categoria, leituras dos
-// relógios, consumos e CM % da planilha por cliente, câmaras (só o kWh, para o ajuste AC do modo "regra") e os campos do mês
+// relógios, consumos e CM % da planilha por cliente, câmaras (o kWh entra no ajuste AC do modo "regra") e os campos do mês
 // (base AJ9 digitada, DA-09; fonte do CM %, DA-11; kWh do VUC; manutenção designada, DA-06).
 // Lançar não vai para a fila (a revisão é o fechamento, que é aprovado), mas só com o G3 do mês ABERTO ou EM CONFERÊNCIA
 // (porta assertWritable da E1, com a trava do fechamento pendente) e sempre com a trilha na mesma transação.
 // Cada seção é gravada inteira (substitui a anterior), com versão otimista do mês. Números pelo leitor pt-BR único, em texto
-// canônico; clientes e itens dos cadastros sempre por id, e só os itens que valem no mês (DA-49).
+// canônico; clientes e itens dos cadastros sempre por id, e só os itens que valem no mês (DA-49). As semanas 1 a 5 de
+// consumos e câmaras não entram no cálculo: vão para o demonstrativo e o Excel interno, como no SIGA (15:467-728, 14:455-495).
 import { ConcurrencyError, NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
@@ -37,6 +38,20 @@ function number(raw, { tipo, negativo = false, field, label }) {
 /** Número opcional: vazio → null. */
 const optional = (raw, options) =>
   raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '') ? null : number(raw, options);
+
+/** Semanas 1 a 5 (kWh); ausentes ou em branco valem 0, como no SIGA. */
+function weeks(raw, label) {
+  const list = raw === undefined || raw === null ? [] : raw;
+  if (!Array.isArray(list) || list.length > 5) {
+    throw new ValidationError('invalid-weeks', `${label}: informe até 5 semanas.`, { field: 'itens' });
+  }
+
+  return [0, 1, 2, 3, 4].map((index) => {
+    const value = list[index];
+    const blank = value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+    return blank ? '0' : number(value, { tipo: 'kwh', field: 'itens', label: `${label} — SEM ${index + 1}` });
+  });
+}
 
 const show = (value, casas) => (value === null || value === undefined ? '—' : formatarNumeroPtBr(value, casas ? { casas } : {}));
 const money = (value) => (value === null || value === undefined ? '—' : `R$ ${formatarNumeroPtBr(value, { casas: 2 })}`);
@@ -125,6 +140,7 @@ export function createG3EntriesService({ store, setup, clients, competences, aut
           apoioKwh: number(raw?.apoioKwh ?? '0', { tipo: 'kwh', field: 'itens', label: label('apoio (kWh)') }),
           cmKwh: number(raw?.cmKwh ?? '0', { tipo: 'kwh', field: 'itens', label: label('CM (kWh)') }),
           cmPct: optional(raw?.cmPct, { tipo: 'percentual', field: 'itens', label: label('CM % da planilha') }),
+          semanas: weeks(raw?.semanas, client.shortName),
         });
       }
 
@@ -142,7 +158,12 @@ export function createG3EntriesService({ store, setup, clients, competences, aut
           });
         }
 
-        rows.push({ clienteId: client.id, codigo, kwh: number(raw?.kwh ?? '0', { tipo: 'kwh', field: 'itens', label: codigo }) });
+        rows.push({
+          clienteId: client.id,
+          codigo,
+          kwh: number(raw?.kwh ?? '0', { tipo: 'kwh', field: 'itens', label: codigo }),
+          semanas: weeks(raw?.semanas, codigo),
+        });
       }
 
       return unique(rows, (r) => `${r.clienteId}|${r.codigo.toLocaleUpperCase('pt-BR')}`, 'A mesma câmara aparece duas vezes.');
@@ -194,11 +215,12 @@ export function createG3EntriesService({ store, setup, clients, competences, aut
         view[name(at.relogios, row.relogioId)] = show(row.valor);
       } else {
         const client = (await clients.getClient(row.clienteId))?.shortName ?? '(cliente removido)';
+        const semanas = row.semanas.map((week, index) => `SEM ${index + 1} ${show(week)}`).join(' · ');
         if (section === 'consumos') {
-          view[client] =
-            `apoio ${show(row.apoioKwh)} kWh · CM ${show(row.cmKwh)} kWh · CM % ${row.cmPct === null ? '—' : `${show(row.cmPct)}%`}`;
+          const pct = row.cmPct === null ? '—' : `${show(row.cmPct)}%`;
+          view[client] = `apoio ${show(row.apoioKwh)} kWh · CM ${show(row.cmKwh)} kWh · CM % ${pct} · ${semanas}`;
         } else {
-          view[`${client} ${row.codigo}`] = `${show(row.kwh)} kWh`;
+          view[`${client} ${row.codigo}`] = `${show(row.kwh)} kWh · ${semanas}`;
         }
       }
     }
