@@ -14,7 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test:unit",
-    "test:unit": "node --test \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\"",
+    "test:unit": "node --test \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\" \"tests/aceite/*.test.js\"",
     "test:integration": "node scripts/prisma-generate-if-needed.js && node --env-file-if-exists=.env --test \"tests/integration/**/*.test.js\"",
     "test:e2e": "playwright test",
     "secrets:scan": "node scripts/secret-scan.js",

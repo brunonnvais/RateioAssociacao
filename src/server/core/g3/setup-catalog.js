@@ -13,8 +13,9 @@ export const LINE_UNITS = Object.freeze({ kW: 'kW', kWh: 'kWh', '': 'Sem quantid
 
 /**
  * Categorias de custo do G3. `inA`: se a categoria com esse papel tem de entrar (true) ou ficar fora (false) de A, como no
- * SIGA: Mercado Livre e Manutenção 85% G3 estão em G3RS_BASE_CATS (15:15); VUC e a manutenção designada somam ao custo
- * total por fora de A (15:152-153; DA-06: os dois "D" separados e com nomes claros).
+ * SIGA: Mercado Livre e Manutenção 85% G3 estão em G3RS_BASE_CATS (15:15); o VUC soma ao custo total por fora de A
+ * (15:152-153). A manutenção designada NÃO é categoria: é digitada na competência (campo do mês, DA-06, como o manutG3.valor
+ * do SIGA), e assim os dois "D" ficam separados e com nomes claros.
  */
 export const COST_ROLES = Object.freeze({
   MERCADO_LIVRE: Object.freeze({ label: 'Mercado Livre (o "ML do mês" da tarifa, DA-05)', inA: true }),
@@ -22,7 +23,6 @@ export const COST_ROLES = Object.freeze({
     label: 'Manutenção 85% G3 (sai da base do cliente de "base menos manutenção 85%", DA-06)',
     inA: true,
   }),
-  MANUTENCAO_DESIGNADA: Object.freeze({ label: 'Manutenção designada (cobrada só do cliente designado, DA-06)', inA: false }),
   VUC: Object.freeze({ label: 'Tomadas de carro elétrico (VUC), quando não há kWh', inA: false }),
 });
 

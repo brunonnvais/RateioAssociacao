@@ -49,3 +49,38 @@ export function createMemoryG3EntriesStore() {
     },
   });
 }
+
+/** Cálculos gravados (versão por mês e rateio, com as linhas) e as fotos do fechamento (DA-49). */
+export function createMemoryG3CalcStore() {
+  const calcs = new Map();
+  const lines = new Map();
+  const snapshots = new Map();
+  const latest = (map, mes, rateio, order) =>
+    [...map.values()].filter((item) => item.mes === mes && item.rateio === rateio).sort(order)[0] ?? null;
+  return Object.freeze({
+    ...transactional([calcs, lines, snapshots]),
+    async latestCalc(mes, rateio) {
+      const found = latest(calcs, mes, rateio, (a, b) => b.versao - a.versao);
+      if (!found) return null;
+      const { entradas, ...calc } = copy(found);
+      return calc;
+    },
+    async insertCalc(calc, rows) {
+      if ([...calcs.values()].some((c) => c.mes === calc.mes && c.rateio === calc.rateio && c.versao === calc.versao)) {
+        throw new ConcurrencyError();
+      }
+
+      calcs.set(calc.id, copy(calc));
+      for (const row of rows) lines.set(row.id, copy({ ...row, calculoId: calc.id }));
+    },
+    async listCalcLines(calculoId) {
+      return [...lines.values()].filter((row) => row.calculoId === calculoId).map(copy);
+    },
+    async latestSnapshot(mes, rateio) {
+      return copy(latest(snapshots, mes, rateio, (a, b) => b.criadoEm.localeCompare(a.criadoEm)));
+    },
+    async insertSnapshot(snapshot) {
+      snapshots.set(snapshot.id, copy(snapshot));
+    },
+  });
+}

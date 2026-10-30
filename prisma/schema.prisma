@@ -468,3 +468,51 @@ model G3Camara {
   @@unique([mes, clienteId, codigo])
   @@map("g3_camaras")
 }
+
+/// E2+ — um cálculo gravado (plano 2.5): versão por mês e rateio, hash das entradas, as entradas usadas e o resultado (JSON,
+/// racionais em texto exato). Recalcular gera nova versão; nada é sobrescrito.
+model Calculo {
+  id            String   @id @db.VarChar(36)
+  mes           String   @db.Char(7)
+  rateio        String   @db.VarChar(16)
+  versao        Int
+  hash          String   @db.Char(64)
+  entradas      String   @db.LongText
+  resultado     String   @db.LongText
+  totalCentavos BigInt   @map("total_centavos")
+  criadoEm      DateTime @map("criado_em") @db.DateTime(3)
+  criadoPor     String   @map("criado_por") @db.VarChar(36)
+
+  @@unique([mes, rateio, versao])
+  @@map("calculos")
+}
+
+/// E2+ — linha de um cálculo: cliente × componente, valor exato (racional "n/d") e centavos (maior resto por pool).
+model CalculoLinha {
+  id         String @id @db.VarChar(36)
+  calculoId  String @map("calculo_id") @db.VarChar(36)
+  clienteId  String @map("cliente_id") @db.VarChar(36)
+  componente String @db.VarChar(80)
+  valorExato String @map("valor_exato") @db.Text
+  centavos   BigInt
+
+  @@index([calculoId])
+  @@map("calculo_linhas")
+}
+
+/// E2+ — foto do fechamento (DA-49): as entradas e vigências usadas no mês fechado, o hash e o cálculo que valia.
+model FotoFechamento {
+  id             String   @id @db.VarChar(36)
+  mes            String   @db.Char(7)
+  rateio         String   @db.VarChar(16)
+  hash           String   @db.Char(64)
+  entradas       String   @db.LongText
+  calculoId      String?  @map("calculo_id") @db.VarChar(36)
+  calculoVersao  Int?     @map("calculo_versao")
+  calculoConfere Boolean  @map("calculo_confere")
+  criadoEm       DateTime @map("criado_em") @db.DateTime(3)
+  criadoPor      String   @map("criado_por") @db.VarChar(36)
+
+  @@index([mes, rateio])
+  @@map("fotos_fechamento")
+}

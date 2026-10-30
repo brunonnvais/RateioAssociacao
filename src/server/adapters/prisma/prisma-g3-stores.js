@@ -3,6 +3,7 @@
 // uma pendência por item na fila).
 import { randomUUID } from 'node:crypto';
 import { ConcurrencyError } from '../../core/shared/errors.js';
+import { isUniqueViolation } from './prisma-context.js';
 
 const MODELS = Object.freeze({ linha: 'g3LinhaEspelho', categoria: 'categoriaCusto', relogio: 'g3Relogio' });
 
@@ -79,6 +80,71 @@ export function createPrismaG3EntriesStore({ db }) {
       if (rows.length === 0) return;
       await db()[model].createMany({
         data: rows.map((row, ordem) => ({ id: randomUUID(), mes, ...extra, ordem, ...toRow(row, SECTIONS[section]) })),
+      });
+    },
+  });
+}
+
+/** Cálculos (versão única por mês e rateio; entradas e resultado em JSON) e as fotos do fechamento (DA-49). */
+export function createPrismaG3CalcStore({ db }) {
+  const toCalc = (row) =>
+    row && {
+      id: row.id,
+      mes: row.mes,
+      rateio: row.rateio,
+      versao: row.versao,
+      hash: row.hash,
+      resultado: JSON.parse(row.resultado),
+      totalCentavos: row.totalCentavos.toString(),
+      criadoEm: row.criadoEm.toISOString(),
+      criadoPor: row.criadoPor,
+    };
+  return Object.freeze({
+    async latestCalc(mes, rateio) {
+      return toCalc(await db().calculo.findFirst({ where: { mes, rateio }, orderBy: { versao: 'desc' }, omit: { entradas: true } }));
+    },
+    async insertCalc(calc, rows) {
+      try {
+        await db().calculo.create({
+          data: {
+            id: calc.id,
+            mes: calc.mes,
+            rateio: calc.rateio,
+            versao: calc.versao,
+            hash: calc.hash,
+            entradas: JSON.stringify(calc.entradas),
+            resultado: JSON.stringify(calc.resultado),
+            totalCentavos: BigInt(calc.totalCentavos),
+            criadoEm: new Date(calc.criadoEm),
+            criadoPor: calc.criadoPor,
+          },
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new ConcurrencyError();
+        throw error;
+      }
+
+      await db().calculoLinha.createMany({
+        data: rows.map((row) => ({
+          id: row.id,
+          calculoId: calc.id,
+          clienteId: row.clienteId,
+          componente: row.componente,
+          valorExato: row.exato,
+          centavos: BigInt(row.centavos),
+        })),
+      });
+    },
+    async listCalcLines(calculoId) {
+      return (await db().calculoLinha.findMany({ where: { calculoId } })).map((row) => ({ ...row, centavos: row.centavos.toString() }));
+    },
+    async latestSnapshot(mes, rateio) {
+      const row = await db().fotoFechamento.findFirst({ where: { mes, rateio }, orderBy: { criadoEm: 'desc' } });
+      return row && { ...row, entradas: JSON.parse(row.entradas), criadoEm: row.criadoEm.toISOString() };
+    },
+    async insertSnapshot(snapshot) {
+      await db().fotoFechamento.create({
+        data: { ...snapshot, entradas: JSON.stringify(snapshot.entradas), criadoEm: new Date(snapshot.criadoEm) },
       });
     },
   });

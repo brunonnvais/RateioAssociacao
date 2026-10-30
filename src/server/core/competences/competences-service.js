@@ -59,6 +59,8 @@ export function createCompetencesService({
 }) {
   const write = (identity, change, persist) =>
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
+  /** Ganchos do fechamento por rateio (ex.: a foto do G3), registrados pela composição: evitam a dependência circular. */
+  const closeHooks = new Map();
 
   /** Gravação direta com trilha (transições que não precisam de segunda pessoa; ajustes com a exceção DA-42 marcada). */
   const direct = (identity, { entityType, entityId, operation, before, after, correlationId, context = {} }, persist) =>
@@ -307,6 +309,8 @@ export function createCompetencesService({
           }
 
           await moveTo(current, 'EM_CONFERENCIA', 'FECHADO');
+          // DA-49: a foto do que o cálculo usou, na MESMA transação do fechamento (o rateio registra o gancho).
+          await closeHooks.get(rateio)?.(month, { userId: identity.userId });
           return { before, after, result: { estado: 'FECHADO' } };
         },
       );
@@ -366,6 +370,17 @@ export function createCompetencesService({
           .map((c) => c.mes)
           .sort()[0] ?? null
       );
+    },
+
+    /** Composição: o rateio registra o que fazer na transação do fechamento aprovado (DA-49: a foto). */
+    registerCloseHook(rateio, hook) {
+      closeHooks.set(rateio, hook);
+    },
+
+    /** Para os cálculos: os ajustes ATIVOS (não excluídos) do rateio no mês. */
+    async adjustmentsAt(month, rateio) {
+      const { entry } = await requireRateio(month, rateio);
+      return (await store.listAdjustments(entry.id)).filter((a) => !a.excluidoEm);
     },
 
     /** Para os cadastros com vigência (DA-49): o último mês com o rateio FECHADO, ou null. */

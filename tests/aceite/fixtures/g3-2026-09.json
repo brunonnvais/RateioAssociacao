@@ -1,0 +1,1196 @@
+{
+  "origem": "tests/oraculo/fixtures/g3.json (2026-09), gerado por scripts/aceite/gerar-fixtures-g3.mjs — não editar à mão.",
+  "mes": "2026-09",
+  "clientes": ["CLI-01", "CLI-02", "CLI-03", "CLI-04", "CLI-05", "CLI-06"],
+  "cadastro": {
+    "linhas": [
+      {
+        "chave": "demPonta",
+        "nome": "Demanda ponta",
+        "unidade": "kW",
+        "papel": null,
+        "ordem": 1
+      },
+      {
+        "chave": "demFP",
+        "nome": "Demanda fora ponta",
+        "unidade": "kW",
+        "papel": null,
+        "ordem": 2
+      },
+      {
+        "chave": "ultPonta",
+        "nome": "Ultrapassagem demanda ponta",
+        "unidade": "kW",
+        "papel": "ULTRAPASSAGEM_PONTA",
+        "ordem": 3
+      },
+      {
+        "chave": "ultFP",
+        "nome": "Ultrapassagem demanda fora ponta",
+        "unidade": "kW",
+        "papel": null,
+        "ordem": 4
+      },
+      {
+        "chave": "consPonta",
+        "nome": "Consumo ponta TUSD",
+        "unidade": "kWh",
+        "papel": "KWH_PONTA",
+        "ordem": 5
+      },
+      {
+        "chave": "consFP",
+        "nome": "Consumo fora ponta TUSD",
+        "unidade": "kWh",
+        "papel": "KWH_FORA_PONTA",
+        "ordem": 6
+      },
+      {
+        "chave": "ufer",
+        "nome": "Ufer fora ponta TE",
+        "unidade": "",
+        "papel": null,
+        "ordem": 7
+      },
+      {
+        "chave": "leiEst",
+        "nome": "Demanda Lei Estadual 16.886/18",
+        "unidade": "",
+        "papel": null,
+        "ordem": 8
+      },
+      {
+        "chave": "escassez",
+        "nome": "Encargo escassez hídrica",
+        "unidade": "",
+        "papel": null,
+        "ordem": 9
+      },
+      {
+        "chave": "bandeiras",
+        "nome": "Adicional de bandeira",
+        "unidade": "",
+        "papel": null,
+        "ordem": 10
+      },
+      {
+        "chave": "conexao",
+        "nome": "Encargo de conexão",
+        "unidade": "",
+        "papel": null,
+        "ordem": 11
+      },
+      {
+        "chave": "cosip",
+        "nome": "COSIP",
+        "unidade": "",
+        "papel": null,
+        "ordem": 12
+      },
+      {
+        "chave": "pis",
+        "nome": "PIS/PASEP",
+        "unidade": "",
+        "papel": null,
+        "ordem": 13
+      },
+      {
+        "chave": "cofins",
+        "nome": "COFINS",
+        "unidade": "",
+        "papel": null,
+        "ordem": 14
+      },
+      {
+        "chave": "outros",
+        "nome": "Outros (gestão M.L.)",
+        "unidade": "",
+        "papel": null,
+        "ordem": 15
+      },
+      {
+        "chave": "fic",
+        "nome": "FIC / multa / juros",
+        "unidade": "",
+        "papel": null,
+        "ordem": 16
+      }
+    ],
+    "categorias": [
+      {
+        "chave": "cat-1",
+        "nome": "ENEL (Conta Eletropaulo)",
+        "entraEmA": true,
+        "papel": null,
+        "ordem": 1
+      },
+      {
+        "chave": "cat-2",
+        "nome": "Mercado Livre",
+        "entraEmA": true,
+        "papel": "MERCADO_LIVRE",
+        "ordem": 2
+      },
+      {
+        "chave": "cat-3",
+        "nome": "Encargo de Reserva",
+        "entraEmA": true,
+        "papel": null,
+        "ordem": 3
+      },
+      {
+        "chave": "cat-4",
+        "nome": "Serviço de Gestão M.L. (Indeco)",
+        "entraEmA": true,
+        "papel": null,
+        "ordem": 4
+      },
+      {
+        "chave": "cat-5",
+        "nome": "Manutenção Preventiva Subestação (85% G3)",
+        "entraEmA": true,
+        "papel": "MANUTENCAO_85_G3",
+        "ordem": 5
+      },
+      {
+        "chave": "cat-6",
+        "nome": "Tomada Carro Elétrico (VUC)",
+        "entraEmA": false,
+        "papel": "VUC",
+        "ordem": 6
+      }
+    ],
+    "relogios": [
+      {
+        "chave": "r1",
+        "nome": "Relógio 1",
+        "unidade": "LEITURA_X_FATOR",
+        "destino": "NAO_COBRADO",
+        "ordem": 1
+      },
+      {
+        "chave": "r2",
+        "nome": "Relógio 2",
+        "unidade": "LEITURA_X_FATOR",
+        "destino": "NAO_COBRADO",
+        "ordem": 2
+      },
+      {
+        "chave": "rel3Cli04",
+        "nome": "Relógio 3 — CLI-04",
+        "unidade": "KWH",
+        "destino": "CLIENTE",
+        "cliente": "CLI-04",
+        "ordem": 3
+      },
+      {
+        "chave": "cli06",
+        "nome": "Restaurante (CLI-06)",
+        "unidade": "KWH",
+        "destino": "CLIENTE",
+        "cliente": "CLI-06",
+        "ordem": 4
+      },
+      {
+        "chave": "rel6",
+        "nome": "Relógio 6 — vestiário",
+        "unidade": "LEITURA_X_FATOR",
+        "destino": "DISTRIBUICAO",
+        "distribuicao": "g3.vestiario",
+        "ordem": 5
+      }
+    ]
+  },
+  "parametros": {
+    "g3.ml_tarifa_fonte": "FIXO",
+    "g3.ml_tarifa_fixo": "1172958.2",
+    "g3.fator_relogio": "40",
+    "g3.base_modo": "COMO_PLANILHA",
+    "g3.cm_fonte_padrao": "PLANILHA",
+    "g3.cliente_base_menos_manutencao_85": "CLI-01",
+    "g3.cliente_manutencao_designada": "CLI-01",
+    "g3.ajuste_ac_cliente_cede": "CLI-01",
+    "g3.ajuste_ac_cliente_recebe": "CLI-02",
+    "g3.ajuste_ac_prefixo_camara": "AC1_PV"
+  },
+  "alvo": {
+    "CLI-01": "18.35",
+    "CLI-02": "7.95",
+    "CLI-03": "28.75",
+    "CLI-04": "30.65",
+    "CLI-05": "20.5"
+  },
+  "distribuicoes": {
+    "g3.vestiario": [
+      {
+        "cliente": "CLI-03",
+        "percentual": "16.57"
+      },
+      {
+        "cliente": "CLI-05",
+        "percentual": "50.38"
+      },
+      {
+        "cliente": "CLI-04",
+        "percentual": "33.05"
+      }
+    ],
+    "g3.vuc": [
+      {
+        "cliente": "CLI-01",
+        "percentual": "50"
+      },
+      {
+        "cliente": "CLI-02",
+        "percentual": "50"
+      }
+    ]
+  },
+  "entradas": {
+    "mes": {
+      "baseAj9": "5742717.26",
+      "cmFonte": "PLANILHA",
+      "vucKwh": null,
+      "manutencaoDesignada": "5544.33"
+    },
+    "espelho": [
+      {
+        "linha": "demPonta",
+        "quantidade": "5271.054",
+        "valor": "107770.24"
+      },
+      {
+        "linha": "demFP",
+        "quantidade": "10675.131",
+        "valor": "136274.85"
+      },
+      {
+        "linha": "ultPonta",
+        "quantidade": "0",
+        "valor": "0.02"
+      },
+      {
+        "linha": "consPonta",
+        "quantidade": "274876.318",
+        "valor": "33684.69"
+      },
+      {
+        "linha": "consFP",
+        "quantidade": "5494184.14",
+        "valor": "673284.6"
+      },
+      {
+        "linha": "ufer",
+        "quantidade": null,
+        "valor": "42.5"
+      },
+      {
+        "linha": "cosip",
+        "quantidade": null,
+        "valor": "1230.52"
+      },
+      {
+        "linha": "outros",
+        "quantidade": null,
+        "valor": "2138.75"
+      }
+    ],
+    "custos": [
+      {
+        "categoria": "cat-1",
+        "valor": "822272.08"
+      },
+      {
+        "categoria": "cat-2",
+        "valor": "1233791.36"
+      },
+      {
+        "categoria": "cat-3",
+        "valor": "170689.84"
+      },
+      {
+        "categoria": "cat-4",
+        "valor": "2138.75"
+      },
+      {
+        "categoria": "cat-5",
+        "valor": "14365"
+      },
+      {
+        "categoria": "cat-6",
+        "valor": "4050.87"
+      }
+    ],
+    "relogios": [
+      {
+        "relogio": "r1",
+        "valor": "125"
+      },
+      {
+        "relogio": "r2",
+        "valor": "0"
+      },
+      {
+        "relogio": "rel3Cli04",
+        "valor": "4401"
+      },
+      {
+        "relogio": "cli06",
+        "valor": "6390"
+      },
+      {
+        "relogio": "rel6",
+        "valor": "171"
+      }
+    ],
+    "consumos": [
+      {
+        "cliente": "CLI-01",
+        "apoioKwh": "177866.12",
+        "cmKwh": "750821.38",
+        "cmPct": "16.171569309944184",
+        "semanas": ["148368.55", "169791.71", "175365.64", "257295.49", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "apoioKwh": "86347.58",
+        "cmKwh": "495299.56",
+        "cmPct": "10.128430690055817",
+        "semanas": ["97875.31", "112007.67", "115684.67", "169731.9", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "apoioKwh": "147566.89",
+        "cmKwh": "1503464.32",
+        "cmPct": "28.75",
+        "semanas": ["297097.05", "339995.34", "351156.74", "515215.19", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "apoioKwh": "133347.58",
+        "cmKwh": "1626795.26",
+        "cmPct": "30.65",
+        "semanas": ["321468.27", "367885.56", "379962.53", "557478.9", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "apoioKwh": "76896.25",
+        "cmKwh": "1100360.79",
+        "cmPct": "20.5",
+        "semanas": ["217440.44", "248836.99", "257005.83", "377077.52", "0"]
+      }
+    ],
+    "camaras": [
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV01",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV02",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV03",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV04",
+        "kwh": "50459.19",
+        "semanas": ["9971.16", "11410.91", "11785.5", "17291.62", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV05",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV06",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV07",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV08",
+        "kwh": "23023.43",
+        "semanas": ["4549.62", "5206.55", "5377.47", "7889.79", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "AC1_PV09",
+        "kwh": "19097.88",
+        "semanas": ["3773.9", "4318.82", "4460.6", "6544.57", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM01",
+        "kwh": "8109.5",
+        "semanas": ["1602.5", "1833.89", "1894.1", "2779.01", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM02",
+        "kwh": "9398.49",
+        "semanas": ["1857.22", "2125.39", "2195.16", "3220.73", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM03",
+        "kwh": "13723.53",
+        "semanas": ["2711.88", "3103.46", "3205.34", "4702.85", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM05",
+        "kwh": "14195.99",
+        "semanas": ["2805.25", "3210.3", "3315.69", "4864.76", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM06",
+        "kwh": "12126.75",
+        "semanas": ["2396.35", "2742.36", "2832.39", "4155.66", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM07",
+        "kwh": "21026.59",
+        "semanas": ["4155.03", "4754.98", "4911.08", "7205.5", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM13",
+        "kwh": "9447.78",
+        "semanas": ["1866.96", "2136.53", "2206.67", "3237.62", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM14",
+        "kwh": "11291.16",
+        "semanas": ["2231.23", "2553.4", "2637.22", "3869.32", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM16",
+        "kwh": "15883.47",
+        "semanas": ["3138.71", "3591.91", "3709.82", "5443.03", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM21",
+        "kwh": "15694.41",
+        "semanas": ["3101.35", "3549.15", "3665.66", "5378.24", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM22",
+        "kwh": "9035.58",
+        "semanas": ["1785.51", "2043.32", "2110.4", "3096.36", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM26",
+        "kwh": "6314",
+        "semanas": ["1247.7", "1427.86", "1474.73", "2163.72", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM27",
+        "kwh": "5300.39",
+        "semanas": ["1047.4", "1198.64", "1237.99", "1816.37", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM28",
+        "kwh": "28559.76",
+        "semanas": ["5643.65", "6458.54", "6670.56", "9787.01", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "CM29",
+        "kwh": "19034.66",
+        "semanas": ["3761.41", "4304.52", "4445.83", "6522.9", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC1_PV02",
+        "kwh": "51999.89",
+        "semanas": ["10275.61", "11759.32", "12145.36", "17819.6", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC1_PV03",
+        "kwh": "54459.82",
+        "semanas": ["10761.71", "12315.61", "12719.91", "18662.58", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC1_PV04",
+        "kwh": "62589.35",
+        "semanas": ["12368.18", "14154.03", "14618.68", "21448.45", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC1_PV05",
+        "kwh": "30036.02",
+        "semanas": ["5935.37", "6792.38", "7015.36", "10292.9", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC1_PV06",
+        "kwh": "81944.29",
+        "semanas": ["16192.87", "18530.99", "19139.32", "28081.11", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC3_PV01",
+        "kwh": "29768.72",
+        "semanas": ["5882.55", "6731.94", "6952.93", "10201.31", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC3_PV02",
+        "kwh": "33291.02",
+        "semanas": ["6578.58", "7528.47", "7775.62", "11408.35", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC3_PV03",
+        "kwh": "37588.62",
+        "semanas": ["7427.82", "8500.34", "8779.39", "12881.07", "0"]
+      },
+      {
+        "cliente": "CLI-01",
+        "codigo": "PC3_PV04",
+        "kwh": "77421.07",
+        "semanas": ["15299.05", "17508.1", "18082.86", "26531.07", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "CM04",
+        "kwh": "10498.94",
+        "semanas": ["2074.68", "2374.24", "2452.18", "3597.83", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "CM08",
+        "kwh": "16843.01",
+        "semanas": ["3328.32", "3808.9", "3933.94", "5771.85", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "CM09",
+        "kwh": "12170.95",
+        "semanas": ["2405.08", "2752.36", "2842.71", "4170.81", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "CM10",
+        "kwh": "9594.1",
+        "semanas": ["1895.87", "2169.62", "2240.85", "3287.76", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "CM11",
+        "kwh": "20212.44",
+        "semanas": ["3994.15", "4570.87", "4720.92", "6926.51", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "CM12",
+        "kwh": "20011.97",
+        "semanas": ["3954.53", "4525.53", "4674.1", "6857.81", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "CM23",
+        "kwh": "10227.99",
+        "semanas": ["2021.14", "2312.97", "2388.9", "3504.98", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "CM24",
+        "kwh": "10365.33",
+        "semanas": ["2048.28", "2344.03", "2420.98", "3552.05", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "PC1_PV01",
+        "kwh": "34987.24",
+        "semanas": ["6913.77", "7912.06", "8171.8", "11989.61", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "PC2_PV01",
+        "kwh": "63834.18",
+        "semanas": ["12614.16", "14435.54", "14909.43", "21875.04", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "PC2_PV02",
+        "kwh": "80981.51",
+        "semanas": ["16002.62", "18313.26", "18914.45", "27751.18", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "PC2_PV03",
+        "kwh": "78474.25",
+        "semanas": ["15507.16", "17746.27", "18328.84", "26891.97", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "TN01",
+        "kwh": "1052.59",
+        "semanas": ["208", "238.03", "245.85", "360.71", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "TN02",
+        "kwh": "943.96",
+        "semanas": ["186.53", "213.47", "220.48", "323.48", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV01",
+        "kwh": "13065.3",
+        "semanas": ["2581.81", "2954.6", "3051.6", "4477.29", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV02",
+        "kwh": "16954.1",
+        "semanas": ["3350.27", "3834.02", "3959.89", "5809.92", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV03",
+        "kwh": "15163.89",
+        "semanas": ["2996.51", "3429.18", "3541.76", "5196.44", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV04",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV05",
+        "kwh": "37250.26",
+        "semanas": ["7360.96", "8423.82", "8700.36", "12765.12", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV06",
+        "kwh": "19123.59",
+        "semanas": ["3778.98", "4324.63", "4466.6", "6553.37", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV07",
+        "kwh": "23543.96",
+        "semanas": ["4652.48", "5324.26", "5499.05", "8068.17", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV08",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-02",
+        "codigo": "AC1_PV09",
+        "kwh": "0",
+        "semanas": ["0", "0", "0", "0", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "AC2_PV01",
+        "kwh": "27860.14",
+        "semanas": ["5505.39", "6300.33", "6507.15", "9547.26", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "AC2_PV02",
+        "kwh": "29555.41",
+        "semanas": ["5840.39", "6683.7", "6903.11", "10128.21", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "AC2_PV03",
+        "kwh": "28101.47",
+        "semanas": ["5553.08", "6354.9", "6563.52", "9629.96", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "AC2_PV04",
+        "kwh": "33290.08",
+        "semanas": ["6578.4", "7528.26", "7775.4", "11408.02", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "AC2_PV05",
+        "kwh": "37717",
+        "semanas": ["7453.19", "8529.37", "8809.37", "12925.06", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "AC2_PV06",
+        "kwh": "38428.73",
+        "semanas": ["7593.84", "8690.32", "8975.61", "13168.96", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "AC2_PV07",
+        "kwh": "22447.73",
+        "semanas": ["4435.86", "5076.36", "5243.01", "7692.51", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM15",
+        "kwh": "49679.56",
+        "semanas": ["9817.09", "11234.6", "11603.41", "17024.46", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM17",
+        "kwh": "59744.07",
+        "semanas": ["11805.92", "13510.6", "13954.13", "20473.42", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM25",
+        "kwh": "8073.16",
+        "semanas": ["1595.32", "1825.67", "1885.61", "2766.55", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM33",
+        "kwh": "84945.96",
+        "semanas": ["16786.03", "19209.79", "19840.41", "29109.74", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM50",
+        "kwh": "36717.05",
+        "semanas": ["7255.59", "8303.24", "8575.82", "12582.4", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM51",
+        "kwh": "52221.85",
+        "semanas": ["10319.47", "11809.51", "12197.2", "17895.66", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM52",
+        "kwh": "56151.72",
+        "semanas": ["11096.05", "12698.22", "13115.08", "19242.37", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM53",
+        "kwh": "63800.54",
+        "semanas": ["12607.52", "14427.94", "14901.58", "21863.51", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM57",
+        "kwh": "30209.26",
+        "semanas": ["5969.6", "6831.56", "7055.83", "10352.27", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM58",
+        "kwh": "133564.72",
+        "semanas": ["26393.5", "30204.5", "31196.05", "45770.67", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM59",
+        "kwh": "124394.8",
+        "semanas": ["24581.45", "28130.8", "29054.28", "42628.28", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM60",
+        "kwh": "124811.61",
+        "semanas": ["24663.81", "28225.06", "29151.63", "42771.11", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM66",
+        "kwh": "140983.39",
+        "semanas": ["27859.49", "31882.16", "32928.79", "48312.94", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM67",
+        "kwh": "76296.09",
+        "semanas": ["15076.74", "17253.7", "17820.1", "26145.55", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM68",
+        "kwh": "41662.08",
+        "semanas": ["8232.77", "9421.52", "9730.81", "14276.98", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM69",
+        "kwh": "34142.86",
+        "semanas": ["6746.91", "7721.11", "7974.58", "11700.26", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "CM70",
+        "kwh": "67636.35",
+        "semanas": ["13365.51", "15295.37", "15797.49", "23177.99", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "PC2_PV04",
+        "kwh": "62383.93",
+        "semanas": ["12327.58", "14107.58", "14570.71", "21378.06", "0"]
+      },
+      {
+        "cliente": "CLI-03",
+        "codigo": "PC2_PV05",
+        "kwh": "38644.78",
+        "semanas": ["7636.53", "8739.18", "9026.07", "13243", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC2_PV01",
+        "kwh": "29398.49",
+        "semanas": ["5809.39", "6648.21", "6866.46", "10074.43", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC2_PV02",
+        "kwh": "29065.67",
+        "semanas": ["5743.62", "6572.95", "6788.73", "9960.38", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC2_PV03",
+        "kwh": "27635.83",
+        "semanas": ["5461.07", "6249.6", "6454.76", "9470.39", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC3_PV01",
+        "kwh": "12841.97",
+        "semanas": ["2537.68", "2904.1", "2999.44", "4400.76", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC3_PV02",
+        "kwh": "25171.31",
+        "semanas": ["4974.06", "5692.27", "5879.14", "8625.84", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC3_PV03",
+        "kwh": "39099.98",
+        "semanas": ["7726.48", "8842.12", "9132.39", "13398.99", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC3_PV04",
+        "kwh": "30116.18",
+        "semanas": ["5951.21", "6810.51", "7034.09", "10320.37", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC3_PV05",
+        "kwh": "11351.23",
+        "semanas": ["2243.1", "2566.98", "2651.25", "3889.9", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC3_PV06",
+        "kwh": "30263.46",
+        "semanas": ["5980.31", "6843.82", "7068.49", "10370.84", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "AC3_PV07",
+        "kwh": "19892.38",
+        "semanas": ["3930.9", "4498.49", "4646.17", "6816.83", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM18",
+        "kwh": "22823.25",
+        "semanas": ["4510.06", "5161.28", "5330.71", "7821.19", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM19",
+        "kwh": "14418.88",
+        "semanas": ["2849.29", "3260.7", "3367.75", "4941.14", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM20",
+        "kwh": "15693.64",
+        "semanas": ["3101.19", "3548.98", "3665.49", "5377.98", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM30",
+        "kwh": "44843.75",
+        "semanas": ["8861.5", "10141.02", "10473.93", "15367.3", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM31",
+        "kwh": "42107.81",
+        "semanas": ["8320.85", "9522.31", "9834.91", "14429.73", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM32",
+        "kwh": "81428.12",
+        "semanas": ["16090.87", "18414.26", "19018.76", "27904.22", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM34",
+        "kwh": "88789.5",
+        "semanas": ["17545.54", "20078.97", "20738.13", "30426.86", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM35",
+        "kwh": "33002.58",
+        "semanas": ["6521.58", "7463.24", "7708.25", "11309.5", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM36",
+        "kwh": "48808.17",
+        "semanas": ["9644.9", "11037.54", "11399.88", "16725.84", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM37",
+        "kwh": "40983.96",
+        "semanas": ["8098.77", "9268.17", "9572.42", "14044.6", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM38",
+        "kwh": "83496.22",
+        "semanas": ["16499.55", "18881.94", "19501.8", "28612.93", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM39",
+        "kwh": "80244.59",
+        "semanas": ["15857", "18146.61", "18742.33", "27498.65", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM54",
+        "kwh": "21047.96",
+        "semanas": ["4159.25", "4759.81", "4916.07", "7212.83", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM61",
+        "kwh": "36426.34",
+        "semanas": ["7198.15", "8237.5", "8507.92", "12482.77", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM62",
+        "kwh": "29080.34",
+        "semanas": ["5746.52", "6576.26", "6792.15", "9965.41", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM63",
+        "kwh": "35386.13",
+        "semanas": ["6992.59", "8002.27", "8264.96", "12126.31", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM64",
+        "kwh": "159615.39",
+        "semanas": ["31541.33", "36095.63", "37280.58", "54697.86", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "CM65",
+        "kwh": "156616.59",
+        "semanas": ["30948.74", "35417.47", "36580.16", "53670.21", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "PC2_PV06",
+        "kwh": "59979.63",
+        "semanas": ["11852.47", "13563.87", "14009.15", "20554.14", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "PC2_PV07",
+        "kwh": "92700.6",
+        "semanas": ["18318.41", "20963.43", "21651.62", "31767.14", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "PC2_PV08",
+        "kwh": "73714.55",
+        "semanas": ["14566.61", "16669.9", "17217.14", "25260.9", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "PC2_PV09",
+        "kwh": "83608.23",
+        "semanas": ["16521.68", "18907.27", "19527.96", "28651.31", "0"]
+      },
+      {
+        "cliente": "CLI-04",
+        "codigo": "PC4_PV04",
+        "kwh": "27142.51",
+        "semanas": ["5363.59", "6138.04", "6339.54", "9301.34", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM40",
+        "kwh": "77974.97",
+        "semanas": ["15408.5", "17633.36", "18212.23", "26720.88", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM41",
+        "kwh": "73845.87",
+        "semanas": ["14592.56", "16699.6", "17247.82", "25305.9", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM42",
+        "kwh": "109907.01",
+        "semanas": ["21718.54", "24854.51", "25670.44", "37663.52", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM43",
+        "kwh": "77453.01",
+        "semanas": ["15305.36", "17515.32", "18090.32", "26542.01", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM44",
+        "kwh": "96819.33",
+        "semanas": ["19132.3", "21894.85", "22613.61", "33178.57", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM45",
+        "kwh": "42087.9",
+        "semanas": ["8316.92", "9517.81", "9830.26", "14422.91", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM46",
+        "kwh": "33719.3",
+        "semanas": ["6663.21", "7625.33", "7875.65", "11555.11", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM47",
+        "kwh": "30161.89",
+        "semanas": ["5960.24", "6820.85", "7044.76", "10336.04", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM48",
+        "kwh": "72230.42",
+        "semanas": ["14273.33", "16334.28", "16870.5", "24752.31", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM49",
+        "kwh": "33502.49",
+        "semanas": ["6620.37", "7576.3", "7825.01", "11480.81", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM55",
+        "kwh": "62534.73",
+        "semanas": ["12357.38", "14141.68", "14605.93", "21429.73", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "CM56",
+        "kwh": "62846.98",
+        "semanas": ["12419.09", "14212.3", "14678.86", "21536.74", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "PC2_PV10",
+        "kwh": "68878.66",
+        "semanas": ["13611", "15576.31", "16087.65", "23603.71", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "PC2_PV11",
+        "kwh": "46073.23",
+        "semanas": ["9104.45", "10419.06", "10761.1", "15788.62", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "PC4_PV01",
+        "kwh": "88689.94",
+        "semanas": ["17525.87", "20056.46", "20714.87", "30392.74", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "PC4_PV02",
+        "kwh": "63929.76",
+        "semanas": ["12633.05", "14457.16", "14931.76", "21907.79", "0"]
+      },
+      {
+        "cliente": "CLI-05",
+        "codigo": "PC4_PV03",
+        "kwh": "59705.29",
+        "semanas": ["11798.26", "13501.83", "13945.07", "20460.13", "0"]
+      }
+    ]
+  },
+  "ajustes": [
+    {
+      "cliente": "CLI-02",
+      "centavos": "3930",
+      "justificativa": "Ajuste digitado na planilha (ABC23 +39,30)"
+    },
+    {
+      "cliente": "CLI-03",
+      "centavos": "179895",
+      "justificativa": "Ajuste digitado na planilha (ABC24 +1.798,95)"
+    },
+    {
+      "cliente": "CLI-04",
+      "centavos": "114512",
+      "justificativa": "Ajuste digitado na planilha (ABC56 +1.145,12)"
+    }
+  ]
+}

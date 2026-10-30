@@ -41,7 +41,7 @@ test('G3SETUP-TC-002 papel único entre os ativos; linha de kWh da tarifa precis
   await env.passThrough(() => save({ nome: 'COSIP', unidade: '', ordem: 12 }));
 });
 
-test('G3SETUP-TC-003 categorias: os dois "D" separados (DA-06); Mercado Livre e Manutenção 85% entram em A, VUC e designada não', async () => {
+test('G3SETUP-TC-003 categorias: Mercado Livre e Manutenção 85% entram em A, VUC não; a designada não é categoria (DA-06)', async () => {
   const env = await createE1World();
   const save = (input) => env.g3Setup.save(env.as('operador'), 'categorias', { ...VIG, ...input }, {}, 'c');
   await assert.rejects(save({ nome: 'Mercado Livre', entraEmA: false, papel: 'MERCADO_LIVRE', ordem: 2 }), code('role-outside-a'));
@@ -50,13 +50,16 @@ test('G3SETUP-TC-003 categorias: os dois "D" separados (DA-06); Mercado Livre e 
     { nome: 'ENEL (Conta Eletropaulo)', entraEmA: true, ordem: 1 },
     { nome: 'Mercado Livre', entraEmA: true, papel: 'MERCADO_LIVRE', ordem: 2 },
     { nome: 'Manutenção Preventiva Subestação (85% G3)', entraEmA: true, papel: 'MANUTENCAO_85_G3', ordem: 5 },
-    { nome: 'Manutenção designada', entraEmA: false, papel: 'MANUTENCAO_DESIGNADA', ordem: 6 },
     { nome: 'Tomada Carro Elétrico (VUC)', entraEmA: false, papel: 'VUC', ordem: 7 },
   ]) {
     await env.passThrough(() => save(input));
   }
 
   await assert.rejects(save({ nome: 'Outra manutenção 85%', entraEmA: true, papel: 'MANUTENCAO_85_G3', ordem: 8 }), code('duplicate-role'));
+  await assert.rejects(
+    save({ nome: 'Manutenção designada', entraEmA: false, papel: 'MANUTENCAO_DESIGNADA', ordem: 6 }),
+    code('invalid-role'),
+  );
   const { categorias } = await env.g3Setup.list(env.as('diretoria'), '2026-08');
   assert.deepEqual(
     categorias.map((c) => [c.nome, c.entraEmA, c.papel ?? null, c.rateio]),
@@ -64,7 +67,6 @@ test('G3SETUP-TC-003 categorias: os dois "D" separados (DA-06); Mercado Livre e 
       ['ENEL (Conta Eletropaulo)', true, null, 'G3'],
       ['Mercado Livre', true, 'MERCADO_LIVRE', 'G3'],
       ['Manutenção Preventiva Subestação (85% G3)', true, 'MANUTENCAO_85_G3', 'G3'],
-      ['Manutenção designada', false, 'MANUTENCAO_DESIGNADA', 'G3'],
       ['Tomada Carro Elétrico (VUC)', false, 'VUC', 'G3'],
     ],
   );

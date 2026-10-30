@@ -45,10 +45,12 @@ Plano geral: `docs/plano.md` (seções 2.4, 2.5, 3.1, 5 e 6). Regra do Bruno: na
 | Cadastro | Campos |
 |---|---|
 | **Relógios** | nome de exibição, unidade (`LEITURA_X_FATOR` ou `KWH`), destino (`CLIENTE` com o cliente, `DISTRIBUICAO` com a chave, ex.: `g3.vestiario`, `LINHA_PROPRIA` para a Ediva, `NAO_COBRADO` para os relógios 1 e 2), ativo. O fator vem de `g3.fator_relogio` |
-| **Categorias de custo** | nome, rateio, "entra em A" (sim/não), papel no cálculo (`MERCADO_LIVRE`, `MANUTENCAO_85_G3`, `MANUTENCAO_DESIGNADA`, `VUC`, nenhum), ativo |
+| **Categorias de custo** | nome, rateio, "entra em A" (sim/não), papel no cálculo (`MERCADO_LIVRE`, `MANUTENCAO_85_G3`, `VUC`, nenhum), ativo |
 | **Linhas do espelho ENEL** | nome e ordem (as 16 linhas do SIGA). Só nomes: os valores são do mês |
 
 - "Restaurante" e "Ediva" não viram categoria (DA-13).
+- A **manutenção designada não é categoria**: é digitada na competência (campo do mês), como diz a DA-06 e como o
+  `manutG3.valor` do SIGA. Só a manutenção 85% G3 é categoria (entra em A).
 - Toda gravação desses cadastros passa pela fila (K06), como os demais cadastros.
 - **Vigência (DA-49, decidida em 29/10):** cada item tem vigências, com a regra dos parâmetros.
   - A alteração é uma vigência nova com início (padrão: o mês seguinte ao último fechado do G3) e justificativa. Ela fecha
