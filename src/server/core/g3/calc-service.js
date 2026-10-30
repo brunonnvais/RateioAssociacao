@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrderByName, clientRegistryAt, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrder, clientRegistryAt, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
 import { calculateG3, decimalText } from './calculation.js';
 
@@ -104,8 +104,8 @@ export function createG3CalcService({
       valorCentavos,
     }));
     const monthSetup = pickSetup(await setup.setupAt(month));
-    // DA-52: a ordem do cadastro de clientes (nome curto) de todo cliente citado, para o desempate do maior resto.
-    const ordemClientes = await clientOrderByName(clients, [
+    // DA-52 e DA-53: a ordem do código próprio do cliente de todo cliente citado, para o desempate do maior resto.
+    const ordemClientes = await clientOrder(clients, [
       ...values.consumos.map((row) => row.clienteId),
       ...values.camaras.map((row) => row.clienteId),
       ...monthSetup.relogios.map((meter) => meter.clienteId),

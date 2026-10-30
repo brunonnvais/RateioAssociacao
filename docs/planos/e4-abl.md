@@ -27,8 +27,9 @@ Plano geral: `docs/plano.md`, seções 2, 3.3, 5 e 6. Regra do Bruno: nas diverg
 5. Telas, fechamento com foto, aceite contra o oráculo.
 
 ## 1. DA-52 — desempate pelo cadastro de clientes
-- O serviço de cada cálculo passa a **ordem dos clientes pelo nome curto** (o identificador do cadastro; nas fixtures,
-  `CLI-xx`). Cada pool do maior resto usa essa ordem no empate, nunca a ordem em que a lista foi digitada.
+- O serviço de cada cálculo passa a **ordem dos clientes do cadastro**. Cada pool do maior resto usa essa ordem no empate,
+  nunca a ordem em que a lista foi digitada. A chave era o nome curto; com a **DA-53** (decidida na aprovação da E4), passou
+  a ser o **código próprio do cliente** (`CLI-0001`), que nunca muda (seção 8).
 - Vale para o G3 e o G1+G2 já entregues e para o ABL.
 - **Teste obrigatório:** reordenar a lista de entrada (consumos, câmaras, ajustes) não muda o resultado, centavo a centavo.
 
@@ -97,6 +98,15 @@ Plano geral: `docs/plano.md`, seções 2, 3.3, 5 e 6. Regra do Bruno: nas diverg
 - **Exatos:** Σ valores-base = total do lançamento; Σ componentes = total do cliente.
 - **Ponta a ponta:** cadastro e lançamento pela API num banco de teste, comparando com o oráculo.
 
+## 8. DA-53 — código próprio do cliente (aprovação da E4, antes do merge)
+- Coluna `clientes.codigo`, gerada pelo sistema na criação (o próximo da sequência) e **imutável** (trigger no banco); exibida
+  como `CLI-0001` na lista e no detalhe do cliente. Os clientes existentes recebem o código pela ordem atual do cadastro (nome
+  curto). Migration só com ALTER e UPDATE (DA-50).
+- É a chave do desempate em todos os rateios (G3, G1+G2, ABL) e vai na foto do fechamento (`cadastroClientes`, em ordem de
+  código). O nome curto pode ser renomeado sem afetar cálculo.
+- **Teste obrigatório:** renomear o cliente e recalcular um mês reaberto não move nenhum centavo (G1+G2, G3 e ABL).
+- A tela de alteração do lançamento ABL (pela fila, com justificativa) fica para a **E6**.
+
 ## Fora da E4
 - PDF de orçamento e Excel interno do ABL (E6). Envio do comunicado por e-mail.
 - Importação de planilhas (DA-28).
@@ -106,7 +116,7 @@ Plano geral: `docs/plano.md`, seções 2, 3.3, 5 e 6. Regra do Bruno: nas diverg
 | ID | Situação | Efeito |
 |---|---|---|
 | DA-52 | decidida (30/10) | seção 1 |
-| DA-53 | aberta | chave definitiva do desempate (o nome curto não tem vigência); a ordem fica fora do hash |
+| DA-53 | decidida (30/10) | código próprio e imutável do cliente como chave do desempate e na foto (seção 8) |
 | DA-19 | decidida | exceção pelo valor após gross-up |
 | DA-20 | aberta | % de participação no total do lançamento (proposta) |
 | DA-21 | aberta | grupo de origem escolhido; vacância e "Outros" desmarcados; % fixo por cliente e grupo com vigência (propostas) |

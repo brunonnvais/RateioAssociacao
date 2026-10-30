@@ -40,6 +40,13 @@ mês. **M** é o primeiro mês aberto do ABL.
 1. Conferência e fechamento aprovado do ABL do mês → a tela fica só consulta; lançar → recusado.
 2. Com o ABL de **M+1** fechado, uma área com início em **M+1** → 409 "…do ABL já está fechada…".
 
+## 4. Código do cliente (DA-53)
+1. **Clientes** → a lista tem a coluna **Código** (`CLI-0001`…). Os clientes que já existiam receberam o código pela ordem
+   do nome curto; um cliente novo, depois de aprovado, recebe o próximo número.
+2. Abrir um cliente → o detalhe mostra o **Código**; em **Editar**, o código aparece só para leitura ("não muda").
+3. **Renomear** um cliente que participa de um cálculo já gravado (pela fila) → o código continua o mesmo; o cálculo do mês
+   não fica "desatualizado" e, se recalculado, dá os mesmos centavos.
+
 ## Fora deste QA
 PDF de orçamento e Excel do ABL (E6); envio do comunicado por e-mail. O teste de celular é feito à mão pelo Bruno.
 

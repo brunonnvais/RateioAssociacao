@@ -33,7 +33,7 @@ const pages = {
     createStatusRegion({ notice: context.takeFlash() }).node,
     el('p', {}, ['Rateios do Centro Logístico VSA Anhanguera (Grupo Serbom).']),
     el('p', { class: 'pf-muted' }, [
-      'Cadastros, parâmetros com vigência e competências (entrega E1). Os cálculos dos rateios entram nas próximas entregas.',
+      'Energia G3, Energia G1+G2 e rateio por área (ABL): cadastros com vigência, entradas e cálculo do mês, a partir de Competências. Gerador, lixo orgânico, demonstrativos em PDF e Excel entram nas próximas entregas.',
     ]),
   ],
   profiles: (_route, context) => profilesPage(context),

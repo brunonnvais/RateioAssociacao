@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConcurrencyError, NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
 import { covers, isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrderByName, clientRegistryAt, hashOf, inputHash, serialize } from '../shared/calculation-record.js';
+import { clientOrder, clientRegistryAt, hashOf, inputHash, serialize } from '../shared/calculation-record.js';
 import { fromCents, fromDecimal, mul, ratio, toCents, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { calculateAbl } from './calculation.js';
@@ -184,7 +184,7 @@ export function createAblLancamentosService({
         pctImposto,
         valorNegociadoCentavos,
       })),
-      ordemClientes: await clientOrderByName(
+      ordemClientes: await clientOrder(
         clients,
         participantes.map((p) => p.clienteId),
       ),

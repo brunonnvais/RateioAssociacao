@@ -51,13 +51,17 @@ export function lerNumeroPtBr(input, { tipo = 'decimal', casas, negativo = true 
   if (commas === 1) {
     [integer, fraction] = text.split(',');
     if (fraction === '' || !/^\d+$/.test(fraction)) return { ok: false, erro: 'Depois da vírgula, só dígitos (ex.: 1.234,56).' };
-  } else if (text.includes('.')) {
-    // "1.234" pode ser mil duzentos e trinta e quatro ou um vírgula dois três quatro: ambíguo, recusado (achado M09).
+  } else if (/^\d+\.\d{3}$/.test(text)) {
+    // "1.234" (UM ponto seguido de exatamente 3 dígitos) pode ser mil duzentos e trinta e quatro ou um vírgula dois três
+    // quatro: ambíguo, recusado (achado M09). Dois ou mais pontos ("5.742.717") só podem ser milhar e são aceitos abaixo,
+    // se os grupos estiverem certos (QA da E2 na tela, 30/10/2026).
     return {
       ok: false,
       // Texto pedido pelo Bruno (29/10/2026): orienta as duas formas aceitas. Exemplo fixo: a mensagem nunca repete o valor.
       erro: 'Valor ambíguo. Digite 1234 ou 1.234,00.',
     };
+  } else if (/^\d+\.\d+$/.test(text)) {
+    return { ok: false, erro: 'Use vírgula para os decimais (ex.: 1,5).' };
   }
 
   if (integer === '') return { ok: false, erro: 'Falta a parte inteira (ex.: 0,5).' };

@@ -157,6 +157,10 @@ function clientForm({ navigate, options, data = null }) {
   const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, ['Enviar para aprovação']);
   const cancelHref = data ? clientPath(data.id) : listHref();
   const form = el('form', { class: 'pf-form', novalidate: '' }, [
+    // DA-53: o código é do sistema e nunca muda; o nome curto pode ser renomeado sem afetar cálculo.
+    data
+      ? el('p', { class: 'pf-d10', role: 'note' }, [`Código ${data.codigo} (dado pelo sistema, não muda).`])
+      : el('p', { class: 'pf-d10', role: 'note' }, ['O código do cliente (CLI-0001…) é dado pelo sistema na aprovação.']),
     el('div', { class: 'pf-field' }, [el('label', { for: nome.id }, ['Nome curto']), nome, errorOf(nome.id)]),
     el('div', { class: 'pf-field' }, [el('label', { for: razao.id }, ['Razão social (opcional)']), razao, errorOf(razao.id)]),
     el('div', { class: 'pf-field' }, [el('label', { for: cnpj.id }, ['CNPJ (opcional)']), cnpj, errorOf(cnpj.id)]),
@@ -340,6 +344,7 @@ export function clientDetailPage(id, { user, navigate, takeFlash }) {
     const rateio = new Map(data.opcoes.rateios.map((r) => [r.valor, r.rotulo]));
     const details = el('dl', { class: 'pf-details' });
     for (const [label, value] of [
+      ['Código', data.codigo],
       ['Nome curto', data.nome],
       ['Razão social', data.razaoSocial || '—'],
       ['CNPJ', data.cnpjFormatado || '—'],

@@ -1,6 +1,6 @@
-// DA-52 (Bruno, 30/10/2026): no empate do maior resto, o centavo vai pela ordem do cadastro de clientes (nome curto/código),
-// nunca pela ordem em que a lista foi digitada. Teste obrigatório: reordenar a lista de entrada não muda o resultado, no
-// G1+G2 e no G3. Clientes CLI-xx; valores inventados para forçar o empate.
+// DA-52 (Bruno, 30/10/2026): no empate do maior resto, o centavo vai pela ordem do cadastro de clientes (o código próprio
+// do cliente, DA-53), nunca pela ordem em que a lista foi digitada. Teste obrigatório: reordenar a lista de entrada não muda
+// o resultado, no G1+G2 e no G3. Clientes CLI-xx; valores inventados para forçar o empate.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createE1World } from '../../helpers/e1-world.js';
@@ -54,12 +54,12 @@ test('DA52-TC-002 G3: VUC 50/50 com centavo ímpar — reordenar consumos, câma
   assert.deepEqual(vuc(calculateG3(shuffled)), vuc(calculateG3(base)));
 });
 
-test('DA52-TC-003 pelos serviços: a ordem é a do nome curto do cadastro, não a do id nem a da digitação', async () => {
+test('DA52-TC-003 pelos serviços: a ordem é a do código do cadastro (DA-53), não a do nome nem a da digitação', async () => {
   const env = await createE1World();
   const operador = env.as('operador');
   await env.passThrough(() => env.registry.createGroup(operador, { codigo: 'G1', nome: 'Galpão G1' }, 'c'));
   const g1 = (await env.registryStore.listGroups())[0].id;
-  // Criados fora de ordem: o id sequencial de CLI-03 é o menor.
+  // Criados fora da ordem alfabética: CLI-03 recebe o código CLI-0001.
   for (const nome of ['CLI-03', 'CLI-01', 'CLI-02']) {
     await env.passThrough(() => env.registry.createClient(operador, { nome, grupos: [{ grupo: g1, inicio: '2026-01' }] }, 'c'));
   }
@@ -77,9 +77,9 @@ test('DA52-TC-003 pelos serviços: a ordem é a do nome curto do cadastro, não 
   assert.deepEqual(
     first.resultado.linhas.map((l) => [l.cliente, l.centavos]),
     [
-      ['CLI-01', '3334'],
+      ['CLI-03', '3334'],
+      ['CLI-01', '3333'],
       ['CLI-02', '3333'],
-      ['CLI-03', '3333'],
     ],
   );
 

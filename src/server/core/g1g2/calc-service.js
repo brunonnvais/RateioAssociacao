@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrderByName, clientRegistryAt, decimalText, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrder, clientRegistryAt, decimalText, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
 import { calculateG1G2 } from './calculation.js';
 
 const MODULE = 'g1g2';
@@ -51,11 +51,8 @@ export function createG1G2CalcService({
       setup: { categorias: monthSetup.categorias.map(({ id, vigenciaId, nome, ordem }) => ({ id, vigenciaId, nome, ordem })) },
       entries: { custos: monthEntries.custos, consumos: monthEntries.consumos },
       ajustes,
-      // DA-52: a ordem do cadastro de clientes (nome curto), para o desempate do maior resto.
-      ordemClientes: await clientOrderByName(clients, [
-        ...monthEntries.consumos.map((row) => row.clienteId),
-        ...ajustes.map((a) => a.clienteId),
-      ]),
+      // DA-52 e DA-53: a ordem do código próprio do cliente, para o desempate do maior resto.
+      ordemClientes: await clientOrder(clients, [...monthEntries.consumos.map((row) => row.clienteId), ...ajustes.map((a) => a.clienteId)]),
     };
   }
 

@@ -132,6 +132,7 @@ model Grupo {
 /// Cliente por ID (nunca vínculo por nome em texto). short_name único sem diferenciar maiúsculas (collation na migration).
 model Cliente {
   id        String           @id @db.VarChar(36)
+  codigo    Int              @unique
   shortName String           @unique @map("short_name") @db.VarChar(60)
   legalName String?          @map("legal_name") @db.VarChar(200)
   cnpj      String?          @unique @db.VarChar(14)

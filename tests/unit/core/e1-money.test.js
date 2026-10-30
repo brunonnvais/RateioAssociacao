@@ -106,6 +106,10 @@ test('PTBR-TC-001 leitor único: aceita o formato pt-BR e devolve o decimal can�
   assert.equal(ok('16,171569309944184', { tipo: 'percentual' }), '16.171569309944184');
   assert.equal(ok('33,05 %', { tipo: 'percentual' }), '33.05');
   assert.equal(ok('5.494.184,140', { tipo: 'kwh' }), '5494184.14');
+  // QA da E2 na tela (30/10/2026): dois ou mais pontos sem vírgula só podem ser milhar.
+  assert.equal(ok('5.742.717', { tipo: 'kwh' }), '5742717');
+  assert.equal(ok('1.172.958,20', { tipo: 'reais' }), '1172958.2');
+  assert.equal(ok('1.000.000', { tipo: 'reais' }), '1000000');
   assert.equal(ok('40', { tipo: 'inteiro' }), '40');
   assert.equal(ok('-0,00', { tipo: 'reais' }), '0');
   assert.equal(ok(1234.5, { tipo: 'reais' }), '1234.5'); // célula numérica de planilha
@@ -119,7 +123,11 @@ test('PTBR-TC-002 recusa formato ambíguo e inválido com mensagem (achado M09 d
   };
   refused('1.234', { tipo: 'reais' }, /^Valor ambíguo\. Digite 1234 ou 1\.234,00\.$/);
   refused('1.145', { tipo: 'reais' }, /ambíguo/);
-  refused('1234.56', { tipo: 'reais' }, /ambíguo/);
+  refused('12.345', { tipo: 'reais' }, /ambíguo/);
+  refused('1234.56', { tipo: 'reais' }, /vírgula para os decimais/);
+  refused('1.5', {}, /vírgula para os decimais/);
+  refused('5.742.71', {}, /grupos de 3/);
+  refused('57.42.717', {}, /grupos de 3/);
   refused('1.2345,00', { tipo: 'reais' }, /grupos de 3/);
   refused('1,2,3', {}, /uma vírgula/);
   refused('1,234', { tipo: 'reais' }, /2 casas/);
