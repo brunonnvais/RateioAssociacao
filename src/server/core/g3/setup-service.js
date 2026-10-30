@@ -341,7 +341,28 @@ export function createG3SetupService({
           );
         }
       };
+      /**
+       * Revisão independente da E2 (M1): a vigência anterior volta a cobrir o período da cancelada; nesse período nenhum outro
+       * item pode ter o mesmo nome nem (estando os dois ativos) o mesmo papel — senão o cálculo acharia dois itens no papel.
+       */
+      const assertReopenFree = (rows, row) => {
+        const previous = active(rows).find((other) => other.itemId === row.itemId && other.fim === previousMonth(row.inicio));
+        if (!previous) return null;
+        const overlaps = (other) => (row.fim === null || row.fim === undefined || other.inicio <= row.fim) && reaches(other, row.inicio);
+        const others = active(rows).filter((other) => other.itemId !== row.itemId && overlaps(other));
+        const sameName = others.find((other) => fold(other.nome) === fold(previous.nome));
+        const sameRole = previous.ativo && previous.papel && others.find((other) => other.ativo && other.papel === previous.papel);
+        if (sameName || sameRole) {
+          throw new StateConflictError(
+            sameName ? 'duplicate-name' : 'duplicate-role',
+            `Cancelar esta vigência faria a anterior ("${previous.nome}", desde ${monthLabel(previous.inicio)}) voltar a valer junto com "${(sameName ?? sameRole).nome}", que tem o mesmo ${sameName ? 'nome' : 'papel'} no período. Ajuste o outro item antes, ou lance uma nova vigência em vez de cancelar.`,
+          );
+        }
+
+        return previous;
+      };
       await assertCancelable(target);
+      assertReopenFree(await store.listVigencias(kind), target);
       const why = reason(justificativa, 'do cancelamento');
       const before = { ...(await snapshot(kind, target)), Vigência: period(target) };
       const after = { ...before, Situação: 'Vigência cancelada', Justificativa: why };
@@ -366,7 +387,7 @@ export function createG3SetupService({
           const rows = await store.listVigencias(kind);
           const current = rows.find((row) => row.id === id);
           await assertCancelable(current);
-          const previous = active(rows).find((row) => row.itemId === current.itemId && row.fim === previousMonth(current.inicio));
+          const previous = assertReopenFree(rows, current); // de novo na transação: outro item pode ter mudado no meio
           if (previous) await store.closeVigencia(kind, previous.id, current.fim ?? null);
           await store.cancelVigencia(kind, id, {
             canceladaEm: clock().toISOString(),

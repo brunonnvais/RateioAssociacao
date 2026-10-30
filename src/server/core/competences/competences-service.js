@@ -28,7 +28,6 @@ const reasonOf = (value, field, emptyMessage) => {
   return text;
 };
 
-/** Sem conferência configurada (E1): nenhum sinal. A E6 injeta os sinais reais (nível ERRO bloqueia o fechamento). */
 /** Rateios FECHADOS, por mês (para o cadastro do cliente: DA-47). */
 export async function listClosedMonths(store) {
   return (await store.list()).flatMap((c) =>
@@ -36,6 +35,7 @@ export async function listClosedMonths(store) {
   );
 }
 
+/** Sem conferência configurada (E1): nenhum sinal. A E6 injeta os sinais reais (nível ERRO bloqueia o fechamento). */
 export const NO_CONFERENCE = Object.freeze({ errorsOf: async () => [] });
 
 /**

@@ -45,7 +45,7 @@ Plano geral: `docs/plano.md` (seções 2.4, 2.5, 3.1, 5 e 6). Regra do Bruno: na
 | Cadastro | Campos |
 |---|---|
 | **Relógios** | nome de exibição, unidade (`LEITURA_X_FATOR` ou `KWH`), destino (`CLIENTE` com o cliente, `DISTRIBUICAO` com a chave, ex.: `g3.vestiario`, `LINHA_PROPRIA` para a Ediva, `NAO_COBRADO` para os relógios 1 e 2), ativo. O fator vem de `g3.fator_relogio` |
-| **Categorias de custo** | nome, rateio, "entra em A" (sim/não), papel no cálculo (`MERCADO_LIVRE`, `MANUTENCAO_85_G3`, `VUC`, nenhum), ativo |
+| **Categorias de custo** | nome, rateio, "entra em A" (sim/não), papel no cálculo (`MERCADO_LIVRE`, `MANUTENCAO_85_G3`, `VUC`, `CONTA_ENEL` (só para o controle da DA-04), nenhum), ativo |
 | **Linhas do espelho ENEL** | nome e ordem (as 16 linhas do SIGA). Só nomes: os valores são do mês |
 
 - "Restaurante" e "Ediva" não viram categoria (DA-13).

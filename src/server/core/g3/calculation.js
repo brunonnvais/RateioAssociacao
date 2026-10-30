@@ -37,6 +37,16 @@ function clientOrder(consumos, extras) {
 export function calculateG3({ params, setup, entries, ajustes }) {
   const errors = [];
   const fail = (message) => errors.push(message);
+  // Revisão independente da E2 (M1): o cálculo acha cada papel em UM item; dois no mesmo mês é erro, nunca "o primeiro".
+  for (const [list, label] of [
+    [setup.linhas, 'linhas do espelho'],
+    [setup.categorias, 'categorias de custo'],
+  ]) {
+    const roles = list.map((item) => item.papel).filter(Boolean);
+    for (const role of new Set(roles.filter((role, index) => roles.indexOf(role) !== index))) {
+      fail(`Duas ${label} ativas no mês com o mesmo papel (${role}): corrija o cadastro do G3.`);
+    }
+  }
 
   // 1. Tarifa = (Σ R$ do espelho + Mercado Livre) ÷ (kWh ponta + fora ponta) (15:114-120; DA-05).
   const mirror = new Map(entries.espelho.map((row) => [row.linhaId, row]));
@@ -80,7 +90,8 @@ export function calculateG3({ params, setup, entries, ajustes }) {
     let shares = null;
     if (meter.destino === 'DISTRIBUICAO') {
       shares = params.distribuicoes[meter.distribuicao] ?? null;
-      if (!shares) fail(`Relógio "${meter.nome}": a tabela de divisão não tem vigência no mês.`);
+      // Revisão independente da E2 (B1): sem leitura o valor é zero e não bloqueia (como o VUC sem valor).
+      if (!shares && !isZero(kwh)) fail(`Relógio "${meter.nome}": a tabela de divisão não tem vigência no mês.`);
     }
 
     return { meter, kwh, valor: mul(kwh, tarifa), cobrado: meter.destino !== 'NAO_COBRADO', shares: shares ?? [] };
@@ -247,6 +258,46 @@ export function calculateG3({ params, setup, entries, ajustes }) {
   }
   for (const meter of meters.filter((m) => m.cobrado && isZero(m.kwh))) {
     avisos.push({ codigo: 'relogio-sem-leitura', nivel: 'AVISO', texto: `Relógio "${meter.meter.nome}" sem leitura no mês: valor zero.` });
+  }
+
+  // Revisão independente da E2 (B2, B3 e sugestões): situações que o SIGA calcula em silêncio; aqui ficam como AVISO.
+  const warn = (codigo, texto, extra = {}) => avisos.push({ codigo, nivel: 'AVISO', texto, ...extra });
+  if (params.mlFonte === 'DO_MES' && !positive(mlMes)) {
+    warn(
+      'ml-do-mes-vazio',
+      'A tarifa usa o Mercado Livre do mês, mas não há custo lançado na categoria Mercado Livre: a tarifa sai sem o ML.',
+    );
+  }
+
+  if (!positive(tarifa)) warn('tarifa-nao-positiva', 'A tarifa do mês não é positiva: confira o espelho da fatura ENEL.');
+  const inConsumos = (clientId) => entries.consumos.some((row) => row.clienteId === clientId);
+  if (!isZero(manutencao85) && params.clienteBaseMenos85 && !inConsumos(params.clienteBaseMenos85)) {
+    warn(
+      'base-menos-85-fora',
+      'O cliente da base "C − manutenção 85%" não está nos consumos do mês: a manutenção 85% não sai da base de ninguém.',
+    );
+  }
+
+  if (fonte === 'REGRA') {
+    for (const [clientId, label] of [
+      [params.acCede, 'que cede'],
+      [params.acRecebe, 'que recebe'],
+    ]) {
+      if (clientId && !inConsumos(clientId)) warn('ajuste-ac-fora', `O cliente ${label} no ajuste AC não está nos consumos do mês.`);
+    }
+
+    if (positive(ajusteAcKwh) && !positive(baseAj9)) {
+      warn('ajuste-ac-sem-base', 'Há kWh de câmaras no ajuste AC, mas a base AJ9 do mês está vazia: o ajuste AC fica zero.');
+    }
+  }
+
+  if (fonte === 'PLANILHA') {
+    for (const row of entries.consumos.filter((r) => r.cmPct === null && positive(dec(r.cmKwh)))) {
+      // O núcleo não conhece nomes: o serviço troca clienteId pelo nome curto ao mostrar.
+      warn('cm-pct-vazio', 'CM em kWh lançado, mas o CM % da planilha está vazio: o consumo deste cliente fica zero.', {
+        clienteId: row.clienteId,
+      });
+    }
   }
 
   return {

@@ -5,7 +5,7 @@
 // reaberto e recalculado sem mudança nas entradas daquele mês dá o mesmo hash e os mesmos centavos.
 import { createHash, randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
-import { isMonth, monthLabel } from '../shared/vigencia.js';
+import { covers, isMonth, monthLabel } from '../shared/vigencia.js';
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
 import { calculateG3, decimalText, exactText } from './calculation.js';
 
@@ -139,13 +139,19 @@ export function createG3CalcService({
       lines.push({ ...line, cliente: (await clients.getClient(line.clienteId))?.shortName ?? '(cliente removido)' });
     }
 
+    const avisos = [];
+    for (const aviso of calc.resultado.avisos) {
+      const name = aviso.clienteId ? ((await clients.getClient(aviso.clienteId))?.shortName ?? '(cliente removido)') : null;
+      avisos.push(name ? { ...aviso, texto: `${name}: ${aviso.texto}` } : aviso);
+    }
+
     return {
       id: calc.id,
       versao: calc.versao,
       hash: calc.hash,
       criadoEm: calc.criadoEm,
       atual: currentHash === undefined ? null : calc.hash === currentHash,
-      resultado: { ...calc.resultado, linhas: lines },
+      resultado: { ...calc.resultado, linhas: lines, avisos },
     };
   }
 
@@ -247,13 +253,41 @@ export function createG3CalcService({
     async snapshotOnClose(month, { userId }) {
       const input = await gather(month);
       const hash = hashOf(input);
+      // Revisão independente da E2 (M2): a foto leva também o cadastro do cliente que valia no mês (grupos, imposto/NF e
+      // códigos do G3, DA-47) de todo cliente citado. Fica fora do hash: o cálculo do G3 não lê esses atributos.
+      const ids = new Set([
+        ...input.entries.consumos.map((row) => row.clienteId),
+        ...input.setup.relogios.map((meter) => meter.clienteId),
+        ...Object.keys(input.params.alvo),
+        ...Object.values(input.params.distribuicoes).flatMap((items) => (items ?? []).map((item) => item.clienteId)),
+        ...input.ajustes.map((a) => a.clienteId),
+        input.params.clienteBaseMenos85,
+        input.params.clienteManutencaoDesignada,
+        input.params.acCede,
+        input.params.acRecebe,
+      ]);
+      const cadastroClientes = [];
+      for (const id of [...ids].filter(Boolean).sort()) {
+        const client = await clients.getClient(id);
+        if (!client) continue;
+        const at = (rows) => (rows ?? []).filter((row) => covers(row, month));
+        cadastroClientes.push({
+          id,
+          nome: client.shortName,
+          grupos: at(client.grupos).map(({ grupoId }) => grupoId),
+          fiscal: at(client.fiscal).map(({ emiteNf, pctImposto }) => ({ emiteNf, pctImposto })),
+          codigos: at(client.codigos)
+            .filter((row) => row.rateio === RATEIO)
+            .map(({ tipo, codigo }) => ({ tipo, codigo })),
+        });
+      }
       const latest = await store.latestCalc(month, RATEIO);
       const snapshot = {
         id: newId(),
         mes: month,
         rateio: RATEIO,
         hash,
-        entradas: input,
+        entradas: { ...input, cadastroClientes },
         calculoId: latest?.id ?? null,
         calculoVersao: latest?.versao ?? null,
         calculoConfere: latest ? latest.hash === hash : false,
