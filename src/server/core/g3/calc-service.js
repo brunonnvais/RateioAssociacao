@@ -118,7 +118,10 @@ export function createG3CalcService({
       distribuicoes[key] = items ? items.map(({ clienteId, percentual }) => ({ clienteId, percentual })) : null;
     }
 
-    const { version, month: _month, ...values } = monthEntries;
+    // Só o conteúdo entra no hash (a versão do mês sobe a cada gravação, mesmo voltando ao mesmo valor).
+    const values = { ...monthEntries };
+    delete values.version;
+    delete values.month;
     const ajustes = (await competences.adjustmentsAt(month, RATEIO)).map(({ id, clienteId, tipo, valorCentavos }) => ({
       id,
       clienteId,

@@ -62,7 +62,8 @@ export function createMemoryG3CalcStore() {
     async latestCalc(mes, rateio) {
       const found = latest(calcs, mes, rateio, (a, b) => b.versao - a.versao);
       if (!found) return null;
-      const { entradas, ...calc } = copy(found);
+      const calc = copy(found);
+      delete calc.entradas; // como o Prisma: as entradas ficam fora da leitura do último cálculo
       return calc;
     },
     async insertCalc(calc, rows) {

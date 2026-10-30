@@ -11,7 +11,12 @@ import { createRegistryService, registryExecutor } from '../../src/server/core/r
 import { createParametersService, parametersExecutor } from '../../src/server/core/parameters/parameters-service.js';
 import { competencesExecutor, createCompetencesService, listClosedMonths } from '../../src/server/core/competences/competences-service.js';
 import { PendingApprovalError } from '../../src/server/core/shared/errors.js';
-import { createMemoryG3EntriesStore, createMemoryG3SetupStore } from '../../src/server/adapters/memory/memory-g3-stores.js';
+import {
+  createMemoryG3CalcStore,
+  createMemoryG3EntriesStore,
+  createMemoryG3SetupStore,
+} from '../../src/server/adapters/memory/memory-g3-stores.js';
+import { createG3CalcService } from '../../src/server/core/g3/calc-service.js';
 import { createG3EntriesService } from '../../src/server/core/g3/entries-service.js';
 import { createG3SetupService, g3SetupExecutor } from '../../src/server/core/g3/setup-service.js';
 
@@ -58,6 +63,18 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
   const g3EntriesStore = world.track(createMemoryG3EntriesStore());
   const g3Entries = createG3EntriesService({ ...deps, store: g3EntriesStore, setup: g3Setup, clients: registryStore, competences });
+  const g3CalcStore = world.track(createMemoryG3CalcStore());
+  const g3Calc = createG3CalcService({
+    ...deps,
+    store: g3CalcStore,
+    setup: g3Setup,
+    entries: g3Entries,
+    parameters,
+    competences,
+    clients: registryStore,
+    newId: sequentialIds('calc'),
+  });
+  competences.registerCloseHook('G3', (month, actor) => g3Calc.snapshotOnClose(month, actor));
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {
@@ -114,6 +131,8 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     g3SetupStore,
     g3Entries,
     g3EntriesStore,
+    g3Calc,
+    g3CalcStore,
     submit,
     approve,
     passThrough,
