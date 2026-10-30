@@ -5,6 +5,8 @@
 // DA-49: cada item tem VIGÊNCIAS, com a regra dos parâmetros (E1 e DA-48). Uma alteração é uma vigência nova que fecha a
 // anterior no mês de antes; nada que cubra mês FECHADO do G3 muda; a vigência ainda não usada em mês fechado pode ser
 // cancelada. O cálculo lê o cadastro do mês da competência (setupAt), então mês reaberto e recalculado usa o que valia nele.
+// E3: o mesmo serviço, parametrizado por rateio (RATEIO_SETUP), mantém as categorias do G1+G2 (sem papéis, com a descrição
+// para o cliente), com a mesma vigência (DA-47/DA-49) e a mesma fila.
 import { randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
 import { ConcurrencyError, NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
@@ -12,21 +14,34 @@ import { covers, isMonth, monthInSaoPaulo, monthLabel, nextMonth, previousMonth 
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
 import { COST_ROLES, LINE_ROLES, LINE_UNITS, METER_TARGETS, METER_UNITS, SETUP_KINDS } from './setup-catalog.js';
 
-const MODULE = 'g3-setup';
 const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'cadastro' })] });
-const RATEIO = 'G3';
+
+/**
+ * Cadastros por rateio: o módulo de permissão, o prefixo da trilha e da fila, os tipos de item e os papéis das categorias
+ * (null = sem papéis: toda categoria vigente soma no total).
+ */
+export const RATEIO_SETUP = Object.freeze({
+  G3: Object.freeze({ module: 'g3-setup', prefix: 'g3', short: 'G3', kinds: SETUP_KINDS, roles: COST_ROLES }),
+  G1G2: Object.freeze({
+    module: 'g1g2-setup',
+    prefix: 'g1g2',
+    short: 'G1+G2',
+    kinds: Object.freeze({ categorias: 'categoria' }),
+    roles: null,
+  }),
+});
 const VIGENTE = 'VIGENTE';
 const CANCELADA = 'CANCELADA';
 
 /** Tabelas de divisão do G3 que um relógio pode usar (ex.: g3.vestiario). */
 export const METER_DISTRIBUTIONS = Object.freeze(
-  PARAMETER_DEFINITIONS.filter((d) => d.kind === 'distribuicao' && d.rateio === RATEIO).map((d) => ({ valor: d.key, rotulo: d.label })),
+  PARAMETER_DEFINITIONS.filter((d) => d.kind === 'distribuicao' && d.rateio === 'G3').map((d) => ({ valor: d.key, rotulo: d.label })),
 );
 
 /** Campos de cada tipo (além de nome, ordem e ativo): o que uma vigência guarda e compara. */
 const KIND_FIELDS = Object.freeze({
   linha: ['unidade', 'papel'],
-  categoria: ['rateio', 'entraEmA', 'papel'],
+  categoria: ['rateio', 'entraEmA', 'papel', 'descricaoCliente'],
   relogio: ['unidade', 'destino', 'clienteId', 'distribuicao'],
 });
 
@@ -56,11 +71,12 @@ const reason = (value, what) => {
 };
 
 /**
- * @param {{ store: object, clients: { getClient(id: string): Promise<object|null> },
+ * @param {{ rateio?: 'G3'|'G1G2', store: object, clients: { getClient(id: string): Promise<object|null> },
  *           competences: { closedFrom(month: string, rateios: string[]): Promise<string|null>, lastClosed(rateio: string): Promise<string|null> },
  *           authorizer: object, gate: object, audit: object, transaction?: Function, newId?: () => string, clock?: () => Date }} deps
  */
-export function createG3SetupService({
+export function createSetupService({
+  rateio = 'G3',
   store,
   clients,
   competences,
@@ -71,6 +87,10 @@ export function createG3SetupService({
   newId = randomUUID,
   clock = () => new Date(),
 }) {
+  const config = RATEIO_SETUP[rateio];
+  if (!config) throw new TypeError(`Rateio sem cadastro: ${rateio}`);
+  const { module: MODULE, prefix: PREFIX, short: SHORT } = config;
+  const RATEIO = rateio;
   const write = (identity, change, persist) =>
     applyChange(
       { gate, audit, transaction },
@@ -78,9 +98,15 @@ export function createG3SetupService({
       persist,
     );
 
+  /**
+   * As vigências do tipo SÓ deste rateio: as categorias de todos os rateios moram na mesma tabela (revisão da E3, A1: o
+   * cancelamento lia sem filtro e a rota de um rateio cancelava a vigência do outro).
+   */
+  const listRows = async (kind) => (await store.listVigencias(kind)).filter((row) => kind !== 'categoria' || row.rateio === RATEIO);
+
   /** Vigências de cada item (só as vigentes, ou todas), agrupadas por item. */
   async function byItem(kind, { all = false } = {}) {
-    const rows = await store.listVigencias(kind);
+    const rows = await listRows(kind);
     const groups = new Map();
     for (const row of all ? rows : active(rows)) {
       if (!groups.has(row.itemId)) groups.set(row.itemId, []);
@@ -111,7 +137,7 @@ export function createG3SetupService({
     if (closed) {
       throw new StateConflictError(
         'closed-month',
-        `A competência ${monthLabel(closed)} do G3 já está fechada: a alteração só pode valer depois dela. Para corrigir aquele mês, reabra-o pelo fluxo com justificativa.`,
+        `A competência ${monthLabel(closed)} do ${SHORT} já está fechada: a alteração só pode valer depois dela. Para corrigir aquele mês, reabra-o pelo fluxo com justificativa.`,
         { field: 'inicio' },
       );
     }
@@ -159,6 +185,17 @@ export function createG3SetupService({
     }
 
     if (kind === 'categoria') {
+      const descricaoCliente = text(input?.descricaoCliente) || null;
+      if (descricaoCliente && descricaoCliente.length > 80) {
+        throw new ValidationError('too-long', 'A descrição para o cliente pode ter até 80 caracteres.', { field: 'descricaoCliente' });
+      }
+
+      if (!config.roles) {
+        // G1+G2: sem papéis nem "entra em A" — toda categoria vigente soma no total do mês (16:13-14).
+        if (input?.papel) throw new ValidationError('invalid-role', 'As categorias deste rateio não têm papel.', { field: 'papel' });
+        return { ...base, rateio: RATEIO, entraEmA: false, papel: null, descricaoCliente };
+      }
+
       const entraEmA = input?.entraEmA === true;
       const papel = input?.papel || null;
       uniqueRole(papel, COST_ROLES);
@@ -172,7 +209,7 @@ export function createG3SetupService({
         );
       }
 
-      return { ...base, rateio: RATEIO, entraEmA, papel };
+      return { ...base, rateio: RATEIO, entraEmA, papel, descricaoCliente };
     }
 
     const unidade = input?.unidade;
@@ -201,7 +238,9 @@ export function createG3SetupService({
     const common = { Nome: item.nome, Ordem: String(item.ordem), Situação: item.ativo ? 'Ativo' : 'Inativo' };
     if (kind === 'linha') return { ...common, Unidade: LINE_UNITS[item.unidade], Papel: item.papel ? LINE_ROLES[item.papel] : '—' };
     if (kind === 'categoria') {
-      return { ...common, 'Entra em A': item.entraEmA ? 'Sim' : 'Não', Papel: item.papel ? COST_ROLES[item.papel].label : '—' };
+      const described = { ...common, 'Descrição para o cliente': item.descricaoCliente ?? '—' };
+      if (!config.roles) return described;
+      return { ...described, 'Entra em A': item.entraEmA ? 'Sim' : 'Não', Papel: item.papel ? COST_ROLES[item.papel].label : '—' };
     }
 
     const target =
@@ -216,7 +255,7 @@ export function createG3SetupService({
   const period = (row) => `${monthLabel(row.inicio)} a ${row.fim ? monthLabel(row.fim) : 'em aberto'}`;
 
   const kindOf = (type) => {
-    const kind = SETUP_KINDS[type];
+    const kind = config.kinds[type];
     if (!kind) throw new NotFoundError();
     return kind;
   };
@@ -256,9 +295,9 @@ export function createG3SetupService({
       };
       return {
         month,
-        linhas: await listKind('linha'),
-        categorias: (await listKind('categoria')).filter((c) => c.rateio === RATEIO),
-        relogios: await listKind('relogio'),
+        linhas: config.kinds.linhas ? await listKind('linha') : [],
+        categorias: await listKind('categoria'),
+        relogios: config.kinds.relogios ? await listKind('relogio') : [],
         proximoInicio: await suggestedStart(),
         canEdit,
       };
@@ -290,13 +329,13 @@ export function createG3SetupService({
         identity,
         {
           operation: latest ? 'update' : 'create',
-          entityType: `g3-${kind}`,
+          entityType: `${PREFIX}-${kind}`,
           entityId: latest || approval ? itemId : null,
           correlationId,
           approval,
           proposal: {
             label: `${KIND_LABELS[kind]}: ${item.nome}${latest ? '' : ' (novo)'} — a partir de ${monthLabel(start)}`,
-            lockKey: latest ? `g3-${kind}:${id}` : `g3-${kind}-name:${fold(item.nome)}`,
+            lockKey: latest ? `${PREFIX}-${kind}:${id}` : `${PREFIX}-${kind}-name:${fold(item.nome)}`,
             before: auditBefore,
             after: auditAfter,
             routing: ROUTING,
@@ -329,7 +368,7 @@ export function createG3SetupService({
     async cancelVigencia(identity, type, { id, justificativa } = {}, correlationId, { approval } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
       const kind = kindOf(type);
-      const target = (await store.listVigencias(kind)).find((row) => row.id === id);
+      const target = (await listRows(kind)).find((row) => row.id === id);
       if (!target) throw new NotFoundError();
       const assertCancelable = async (row) => {
         if ((row.situacao ?? VIGENTE) === CANCELADA) throw new StateConflictError('already-canceled', 'Esta vigência já foi cancelada.');
@@ -337,7 +376,7 @@ export function createG3SetupService({
         if (closed) {
           throw new StateConflictError(
             'used-in-closed-month',
-            `Esta vigência já valeu em ${monthLabel(closed)}, competência fechada do G3: ela não muda mais. Para corrigir daqui para frente, lance uma nova vigência a partir do próximo mês aberto.`,
+            `Esta vigência já valeu em ${monthLabel(closed)}, competência fechada do ${SHORT}: ela não muda mais. Para corrigir daqui para frente, lance uma nova vigência a partir do próximo mês aberto.`,
           );
         }
       };
@@ -362,7 +401,7 @@ export function createG3SetupService({
         return previous;
       };
       await assertCancelable(target);
-      assertReopenFree(await store.listVigencias(kind), target);
+      assertReopenFree(await listRows(kind), target);
       const why = reason(justificativa, 'do cancelamento');
       const before = { ...(await snapshot(kind, target)), Vigência: period(target) };
       const after = { ...before, Situação: 'Vigência cancelada', Justificativa: why };
@@ -370,13 +409,13 @@ export function createG3SetupService({
         identity,
         {
           operation: 'update',
-          entityType: `g3-${kind}`,
+          entityType: `${PREFIX}-${kind}`,
           entityId: target.itemId,
           correlationId,
           approval,
           proposal: {
             label: `Cancelar vigência: ${target.nome} (${period(target)})`,
-            lockKey: `g3-${kind}:${target.itemId}`,
+            lockKey: `${PREFIX}-${kind}:${target.itemId}`,
             before,
             after,
             routing: ROUTING,
@@ -384,7 +423,7 @@ export function createG3SetupService({
           },
         },
         async () => {
-          const rows = await store.listVigencias(kind);
+          const rows = await listRows(kind);
           const current = rows.find((row) => row.id === id);
           await assertCancelable(current);
           const previous = assertReopenFree(rows, current); // de novo na transação: outro item pode ter mudado no meio
@@ -414,14 +453,17 @@ export function createG3SetupService({
           .filter((row) => row?.ativo)
           .sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
       return {
-        linhas: await at('linha'),
+        linhas: config.kinds.linhas ? await at('linha') : [], // o G1+G2 não tem linhas nem relógios
         categorias: (await at('categoria')).filter((c) => c.rateio === RATEIO),
-        relogios: await at('relogio'),
+        relogios: config.kinds.relogios ? await at('relogio') : [],
       };
     },
   });
   return service;
 }
+
+/** Cadastros do G3 (E2): o serviço com o rateio G3. */
+export const createG3SetupService = (deps) => createSetupService({ ...deps, rateio: 'G3' });
 
 /** Executor da fila: reaplica o cadastro aprovado como quem pediu. */
 export const g3SetupExecutor = (service) => (request, approval) => {

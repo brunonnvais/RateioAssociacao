@@ -37,6 +37,20 @@ function fieldsOf(type, options, clients, item, prefix, start) {
     ];
   }
 
+  if (type === 'categorias' && options.semPapeis) {
+    // E3 (G1+G2): sem papéis nem "entra em A"; a descrição é o texto da categoria no demonstrativo do cliente.
+    return [
+      ...common,
+      [
+        'descricaoCliente',
+        'Descrição para o cliente (demonstrativo)',
+        text('descricaoCliente', item?.descricaoCliente, { maxlength: '80' }),
+      ],
+      active,
+      ...vigencia,
+    ];
+  }
+
   if (type === 'categorias') {
     return [
       ...common,
@@ -175,15 +189,57 @@ const SECTIONS = Object.freeze([
   },
 ]);
 
+/** Tela de cadastros de cada rateio (E2: G3; E3: G1+G2): API, endereço, textos e seções. */
+const PAGES = Object.freeze({
+  g3: Object.freeze({
+    key: 'g3',
+    api: '/api/g3/cadastros',
+    path: '/g3/cadastros',
+    title: 'Cadastros do G3',
+    loading: 'Carregando os cadastros do G3…',
+    intro:
+      'A estrutura da conta de energia do G3: as linhas do espelho da fatura, as categorias de custo e os relógios internos. Os valores são lançados em cada mês. Cada alteração vale a partir de um mês (vigência): o cálculo de cada mês usa o cadastro que valia nele.',
+    sections: SECTIONS,
+  }),
+  g1g2: Object.freeze({
+    key: 'g1g2',
+    api: '/api/g1g2/cadastros',
+    path: '/g1g2/cadastros',
+    title: 'Cadastros do G1+G2',
+    loading: 'Carregando os cadastros do G1+G2…',
+    intro:
+      'As categorias de custo da Energia G1+G2. A tarifa do mês é a soma das categorias que valem no mês ÷ o kWh total dos clientes. Cada alteração vale a partir de um mês (vigência).',
+    sections: [
+      {
+        type: 'categorias',
+        title: 'Categorias de custo do G1+G2',
+        newLabel: 'Nova categoria de custo',
+        hint: 'Todas as categorias que valem no mês somam no total. A descrição é o texto que o cliente vê no demonstrativo.',
+        describe: (category) => [`Descrição para o cliente: ${category.descricaoCliente ?? '—'}`],
+        changes: [
+          ['nome', 'nome'],
+          ['ordem', 'ordem'],
+          ['ativo', 'situação'],
+          ['descricaoCliente', 'descrição para o cliente'],
+        ],
+      },
+    ],
+  }),
+});
+
 /** @param {{ navigate: Function, takeFlash: () => string|null }} context */
-export function g3SetupPage({ navigate, takeFlash }) {
+export const g3SetupPage = (context) => setupPage(PAGES.g3, context);
+/** @param {{ navigate: Function, takeFlash: () => string|null }} context */
+export const g1g2SetupPage = (context) => setupPage(PAGES.g1g2, context);
+
+function setupPage(page, { navigate, takeFlash }) {
   const status = createStatusRegion({ notice: takeFlash() });
-  const body = el('div', {}, [stateView('loading', 'Carregando os cadastros do G3…')]);
+  const body = el('div', {}, [stateView('loading', page.loading)]);
 
   /** Resposta de uma gravação: 202 leva ao pedido; 200 "sem mudança"; erro com campo marca o campo. */
   function answer(code, result, inputs) {
     if (code === 202) return navigate(`/aprovacoes/${encodeURIComponent(result.aprovacao)}`, { notice: SENT });
-    if (code === 200) return navigate('/g3/cadastros', { notice: 'Nenhuma alteração para enviar.' });
+    if (code === 200) return navigate(page.path, { notice: 'Nenhuma alteração para enviar.' });
     const link =
       code === 409 && result?.aprovacao
         ? [el('a', { href: `/aprovacoes/${encodeURIComponent(result.aprovacao)}`, 'data-link': '' }, ['Ver o pedido pendente'])]
@@ -214,7 +270,7 @@ export function g3SetupPage({ navigate, takeFlash }) {
       confirmLabel: 'Enviar para aprovação',
       onConfirm: async (justificativa) => {
         status.clear();
-        const path = `/api/g3/cadastros/${section.type}/vigencias/${encodeURIComponent(v.id)}/cancelamento`;
+        const path = `${page.api}/${section.type}/vigencias/${encodeURIComponent(v.id)}/cancelamento`;
         const { status: code, body: reply } = await requestJson('POST', path, { justificativa });
         if (code === 202) {
           navigate(`/aprovacoes/${encodeURIComponent(reply.aprovacao)}`, { notice: SENT_CANCEL });
@@ -240,7 +296,9 @@ export function g3SetupPage({ navigate, takeFlash }) {
         item.vigencias.map((v, index) => {
           const canceled = v.situacao === 'cancelada';
           const previous = item.vigencias.slice(index + 1).find((older) => older.situacao !== 'cancelada' && older.inicio < v.inicio);
-          const changed = previous ? CHANGE_FIELDS[section.type].filter(([key]) => (v[key] ?? null) !== (previous[key] ?? null)) : [];
+          const changed = previous
+            ? (section.changes ?? CHANGE_FIELDS[section.type]).filter(([key]) => (v[key] ?? null) !== (previous[key] ?? null))
+            : [];
           return el('li', { class: `pf-card pf-list-card${canceled ? ' pf-list-card--removed' : ''}` }, [
             el('p', {}, [
               el('strong', {}, [periodText(v.inicio, v.fim)]),
@@ -262,7 +320,7 @@ export function g3SetupPage({ navigate, takeFlash }) {
     ]);
 
   (async () => {
-    const { status: code, body: data } = await requestJson('GET', '/api/g3/cadastros');
+    const { status: code, body: data } = await requestJson('GET', page.api);
     if (code !== 200) {
       body.replaceChildren(stateView(code === 403 ? 'denied' : 'error', data?.error ?? 'Não foi possível carregar os cadastros.'));
       return;
@@ -274,7 +332,7 @@ export function g3SetupPage({ navigate, takeFlash }) {
       clients = listed.status === 200 ? listed.body.itens.map((c) => ({ valor: c.id, rotulo: c.nome })) : [];
     }
 
-    const sections = SECTIONS.map((section) => {
+    const sections = page.sections.map((section) => {
       const items = data[section.type];
       const send = (method, path) => async (values, inputs) => {
         status.clear();
@@ -299,11 +357,11 @@ export function g3SetupPage({ navigate, takeFlash }) {
             options: data.opcoes,
             clients,
             item,
-            prefix: `pf-g3-${section.type}-${item.id}`,
+            prefix: `pf-${page.key}-${section.type}-${item.id}`,
             start: data.proximoInicio,
             submitLabel: 'Enviar para aprovação',
             onSubmit: (values, inputs) =>
-              send('PUT', `/api/g3/cadastros/${section.type}/${encodeURIComponent(item.id)}`)({ ...values, versao: item.versao }, inputs),
+              send('PUT', `${page.api}/${section.type}/${encodeURIComponent(item.id)}`)({ ...values, versao: item.versao }, inputs),
             onCancel: () => {
               form.replaceWith(edit);
               edit.focus();
@@ -317,7 +375,7 @@ export function g3SetupPage({ navigate, takeFlash }) {
       };
 
       const children = [
-        el('h2', { id: `pf-g3-${section.type}` }, [section.title]),
+        el('h2', { id: `pf-${page.key}-${section.type}` }, [section.title]),
         el('p', { class: 'pf-muted' }, [section.hint]),
         items.length === 0
           ? el('p', { class: 'pf-muted' }, ['Nenhum item cadastrado.'])
@@ -329,25 +387,18 @@ export function g3SetupPage({ navigate, takeFlash }) {
           options: data.opcoes,
           clients,
           item: null,
-          prefix: `pf-g3-${section.type}-novo`,
+          prefix: `pf-${page.key}-${section.type}-novo`,
           start: data.proximoInicio,
           submitLabel: 'Enviar para aprovação',
-          onSubmit: send('POST', `/api/g3/cadastros/${section.type}`),
+          onSubmit: send('POST', `${page.api}/${section.type}`),
         });
         children.push(el('details', { class: 'pf-disclosure' }, [el('summary', {}, [section.newLabel]), form]));
       }
 
-      return el('section', { class: 'pf-block', 'aria-labelledby': `pf-g3-${section.type}` }, children);
+      return el('section', { class: 'pf-block', 'aria-labelledby': `pf-${page.key}-${section.type}` }, children);
     });
     body.replaceChildren(...sections);
   })();
 
-  return [
-    el('h1', {}, ['Cadastros do G3']),
-    el('p', { class: 'pf-muted' }, [
-      'A estrutura da conta de energia do G3: as linhas do espelho da fatura, as categorias de custo e os relógios internos. Os valores são lançados em cada mês. Cada alteração vale a partir de um mês (vigência): o cálculo de cada mês usa o cadastro que valia nele.',
-    ]),
-    status.node,
-    body,
-  ];
+  return [el('h1', {}, [page.title]), el('p', { class: 'pf-muted' }, [page.intro]), status.node, body];
 }

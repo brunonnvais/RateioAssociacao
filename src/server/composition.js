@@ -31,7 +31,11 @@ import { createApprovalRoutes } from './http/approval-routes.js';
 import { createUserRoutes } from './http/user-routes.js';
 import { createE1Routes } from './http/e1-routes.js';
 import { createG3Routes } from './http/g3-routes.js';
-import { createG3SetupService, g3SetupExecutor } from './core/g3/setup-service.js';
+import { createG3SetupService, createSetupService, g3SetupExecutor } from './core/g3/setup-service.js';
+import { createPrismaG1G2EntriesStore } from './adapters/prisma/prisma-g1g2-stores.js';
+import { createG1G2EntriesService } from './core/g1g2/entries-service.js';
+import { createG1G2CalcService } from './core/g1g2/calc-service.js';
+import { createG1G2Routes } from './http/g1g2-routes.js';
 import { createPrismaG3CalcStore, createPrismaG3EntriesStore, createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
 import { createG3CalcService } from './core/g3/calc-service.js';
 import { createG3EntriesService } from './core/g3/entries-service.js';
@@ -93,7 +97,8 @@ export function composeApp({ prisma, logger, config }) {
   const parameters = createParametersService({ store: createPrismaParameterStore(context), clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('parameters', parametersExecutor(parameters));
   // E2: estrutura do G3 (espelho, custos, relógios), pela fila de cadastro, com vigência que não cobre mês fechado (DA-49).
-  const g3Setup = createG3SetupService({ store: createPrismaG3SetupStore(context), clients: registryStore, competences, ...e1 });
+  const g3SetupStore = createPrismaG3SetupStore(context); // cadastros com vigência de todos os rateios (por rateio)
+  const g3Setup = createG3SetupService({ store: g3SetupStore, clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
   // Entradas do mês do G3: sem fila, só com o G3 do mês aberto ou em conferência (a revisão é o fechamento aprovado).
   const g3Entries = createG3EntriesService({
@@ -104,8 +109,9 @@ export function composeApp({ prisma, logger, config }) {
     ...e1,
   });
   // Cálculo do G3 (sem fila; a revisão é o fechamento) e a foto na transação do fechamento aprovado (DA-49).
+  const g3CalcStore = createPrismaG3CalcStore(context); // cálculos e fotos de todos os rateios (por rateio)
   const g3Calc = createG3CalcService({
-    store: createPrismaG3CalcStore(context),
+    store: g3CalcStore,
     setup: g3Setup,
     entries: g3Entries,
     parameters,
@@ -114,6 +120,25 @@ export function composeApp({ prisma, logger, config }) {
     ...e1,
   });
   competences.registerCloseHook('G3', (month, actor) => g3Calc.snapshotOnClose(month, actor));
+  // E3: Energia G1+G2 — categorias no cadastro por rateio (fila), entradas e cálculo sem fila, foto no fechamento.
+  const g1g2Setup = createSetupService({ rateio: 'G1G2', store: g3SetupStore, clients: registryStore, competences, ...e1 });
+  approvals.registerExecutor('g1g2-setup', g3SetupExecutor(g1g2Setup));
+  const g1g2Entries = createG1G2EntriesService({
+    store: createPrismaG1G2EntriesStore(context),
+    setup: g1g2Setup,
+    clients: registryStore,
+    competences,
+    ...e1,
+  });
+  const g1g2Calc = createG1G2CalcService({
+    store: g3CalcStore,
+    setup: g1g2Setup,
+    entries: g1g2Entries,
+    competences,
+    clients: registryStore,
+    ...e1,
+  });
+  competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -144,6 +169,7 @@ export function composeApp({ prisma, logger, config }) {
       createUserRoutes({ userService, authorizer, logger }),
       createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
       createG3Routes({ g3Setup, g3Entries, g3Calc, clients: registryStore, authorizer }),
+      createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({

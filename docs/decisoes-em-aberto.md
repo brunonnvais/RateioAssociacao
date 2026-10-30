@@ -252,19 +252,19 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 ## Energia G1+G2
 
 ### DA-22 — kWh de exibição
-- **Situação:** PROPOSTA ADOTADA.
+- **Situação:** ADOTADA (Bruno, 30/10/2026, na aprovação da E3): **confirmar na homologação com a área**.
 - **O que o SIGA faz:** o kWh de exibição muda o kWh mostrado, mas o % continua pelo kWh real (16:248-249). O PDF fica incoerente: % ≠ kWh ÷ total.
 - **Proposta:** ajuste `KWH_EXIBICAO` com justificativa obrigatória e mostrado no demonstrativo.
 - **Pergunta ao gestor:** qual % mostrar nesse caso?
 
 ### DA-23 — Manutenção 15% G1/G2
-- **Situação:** ABERTA. **Decide:** área de energia.
+- **Situação:** ADOTADA a proposta (Bruno, 30/10/2026, na aprovação da E3): **confirmar na homologação com a área**. **Decide:** área de energia.
 - **O que o SIGA faz:** a divisão 15% / 85% só existe no nome das categorias (13:9, 15:15). Os dois valores são digitados.
 - **Pergunta:** derivar os dois do custo total da manutenção, com o % como parâmetro?
 - **Proposta:** continuar digitado, com sinal ALERTA se 15 + 85 não fechar com o total informado.
 
 ### DA-24 — Totais do grupo no PDF do G1+G2
-- **Situação:** ABERTA. **Decide:** gestor da área.
+- **Situação:** ADOTADA a proposta (Bruno, 30/10/2026, na aprovação da E3): **confirmar na homologação com a área**. **Decide:** gestor da área.
 - **O que o SIGA faz:** o PDF de cada cliente mostra o custo **total** do mês por categoria e o kWh total do grupo (16:333-480). Não nomeia os outros clientes.
 - **Proposta:** manter como está.
 
@@ -466,6 +466,15 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
     gravar sozinho, e mantém o aviso de "mês igual ao anterior".
 - **Também aceitas na aprovação da E2:** a manutenção designada como campo do mês (DA-06) e o papel técnico "Conta ENEL"
   das categorias, só para o aviso da DA-04.
+
+### DA-52 — Desempate do maior resto
+- **Situação:** DECIDIDA (Bruno, 30/10/2026, na aprovação da E3).
+- **Decisão:** quando duas parcelas de um pool empatam na fração de centavo, o centavo vai pela **ordem do cadastro de
+  clientes (código do cliente)**, nunca pela ordem em que a lista foi digitada. Vale para o G1+G2 e o G3 (e para os rateios
+  seguintes). Teste obrigatório: reordenar a lista de entrada não muda o resultado.
+- **Chave usada:** o **nome curto** do cliente, que é o identificador único do cadastro (nas fixtures, o código ).
+  Se o cadastro ganhar um código próprio do cliente, a chave passa a ser ele.
+- **Implementação:** na E4, antes do ABL (plano da E4, seção 1).
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

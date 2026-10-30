@@ -41,6 +41,15 @@ export const ROUTES = Object.freeze([
   },
   // E2: Energia G3.
   { path: '/g3/cadastros', title: 'Cadastros do G3', page: 'g3Setup', permission: 'g3-setup:view' },
+  // E3: Energia G1+G2.
+  { path: '/g1g2/cadastros', title: 'Cadastros do G1+G2', page: 'g1g2Setup', permission: 'g1g2-setup:view' },
+  {
+    pattern: new RegExp(`^/g1g2/meses/${MONTH}$`),
+    title: 'Energia G1+G2 do mês',
+    page: 'g1g2Month',
+    section: '/competencias',
+    paramNames: ['mes'],
+  },
   {
     pattern: new RegExp(`^/g3/meses/${MONTH}$`),
     title: 'Energia G3 do mês',

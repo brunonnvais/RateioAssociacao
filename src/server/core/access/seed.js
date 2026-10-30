@@ -56,6 +56,13 @@ export const INITIAL_GRANTS = Object.freeze([
   ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA', 'ADMIN'].flatMap((profile) => grants(profile, 'g3-setup', ['view'], 'E2 §3 (DA-41, DA-45)')),
   ...grants('OPERADOR', 'g3', ['view', 'edit'], 'E2 §4-5'),
   ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA', 'ADMIN'].flatMap((profile) => grants(profile, 'g3', ['view'], 'E2 §4-5 (DA-45)')),
+  // E3 (plano da E3, seção 4): como no G3 — Facilities lança e mantém as categorias; os demais consultam (DA-45).
+  ...grants('OPERADOR', 'g1g2-setup', ['view', 'edit'], 'E3 §1 (DA-41)'),
+  ...grants('OPERADOR', 'g1g2', ['view', 'edit'], 'E3 §2-3'),
+  ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA', 'ADMIN'].flatMap((profile) => [
+    ...grants(profile, 'g1g2-setup', ['view'], 'E3 §1 (DA-41, DA-45)'),
+    ...grants(profile, 'g1g2', ['view'], 'E3 §2-3 (DA-45)'),
+  ]),
   ...grants('APROVADOR', 'approvals-registry', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-parameters', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-competence', ['approve'], 'DA-41 (proposta)'),
