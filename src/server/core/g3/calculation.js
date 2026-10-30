@@ -5,6 +5,7 @@
 import { ValidationError } from '../shared/errors.js';
 import { formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { largestRemainder } from '../money/largest-remainder.js';
+import { byClientOrder } from '../shared/calculation-record.js';
 import { ONE, ZERO, add, compare, div, fromCents, fromDecimal, isZero, mul, ratio, sub, sum, toFixed } from '../money/rational.js';
 
 const HUNDRED = ratio(100n);
@@ -15,13 +16,6 @@ const positive = (value) => compare(value, ZERO) > 0;
 /** Racional em texto exato ("n/d"), para gravar e reproduzir, e em decimal (10 casas) para ler. */
 export const exactText = (value) => `${value.n}/${value.d}`;
 export const decimalText = (value, places = 10) => toFixed(value, places);
-
-/** Ordem estável dos clientes (desempate do maior resto): a dos consumos, depois a de aparição. */
-function clientOrder(consumos, extras) {
-  const order = consumos.map((row) => row.clienteId);
-  for (const id of extras) if (!order.includes(id)) order.push(id);
-  return order;
-}
 
 /**
  * @param {{
@@ -34,7 +28,7 @@ function clientOrder(consumos, extras) {
  *   ajustes: Array<{ id: string, clienteId: string, tipo: string, valorCentavos: string|null }>,
  * }} input
  */
-export function calculateG3({ params, setup, entries, ajustes }) {
+export function calculateG3({ params, setup, entries, ajustes, ordemClientes }) {
   const errors = [];
   const fail = (message) => errors.push(message);
   // Revisão independente da E2 (M1): o cálculo acha cada papel em UM item; dois no mesmo mês é erro, nunca "o primeiro".
@@ -185,18 +179,15 @@ export function calculateG3({ params, setup, entries, ajustes }) {
   }
 
   const active = ajustes.filter((a) => a.tipo === 'VALOR' && a.valorCentavos !== null);
-  const order = clientOrder(entries.consumos, [
-    ...pools.flatMap((p) => p.parts.map((part) => part.clienteId)),
-    ...active.map((a) => a.clienteId),
-  ]);
-  const rank = (id) => order.indexOf(id);
+  // DA-52: desempate (e ordem das linhas) pelo cadastro de clientes, nunca pela ordem digitada.
+  const compareClients = byClientOrder(ordemClientes);
 
   // 8. Cada pool fecha pelo maior resto, na ordem dos clientes.
   const components = [];
   for (const { componente, parts } of pools) {
     const merged = new Map();
     for (const part of parts) merged.set(part.clienteId, add(merged.get(part.clienteId) ?? ZERO, part.exact));
-    const sorted = [...merged.entries()].sort((a, b) => rank(a[0]) - rank(b[0]));
+    const sorted = [...merged.entries()].sort((a, b) => compareClients(a[0], b[0]));
     const { cents } = largestRemainder(sorted.map(([clienteId, exact]) => ({ key: clienteId, exact })));
     for (const [clienteId, exact] of sorted) {
       lineOf(clienteId);
@@ -215,7 +206,7 @@ export function calculateG3({ params, setup, entries, ajustes }) {
   }
 
   const linhas = [...lines.values()]
-    .sort((a, b) => rank(a.clienteId) - rank(b.clienteId))
+    .sort((a, b) => compareClients(a.clienteId, b.clienteId))
     .map((line) => {
       const own = components.filter((c) => c.clienteId === line.clienteId);
       return {

@@ -61,3 +61,22 @@ export async function clientRegistryAt(clients, ids, month, rateio) {
 
   return out;
 }
+
+/**
+ * DA-52 (Bruno, 30/10/2026): no empate do maior resto, o centavo vai pela ORDEM DO CADASTRO DE CLIENTES (o nome curto,
+ * identificador único do cadastro), nunca pela ordem em que a lista foi digitada. O serviço resolve a ordem; o cálculo puro
+ * só a recebe (ids). Sem ordem, o desempate é pelo id — determinístico do mesmo jeito.
+ * @param {string[]} [order] ids dos clientes na ordem do cadastro
+ * @returns {(a: string, b: string) => number}
+ */
+export function byClientOrder(order = []) {
+  const index = new Map(order.map((id, position) => [id, position]));
+  return (a, b) => (index.get(a) ?? order.length) - (index.get(b) ?? order.length) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
+/** Ids dos clientes na ordem do cadastro (nome curto), para o desempate da DA-52. */
+export async function clientOrderByName(clients, ids) {
+  const named = [];
+  for (const id of [...new Set(ids)].filter(Boolean)) named.push({ id, name: (await clients.getClient(id))?.shortName ?? '' });
+  return named.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((item) => item.id);
+}

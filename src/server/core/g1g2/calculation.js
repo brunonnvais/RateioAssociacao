@@ -4,6 +4,7 @@
 // set/2026). Função PURA: recebe o cadastro do mês, as entradas e os ajustes já resolvidos. Racional exato; centavos no fim.
 import { ValidationError } from '../shared/errors.js';
 import { largestRemainder } from '../money/largest-remainder.js';
+import { byClientOrder } from '../shared/calculation-record.js';
 import { ZERO, compare, div, fromCents, fromDecimal, isZero, mul, sub, sum, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
 
@@ -14,7 +15,7 @@ const positive = (value) => compare(value, ZERO) > 0;
  * @param {{ month: string, setup: { categorias: object[] }, entries: { custos: object[], consumos: object[] },
  *           ajustes: Array<{ id: string, clienteId: string, tipo: string, valorCentavos: string|null, kwh: string|null }> }} input
  */
-export function calculateG1G2({ setup, entries, ajustes }) {
+export function calculateG1G2({ setup, entries, ajustes, ordemClientes }) {
   // 1. Total de custos: só as categorias que valem no mês (16:13-14, corrigido).
   const costs = new Map(entries.custos.map((row) => [row.categoriaId, dec(row.valor)]));
   const totalCustos = sum(setup.categorias.map((category) => costs.get(category.id) ?? ZERO));
@@ -30,8 +31,11 @@ export function calculateG1G2({ setup, entries, ajustes }) {
   const tarifa = div(totalCustos, totalKwh);
 
   // 4. Cliente = kWh × tarifa; pool único do maior resto: Σ clientes = total de custos, exato.
-  const order = entries.consumos.map((row) => row.clienteId);
-  const pool = largestRemainder(entries.consumos.map((row) => ({ key: row.clienteId, exact: mul(dec(row.kwh), tarifa) })));
+  // DA-52: desempate (e ordem das linhas) pelo cadastro de clientes, nunca pela ordem digitada.
+  const compareClients = byClientOrder(ordemClientes);
+  const consumos = [...entries.consumos].sort((a, b) => compareClients(a.clienteId, b.clienteId));
+  const order = consumos.map((row) => row.clienteId);
+  const pool = largestRemainder(consumos.map((row) => ({ key: row.clienteId, exact: mul(dec(row.kwh), tarifa) })));
   const lines = new Map(
     entries.consumos.map((row) => [
       row.clienteId,
@@ -78,7 +82,7 @@ export function calculateG1G2({ setup, entries, ajustes }) {
     }
   }
 
-  const linhas = order.map((id) => {
+  const linhas = [...order].sort(compareClients).map((id) => {
     const line = lines.get(id);
     return {
       ...line,
