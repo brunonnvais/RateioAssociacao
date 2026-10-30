@@ -18,6 +18,8 @@ export const LINE_UNITS = Object.freeze({ kW: 'kW', kWh: 'kWh', '': 'Sem quantid
  * do SIGA), e assim os dois "D" ficam separados e com nomes claros.
  */
 export const COST_ROLES = Object.freeze({
+  // Só para o controle da DA-04 (conta ENEL de A × soma do espelho); no cálculo ela soma em A como qualquer categoria.
+  CONTA_ENEL: Object.freeze({ label: 'Conta ENEL (comparada com o espelho da fatura, DA-04)', inA: true }),
   MERCADO_LIVRE: Object.freeze({ label: 'Mercado Livre (o "ML do mês" da tarifa, DA-05)', inA: true }),
   MANUTENCAO_85_G3: Object.freeze({
     label: 'Manutenção 85% G3 (sai da base do cliente de "base menos manutenção 85%", DA-06)',

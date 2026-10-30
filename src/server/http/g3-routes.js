@@ -3,10 +3,12 @@
 //   Cadastros   GET /api/g3/cadastros · POST /api/g3/cadastros/:tipo (linhas|categorias|relogios) · PUT /api/g3/cadastros/:tipo/:id
 //               POST /api/g3/cadastros/:tipo/vigencias/:id/cancelamento
 //   Mês         GET /api/g3/meses/:mes/entradas · PUT /api/g3/meses/:mes/entradas/:secao (sem fila; G3 aberto ou em conferência)
+//   Cálculo     GET /api/g3/meses/:mes/calculo · POST /api/g3/meses/:mes/calculo (nova versão; sem fila)
 import { COST_ROLES, LINE_ROLES, LINE_UNITS, METER_TARGETS, METER_UNITS } from '../core/g3/setup-catalog.js';
 import { METER_DISTRIBUTIONS } from '../core/g3/setup-service.js';
 import { DEFINITION_BY_KEY } from '../core/parameters/definitions.js';
 import { formatarNumeroPtBr } from '../../shared/numero-ptbr.js';
+import { fromCents, mul, ratio, toFixed } from '../core/money/rational.js';
 import { ValidationError } from '../core/shared/errors.js';
 import { createRouter, readBody, sendJson } from './route-helpers.js';
 
@@ -17,6 +19,21 @@ const SECTION = '(espelho|custos|relogios|consumos|camaras|mes)';
 const MONTH_FIELDS = ['baseAj9', 'cmFonte', 'vucKwh', 'manutencaoDesignada'];
 /** Número canônico → texto pt-BR que a tela mostra no campo (vazio quando não lançado). */
 const ptbr = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value));
+/** Valor exato gravado ({ exato: "n/d" }) → texto da tela. */
+const exact = (value) => {
+  const [n, d] = value.exato.split('/');
+  return ratio(BigInt(n), BigInt(d));
+};
+const brl = (rational) => `R$ ${formatarNumeroPtBr(toFixed(rational, 2), { casas: 2 })}`;
+const brlCents = (cents) => brl(fromCents(BigInt(cents)));
+const pctText = (rational, places = 4) => `${formatarNumeroPtBr(toFixed(mul(rational, ratio(100n)), places))}%`;
+const kwhText = (rational) => `${formatarNumeroPtBr(toFixed(rational, 2), { casas: 2 })} kWh`;
+const CM_SOURCE_LABELS = Object.freeze({
+  PLANILHA: 'Planilha (coluna L)',
+  REGRA: 'Regra (ALVO ± ajuste AC)',
+  SIMPLES: 'Simples (CM kWh ÷ total)',
+});
+
 /** Valor em R$ para o campo: sempre 2 casas ("1.234,00"), aceito de volta pelo leitor (QA da E2, defeito 1). */
 const reais = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value, { casas: 2 }));
 const re = (pattern) => new RegExp(`^${pattern}$`);
@@ -41,7 +58,7 @@ function readVigenciaVersion(body) {
 /**
  * @param {{ g3Setup: object, g3Entries: object, clients: { getClient(id: string): Promise<object|null> }, authorizer: object }} deps
  */
-export function createG3Routes({ g3Setup, g3Entries, clients, authorizer }) {
+export function createG3Routes({ g3Setup, g3Entries, g3Calc, clients, authorizer }) {
   /** Os campos de uma vigência no contrato da API. */
   async function fieldsOf(type, row) {
     const base = { nome: row.nome, ordem: row.ordem, ativo: row.ativo };
@@ -199,6 +216,79 @@ export function createG3Routes({ g3Setup, g3Entries, clients, authorizer }) {
     sendJson(response, 200, result.unchanged ? { semMudanca: true } : { versao: result.version });
   }
 
+  // ---------------------------------------------------------------- cálculo
+  /** Resultado gravado → contrato da tela: totais em R$ (centavos do maior resto), composição por componente e controles. */
+  function calcBody(calc) {
+    if (!calc) return null;
+    const r = calc.resultado;
+    const meters = new Map(r.relogios.map((m) => [m.id, m.nome]));
+    const componentLabel = (key) =>
+      key === 'consumo'
+        ? 'Consumo (base × CM %)'
+        : key === 'vuc'
+          ? 'Tomadas de carro elétrico (VUC)'
+          : key === 'manutencao_designada'
+            ? 'Manutenção designada'
+            : key.startsWith('relogio:')
+              ? (meters.get(key.slice(8)) ?? 'Relógio')
+              : 'Ajuste manual';
+    return {
+      versao: calc.versao,
+      hash: calc.hash,
+      calculadoEm: calc.criadoEm,
+      atual: calc.atual,
+      resumo: {
+        tarifa: formatarNumeroPtBr(toFixed(exact(r.tarifa), 10)),
+        tarifaSemUltrapassagem: formatarNumeroPtBr(toFixed(exact(r.tarifaSemUltrapassagem), 10)),
+        totalFatura: brl(exact(r.totalFatura)),
+        kwhFatura: kwhText(exact(r.kwhFatura)),
+        mlTarifa: brl(exact(r.mlTarifa)),
+        mlMes: brl(exact(r.mlMes)),
+        a: brl(exact(r.A)),
+        b: brl(exact(r.B)),
+        c: brl(exact(r.C)),
+        manutencao85: brl(exact(r.manutencao85)),
+        baseMenos85: brl(exact(r.baseMenos85)),
+        vuc: brl(exact(r.vuc.valor)),
+        vucFonte: r.vuc.fonte === 'KWH' ? 'kWh × tarifa' : 'custo da categoria VUC',
+        manutencaoDesignada: brl(exact(r.manutencaoDesignada)),
+        custoTotal: brl(exact(r.custoTotal)),
+        totalCobrado: brlCents(r.totalCobradoCentavos),
+        diferenca: brl(exact(r.diferenca)),
+        somaCm: pctText(exact(r.somaPct), 2),
+        fonteCm: CM_SOURCE_LABELS[r.fonteCm] ?? r.fonteCm,
+        baseModo: r.normalizado ? 'Normalizado (soma = 100%)' : 'Como na planilha (sem normalizar, DA-01)',
+      },
+      relogios: r.relogios.map((m) => ({ nome: m.nome, kwh: kwhText(exact(m.kwh)), valor: brl(exact(m.valor)), cobrado: m.cobrado })),
+      linhas: r.linhas.map((line) => ({
+        cliente: line.cliente,
+        total: brlCents(line.centavos),
+        cmPct: line.pct ? pctText(exact(line.pct)) : null,
+        base: line.base ? brl(exact(line.base)) : null,
+        componentes: line.componentes.map((c) => ({ rotulo: componentLabel(c.componente), valor: brlCents(c.centavos) })),
+      })),
+      avisos: r.avisos.map((a) => ({ nivel: a.nivel, texto: a.texto })),
+    };
+  }
+
+  async function getCalc(_request, response, identity, month) {
+    const data = await g3Calc.get(identity, month);
+    sendJson(response, 200, {
+      podeCalcular: data.podeCalcular,
+      calculo: calcBody(data.calculo),
+      foto: data.foto && {
+        fotografadaEm: data.foto.criadoEm,
+        hash: data.foto.hash,
+        calculoVersao: data.foto.calculoVersao,
+        calculoConfere: data.foto.calculoConfere,
+      },
+    });
+  }
+
+  async function calculate(_request, response, identity, month) {
+    sendJson(response, 200, { calculo: calcBody(await g3Calc.calculate(identity, month, response.locals.correlationId)) });
+  }
+
   return createRouter(
     [
       ['GET', re('/api/g3/cadastros'), ['g3-setup', 'view'], listSetup],
@@ -207,6 +297,8 @@ export function createG3Routes({ g3Setup, g3Entries, clients, authorizer }) {
       ['POST', re(`/api/g3/cadastros/${TYPE}/vigencias/${ID}/cancelamento`), ['g3-setup', 'edit'], cancel],
       ['GET', re(`/api/g3/meses/${MONTH}/entradas`), ['g3', 'view'], getEntries],
       ['PUT', re(`/api/g3/meses/${MONTH}/entradas/${SECTION}`), ['g3', 'edit'], saveEntries],
+      ['GET', re(`/api/g3/meses/${MONTH}/calculo`), ['g3', 'view'], getCalc],
+      ['POST', re(`/api/g3/meses/${MONTH}/calculo`), ['g3', 'edit'], calculate],
     ],
     { authorizer, notFoundMessage: 'Registro não encontrado.' },
   );

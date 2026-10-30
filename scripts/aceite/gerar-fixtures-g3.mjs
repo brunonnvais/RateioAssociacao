@@ -30,6 +30,7 @@ function percent(value) {
 
 const ROLE_OF_LINE = { consPonta: 'KWH_PONTA', consFP: 'KWH_FORA_PONTA', ultPonta: 'ULTRAPASSAGEM_PONTA' };
 const ROLE_OF_CATEGORY = {
+  'ENEL (Conta Eletropaulo)': 'CONTA_ENEL',
   'Mercado Livre': 'MERCADO_LIVRE',
   'Manutenção Preventiva Subestação (85% G3)': 'MANUTENCAO_85_G3',
   [G3RS_CAT.vuc]: 'VUC',

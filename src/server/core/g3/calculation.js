@@ -3,6 +3,7 @@
 // ajustes do mês já resolvidos e devolve o resultado. Racional exato do começo ao fim; centavos só no fim, por componente, e
 // cada pool fecha pelo maior resto. Nenhum cliente, percentual ou valor de negócio aqui: tudo vem da entrada (por id e papel).
 import { ValidationError } from '../shared/errors.js';
+import { formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { largestRemainder } from '../money/largest-remainder.js';
 import { ONE, ZERO, add, compare, div, fromCents, fromDecimal, isZero, mul, ratio, sub, sum, toFixed } from '../money/rational.js';
 
@@ -218,11 +219,12 @@ export function calculateG3({ params, setup, entries, ajustes }) {
 
   // 9. Controles e avisos (só informação; os sinais e o bloqueio do fechamento entram na E6).
   const avisos = [];
+  const brl = (value) => `R$ ${formatarNumeroPtBr(toFixed(value, 2), { casas: 2 })}`;
   if (!normalizado && compare(somaPct, ONE) !== 0) {
     avisos.push({
       codigo: 'cm-soma',
       nivel: 'INFO',
-      texto: `Soma do CM % = ${toFixed(mul(somaPct, HUNDRED), 2)}%: é propositado (DA-01), não se normaliza. Excedente sobre a base C: R$ ${toFixed(mul(C, sub(somaPct, ONE)), 2)}.`,
+      texto: `Soma do CM % = ${formatarNumeroPtBr(toFixed(mul(somaPct, HUNDRED), 2))}%: é propositado (DA-01), não se normaliza. Efeito no consumo: C × (soma − 100%) = ${brl(mul(C, sub(somaPct, ONE)))} a ${compare(somaPct, ONE) > 0 ? 'mais' : 'menos'} que a base C.`,
     });
   }
 
@@ -230,16 +232,19 @@ export function calculateG3({ params, setup, entries, ajustes }) {
     avisos.push({
       codigo: 'ml-fixo',
       nivel: 'INFO',
-      texto: `A tarifa usa o Mercado Livre fixo (R$ ${toFixed(mlTarifa, 2)}); o Mercado Livre do mês é R$ ${toFixed(mlMes, 2)} (DA-05).`,
+      texto: `A tarifa usa o Mercado Livre fixo (${brl(mlTarifa)}); o Mercado Livre do mês é ${brl(mlMes)} (DA-05).`,
     });
   }
 
-  const enelA = setup.categorias.filter((c) => c.entraEmA && !c.papel).map(costOf);
-  avisos.push({
-    codigo: 'enel-espelho',
-    nivel: 'INFO',
-    texto: `Custos de A sem papel (ENEL e afins) R$ ${toFixed(sum(enelA), 2)} × soma do espelho R$ ${toFixed(fio, 2)} (DA-04: só mostra os dois valores).`,
-  });
+  // DA-04: a conta ENEL que entra em A (categoria com o papel CONTA_ENEL) × a soma do espelho; só mostra os dois valores.
+  const enel = setup.categorias.find((c) => c.papel === 'CONTA_ENEL');
+  if (enel) {
+    avisos.push({
+      codigo: 'enel-espelho',
+      nivel: 'INFO',
+      texto: `Conta ENEL em A (${enel.nome}) ${brl(costOf(enel))} × soma do espelho da fatura ${brl(fio)} (DA-04: só mostra os dois valores).`,
+    });
+  }
   for (const meter of meters.filter((m) => m.cobrado && isZero(m.kwh))) {
     avisos.push({ codigo: 'relogio-sem-leitura', nivel: 'AVISO', texto: `Relógio "${meter.meter.nome}" sem leitura no mês: valor zero.` });
   }

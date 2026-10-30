@@ -147,6 +147,16 @@ test('Energia G3 do mês: campos do mês, espelho e consumo pela tela; número a
   await page.getByRole('button', { name: 'Gravar consumos' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
 
+  // Cálculo: neste mês não há kWh ponta/fora ponta nem os parâmetros do G3 → não fecha (DA-08), lista o que falta e nada
+  // é gravado. O resultado com números é conferido no aceite (CT06/CT07) pela API (E2-IT-005).
+  expected.get(page).push(`(Bad Request) http://127.0.0.1:5191/api/g3/meses/${month}/calculo`);
+  const calculation = page.getByRole('region', { name: 'Cálculo' });
+  await expect(calculation.getByText('Nenhum cálculo neste mês.')).toBeVisible();
+  await calculation.getByRole('button', { name: 'Calcular' }).click();
+  await expect(page.getByRole('alert')).toContainText('O cálculo não fecha');
+  await expect(page.getByRole('alert')).toContainText('Sem tarifa');
+  await expect(calculation.getByText('Nenhum cálculo neste mês.')).toBeVisible();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.locator('summary', { hasText: 'Consumos e CM % da planilha' }).click();

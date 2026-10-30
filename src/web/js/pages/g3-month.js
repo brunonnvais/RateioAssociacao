@@ -9,6 +9,7 @@ import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createRows, field, select } from '../components/rows.js';
 import { requestJson } from '../api.js';
+import { calculationBlock } from './g3-calculation.js';
 
 const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
 const SAVED = 'Seção gravada. Ela entra no próximo cálculo do mês.';
@@ -291,6 +292,21 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
       ],
     });
 
+    // Cálculo do mês (versão gravada, controles e foto do fechamento).
+    const calcAnswer = await requestJson('GET', `/api/g3/meses/${encodeURIComponent(month)}/calculo`);
+    const calcNode =
+      calcAnswer.status === 200
+        ? calculationBlock({
+            month,
+            data: calcAnswer.body,
+            canCalculate: editable && calcAnswer.body.podeCalcular,
+            status,
+            navigate,
+            path,
+            requestJson,
+          })
+        : stateView('error', calcAnswer.body?.error ?? 'Não foi possível carregar o cálculo.');
+
     body.replaceChildren(
       el('div', { class: 'pf-detail-actions' }, [back()]),
       ...(editable
@@ -306,6 +322,7 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
       meterSection,
       consumptionSection,
       chamberSection,
+      calcNode,
     );
   })();
 

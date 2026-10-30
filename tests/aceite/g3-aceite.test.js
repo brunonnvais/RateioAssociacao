@@ -78,7 +78,13 @@ describe('Aceite G3 — set/2026 contra o PMBOK (CT06/CT07), tolerância R$ 0,01
     assert.equal(toFixed(result.somaPct, 3), '1.062');
     const info = result.avisos.find((a) => a.codigo === 'cm-soma');
     assert.equal(info.nivel, 'INFO');
-    assert.match(info.texto, /106,2|106\.2/);
+    assert.match(info.texto, /106,20%/);
+  });
+
+  it('DA-04: conta ENEL de A × soma do espelho, só os dois valores (INFO)', () => {
+    const info = result.avisos.find((a) => a.codigo === 'enel-espelho');
+    assert.equal(info.nivel, 'INFO');
+    assert.match(info.texto, /R\$ 822\.272,08 × soma do espelho da fatura R\$ 954\.426,17/);
   });
 });
 
