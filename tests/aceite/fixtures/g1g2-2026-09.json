@@ -1,0 +1,119 @@
+{
+  "origem": "tests/oraculo/fixtures/g1g2.json (2026-09), gerado por scripts/aceite/gerar-fixtures-g1g2.mjs — não editar à mão.",
+  "mes": "2026-09",
+  "clientes": ["CLI-07", "CLI-09", "CLI-10", "CLI-11", "CLI-12", "CLI-13", "CLI-15", "CLI-18", "CLI-20", "CLI-21"],
+  "cadastro": {
+    "categorias": [
+      {
+        "chave": "cat-1",
+        "nome": "ENEL",
+        "ordem": 1
+      },
+      {
+        "chave": "cat-2",
+        "nome": "GRP-01",
+        "ordem": 2
+      },
+      {
+        "chave": "cat-3",
+        "nome": "SPOT",
+        "ordem": 3
+      },
+      {
+        "chave": "cat-4",
+        "nome": "GESTAL",
+        "ordem": 4
+      },
+      {
+        "chave": "cat-5",
+        "nome": "AMBAR",
+        "ordem": 5
+      },
+      {
+        "chave": "cat-6",
+        "nome": "EER (Encargos de Reserva)",
+        "ordem": 6
+      },
+      {
+        "chave": "cat-7",
+        "nome": "Manutenção Preventiva Subestação (15% G1/G2)",
+        "ordem": 7
+      }
+    ]
+  },
+  "entradas": {
+    "custos": [
+      {
+        "categoria": "cat-1",
+        "valor": "131250.52"
+      },
+      {
+        "categoria": "cat-2",
+        "valor": "150441.33"
+      },
+      {
+        "categoria": "cat-3",
+        "valor": "10390.04"
+      },
+      {
+        "categoria": "cat-4",
+        "valor": "3482.75"
+      },
+      {
+        "categoria": "cat-5",
+        "valor": "1287.5"
+      },
+      {
+        "categoria": "cat-6",
+        "valor": "38935.09"
+      },
+      {
+        "categoria": "cat-7",
+        "valor": "2535"
+      }
+    ],
+    "consumos": [
+      {
+        "cliente": "CLI-07",
+        "kwh": "263831.03"
+      },
+      {
+        "cliente": "CLI-09",
+        "kwh": "30894.04"
+      },
+      {
+        "cliente": "CLI-10",
+        "kwh": "462500.55"
+      },
+      {
+        "cliente": "CLI-11",
+        "kwh": "8636.26"
+      },
+      {
+        "cliente": "CLI-12",
+        "kwh": "22852.48"
+      },
+      {
+        "cliente": "CLI-13",
+        "kwh": "1913.41"
+      },
+      {
+        "cliente": "CLI-15",
+        "kwh": "15510.73"
+      },
+      {
+        "cliente": "CLI-18",
+        "kwh": "4637.76"
+      },
+      {
+        "cliente": "CLI-20",
+        "kwh": "2917.32"
+      },
+      {
+        "cliente": "CLI-21",
+        "kwh": "4.07"
+      }
+    ]
+  },
+  "ajustes": []
+}
