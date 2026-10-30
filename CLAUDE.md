@@ -5,7 +5,7 @@ Sistema da TI do Grupo Serbom que substitui a parte de rateios do SIGA (HTML ún
 Logístico VSA Anhanguera. Rateios: Energia G3, Energia G1+G2, área ABL, gerador G3 e lixo orgânico. Saídas: demonstrativo PDF
 por cliente, Excel interno e comunicado. Responsável: **Bruno Novais** (TI). Executor principal: Claude Code.
 
-**Fase atual:** entrega **E3** (Energia G1+G2; E0, E1 e E2 aprovadas). Ordem: E0 → E1 cadastros, parâmetros com vigência e
+**Fase atual:** entrega **E4** (Rateio por área ABL; E0 a E3 aprovadas). Ordem: E0 → E1 cadastros, parâmetros com vigência e
 competência → E2 Energia G3 → E3 G1+G2 → E4 ABL → E5 gerador e lixo → E6 saídas e conferência → E7 homologação.
 **Nunca antecipar uma entrega sem aprovação explícita do Bruno.**
 

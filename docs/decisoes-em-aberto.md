@@ -472,7 +472,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Decisão:** quando duas parcelas de um pool empatam na fração de centavo, o centavo vai pela **ordem do cadastro de
   clientes (código do cliente)**, nunca pela ordem em que a lista foi digitada. Vale para o G1+G2 e o G3 (e para os rateios
   seguintes). Teste obrigatório: reordenar a lista de entrada não muda o resultado.
-- **Chave usada:** o **nome curto** do cliente, que é o identificador único do cadastro (nas fixtures, o código ).
+- **Chave usada:** o **nome curto** do cliente, que é o identificador único do cadastro (nas fixtures, o código `CLI-xx`).
   Se o cadastro ganhar um código próprio do cliente, a chave passa a ser ele.
 - **Implementação:** na E4, antes do ABL (plano da E4, seção 1).
 
