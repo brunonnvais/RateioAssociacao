@@ -316,10 +316,7 @@
     "data": "2026-09-03",
     "valorTotalCentavos": "1947000",
     "txAdm": "15",
-    "grupos": [
-      "G3",
-      "Diversos"
-    ],
+    "grupos": ["G3", "Diversos"],
     "participantes": [
       {
         "cliente": "CLI-23",
