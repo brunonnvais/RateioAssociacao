@@ -266,6 +266,10 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
         ...(entry.rateio === 'G3' && user?.permissions?.includes('g3:view')
           ? [el('p', {}, [el('a', { href: `/g3/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir Energia G3 do mês'])])]
           : []),
+        // E4: os lançamentos do ABL do mês.
+        ...(entry.rateio === 'ABL' && user?.permissions?.includes('abl:view')
+          ? [el('p', {}, [el('a', { href: `/abl/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir ABL do mês'])])]
+          : []),
         // E3: o mesmo para o G1+G2.
         ...(entry.rateio === 'G1G2' && user?.permissions?.includes('g1g2:view')
           ? [el('p', {}, [el('a', { href: `/g1g2/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir Energia G1+G2 do mês'])])]

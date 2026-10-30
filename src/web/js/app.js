@@ -15,7 +15,8 @@ import { groupsPage } from './pages/groups.js';
 import { clientDetailPage, clientEditPage, clientNewPage, clientsPage } from './pages/clients.js';
 import { parameterDetailPage, parametersPage } from './pages/parameters.js';
 import { competenceDetailPage, competencesPage } from './pages/competences.js';
-import { g1g2SetupPage, g3SetupPage } from './pages/g3-setup.js';
+import { ablSetupPage, g1g2SetupPage, g3SetupPage } from './pages/g3-setup.js';
+import { ablMonthPage } from './pages/abl-month.js';
 import { g1g2MonthPage } from './pages/g1g2-month.js';
 import { g3MonthPage } from './pages/g3-month.js';
 
@@ -56,6 +57,8 @@ const pages = {
   g3Setup: (_route, context) => g3SetupPage(context),
   g3Month: (route, context) => g3MonthPage(route.params.mes, context),
   g1g2Setup: (_route, context) => g1g2SetupPage(context),
+  ablSetup: (_route, context) => ablSetupPage(context),
+  ablMonth: (route, context) => ablMonthPage(route.params.mes, context),
   g1g2Month: (route, context) => g1g2MonthPage(route.params.mes, context),
   changePassword: (_route, context) => changePasswordPage(context),
   login: (_route, context) => loginPage({ onSuccess: () => start(returnTo, { focus: true }), notice: context.takeFlash() }),

@@ -27,6 +27,33 @@ function fieldsOf(type, options, clients, item, prefix, start) {
     ['justificativa', 'Justificativa', el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '2' })],
   ];
   const active = ['ativo', 'Ativo', check('ativo', item ? item.ativo : true)];
+  if (type === 'areas') {
+    // E4 (ABL): o par cliente × grupo identifica a área; área m² OU % fixo (DA-21); "marcado por padrão" no lançamento.
+    return [
+      ['cliente', 'Cliente', select(`${prefix}-cliente`, clients, item?.cliente ?? '', 'Escolha o cliente')],
+      ['grupo', 'Grupo', select(`${prefix}-grupo`, options.grupos, item?.grupo ?? '', 'Escolha o grupo')],
+      ['area', 'Área (m² ABL)', text('area', item?.area, { inputmode: 'decimal' })],
+      ['pctFixo', '% fixo (no lugar da área)', text('pctFixo', item?.pctFixo, { inputmode: 'decimal' })],
+      ['marcadoPorPadrao', 'Entra marcado no lançamento', check('marcadoPorPadrao', item ? item.marcadoPorPadrao : true)],
+      ['ordem', 'Ordem na lista', text('ordem', item?.ordem ?? 1, { inputmode: 'numeric', maxlength: '3' })],
+      active,
+      ...vigencia,
+    ];
+  }
+
+  if (type === 'modelos') {
+    return [
+      ...common,
+      [
+        'texto',
+        'Texto (campos: {{cliente}}, {{area}}, {{participacao}}, {{valor}}, {{numOps}}, {{data}}, {{descricao}})',
+        el('textarea', { id: `${prefix}-texto`, maxlength: '4000', rows: '10' }, [item?.texto ?? '']),
+      ],
+      active,
+      ...vigencia,
+    ];
+  }
+
   if (type === 'linhas') {
     return [
       ...common,
@@ -191,6 +218,47 @@ const SECTIONS = Object.freeze([
 
 /** Tela de cadastros de cada rateio (E2: G3; E3: G1+G2): API, endereço, textos e seções. */
 const PAGES = Object.freeze({
+  abl: Object.freeze({
+    key: 'abl',
+    api: '/api/abl/cadastros',
+    path: '/abl/cadastros',
+    title: 'Cadastros do ABL',
+    loading: 'Carregando os cadastros do ABL…',
+    intro:
+      'As áreas (m² ABL) de cada cliente em cada grupo — ou o % fixo no lugar da área — e o modelo do comunicado. Vacância e "Outros" não entram marcados no lançamento (DA-21). Cada alteração vale a partir de um mês (vigência).',
+    sections: [
+      {
+        type: 'areas',
+        title: 'Áreas por cliente e grupo',
+        newLabel: 'Nova área',
+        hint: 'No lançamento, cada cliente por área paga o restante × a área dele ÷ a soma das áreas; quem tem % fixo paga total × %.',
+        describe: (row) => [
+          row.pctFixo ? `% fixo: ${row.pctFixo}%` : `Área: ${row.area} m²`,
+          row.marcadoPorPadrao ? 'Entra marcado no lançamento' : 'Não entra marcado (vacância, "Outros")',
+        ],
+        changes: [
+          ['area', 'área'],
+          ['pctFixo', '% fixo'],
+          ['marcadoPorPadrao', 'marcado por padrão'],
+          ['ordem', 'ordem'],
+          ['ativo', 'situação'],
+        ],
+      },
+      {
+        type: 'modelos',
+        title: 'Modelo do comunicado',
+        newLabel: 'Novo modelo',
+        hint: 'O comunicado de cada cliente sai deste texto, com os campos trocados pelos valores do lançamento.',
+        describe: (row) => [row.texto.length > 140 ? `${row.texto.slice(0, 140)}…` : row.texto],
+        changes: [
+          ['nome', 'nome'],
+          ['texto', 'texto'],
+          ['ordem', 'ordem'],
+          ['ativo', 'situação'],
+        ],
+      },
+    ],
+  }),
   g3: Object.freeze({
     key: 'g3',
     api: '/api/g3/cadastros',
@@ -229,6 +297,8 @@ const PAGES = Object.freeze({
 
 /** @param {{ navigate: Function, takeFlash: () => string|null }} context */
 export const g3SetupPage = (context) => setupPage(PAGES.g3, context);
+/** @param {{ navigate: Function, takeFlash: () => string|null }} context */
+export const ablSetupPage = (context) => setupPage(PAGES.abl, context);
 /** @param {{ navigate: Function, takeFlash: () => string|null }} context */
 export const g1g2SetupPage = (context) => setupPage(PAGES.g1g2, context);
 
