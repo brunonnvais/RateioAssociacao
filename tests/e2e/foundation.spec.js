@@ -144,7 +144,7 @@ test.describe('login próprio (F-01/F-03)', () => {
     expect(small).toBe(0);
   });
 
-  test('login com a identidade visual (tema do PeopleFlow, padrão TI Serbom): página Tinta, card com borda #3A5162, "Acessar" em Petróleo com texto branco e o logo', async ({
+  test('login com a identidade visual (padrão TI Serbom, paleta "Pátio"): página Marinho, card com borda #3A5578, "Acessar" em Azul doca com texto branco e o logo', async ({
     page,
   }) => {
     await page.goto('/login');
@@ -161,10 +161,10 @@ test.describe('login próprio (F-01/F-03)', () => {
       };
     });
     expect(style).toEqual({
-      page: 'rgb(18, 32, 43)',
+      page: 'rgb(15, 27, 45)',
       card: 'rgb(30, 30, 30)',
-      cardBorder: '1px solid rgb(58, 81, 98)',
-      button: 'rgb(14, 124, 134)',
+      cardBorder: '1px solid rgb(58, 85, 120)',
+      button: 'rgb(29, 78, 137)',
       buttonText: 'rgb(255, 255, 255)',
       logoLoaded: true,
     });
@@ -358,7 +358,7 @@ test.describe('com sessão', () => {
     });
   });
 
-  test('identidade visual (tema do PeopleFlow, padrão TI Serbom): página Tinta, Header 64 px, Sidebar 256 px fixa, bordas #3A5162, item ativo em Petróleo, DM Sans, logo', async ({
+  test('identidade visual (padrão TI Serbom, paleta "Pátio"): página Marinho, Header 64 px, Sidebar 256 px fixa, bordas #3A5578, item ativo em Azul doca, DM Sans, logo', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -380,14 +380,14 @@ test.describe('com sessão', () => {
       };
     });
     expect(style).toEqual({
-      page: 'rgb(18, 32, 43)',
+      page: 'rgb(15, 27, 45)',
       header: 'rgb(28, 31, 38)',
       headerHeight: '64px',
       sidebarWidth: '256px',
-      headerBorder: '1px solid rgb(58, 81, 98)',
-      sidebarBorder: '1px solid rgb(58, 81, 98)',
+      headerBorder: '1px solid rgb(58, 85, 120)',
+      sidebarBorder: '1px solid rgb(58, 85, 120)',
       logoLoaded: true,
-      active: 'rgb(14, 124, 134)',
+      active: 'rgb(29, 78, 137)',
       activeText: 'rgb(255, 255, 255)',
       font: '"DM Sans", "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
     });
