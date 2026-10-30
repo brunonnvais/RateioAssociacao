@@ -454,6 +454,19 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Desde já:** as migrations novas da E2 em diante já são escritas preservando os dados (ex.: as semanas das câmaras entram
   com ALTER TABLE ... ADD COLUMN e valor padrão). O teste de migração sobre base preenchida entra no portão da E7.
 
+### DA-51 — Copiar do mês anterior (leituras e manutenção designada)
+- **Situação:** DECIDIDA (Bruno, 30/10/2026, na aprovação da E2).
+- **Contexto:** num mês novo, o SIGA copia do mês anterior as leituras dos relógios e a manutenção designada (`g3rsGet`).
+  No sistema novo, ML fixo, divisões e base do CM % são parâmetros com vigência e já passam de um mês para o outro.
+- **Decisão:**
+  - **Leituras dos relógios: NÃO copiar.** Continuam digitadas todo mês, com aviso quando faltar (AVISO
+    `relogio-sem-leitura` no cálculo).
+  - **Manutenção designada:** por enquanto digitada todo mês.
+  - **Melhoria opcional para a E6:** botão "Copiar do mês anterior" que só **preenche o campo para conferência**, sem
+    gravar sozinho, e mantém o aviso de "mês igual ao anterior".
+- **Também aceitas na aprovação da E2:** a manutenção designada como campo do mês (DA-06) e o papel técnico "Conta ENEL"
+  das categorias, só para o aviso da DA-04.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
