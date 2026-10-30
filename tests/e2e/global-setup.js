@@ -42,6 +42,10 @@ export default async function globalSetup() {
     // E1: cadastros, parâmetros e competências também recomeçam (filhas antes das mães).
     const e1Tables = ['ajustes', 'competencia_rateios', 'competencias', 'distribuicao_itens', 'distribuicoes', 'parametro_valores'];
     const e2Tables = [
+      'abl_participantes',
+      'abl_lancamentos',
+      'abl_modelos',
+      'abl_areas',
       'fotos_fechamento',
       'calculo_linhas',
       'calculos',
