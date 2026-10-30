@@ -14,7 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test:unit",
-    "test:unit": "node --test \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\"",
+    "test:unit": "node --test \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\" \"tests/aceite/*.test.js\"",
     "test:integration": "node scripts/prisma-generate-if-needed.js && node --env-file-if-exists=.env --test \"tests/integration/**/*.test.js\"",
     "test:e2e": "playwright test",
     "secrets:scan": "node scripts/secret-scan.js",
@@ -25,6 +25,7 @@
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.js",
     "db:generate": "prisma generate --no-hints",
     "db:seed:dev": "node --env-file-if-exists=.env scripts/dev-seed.js",
+    "db:preparar:dev": "npm run db:migrate && npm run db:seed:dev",
     "pacote:ti": "node scripts/montar-pacote-ti.js",
     "repo:copia": "node --env-file-if-exists=.env scripts/copia-repositorio.js",
     "ci": "npm run lint && npm run format:check && npm run secrets:scan && npm run test:unit && npm run test:integration && npm run test:e2e && npm run audit"

@@ -57,4 +57,15 @@ export async function seedFictitiousUsers({ access, credentials, password, newId
     await credentials.setCredentials(userId, login, passwordHash);
     log(`${existing ? 'Atualizado' : 'Criado'}: ${login} (${profile})`);
   }
+
+  // Conferência final (QA da E2, item 2): a matriz dos perfis oficiais tem TODAS as permissões iniciais (E0+E1+E2, DA-45).
+  const granted = new Set((await access.listGrants()).map((grant) => `${grant.profileId}|${grant.module}|${grant.action}`));
+  const missing = INITIAL_GRANTS.filter((grant) => !granted.has(`${officialId.get(grant.profile)}|${grant.module}|${grant.action}`));
+  if (missing.length > 0) {
+    throw new Error(`Matriz incompleta depois da semente: ${missing.map((g) => `${g.profile} × ${g.module} × ${g.action}`).join('; ')}`);
+  }
+
+  log(
+    `Matriz conferida: ${INITIAL_GRANTS.length} permissões iniciais nos ${INITIAL_PROFILES.length} perfis oficiais; ${FICTITIOUS_USERS.length} usuários fictícios.`,
+  );
 }

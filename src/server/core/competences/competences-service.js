@@ -28,6 +28,13 @@ const reasonOf = (value, field, emptyMessage) => {
   return text;
 };
 
+/** Rateios FECHADOS, por mês (para o cadastro do cliente: DA-47). */
+export async function listClosedMonths(store) {
+  return (await store.list()).flatMap((c) =>
+    c.rateios.filter((r) => r.estado === 'FECHADO').map((r) => ({ mes: c.mes, rateio: r.rateio })),
+  );
+}
+
 /** Sem conferência configurada (E1): nenhum sinal. A E6 injeta os sinais reais (nível ERRO bloqueia o fechamento). */
 export const NO_CONFERENCE = Object.freeze({ errorsOf: async () => [] });
 
@@ -52,6 +59,8 @@ export function createCompetencesService({
 }) {
   const write = (identity, change, persist) =>
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
+  /** Ganchos do fechamento por rateio (ex.: a foto do G3), registrados pela composição: evitam a dependência circular. */
+  const closeHooks = new Map();
 
   /** Gravação direta com trilha (transições que não precisam de segunda pessoa; ajustes com a exceção DA-42 marcada). */
   const direct = (identity, { entityType, entityId, operation, before, after, correlationId, context = {} }, persist) =>
@@ -300,6 +309,8 @@ export function createCompetencesService({
           }
 
           await moveTo(current, 'EM_CONFERENCIA', 'FECHADO');
+          // DA-49: a foto do que o cálculo usou, na MESMA transação do fechamento (o rateio registra o gancho).
+          await closeHooks.get(rateio)?.(month, { userId: identity.userId });
           return { before, after, result: { estado: 'FECHADO' } };
         },
       );
@@ -358,6 +369,28 @@ export function createCompetencesService({
           .filter((c) => c.mes >= month && c.rateios.some((r) => rateios.includes(r.rateio) && r.estado === 'FECHADO'))
           .map((c) => c.mes)
           .sort()[0] ?? null
+      );
+    },
+
+    /** Composição: o rateio registra o que fazer na transação do fechamento aprovado (DA-49: a foto). */
+    registerCloseHook(rateio, hook) {
+      closeHooks.set(rateio, hook);
+    },
+
+    /** Para os cálculos: os ajustes ATIVOS (não excluídos) do rateio no mês. */
+    async adjustmentsAt(month, rateio) {
+      const { entry } = await requireRateio(month, rateio);
+      return (await store.listAdjustments(entry.id)).filter((a) => !a.excluidoEm);
+    },
+
+    /** Para os cadastros com vigência (DA-49): o último mês com o rateio FECHADO, ou null. */
+    async lastClosed(rateio) {
+      return (
+        (await store.list())
+          .filter((c) => c.rateios.some((r) => r.rateio === rateio && r.estado === 'FECHADO'))
+          .map((c) => c.mes)
+          .sort()
+          .at(-1) ?? null
       );
     },
 

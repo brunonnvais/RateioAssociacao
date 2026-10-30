@@ -402,6 +402,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - A alteração vale a partir da **próxima competência ABERTA daquele rateio**.
   - Vigência que cubra mês **FECHADO** é recusada (**409**), com mensagem orientando a reabrir o mês pelo fluxo justificado.
   - O histórico fica na trilha.
+- **Confirmação (Bruno, 29/10/2026):** "ativo" fica sem vigência por enquanto. Se a E2 mostrar que ele entra no cálculo,
+  ganha vigência e o Bruno é avisado.
 - **Contexto:** os parâmetros não mudam em mês fechado (a vigência nova só começa em mês aberto). O cadastro do cliente
   (grupos, % de imposto, códigos CV/UC, todos com vigência) ainda não tem essa trava: uma edição aprovada pode trocar o
   imposto de uma vigência que cobre set/2026 já fechado, e o que valeu naquele mês muda.
@@ -417,11 +419,53 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - Nada é apagado: a vigência fica com a situação "cancelada" na trilha.
   - Vigência usada em mês fechado é **imutável**.
   - Teste dos dois casos.
+- **Confirmação (Bruno, 29/10/2026):** o critério é "nenhum mês fechado no período da vigência", inclusive para vigência que
+  começou num mês ainda aberto.
 - **Contexto:** hoje a vigência nova precisa começar depois da última. Se alguém aprovar início 2027-10 por engano, em vez de
   2026-10, nenhuma correção pode começar antes de 2027-10. O mesmo vale para corrigir um mês aberto anterior à última
   vigência.
 - **Proposta:** permitir, pela fila e com justificativa, **substituir ou cancelar** uma vigência cujo início seja depois do
   último mês fechado do rateio. O que já valeu em mês fechado continua imutável.
+
+### DA-49 — Cadastros do G3 com vigência e foto do mês fechado
+- **Situação:** DECIDIDA (Bruno, 29/10/2026).
+- **Decisão:**
+  - As linhas do espelho ENEL, as categorias de custo e os relógios do G3 têm **vigência**, com a mesma regra da DA-47 e
+    da DA-48.
+  - A alteração vale a partir da **próxima competência aberta do G3**.
+  - Vigência que cubra mês **FECHADO** do G3 é recusada (**409**).
+  - Vigência ainda não usada em mês fechado pode ser **cancelada** pela fila, com justificativa. Nada é apagado.
+  - Mês reaberto e recalculado usa o cadastro **que valia naquele mês**, não o atual.
+  - **Teste obrigatório:** reabrir e recalcular um mês fechado dá o mesmo resultado se nada mudou nas entradas daquele mês.
+  - **Ao fechar um mês, grava-se uma foto** das vigências (parâmetros, cadastro do cliente e do G3) e das entradas usadas
+    no cálculo, para conferência e auditoria.
+- **Implementação:** o mecanismo dos parâmetros (E1 e DA-48). Cada alteração é uma vigência nova, que fecha a anterior no mês
+  de antes. O cálculo lê o cadastro pelo mês da competência. A foto do fechamento entra junto com o cálculo (plano da E2,
+  seção 5).
+
+### DA-50 — Migrations preservam os dados
+- **Situação:** DECIDIDA (Bruno, 29/10/2026).
+- **Decisão:**
+  - Nenhuma migration pode apagar ou recriar tabela com dados.
+  - **Durante o desenvolvimento (até a E6)** ainda pode, como na DA-49 (as tabelas recriadas só tinham dados de teste).
+  - **A partir do pacote de homologação (E7)**, toda migration precisa preservar os dados (ALTER com valor padrão, cópia
+    para tabela nova e só depois a troca, nunca DROP de tabela com dados) e vem com **teste de migração sobre uma base
+    preenchida**: aplica as migrations anteriores, carrega dados, aplica a nova e confere que nada se perdeu.
+- **Desde já:** as migrations novas da E2 em diante já são escritas preservando os dados (ex.: as semanas das câmaras entram
+  com ALTER TABLE ... ADD COLUMN e valor padrão). O teste de migração sobre base preenchida entra no portão da E7.
+
+### DA-51 — Copiar do mês anterior (leituras e manutenção designada)
+- **Situação:** DECIDIDA (Bruno, 30/10/2026, na aprovação da E2).
+- **Contexto:** num mês novo, o SIGA copia do mês anterior as leituras dos relógios e a manutenção designada (`g3rsGet`).
+  No sistema novo, ML fixo, divisões e base do CM % são parâmetros com vigência e já passam de um mês para o outro.
+- **Decisão:**
+  - **Leituras dos relógios: NÃO copiar.** Continuam digitadas todo mês, com aviso quando faltar (AVISO
+    `relogio-sem-leitura` no cálculo).
+  - **Manutenção designada:** por enquanto digitada todo mês.
+  - **Melhoria opcional para a E6:** botão "Copiar do mês anterior" que só **preenche o campo para conferência**, sem
+    gravar sozinho, e mantém o aviso de "mês igual ao anterior".
+- **Também aceitas na aprovação da E2:** a manutenção designada como campo do mês (DA-06) e o papel técnico "Conta ENEL"
+  das categorias, só para o aviso da DA-04.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

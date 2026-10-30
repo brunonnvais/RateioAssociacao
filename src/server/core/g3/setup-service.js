@@ -1,0 +1,441 @@
+// Cadastros do G3 (docs/planos/e2-energia-g3.md, seção 3; DA-07, DA-13, DA-49): linhas do espelho da fatura ENEL, categorias
+// de custo e relógios internos. Toda gravação vira pedido (aprovação de cadastro, DA-41) e vai para a trilha. O cálculo lê o
+// PAPEL de cada item (setup-catalog.js), por isso os papéis são únicos entre os itens ativos, mês a mês, e as categorias com
+// papel respeitam o "entra em A" do SIGA. Os valores (R$, kWh, leituras) são do mês, não daqui.
+// DA-49: cada item tem VIGÊNCIAS, com a regra dos parâmetros (E1 e DA-48). Uma alteração é uma vigência nova que fecha a
+// anterior no mês de antes; nada que cubra mês FECHADO do G3 muda; a vigência ainda não usada em mês fechado pode ser
+// cancelada. O cálculo lê o cadastro do mês da competência (setupAt), então mês reaberto e recalculado usa o que valia nele.
+import { randomUUID } from 'node:crypto';
+import { applyChange } from '../shared/apply-change.js';
+import { ConcurrencyError, NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
+import { covers, isMonth, monthInSaoPaulo, monthLabel, nextMonth, previousMonth } from '../shared/vigencia.js';
+import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
+import { COST_ROLES, LINE_ROLES, LINE_UNITS, METER_TARGETS, METER_UNITS, SETUP_KINDS } from './setup-catalog.js';
+
+const MODULE = 'g3-setup';
+const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'cadastro' })] });
+const RATEIO = 'G3';
+const VIGENTE = 'VIGENTE';
+const CANCELADA = 'CANCELADA';
+
+/** Tabelas de divisão do G3 que um relógio pode usar (ex.: g3.vestiario). */
+export const METER_DISTRIBUTIONS = Object.freeze(
+  PARAMETER_DEFINITIONS.filter((d) => d.kind === 'distribuicao' && d.rateio === RATEIO).map((d) => ({ valor: d.key, rotulo: d.label })),
+);
+
+/** Campos de cada tipo (além de nome, ordem e ativo): o que uma vigência guarda e compara. */
+const KIND_FIELDS = Object.freeze({
+  linha: ['unidade', 'papel'],
+  categoria: ['rateio', 'entraEmA', 'papel'],
+  relogio: ['unidade', 'destino', 'clienteId', 'distribuicao'],
+});
+
+const KIND_LABELS = Object.freeze({ linha: 'Linha do espelho ENEL', categoria: 'Categoria de custo', relogio: 'Relógio' });
+const text = (value) => (typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
+const fold = (value) => text(value).toLocaleUpperCase('pt-BR');
+const active = (rows) => rows.filter((row) => (row.situacao ?? VIGENTE) === VIGENTE);
+const latestOf = (rows) => [...rows].sort((a, b) => b.inicio.localeCompare(a.inicio))[0] ?? null;
+/** A vigência alcança algum mês a partir de `month`? */
+const reaches = (row, month) => row.fim === null || row.fim === undefined || row.fim >= month;
+const fieldsOf = (kind, row) => Object.fromEntries(['nome', 'ordem', 'ativo', ...KIND_FIELDS[kind]].map((key) => [key, row[key] ?? null]));
+
+function readOrder(value) {
+  const raw = typeof value === 'number' ? String(value) : text(value);
+  if (!/^\d{1,3}$/.test(raw) || Number(raw) < 1) {
+    throw new ValidationError('invalid-order', 'Ordem: um número inteiro de 1 a 999.', { field: 'ordem' });
+  }
+
+  return Number(raw);
+}
+
+const reason = (value, what) => {
+  const typed = typeof value === 'string' ? value.normalize('NFC').trim() : '';
+  if (typed === '') throw new ValidationError('justification-required', `Informe a justificativa ${what}.`, { field: 'justificativa' });
+  if (typed.length > 500) throw new ValidationError('too-long', 'A justificativa pode ter até 500 caracteres.', { field: 'justificativa' });
+  return typed;
+};
+
+/**
+ * @param {{ store: object, clients: { getClient(id: string): Promise<object|null> },
+ *           competences: { closedFrom(month: string, rateios: string[]): Promise<string|null>, lastClosed(rateio: string): Promise<string|null> },
+ *           authorizer: object, gate: object, audit: object, transaction?: Function, newId?: () => string, clock?: () => Date }} deps
+ */
+export function createG3SetupService({
+  store,
+  clients,
+  competences,
+  authorizer,
+  gate,
+  audit,
+  transaction = (work) => work(),
+  newId = randomUUID,
+  clock = () => new Date(),
+}) {
+  const write = (identity, change, persist) =>
+    applyChange(
+      { gate, audit, transaction },
+      { actorUserId: identity.userId, actorLogin: identity.login, module: MODULE, ...change },
+      persist,
+    );
+
+  /** Vigências de cada item (só as vigentes, ou todas), agrupadas por item. */
+  async function byItem(kind, { all = false } = {}) {
+    const rows = await store.listVigencias(kind);
+    const groups = new Map();
+    for (const row of all ? rows : active(rows)) {
+      if (!groups.has(row.itemId)) groups.set(row.itemId, []);
+      groups.get(row.itemId).push(row);
+    }
+
+    return groups;
+  }
+
+  /** DA-49: o primeiro mês FECHADO do G3 dentro do período (a vigência já valeu e é imutável), ou null. */
+  async function usedInClosedMonth(period) {
+    const closed = await competences.closedFrom(period.inicio, [RATEIO]);
+    return closed && reaches(period, closed) ? closed : null;
+  }
+
+  /** Início de uma vigência nova: depois da vigência atual do item e sem cobrir mês FECHADO do G3 (409). */
+  async function assertStart(start, latest) {
+    if (!isMonth(start)) throw new ValidationError('invalid-month', 'Informe o mês de início (AAAA-MM).', { field: 'inicio' });
+    if (latest && start <= latest.inicio) {
+      throw new ValidationError(
+        'start-before-latest',
+        `A nova vigência precisa começar depois de ${monthLabel(latest.inicio)} (início da vigência atual).`,
+        { field: 'inicio' },
+      );
+    }
+
+    const closed = await competences.closedFrom(start, [RATEIO]);
+    if (closed) {
+      throw new StateConflictError(
+        'closed-month',
+        `A competência ${monthLabel(closed)} do G3 já está fechada: a alteração só pode valer depois dela. Para corrigir aquele mês, reabra-o pelo fluxo com justificativa.`,
+        { field: 'inicio' },
+      );
+    }
+  }
+
+  /** Entrada da tela/API → campos canônicos validados, para uma vigência que começa em `start`. */
+  async function normalize(kind, input, itemId, start) {
+    const nome = text(input?.nome);
+    if (nome === '' || nome.length > 80)
+      throw new ValidationError('invalid-name', 'Informe o nome (até 80 caracteres).', { field: 'nome' });
+    const base = { nome, ordem: readOrder(input?.ordem), ativo: input?.ativo !== false };
+    // Os outros itens no período da vigência nova (de `start` em diante); sem início válido, todas as vigências deles.
+    const others = [...(await byItem(kind)).entries()]
+      .filter(([id]) => id !== itemId)
+      .flatMap(([, rows]) => rows)
+      .filter((row) => !isMonth(start) || reaches(row, start));
+    if (others.some((row) => fold(row.nome) === fold(nome))) {
+      throw new ValidationError('duplicate-name', `Já existe ${KIND_LABELS[kind].toLowerCase()} com este nome.`, { field: 'nome' });
+    }
+
+    /** Papel único entre os itens ativos em cada mês (o cálculo precisa achar um só). */
+    const uniqueRole = (papel, labels) => {
+      if (papel === null) return;
+      if (!Object.hasOwn(labels, papel)) throw new ValidationError('invalid-role', 'Escolha um papel da lista.', { field: 'papel' });
+      const taken = base.ativo && others.find((row) => row.ativo && row.papel === papel);
+      if (taken) {
+        throw new ValidationError(
+          'duplicate-role',
+          `"${taken.nome}" já tem este papel no período: só um item ativo pode tê-lo em cada mês.`,
+          { field: 'papel' },
+        );
+      }
+    };
+
+    if (kind === 'linha') {
+      const unidade = typeof input?.unidade === 'string' ? input.unidade : '';
+      if (!Object.hasOwn(LINE_UNITS, unidade)) throw new ValidationError('invalid-unit', 'Escolha a unidade.', { field: 'unidade' });
+      const papel = input?.papel || null;
+      uniqueRole(papel, LINE_ROLES);
+      if ((papel === 'KWH_PONTA' || papel === 'KWH_FORA_PONTA') && unidade !== 'kWh') {
+        throw new ValidationError('invalid-unit', 'Linha de kWh da tarifa precisa ter a unidade kWh.', { field: 'unidade' });
+      }
+
+      return { ...base, unidade, papel };
+    }
+
+    if (kind === 'categoria') {
+      const entraEmA = input?.entraEmA === true;
+      const papel = input?.papel || null;
+      uniqueRole(papel, COST_ROLES);
+      if (papel && COST_ROLES[papel].inA !== entraEmA) {
+        throw new ValidationError(
+          'role-outside-a',
+          COST_ROLES[papel].inA
+            ? 'Esta categoria entra em A no cálculo do G3 (como no SIGA): marque "entra em A".'
+            : 'Esta categoria soma ao custo por fora de A no cálculo do G3 (como no SIGA): desmarque "entra em A".',
+          { field: 'entraEmA' },
+        );
+      }
+
+      return { ...base, rateio: RATEIO, entraEmA, papel };
+    }
+
+    const unidade = input?.unidade;
+    if (!Object.hasOwn(METER_UNITS, unidade ?? '')) throw new ValidationError('invalid-unit', 'Escolha a unidade.', { field: 'unidade' });
+    const destino = input?.destino;
+    if (!Object.hasOwn(METER_TARGETS, destino ?? ''))
+      throw new ValidationError('invalid-target', 'Escolha o destino.', { field: 'destino' });
+    let clienteId = null;
+    let distribuicao = null;
+    if (destino === 'CLIENTE') {
+      clienteId = typeof input?.cliente === 'string' ? input.cliente : '';
+      if (!(await clients.getClient(clienteId))) throw new ValidationError('invalid-client', 'Escolha o cliente.', { field: 'cliente' });
+    } else if (destino === 'DISTRIBUICAO') {
+      distribuicao = input?.distribuicao;
+      if (!METER_DISTRIBUTIONS.some((d) => d.valor === distribuicao)) {
+        throw new ValidationError('invalid-distribution', 'Escolha a tabela de divisão.', { field: 'distribuicao' });
+      }
+    }
+
+    return { ...base, unidade, destino, clienteId, distribuicao };
+  }
+
+  /** Snapshot para a trilha e o pedido (rótulos em português, sem id). */
+  async function snapshot(kind, item) {
+    if (!item) return null;
+    const common = { Nome: item.nome, Ordem: String(item.ordem), Situação: item.ativo ? 'Ativo' : 'Inativo' };
+    if (kind === 'linha') return { ...common, Unidade: LINE_UNITS[item.unidade], Papel: item.papel ? LINE_ROLES[item.papel] : '—' };
+    if (kind === 'categoria') {
+      return { ...common, 'Entra em A': item.entraEmA ? 'Sim' : 'Não', Papel: item.papel ? COST_ROLES[item.papel].label : '—' };
+    }
+
+    const target =
+      item.destino === 'CLIENTE'
+        ? `Cliente ${(await clients.getClient(item.clienteId))?.shortName ?? '(cliente removido)'}`
+        : item.destino === 'DISTRIBUICAO'
+          ? (METER_DISTRIBUTIONS.find((d) => d.valor === item.distribuicao)?.rotulo ?? item.distribuicao)
+          : METER_TARGETS.NAO_COBRADO;
+    return { ...common, Unidade: METER_UNITS[item.unidade], Destino: target };
+  }
+
+  const period = (row) => `${monthLabel(row.inicio)} a ${row.fim ? monthLabel(row.fim) : 'em aberto'}`;
+
+  const kindOf = (type) => {
+    const kind = SETUP_KINDS[type];
+    if (!kind) throw new NotFoundError();
+    return kind;
+  };
+
+  /** Mês sugerido para a próxima alteração: o seguinte ao último fechado do G3 (ou o mês atual, se for depois). */
+  async function suggestedStart() {
+    const today = monthInSaoPaulo(clock());
+    const closed = await competences.lastClosed(RATEIO);
+    return closed && nextMonth(closed) > today ? nextMonth(closed) : today;
+  }
+
+  const service = Object.freeze({
+    /**
+     * Os três cadastros: cada item com a vigência que vale no mês (ou a última, se ainda não começou) e todas as vigências,
+     * com `podeCancelar` (DA-49). Ordem de exibição pela vigência mostrada.
+     */
+    async list(identity, month = monthInSaoPaulo(clock())) {
+      await authorizer.ensure(identity, MODULE, 'view');
+      if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
+      const canEdit = await authorizer.can(identity, MODULE, 'edit');
+      const listKind = async (kind) => {
+        const items = [];
+        for (const [itemId, rows] of await byItem(kind, { all: true })) {
+          const live = active(rows);
+          const shown = live.find((row) => covers(row, month)) ?? latestOf(live);
+          if (!shown) continue; // só vigências canceladas: o item nunca valeu
+          const vigencias = [];
+          for (const row of [...rows].sort((a, b) => b.inicio.localeCompare(a.inicio) || (a.situacao === CANCELADA ? 1 : -1))) {
+            const vigente = (row.situacao ?? VIGENTE) === VIGENTE;
+            vigencias.push({ ...row, podeCancelar: canEdit && vigente && !(await usedInClosedMonth(row)) });
+          }
+
+          items.push({ ...shown, id: itemId, vigenciaId: shown.id, ultimaVigenciaId: latestOf(live).id, vigencias });
+        }
+
+        return items.sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
+      };
+      return {
+        month,
+        linhas: await listKind('linha'),
+        categorias: (await listKind('categoria')).filter((c) => c.rateio === RATEIO),
+        relogios: await listKind('relogio'),
+        proximoInicio: await suggestedStart(),
+        canEdit,
+      };
+    },
+
+    /**
+     * Cria (sem id) ou altera (com o id do item e a última vigência lida) um item: vigência nova a partir de `input.inicio`,
+     * pedido na fila. A anterior é fechada no mês de antes.
+     */
+    async save(identity, type, input, { id = null, version = null } = {}, correlationId, { approval } = {}) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const kind = kindOf(type);
+      const rows = id ? ((await byItem(kind)).get(id) ?? []) : [];
+      if (id && rows.length === 0) throw new NotFoundError();
+      const latest = latestOf(rows);
+      if (id && latest.id !== version) throw new ConcurrencyError();
+      const start = input?.inicio;
+      const item = await normalize(kind, input, id, start);
+      const [before, after] = [await snapshot(kind, latest), await snapshot(kind, item)];
+      if (latest && JSON.stringify(fieldsOf(kind, latest)) === JSON.stringify(fieldsOf(kind, item))) return { unchanged: true };
+      await assertStart(start, latest);
+      const why = reason(input?.justificativa, 'da alteração');
+      const itemId = id ?? newId();
+      const vigenciaId = newId();
+      const shown = (snap, row) => (snap ? { ...snap, Vigência: period(row) } : null);
+      const auditBefore = shown(before, latest ?? {});
+      const auditAfter = { ...shown(after, { inicio: start, fim: null }), Justificativa: why };
+      return write(
+        identity,
+        {
+          operation: latest ? 'update' : 'create',
+          entityType: `g3-${kind}`,
+          entityId: latest || approval ? itemId : null,
+          correlationId,
+          approval,
+          proposal: {
+            label: `${KIND_LABELS[kind]}: ${item.nome}${latest ? '' : ' (novo)'} — a partir de ${monthLabel(start)}`,
+            lockKey: latest ? `g3-${kind}:${id}` : `g3-${kind}-name:${fold(item.nome)}`,
+            before: auditBefore,
+            after: auditAfter,
+            routing: ROUTING,
+            replay: { action: 'save', args: { type, input, id, version } },
+          },
+        },
+        async () => {
+          // De novo na transação: a última vigência é a lida, o início continua livre, nome e papel continuam livres.
+          const current = id ? latestOf((await byItem(kind)).get(id) ?? []) : null;
+          if (id && current?.id !== version) throw new ConcurrencyError();
+          await assertStart(start, current);
+          const checked = await normalize(kind, input, id, start);
+          if (current && reaches(current, start)) await store.closeVigencia(kind, current.id, previousMonth(start));
+          await store.insertVigencia(kind, {
+            id: vigenciaId,
+            itemId,
+            ...checked,
+            inicio: start,
+            fim: null,
+            situacao: VIGENTE,
+            justificativa: why,
+            criadoEm: clock().toISOString(),
+          });
+          return { before: auditBefore, after: auditAfter, result: { id: itemId, vigencia: vigenciaId } };
+        },
+      );
+    },
+
+    /** DA-49 (regra da DA-48): cancela uma vigência ainda não usada em mês fechado do G3; a anterior volta a cobrir o período. */
+    async cancelVigencia(identity, type, { id, justificativa } = {}, correlationId, { approval } = {}) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const kind = kindOf(type);
+      const target = (await store.listVigencias(kind)).find((row) => row.id === id);
+      if (!target) throw new NotFoundError();
+      const assertCancelable = async (row) => {
+        if ((row.situacao ?? VIGENTE) === CANCELADA) throw new StateConflictError('already-canceled', 'Esta vigência já foi cancelada.');
+        const closed = await usedInClosedMonth(row);
+        if (closed) {
+          throw new StateConflictError(
+            'used-in-closed-month',
+            `Esta vigência já valeu em ${monthLabel(closed)}, competência fechada do G3: ela não muda mais. Para corrigir daqui para frente, lance uma nova vigência a partir do próximo mês aberto.`,
+          );
+        }
+      };
+      /**
+       * Revisão independente da E2 (M1): a vigência anterior volta a cobrir o período da cancelada; nesse período nenhum outro
+       * item pode ter o mesmo nome nem (estando os dois ativos) o mesmo papel — senão o cálculo acharia dois itens no papel.
+       */
+      const assertReopenFree = (rows, row) => {
+        const previous = active(rows).find((other) => other.itemId === row.itemId && other.fim === previousMonth(row.inicio));
+        if (!previous) return null;
+        const overlaps = (other) => (row.fim === null || row.fim === undefined || other.inicio <= row.fim) && reaches(other, row.inicio);
+        const others = active(rows).filter((other) => other.itemId !== row.itemId && overlaps(other));
+        const sameName = others.find((other) => fold(other.nome) === fold(previous.nome));
+        const sameRole = previous.ativo && previous.papel && others.find((other) => other.ativo && other.papel === previous.papel);
+        if (sameName || sameRole) {
+          throw new StateConflictError(
+            sameName ? 'duplicate-name' : 'duplicate-role',
+            `Cancelar esta vigência faria a anterior ("${previous.nome}", desde ${monthLabel(previous.inicio)}) voltar a valer junto com "${(sameName ?? sameRole).nome}", que tem o mesmo ${sameName ? 'nome' : 'papel'} no período. Ajuste o outro item antes, ou lance uma nova vigência em vez de cancelar.`,
+          );
+        }
+
+        return previous;
+      };
+      await assertCancelable(target);
+      assertReopenFree(await store.listVigencias(kind), target);
+      const why = reason(justificativa, 'do cancelamento');
+      const before = { ...(await snapshot(kind, target)), Vigência: period(target) };
+      const after = { ...before, Situação: 'Vigência cancelada', Justificativa: why };
+      return write(
+        identity,
+        {
+          operation: 'update',
+          entityType: `g3-${kind}`,
+          entityId: target.itemId,
+          correlationId,
+          approval,
+          proposal: {
+            label: `Cancelar vigência: ${target.nome} (${period(target)})`,
+            lockKey: `g3-${kind}:${target.itemId}`,
+            before,
+            after,
+            routing: ROUTING,
+            replay: { action: 'cancelVigencia', args: { type, id, justificativa } },
+          },
+        },
+        async () => {
+          const rows = await store.listVigencias(kind);
+          const current = rows.find((row) => row.id === id);
+          await assertCancelable(current);
+          const previous = assertReopenFree(rows, current); // de novo na transação: outro item pode ter mudado no meio
+          if (previous) await store.closeVigencia(kind, previous.id, current.fim ?? null);
+          await store.cancelVigencia(kind, id, {
+            canceladaEm: clock().toISOString(),
+            canceladaPor: identity.userId,
+            motivoCancelamento: why,
+          });
+          return { before, after, result: { id } };
+        },
+      );
+    },
+
+    /**
+     * O cadastro que vale no mês da competência, só os itens ativos (sem identidade: o cálculo já autorizou). `id` é o do
+     * item; `vigenciaId` identifica a versão usada (vai para a foto do fechamento).
+     */
+    async setupAt(month) {
+      if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
+      const at = async (kind) =>
+        [...(await byItem(kind)).entries()]
+          .map(([itemId, rows]) => {
+            const row = rows.find((candidate) => covers(candidate, month));
+            return row ? { ...row, id: itemId, vigenciaId: row.id } : null;
+          })
+          .filter((row) => row?.ativo)
+          .sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
+      return {
+        linhas: await at('linha'),
+        categorias: (await at('categoria')).filter((c) => c.rateio === RATEIO),
+        relogios: await at('relogio'),
+      };
+    },
+  });
+  return service;
+}
+
+/** Executor da fila: reaplica o cadastro aprovado como quem pediu. */
+export const g3SetupExecutor = (service) => (request, approval) => {
+  const identity = { userId: request.requestedBy, login: request.requestedByLogin };
+  const { action, args } = request.replay;
+  if (action === 'save') {
+    return service.save(identity, args.type, args.input, { id: args.id, version: args.version }, request.correlationId, { approval });
+  }
+
+  if (action === 'cancelVigencia') {
+    return service.cancelVigencia(identity, args.type, { id: args.id, justificativa: args.justificativa }, request.correlationId, {
+      approval,
+    });
+  }
+
+  throw new TypeError(`Ação desconhecida na fila: ${action}`);
+};

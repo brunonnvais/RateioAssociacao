@@ -87,6 +87,10 @@ export function createMemoryParameterStore() {
     async closeValue(id, fim) {
       values.set(id, { ...values.get(id), fim });
     },
+    // DA-48: cancelar não apaga; marca a situação e quem/quando.
+    async cancelValue(id, { canceladaEm, canceladaPor, motivoCancelamento }) {
+      values.set(id, { ...values.get(id), situacao: 'CANCELADA', canceladaEm, canceladaPor, motivoCancelamento });
+    },
     async listDistributions(key) {
       return [...tables.values()].filter((t) => key === undefined || t.chave === key).map(copy);
     },
@@ -95,6 +99,9 @@ export function createMemoryParameterStore() {
     },
     async closeDistribution(id, fim) {
       tables.set(id, { ...tables.get(id), fim });
+    },
+    async cancelDistribution(id, { canceladaEm, canceladaPor, motivoCancelamento }) {
+      tables.set(id, { ...tables.get(id), situacao: 'CANCELADA', canceladaEm, canceladaPor, motivoCancelamento });
     },
   });
 }

@@ -41,6 +41,14 @@ export const MODULES = Object.freeze({
   parameters: Object.freeze({ label: 'Parâmetros com vigência', feature: 'E1', actions: Object.freeze(['view', 'edit']) }),
   competences: Object.freeze({ label: 'Competências (mês)', feature: 'E1', actions: Object.freeze(['view', 'edit']) }),
   adjustments: Object.freeze({ label: 'Ajustes manuais', feature: 'E1', actions: Object.freeze(['view', 'create']) }),
+  // E2: estrutura do G3 (linhas do espelho ENEL, categorias de custo, relógios); gravação pela fila (aprovação de cadastro).
+  'g3-setup': Object.freeze({
+    label: 'Cadastros do G3 (espelho, custos, relógios)',
+    feature: 'E2',
+    actions: Object.freeze(['view', 'edit']),
+  }),
+  // E2: entradas do mês do G3 e o cálculo. Lançar e calcular não vão para a fila: a revisão é o fechamento, que é aprovado.
+  g3: Object.freeze({ label: 'Energia G3 do mês (entradas e cálculo)', feature: 'E2', actions: Object.freeze(['view', 'edit']) }),
   // DA-41: o gestor (APROVADOR) decide cadastro, parâmetros e o fechamento/reabertura do mês.
   'approvals-registry': Object.freeze({
     label: 'Aprovações de cadastro (clientes e grupos)',

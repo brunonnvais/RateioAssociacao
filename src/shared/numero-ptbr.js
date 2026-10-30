@@ -55,7 +55,8 @@ export function lerNumeroPtBr(input, { tipo = 'decimal', casas, negativo = true 
     // "1.234" pode ser mil duzentos e trinta e quatro ou um vírgula dois três quatro: ambíguo, recusado (achado M09).
     return {
       ok: false,
-      erro: 'Número ambíguo: use vírgula para os decimais (ex.: 1,234 ou 1.234,00). O ponto só separa milhares quando há vírgula.',
+      // Texto pedido pelo Bruno (29/10/2026): orienta as duas formas aceitas. Exemplo fixo: a mensagem nunca repete o valor.
+      erro: 'Valor ambíguo. Digite 1234 ou 1.234,00.',
     };
   }
 
@@ -97,12 +98,15 @@ function fromCanonical(text, max, tipo, allowNegative) {
 /**
  * Decimal canônico ("1234.56") → texto pt-BR para exibir ("1.234,56"). `casas` só COMPLETA com zeros (nunca corta: para
  * arredondar, use toFixed do core/money antes — cortar em silêncio mudaria o valor mostrado).
+ * Ida e volta garantida (QA da E2, defeito 1): todo texto formatado é aceito por lerNumeroPtBr e volta ao mesmo valor. Por
+ * isso o ponto de milhar só aparece quando há vírgula ("1.234,50"); o inteiro sai sem separador ("1234"), porque "1.234" é
+ * ambíguo e o leitor o recusa. Valores em R$ pedem { casas: 2 } ("1.234,00").
  */
 export function formatarNumeroPtBr(valor, { casas } = {}) {
   const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(String(valor));
   if (!match) return String(valor);
   let fraction = match[3] ?? '';
   if (casas !== undefined && fraction.length < casas) fraction = fraction.padEnd(casas, '0');
-  const integer = match[2].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const integer = fraction ? match[2].replace(/\B(?=(\d{3})+(?!\d))/g, '.') : match[2];
   return `${match[1] ?? ''}${integer}${fraction ? `,${fraction}` : ''}`;
 }

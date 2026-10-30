@@ -6,6 +6,7 @@
 //               POST /api/clientes
 //               GET/PUT /api/clientes/:id · PUT /api/clientes/:id/contatos · GET /api/clientes/:id/historico
 //   Parâmetros  GET /api/parametros?mes= · GET /api/parametros/:chave · POST /api/parametros/:chave/vigencias
+//               POST /api/parametros/:chave/vigencias/:id/cancelamento (DA-48)
 //   Competência GET/POST /api/competencias · GET /api/competencias/:mes
 //               POST /api/competencias/:mes/:rateio/(conferencia|voltar|fechamento|reabertura|ajustes)
 //   Ajustes     POST /api/ajustes/:id/exclusao
@@ -140,6 +141,13 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
   }
 
   // ---------------------------------------------------------------- parâmetros
+  // DA-48: situação da vigência e se quem vê pode pedir o cancelamento.
+  const cancelBody = (v) => ({
+    situacao: v.situacao === 'CANCELADA' ? 'cancelada' : 'vigente',
+    motivoCancelamento: v.motivoCancelamento ?? null,
+    podeCancelar: v.podeCancelar === true,
+  });
+
   const definitionBody = (definition) => ({
     chave: definition.key,
     rotulo: definition.label,
@@ -177,6 +185,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
           ? {
               id: v.id,
               ...period(v),
+              ...cancelBody(v),
               justificativa: v.justificativa,
               // Soma exata da tabela, já formatada (o front não faz conta).
               soma: formatarNumeroPtBr(toFixed(v.somaPercentual, 15).replace(/\.?0+$/, '')),
@@ -190,6 +199,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
           : {
               id: v.id,
               ...period(v),
+              ...cancelBody(v),
               justificativa: v.justificativa,
               cliente: v.cliente,
               clienteId: v.clienteId,
@@ -198,6 +208,12 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
             },
       ),
     });
+  }
+
+  async function cancelVigencia(request, response, identity, key, id) {
+    const body = await readBody(request, response, ['justificativa']);
+    await parameters.cancelVigencia(identity, { chave: key, id, justificativa: body.justificativa }, response.locals.correlationId);
+    done(response);
   }
 
   async function proposeVigencia(request, response, identity, key) {
@@ -304,6 +320,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       ['GET', re('/api/parametros'), ['parameters', 'view'], listParameters],
       ['GET', re(`/api/parametros/${KEY}`), ['parameters', 'view'], parameterDetail],
       ['POST', re(`/api/parametros/${KEY}/vigencias`), ['parameters', 'edit'], proposeVigencia],
+      ['POST', re(`/api/parametros/${KEY}/vigencias/${ID}/cancelamento`), ['parameters', 'edit'], cancelVigencia],
       ['GET', re('/api/competencias'), ['competences', 'view'], listCompetences],
       ['POST', re('/api/competencias'), ['competences', 'edit'], openCompetence],
       ['GET', re(`/api/competencias/${MONTH}`), ['competences', 'view'], competenceDetail],

@@ -215,14 +215,18 @@ model ClienteContato {
 /// Valor de parâmetro com vigência (catálogo em core/parameters/definitions.js; nenhum valor no código, DA-43).
 /// valor: decimal canônico em texto ("40", "0.135") ou o texto/opção/id de cliente, conforme o tipo da definição.
 model ParametroValor {
-  id            String   @id @db.VarChar(36)
-  chave         String   @db.VarChar(80)
-  clienteId     String?  @map("cliente_id") @db.VarChar(36)
-  valor         String   @db.VarChar(120)
-  inicio        String   @db.Char(7)
-  fim           String?  @db.Char(7)
-  justificativa String   @db.VarChar(500)
-  criadoEm      DateTime @map("criado_em") @db.DateTime(3)
+  id                 String    @id @db.VarChar(36)
+  chave              String    @db.VarChar(80)
+  clienteId          String?   @map("cliente_id") @db.VarChar(36)
+  valor              String    @db.VarChar(120)
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
 
   @@index([chave, clienteId])
   @@map("parametro_valores")
@@ -230,13 +234,17 @@ model ParametroValor {
 
 /// Tabela de divisão versionada como conjunto (a vigência é da tabela inteira).
 model Distribuicao {
-  id            String             @id @db.VarChar(36)
-  chave         String             @db.VarChar(80)
-  inicio        String             @db.Char(7)
-  fim           String?            @db.Char(7)
-  justificativa String             @db.VarChar(500)
-  criadoEm      DateTime           @map("criado_em") @db.DateTime(3)
-  itens         DistribuicaoItem[]
+  id                 String             @id @db.VarChar(36)
+  chave              String             @db.VarChar(80)
+  inicio             String             @db.Char(7)
+  fim                String?            @db.Char(7)
+  justificativa      String             @db.VarChar(500)
+  criadoEm           DateTime           @map("criado_em") @db.DateTime(3)
+  situacao           String             @default("VIGENTE") @db.VarChar(16)
+  canceladaEm        DateTime?          @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?            @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?            @map("motivo_cancelamento") @db.VarChar(500)
+  itens              DistribuicaoItem[]
 
   @@index([chave])
   @@map("distribuicoes")
@@ -301,4 +309,210 @@ model Ajuste {
 
   @@index([competenciaRateioId])
   @@map("ajustes")
+}
+
+/// E2 — linha do espelho da fatura ENEL do G3, uma linha por VIGÊNCIA do item (DA-49). O papel diz de onde vem o kWh da tarifa.
+model G3LinhaEspelho {
+  id                 String    @id @db.VarChar(36)
+  itemId             String    @map("item_id") @db.VarChar(36)
+  nome               String    @db.VarChar(80)
+  unidade            String    @db.VarChar(8)
+  papel              String?   @db.VarChar(24)
+  ordem              Int
+  ativo              Boolean
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
+
+  @@index([itemId])
+  @@map("g3_linhas_espelho")
+}
+
+/// E2 — categoria de custo de um rateio, por vigência (DA-49); "entra em A" e o papel no cálculo (nunca pelo nome).
+model CategoriaCusto {
+  id                 String    @id @db.VarChar(36)
+  itemId             String    @map("item_id") @db.VarChar(36)
+  rateio             String    @db.VarChar(16)
+  nome               String    @db.VarChar(80)
+  entraEmA           Boolean   @map("entra_em_a")
+  papel              String?   @db.VarChar(24)
+  ordem              Int
+  ativo              Boolean
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
+
+  @@index([itemId])
+  @@map("categorias_custo")
+}
+
+/// E2 — relógio interno do G3, por vigência (DA-49): unidade (leitura × fator ou kWh) e destino do valor.
+model G3Relogio {
+  id                 String    @id @db.VarChar(36)
+  itemId             String    @map("item_id") @db.VarChar(36)
+  nome               String    @db.VarChar(80)
+  unidade            String    @db.VarChar(20)
+  destino            String    @db.VarChar(16)
+  clienteId          String?   @map("cliente_id") @db.VarChar(36)
+  distribuicao       String?   @db.VarChar(80)
+  ordem              Int
+  ativo              Boolean
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
+
+  @@index([itemId])
+  @@map("g3_relogios")
+}
+
+/// E2 — cabeçalho das entradas do mês do G3 (versão otimista) e os campos do mês: base AJ9 digitada (DA-09), fonte do CM %
+/// (DA-11; nulo = padrão do parâmetro), kWh do VUC e a manutenção designada (DA-06). Números em texto canônico.
+model G3Mes {
+  mes                 String  @id @db.Char(7)
+  baseAj9             String? @map("base_aj9") @db.VarChar(40)
+  cmFonte             String? @map("cm_fonte") @db.VarChar(16)
+  vucKwh              String? @map("vuc_kwh") @db.VarChar(40)
+  manutencaoDesignada String? @map("manutencao_designada") @db.VarChar(40)
+  version             Int
+
+  @@map("g3_meses")
+}
+
+/// E2 — valor do mês de uma linha do espelho ENEL (o id é o do ITEM do cadastro; a vigência vale no mês).
+model G3EspelhoEnel {
+  id         String  @id @db.VarChar(36)
+  mes        String  @db.Char(7)
+  ordem      Int
+  linhaId    String  @map("linha_id") @db.VarChar(36)
+  quantidade String? @db.VarChar(40)
+  valor      String  @db.VarChar(40)
+
+  @@unique([mes, linhaId])
+  @@map("g3_espelho_enel")
+}
+
+/// E2+ — custo do mês por categoria de um rateio.
+model CustoMes {
+  id          String @id @db.VarChar(36)
+  mes         String @db.Char(7)
+  rateio      String @db.VarChar(16)
+  ordem       Int
+  categoriaId String @map("categoria_id") @db.VarChar(36)
+  valor       String @db.VarChar(40)
+
+  @@unique([mes, rateio, categoriaId])
+  @@map("custos_mes")
+}
+
+/// E2 — leitura do mês de um relógio (leitura ou kWh, pela unidade do cadastro).
+model LeituraRelogio {
+  id        String @id @db.VarChar(36)
+  mes       String @db.Char(7)
+  ordem     Int
+  relogioId String @map("relogio_id") @db.VarChar(36)
+  valor     String @db.VarChar(40)
+
+  @@unique([mes, relogioId])
+  @@map("leituras_relogio")
+}
+
+/// E2 — consumo do mês por cliente: apoio e CM em kWh e o CM % da planilha (coluna L, opcional).
+model G3Consumo {
+  id        String  @id @db.VarChar(36)
+  mes       String  @db.Char(7)
+  ordem     Int
+  clienteId String  @map("cliente_id") @db.VarChar(36)
+  apoioKwh  String  @map("apoio_kwh") @db.VarChar(40)
+  cmKwh     String  @map("cm_kwh") @db.VarChar(40)
+  cmPct     String? @map("cm_pct") @db.VarChar(40)
+  sem1      String  @default("0") @db.VarChar(40)
+  sem2      String  @default("0") @db.VarChar(40)
+  sem3      String  @default("0") @db.VarChar(40)
+  sem4      String  @default("0") @db.VarChar(40)
+  sem5      String  @default("0") @db.VarChar(40)
+
+  @@unique([mes, clienteId])
+  @@map("g3_consumos")
+}
+
+/// E2 — câmara do mês (kWh por código), usada no ajuste AC do modo "regra" do CM % (DA-10); semanas 1 a 5 para o
+/// demonstrativo e o Excel interno (não entram no cálculo).
+model G3Camara {
+  id        String @id @db.VarChar(36)
+  mes       String @db.Char(7)
+  ordem     Int
+  clienteId String @map("cliente_id") @db.VarChar(36)
+  codigo    String @db.VarChar(40)
+  kwh       String @db.VarChar(40)
+  sem1      String @default("0") @db.VarChar(40)
+  sem2      String @default("0") @db.VarChar(40)
+  sem3      String @default("0") @db.VarChar(40)
+  sem4      String @default("0") @db.VarChar(40)
+  sem5      String @default("0") @db.VarChar(40)
+
+  @@unique([mes, clienteId, codigo])
+  @@map("g3_camaras")
+}
+
+/// E2+ — um cálculo gravado (plano 2.5): versão por mês e rateio, hash das entradas, as entradas usadas e o resultado (JSON,
+/// racionais em texto exato). Recalcular gera nova versão; nada é sobrescrito.
+model Calculo {
+  id            String   @id @db.VarChar(36)
+  mes           String   @db.Char(7)
+  rateio        String   @db.VarChar(16)
+  versao        Int
+  hash          String   @db.Char(64)
+  entradas      String   @db.LongText
+  resultado     String   @db.LongText
+  totalCentavos BigInt   @map("total_centavos")
+  criadoEm      DateTime @map("criado_em") @db.DateTime(3)
+  criadoPor     String   @map("criado_por") @db.VarChar(36)
+
+  @@unique([mes, rateio, versao])
+  @@map("calculos")
+}
+
+/// E2+ — linha de um cálculo: cliente × componente, valor exato (racional "n/d") e centavos (maior resto por pool).
+model CalculoLinha {
+  id         String @id @db.VarChar(36)
+  calculoId  String @map("calculo_id") @db.VarChar(36)
+  clienteId  String @map("cliente_id") @db.VarChar(36)
+  componente String @db.VarChar(80)
+  valorExato String @map("valor_exato") @db.Text
+  centavos   BigInt
+
+  @@index([calculoId])
+  @@map("calculo_linhas")
+}
+
+/// E2+ — foto do fechamento (DA-49): as entradas e vigências usadas no mês fechado, o hash e o cálculo que valia.
+model FotoFechamento {
+  id             String   @id @db.VarChar(36)
+  mes            String   @db.Char(7)
+  rateio         String   @db.VarChar(16)
+  hash           String   @db.Char(64)
+  entradas       String   @db.LongText
+  calculoId      String?  @map("calculo_id") @db.VarChar(36)
+  calculoVersao  Int?     @map("calculo_versao")
+  calculoConfere Boolean  @map("calculo_confere")
+  criadoEm       DateTime @map("criado_em") @db.DateTime(3)
+  criadoPor      String   @map("criado_por") @db.VarChar(36)
+
+  @@index([mes, rateio])
+  @@map("fotos_fechamento")
 }

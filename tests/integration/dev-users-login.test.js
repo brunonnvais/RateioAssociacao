@@ -122,3 +122,50 @@ test('DEV-USERS-TC-003 banco já semeado sem uma permissão inicial: o seed (só
     await other.drop();
   }
 });
+
+test('DEV-USERS-TC-004 banco de dev antigo (semeado na E0, sem aprovador/financeiro/diretoria): a semente completa a matriz E0+E1+E2 e os 6 usuários', async () => {
+  const old = await createTestDatabase();
+  try {
+    const context = createPrismaContext(old.prisma);
+    const deps = {
+      access: createPrismaAccessStore(context),
+      credentials: createPrismaCredentialStore(context),
+      password,
+      newId: randomUUID,
+    };
+    await seedFictitiousUsers(deps);
+    // Como estava o banco de dev do QA: só as permissões da E0 e sem os três usuários criados depois.
+    const E0 = new Set(['access-profiles', 'users', 'approvals-access', 'audit']);
+    const modules = [...new Set(INITIAL_GRANTS.map((grant) => grant.module))].filter((module) => !E0.has(module));
+    await old.prisma.$executeRawUnsafe(`DELETE FROM profile_grants WHERE module IN (${modules.map(() => '?').join(',')})`, ...modules);
+    const late = ['aprovador.ficticio', 'financeiro.ficticio', 'diretoria.ficticio'];
+    const ids = (await old.prisma.$queryRawUnsafe(`SELECT id FROM users WHERE login IN (?, ?, ?)`, ...late)).map((row) => row.id);
+    await old.prisma.$executeRawUnsafe(`DELETE FROM user_profiles WHERE user_id IN (?, ?, ?)`, ...ids);
+    await old.prisma.$executeRawUnsafe(`DELETE FROM users WHERE id IN (?, ?, ?)`, ...ids);
+
+    const lines = [];
+    await seedFictitiousUsers({ ...deps, log: (line) => lines.push(line) });
+
+    const rows = await old.prisma.$queryRawUnsafe(
+      'SELECT p.code, g.module, g.action FROM profile_grants g JOIN profiles p ON p.id = g.profile_id',
+    );
+    for (const profile of ['ADMIN', 'OPERADOR', 'APROVADOR', 'FINANCEIRO', 'DIRETORIA']) {
+      const got = rows
+        .filter((row) => row.code === profile)
+        .map((row) => `${row.module}:${row.action}`)
+        .sort();
+      assert.deepEqual(got, permissionsOf(profile), `matriz do ${profile}`);
+    }
+
+    const users = await old.prisma.$queryRawUnsafe(
+      'SELECT u.login, p.code FROM users u JOIN user_profiles up ON up.user_id = u.id JOIN profiles p ON p.id = up.profile_id',
+    );
+    assert.deepEqual(
+      users.map((row) => `${row.login}:${row.code}`).sort(),
+      FICTITIOUS_USERS.map((user) => `${user.login}:${user.profile}`).sort(),
+    );
+    assert.ok(lines.some((line) => line.startsWith('Matriz conferida:')));
+  } finally {
+    await old.drop();
+  }
+});

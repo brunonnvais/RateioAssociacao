@@ -2,30 +2,32 @@
  * Tokens visuais do PADRÃO DA CASA (guia do ImobGest, docs/padrao-casa/, seção 19 "Referência rápida de tokens"),
  * reproduzidos em CSS puro (opção A — F-02). Tema escuro (padrão consolidado da casa).
  * Cores novas só com justificativa semântica documentada (guia, seção 18).
- * Tema igual ao do PeopleFlow (padrão TI Serbom): Tinta como fundo, Petróleo só como fundo com texto branco, Menta para texto
- * de destaque sobre escuro, Sora e DM Sans hospedadas no próprio servidor.
+ * Estrutura, superfícies e cores de ação do PeopleFlow (padrão TI Serbom). Só a camada da MARCA é própria do Rateio, com a
+ * paleta "Pátio" de condomínio logístico (Bruno, 30/10/2026): Marinho como fundo, Azul doca só como fundo com texto branco,
+ * Azul-claro para texto de destaque sobre escuro e Laranja sinalização só no símbolo e no spinner (nunca em texto, para não
+ * se confundir com o âmbar de aviso). Sora e DM Sans hospedadas no próprio servidor.
  */
 :root {
   color-scheme: dark;
 
   /* Superfícies */
-  --pf-bg-page: #12202b; /* Tinta (marca, F-10) no lugar do #0F172A da casa */
+  --pf-bg-page: #0f1b2d; /* Marinho (marca "Pátio") no lugar do #0F172A da casa */
   --pf-bg-shell: #1c1f26; /* --bg-shell: Header / Sidebar */
   --pf-bg-surface: #1e293b; /* --bg-surface: cards / blocos */
   --pf-bg-paper: #2c2c2c; /* --bg-paper: modal */
   --pf-bg-table-head: #111827; /* cabeçalho de tabela / faixa escura */
   --pf-hover: #2a2d36; /* --hover: hover escuro */
-  --pf-shell-border: #3a5162; /* separa Header, Sidebar e cards do fundo Tinta (F-10: 2,00:1 com Tinta, 1,76:1 com card) */
+  --pf-shell-border: #3a5578; /* separa Header, Sidebar e cards do fundo Marinho (2,26:1 com Marinho, 1,92:1 com card) */
 
   /* Texto */
   --pf-text-primary: #ffffff;
   --pf-text-secondary: rgba(255, 255, 255, 0.7);
-  --pf-text-on-light: #12202b; /* Tinta: texto do ciano e do azul (branco reprova o AA; F-08) */
-  --pf-accent-text: #5ed3c0; /* Menta: texto/link de destaque sobre fundo escuro (9,12:1 sobre Tinta) */
+  --pf-text-on-light: #0f1b2d; /* Marinho: texto do ciano e do azul (5,53:1 no azul, 5,39:1 no ciano; branco reprova o AA) */
+  --pf-accent-text: #7cc4ff; /* Azul-claro: texto/link de destaque sobre escuro (9,22:1 sobre Marinho, 7,80:1 sobre card) */
 
   /* Semântica de ações e estados (guia, seções 9 e 11) */
   --pf-primary: #2196f3; /* ação informativa / filtro */
-  --pf-primary-hover: #42a5f5; /* clareia: com texto Tinta, escurecer ficaria no limite do AA (F-08) */
+  --pf-primary-hover: #42a5f5; /* clareia: com texto Marinho, escurecer ficaria no limite do AA (F-08) */
   --pf-focus: #2ea8ff;
   --pf-view: #2b9db0; /* visualizar / editar */
   --pf-view-hover: #1998a8; /* alternativa do próprio guia (seção 9) */
@@ -33,11 +35,11 @@
   --pf-success-hover: #1b5e20;
   --pf-danger: #d32f2f; /* excluir / erro */
   --pf-danger-hover: #b71c1c;
-  --pf-danger-text: #ff8a80; /* texto de erro sobre fundo escuro: 7,26:1 sobre Tinta, 6,41:1 sobre card (o vermelho #D32F2F daria 3,33:1) */
+  --pf-danger-text: #ff8a80; /* texto de erro sobre fundo escuro: 7,57:1 sobre Marinho, 6,41:1 sobre card (o vermelho #D32F2F daria 3,33:1) */
   --pf-cancel-border: #64748b;
-  --pf-brand-active: #0e7c86; /* Petróleo (F-10): SÓ fundo, sempre com texto branco (4,95:1) */
-  --pf-brand-active-hover: #0b666e; /* Petróleo escurecido, texto branco 6,69:1 */
-  --pf-brand-coral: #f26b4f; /* só no símbolo e no spinner; nunca texto */
+  --pf-brand-active: #1d4e89; /* Azul doca: SÓ fundo, sempre com texto branco (8,39:1) */
+  --pf-brand-active-hover: #173f6f; /* Azul doca escurecido, texto branco 10,62:1 */
+  --pf-brand-signal: #f28c28; /* Laranja sinalização: só no símbolo e no spinner; nunca texto */
   --pf-brand-steel: #7a8a96; /* versão cinza do símbolo */
   --pf-warning: #f59e0b;
   --pf-positive: #22c55e;

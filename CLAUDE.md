@@ -30,6 +30,8 @@ competência → E2 Energia G3 → E3 G1+G2 → E4 ABL → E5 gerador e lixo →
 - **Dupla aprovação**: toda gravação de usuários, perfis e parâmetros vira pedido; quem pede não aprova (K06).
 - **Trilha append-only** (trigger), na mesma transação da alteração.
 - Front em JavaScript puro, DOM montado com `el()` — **nunca `innerHTML` com dado**.
+- **Migrations preservam dados (DA-50):** nunca apagar ou recriar tabela com dados; a partir da E7, toda migration com teste
+  de migração sobre base preenchida.
 - Dados reais só em homologação. Nenhum dado pessoal no repositório (SIGA tem seeds com nomes e e-mails: ficam fora).
 
 ## 4. Segurança
@@ -51,6 +53,7 @@ npm install
 npm run db:up                     # MySQL 8.4 (container rateio-mysql, 127.0.0.1:3320)
 npm run db:migrate                # prisma migrate deploy no banco do RA_ENV (trava de banco)
 npm run db:seed:dev               # SÓ development: perfis oficiais + usuários fictícios (senha: RA_DEV_USERS_PASSWORD)
+npm run db:preparar:dev           # SÓ development: migrations + semente (rodar depois de puxar uma entrega nova)
 npm start                         # http://127.0.0.1:5190
 npm run test:unit                 # rápidos (node:test) + oráculo do SIGA
 npm run test:integration          # MySQL real (bancos ra_test_*)

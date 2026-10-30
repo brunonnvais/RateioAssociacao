@@ -68,7 +68,7 @@ test('PERFIS-TC-042 novo perfil: todos os erros de uma vez; nome único sem mai�
     assert.equal(created.status, 201);
     const body = await created.json();
     assert.deepEqual([body.codigo, body.ativo, body.oficial, body.podeInativar], ['AUDITORIA', true, false, true]);
-    // Matriz do catálogo: acesso e trilha (E0); cadastros, parâmetros, competência, ajustes e as aprovações da E1.
+    // Matriz do catálogo: acesso e trilha (E0); cadastros, parâmetros, competência, ajustes e as aprovações da E1; cadastros do G3 (E2).
     assert.deepEqual(
       body.matriz.map((entry) => [entry.modulo, entry.acoes.map((item) => item.acao)]),
       [
@@ -81,6 +81,8 @@ test('PERFIS-TC-042 novo perfil: todos os erros de uma vez; nome único sem mai�
         ['parameters', ['view', 'edit']],
         ['competences', ['view', 'edit']],
         ['adjustments', ['view', 'create']],
+        ['g3-setup', ['view', 'edit']],
+        ['g3', ['view', 'edit']],
         ['approvals-registry', ['approve']],
         ['approvals-parameters', ['approve']],
         ['approvals-competence', ['approve']],
@@ -101,6 +103,8 @@ test('PERFIS-TC-043 efeito imediato: dar "Usuários × ver" à DIRETORIA libera 
       { modulo: 'parameters', acao: 'view' },
       { modulo: 'competences', acao: 'view' },
       { modulo: 'adjustments', acao: 'view' },
+      { modulo: 'g3-setup', acao: 'view' },
+      { modulo: 'g3', acao: 'view' },
     ]);
     const withUsers = [...granted(detail), { modulo: 'users', acao: 'view' }];
     const added = await send('PUT', `/api/perfis/${diretoriaId}/permissoes`, 'admin', { permissoes: withUsers, versao: 1 });

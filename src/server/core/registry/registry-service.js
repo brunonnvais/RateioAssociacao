@@ -4,8 +4,9 @@
 // trilha na mesma transação. Números chegam em texto pt-BR e passam pelo leitor único (src/shared/numero-ptbr.js).
 import { randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
-import { NotFoundError, ValidationError } from '../shared/errors.js';
-import { assertPeriods, covers, monthInSaoPaulo, monthLabel } from '../shared/vigencia.js';
+import { NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
+import { assertPeriods, covers, monthInSaoPaulo, monthLabel, nextMonth } from '../shared/vigencia.js';
+import { closedMonthViolation } from './closed-months.js';
 import { RATEIOS, isRateio } from '../shared/rateios.js';
 import { lerNumeroPtBr, formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { compare, fromDecimal, ratio } from '../money/rational.js';
@@ -49,7 +50,8 @@ export const CLIENT_GRID = defineGrid({
 
 /**
  * @param {{ store: object, authorizer: object, gate: object, audit: object, transaction?: Function, newId?: () => string,
- *           clock?: () => Date }} deps
+ *           clock?: () => Date, closedMonths?: () => Promise<Array<{ mes: string, rateio: string }>> }} deps
+ *   closedMonths: rateios FECHADOS por mês (a composição liga à competência; DA-47).
  */
 export function createRegistryService({
   store,
@@ -59,6 +61,7 @@ export function createRegistryService({
   transaction = (work) => work(),
   newId = randomUUID,
   clock = () => new Date(),
+  closedMonths = async () => [],
 }) {
   const write = (identity, change, persist) =>
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
@@ -73,6 +76,28 @@ export function createRegistryService({
     const group = typeof id === 'string' ? await store.getGroup(id) : null;
     if (!group) throw new NotFoundError();
     return group;
+  }
+
+  /**
+   * DA-47: grupo, imposto/NF e códigos que valeram num mês FECHADO não mudam (409). A mensagem diz a partir de quando lançar:
+   * o mês seguinte ao último fechado daquele rateio (ou de todos, para grupo e imposto), ou reabrir pelo fluxo justificado.
+   */
+  async function assertClosedMonthsKept(before, after) {
+    const closed = await closedMonths();
+    const violation = closedMonthViolation(before, after, closed);
+    if (!violation) return;
+    const scope = violation.field === 'codigos' ? closed.filter((c) => c.rateio === violation.rateio) : closed;
+    const from = nextMonth(
+      scope
+        .map((c) => c.mes)
+        .sort()
+        .at(-1),
+    );
+    throw new StateConflictError(
+      'closed-month',
+      `${violation.label} mudaria em ${monthLabel(violation.mes)}, mês já fechado no ${RATEIOS[violation.rateio]}. Lance a mudança como vigência a partir de ${monthLabel(from)} (próxima competência aberta) ou reabra o mês pelo fluxo com justificativa.`,
+      { field: violation.field },
+    );
   }
 
   // ------------------------------------------------------------------ clientes
@@ -380,6 +405,7 @@ export function createRegistryService({
     async createClient(identity, input, correlationId, { approval } = {}) {
       await authorizer.ensure(identity, MODULE, 'create');
       const client = await normalizeClient(input);
+      await assertClosedMonthsKept(null, client);
       const id = newId();
       const after = await clientSnapshot(client);
       return write(
@@ -401,7 +427,8 @@ export function createRegistryService({
           },
         },
         async () => {
-          await normalizeClient(input); // de novo na transação: nome, CNPJ e aliases continuam livres
+          // De novo na transação: nome, CNPJ e aliases continuam livres; nenhum mês fechou no meio (DA-47).
+          await assertClosedMonthsKept(null, await normalizeClient(input));
           await store.saveClient({ id, ...client, version: 1 }, null);
           return { before: null, after, result: { id } };
         },
@@ -414,6 +441,7 @@ export function createRegistryService({
       const client = await normalizeClient(input, { clientId: id });
       const [before, after] = [await clientSnapshot(current), await clientSnapshot(client)];
       if (JSON.stringify(before) === JSON.stringify(after)) return { unchanged: true };
+      await assertClosedMonthsKept(current, client);
       return write(
         identity,
         {
@@ -433,7 +461,10 @@ export function createRegistryService({
           },
         },
         async () => {
-          await store.saveClient({ id, ...(await normalizeClient(input, { clientId: id })), version: version + 1 }, version);
+          const latest = await requireClient(id);
+          const next = await normalizeClient(input, { clientId: id });
+          await assertClosedMonthsKept(latest, next); // um mês pode ter fechado depois do pedido (DA-47)
+          await store.saveClient({ id, ...next, version: version + 1 }, version);
           return { before, after, result: { id } };
         },
       );

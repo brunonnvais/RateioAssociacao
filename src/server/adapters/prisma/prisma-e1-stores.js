@@ -132,7 +132,13 @@ export function createPrismaRegistryStore({ db }, { newId = () => globalThis.cry
   });
 }
 
-const toValue = (row) => ({ ...row, criadoEm: iso(row.criadoEm) });
+const toValue = (row) => ({ ...row, criadoEm: iso(row.criadoEm), canceladaEm: iso(row.canceladaEm) });
+const cancelData = ({ canceladaEm, canceladaPor, motivoCancelamento }) => ({
+  situacao: 'CANCELADA',
+  canceladaEm: new Date(canceladaEm),
+  canceladaPor,
+  motivoCancelamento,
+});
 
 /** @param {{ db: () => import('@prisma/client').PrismaClient }} context */
 export function createPrismaParameterStore({ db }) {
@@ -145,6 +151,9 @@ export function createPrismaParameterStore({ db }) {
     },
     async closeValue(id, fim) {
       await db().parametroValor.update({ where: { id }, data: { fim } });
+    },
+    async cancelValue(id, info) {
+      await db().parametroValor.update({ where: { id }, data: cancelData(info) });
     },
     async listDistributions(key) {
       const rows = await db().distribuicao.findMany({
@@ -172,6 +181,9 @@ export function createPrismaParameterStore({ db }) {
     },
     async closeDistribution(id, fim) {
       await db().distribuicao.update({ where: { id }, data: { fim } });
+    },
+    async cancelDistribution(id, info) {
+      await db().distribuicao.update({ where: { id }, data: cancelData(info) });
     },
   });
 }

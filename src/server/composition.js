@@ -23,13 +23,18 @@ import { createUserDirectory } from './user-directory.js';
 import { createPrismaCompetenceStore, createPrismaParameterStore, createPrismaRegistryStore } from './adapters/prisma/prisma-e1-stores.js';
 import { createRegistryService, registryExecutor } from './core/registry/registry-service.js';
 import { createParametersService, parametersExecutor } from './core/parameters/parameters-service.js';
-import { competencesExecutor, createCompetencesService } from './core/competences/competences-service.js';
+import { competencesExecutor, createCompetencesService, listClosedMonths } from './core/competences/competences-service.js';
 import { createFlatHistoryService } from './core/audit/flat-history.js';
 import { createApp } from './http/app.js';
 import { createProfileRoutes } from './http/profile-routes.js';
 import { createApprovalRoutes } from './http/approval-routes.js';
 import { createUserRoutes } from './http/user-routes.js';
 import { createE1Routes } from './http/e1-routes.js';
+import { createG3Routes } from './http/g3-routes.js';
+import { createG3SetupService, g3SetupExecutor } from './core/g3/setup-service.js';
+import { createPrismaG3CalcStore, createPrismaG3EntriesStore, createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
+import { createG3CalcService } from './core/g3/calc-service.js';
+import { createG3EntriesService } from './core/g3/entries-service.js';
 
 /**
  * @param {{ prisma: object, logger: object,
@@ -72,10 +77,12 @@ export function composeApp({ prisma, logger, config }) {
   // E1: cadastros, parâmetros com vigência e competência. Gravações pela mesma fila (cadastro, parametros, competencia).
   const registryStore = createPrismaRegistryStore(context);
   const e1 = { authorizer, gate, audit, transaction };
-  const registry = createRegistryService({ store: registryStore, ...e1 });
+  const competenceStore = createPrismaCompetenceStore(context);
+  // DA-47: o cadastro do cliente não reescreve mês fechado (os meses vêm da competência).
+  const registry = createRegistryService({ store: registryStore, closedMonths: () => listClosedMonths(competenceStore), ...e1 });
   approvals.registerExecutor('clients', registryExecutor(registry));
   const competences = createCompetencesService({
-    store: createPrismaCompetenceStore(context),
+    store: competenceStore,
     clients: registryStore,
     // Fechamento pendente congela os ajustes do rateio (DA-42, achado A2 da revisão).
     pendingByLock: (lockKey) => approvalStore.findPendingByLock(lockKey),
@@ -85,6 +92,28 @@ export function composeApp({ prisma, logger, config }) {
   // Vigência nova não pode começar num mês já fechado (closedFrom vem da competência).
   const parameters = createParametersService({ store: createPrismaParameterStore(context), clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('parameters', parametersExecutor(parameters));
+  // E2: estrutura do G3 (espelho, custos, relógios), pela fila de cadastro, com vigência que não cobre mês fechado (DA-49).
+  const g3Setup = createG3SetupService({ store: createPrismaG3SetupStore(context), clients: registryStore, competences, ...e1 });
+  approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
+  // Entradas do mês do G3: sem fila, só com o G3 do mês aberto ou em conferência (a revisão é o fechamento aprovado).
+  const g3Entries = createG3EntriesService({
+    store: createPrismaG3EntriesStore(context),
+    setup: g3Setup,
+    clients: registryStore,
+    competences,
+    ...e1,
+  });
+  // Cálculo do G3 (sem fila; a revisão é o fechamento) e a foto na transação do fechamento aprovado (DA-49).
+  const g3Calc = createG3CalcService({
+    store: createPrismaG3CalcStore(context),
+    setup: g3Setup,
+    entries: g3Entries,
+    parameters,
+    competences,
+    clients: registryStore,
+    ...e1,
+  });
+  competences.registerCloseHook('G3', (month, actor) => g3Calc.snapshotOnClose(month, actor));
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -114,6 +143,7 @@ export function composeApp({ prisma, logger, config }) {
       createApprovalRoutes({ approvals, listService: createApprovalListService({ approvals }), logger, authorizer }),
       createUserRoutes({ userService, authorizer, logger }),
       createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
+      createG3Routes({ g3Setup, g3Entries, g3Calc, clients: registryStore, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({

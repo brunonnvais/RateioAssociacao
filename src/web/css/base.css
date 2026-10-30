@@ -158,7 +158,7 @@ h1 {
   fill: currentColor;
 }
 
-/* Sidebar (guia, seção 6): fundo do shell, hover escuro; item ativo em Petróleo com texto branco (F-10, no lugar do
+/* Sidebar (guia, seção 6): fundo do shell, hover escuro; item ativo em Azul doca com texto branco (paleta "Pátio", no lugar do
    vermelho institucional da casa). */
 .pf-sidebar {
   position: fixed;
@@ -234,7 +234,7 @@ h1 {
   outline: none;
 }
 
-/* Bloco / card (guia: superfície #1E293B, raio 8-12 px, sombra sutil; borda de 1 px para separar do fundo Tinta). */
+/* Bloco / card (guia: superfície #1E293B, raio 8-12 px, sombra sutil; borda de 1 px para separar do fundo Marinho). */
 .pf-card,
 .pf-state {
   padding: 1rem 1.25rem;
@@ -326,8 +326,8 @@ h1 {
   color: var(--pf-text-secondary);
 }
 
-/* Botões: a semântica determina a cor (guia, seção 9). Cores do guia mantidas; no ciano e no azul o texto é Tinta,
-   porque o branco reprova o AA (F-08): Tinta sobre azul 5,30:1 (hover 6,26:1), sobre ciano 5,17:1 (hover 4,81:1).
+/* Botões: a semântica determina a cor (guia, seção 9). Cores do guia mantidas; no ciano e no azul o texto é Marinho,
+   porque o branco reprova o AA (F-08): Marinho sobre azul 5,53:1 (hover 6,53:1), sobre ciano 5,39:1 (hover 5,02:1).
    Botão sem modificador = azul (ação informativa / filtro / CSV). */
 .pf-button {
   display: inline-flex;
@@ -451,7 +451,7 @@ h1 {
 }
 
 /* Tela de login (guia, seção 7): card #1E1E1E (raio 12, ~40 px, até 400 px), campos #2A2A2A/#444, botão "Acessar"
-   com largura total. Com a marca (F-10): página em Tinta (no lugar do #121212 do guia) e "Acessar" em Petróleo com
+   com largura total. Com a marca (paleta "Pátio"): página em Marinho (no lugar do #121212 do guia) e "Acessar" em Azul doca com
    texto branco (no lugar do vermelho de identidade do ImobGest, #FF0000). Header e Sidebar ocultos. */
 body[data-layout='login'] {
   background: var(--pf-bg-page);

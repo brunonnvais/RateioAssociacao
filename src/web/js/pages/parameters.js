@@ -6,10 +6,12 @@ import { el } from '../dom.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createRows, field, monthInput, periodText, select } from '../components/rows.js';
+import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../compartilhado/numero-ptbr.js';
 
 const SENT = 'Enviado para aprovação. A nova vigência só vale depois de aprovada (acompanhe em "Aprovações").';
+const SENT_CANCEL = 'Enviado para aprovação. A vigência só é cancelada depois de aprovada (acompanhe em "Aprovações").';
 const NUMERIC = new Set(['percentual', 'reais', 'decimal', 'inteiro']);
 const TYPE_LABELS = Object.freeze({
   percentual: 'Percentual (%)',
@@ -145,9 +147,14 @@ function definitionDetails(data) {
   return details;
 }
 
-function vigenciaCard(data, v) {
-  const head = el('p', { class: 'pf-list-card-title' }, [el('strong', {}, [periodText(v.inicio, v.fim)])]);
-  const card = el('li', { class: 'pf-card pf-list-card' }, [head]);
+/** Uma vigência; `cancelControl` monta o "Cancelar vigência" (DA-48) quando o servidor diz que pode. */
+function vigenciaCard(data, v, cancelControl) {
+  const canceled = v.situacao === 'cancelada';
+  const head = el('p', { class: 'pf-list-card-title' }, [
+    el('strong', {}, [periodText(v.inicio, v.fim)]),
+    ...(canceled ? [' · ', el('span', { class: 'pf-status pf-status--reprovada' }, ['Cancelada'])] : []),
+  ]);
+  const card = el('li', { class: `pf-card pf-list-card${canceled ? ' pf-list-card--removed' : ''}` }, [head]);
   if (data.tipo === 'distribuicao') {
     card.append(
       el(
@@ -165,6 +172,8 @@ function vigenciaCard(data, v) {
   }
 
   card.append(el('p', { class: 'pf-muted' }, [`Justificativa: ${v.justificativa}`]));
+  if (canceled) card.append(el('p', { class: 'pf-muted' }, [`Motivo do cancelamento: ${v.motivoCancelamento}`]));
+  if (v.podeCancelar) card.append(...cancelControl(v));
   return card;
 }
 
@@ -303,6 +312,30 @@ export function parameterDetailPage(key, { navigate, takeFlash }) {
     }
 
     title.textContent = data.rotulo;
+    // DA-48: cancelar vai para a fila; aprovado, a vigência fica "cancelada" e a anterior volta a valer no período.
+    const cancelControl = (v) => {
+      const { button, dialog } = reasonDialog({
+        id: `pf-cancelar-${v.id}`,
+        buttonLabel: 'Cancelar vigência',
+        buttonClass: 'pf-button--danger pf-button--small',
+        heading: `Cancelar a vigência ${periodText(v.inicio, v.fim)}?`,
+        text: 'Vai para aprovação do gestor. Aprovado, ela deixa de valer e a vigência anterior volta a cobrir o período. Nada é apagado: fica registrada como cancelada.',
+        label: 'Justificativa',
+        confirmLabel: 'Enviar para aprovação',
+        onConfirm: async (justificativa) => {
+          status.clear();
+          const path = `/api/parametros/${encodeURIComponent(key)}/vigencias/${encodeURIComponent(v.id)}/cancelamento`;
+          const { status: code, body: answer } = await requestJson('POST', path, { justificativa });
+          if (code === 202) {
+            navigate(`/aprovacoes/${encodeURIComponent(answer.aprovacao)}`, { notice: SENT_CANCEL });
+            return null;
+          }
+
+          return code === 0 ? 'Não foi possível conectar ao servidor.' : (answer?.error ?? 'Não foi possível enviar.');
+        },
+      });
+      return [el('div', { class: 'pf-form-actions' }, [button, dialog])];
+    };
     const needsClients = data.tipo === 'distribuicao' || data.tipo === 'cliente' || data.escopo === 'por-cliente';
     let clients = [];
     if (data.podeEditar && needsClients) {
@@ -320,7 +353,7 @@ export function parameterDetailPage(key, { navigate, takeFlash }) {
           : el(
               'ul',
               { class: 'pf-list-cards' },
-              data.vigencias.map((v) => vigenciaCard(data, v)),
+              data.vigencias.map((v) => vigenciaCard(data, v, cancelControl)),
             ),
       ]),
       ...(data.podeEditar ? [el('div', { class: 'pf-block' }, [newVigenciaForm(data, clients, navigate, status)])] : []),
