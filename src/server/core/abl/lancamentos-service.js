@@ -209,7 +209,7 @@ export function createAblLancamentosService({
       const name = (await clients.getClient(p.clienteId))?.shortName ?? '(cliente removido)';
       view[name] = [
         `${groups.get(p.grupoId)?.code ?? ''}`,
-        p.pctFixo !== null ? `${formatarNumeroPtBr(p.pctFixo)}% fixo` : `${formatarNumeroPtBr(p.area)} m²`,
+        p.pctFixo !== null ? `${formatarNumeroPtBr(p.pctFixo)}% fixo` : `${formatarNumeroPtBr(p.area, { milhar: true })} m²`,
         p.emiteNf ? `NF ${formatarNumeroPtBr(p.pctImposto)}%` : 'sem NF',
         `R$ ${reais(p.valorFinalCentavos)}`,
         ...(p.valorNegociadoCentavos !== null ? [`negociado (${p.justificativaExcecao})`] : []),
@@ -271,7 +271,7 @@ export function createAblLancamentosService({
       const fields = {
         descricao: lanc.descricao,
         cliente: name,
-        area: p.area !== null ? formatarNumeroPtBr(p.area) : '—',
+        area: p.area !== null ? formatarNumeroPtBr(p.area, { milhar: true }) : '—',
         participacao,
         valor: reais(p.valorFinalCentavos),
         numOps: lanc.numero,

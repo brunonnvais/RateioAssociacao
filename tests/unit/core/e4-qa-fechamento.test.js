@@ -19,7 +19,11 @@ test('QA-E4-F1 G1+G2: sem cálculo → 409; custo mudado depois do cálculo → 
   const operador = env.as('operador');
   await loadG1G2Fixture(env, fixtureG1G2(MONTH));
   await env.competences.sendToReview(operador, MONTH, 'G1G2', 'c');
-  await assert.rejects(env.competences.requestClose(operador, MONTH, 'G1G2', 'c'), code('no-calculation'));
+  await assert.rejects(env.competences.requestClose(operador, MONTH, 'G1G2', 'c'), (error) => {
+    assert.equal(error.code, 'no-calculation');
+    assert.equal(error.message, 'Calcule a Energia G1+G2 de 09/2026 antes de pedir o fechamento.');
+    return true;
+  });
 
   const calc = await env.g1g2Calc.calculate(operador, MONTH, 'c');
   const { version, custos } = await env.g1g2Entries.entriesAt(MONTH);
@@ -30,7 +34,7 @@ test('QA-E4-F1 G1+G2: sem cálculo → 409; custo mudado depois do cálculo → 
   await env.g1g2Entries.save(operador, MONTH, 'custos', changed, version, 'c');
   await assert.rejects(env.competences.requestClose(operador, MONTH, 'G1G2', 'c'), (error) => {
     assert.equal(error.code, 'calculation-outdated');
-    assert.match(error.message, /versão 1/);
+    assert.match(error.message, /^As entradas da Energia G1\+G2 de 09\/2026 mudaram depois do último cálculo \(versão 1\)/);
     return true;
   });
 

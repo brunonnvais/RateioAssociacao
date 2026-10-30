@@ -105,12 +105,20 @@ function fromCanonical(text, max, tipo, allowNegative) {
  * Ida e volta garantida (QA da E2, defeito 1): todo texto formatado é aceito por lerNumeroPtBr e volta ao mesmo valor. Por
  * isso o ponto de milhar só aparece quando há vírgula ("1.234,50"); o inteiro sai sem separador ("1234"), porque "1.234" é
  * ambíguo e o leitor o recusa. Valores em R$ pedem { casas: 2 } ("1.234,00").
+ * { milhar: true } põe o ponto de milhar também no inteiro ("15.000"): SÓ para exibir (lista, comunicado), nunca no valor de
+ * um campo editável — "15.000" é ambíguo para o leitor (QA da E4: área com milhar na lista; a edição continua "15000").
  */
-export function formatarNumeroPtBr(valor, { casas } = {}) {
+export function formatarNumeroPtBr(valor, { casas, milhar = false } = {}) {
   const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(String(valor));
   if (!match) return String(valor);
   let fraction = match[3] ?? '';
   if (casas !== undefined && fraction.length < casas) fraction = fraction.padEnd(casas, '0');
-  const integer = fraction ? match[2].replace(/\B(?=(\d{3})+(?!\d))/g, '.') : match[2];
+  const integer = fraction || milhar ? match[2].replace(/\B(?=(\d{3})+(?!\d))/g, '.') : match[2];
   return `${match[1] ?? ''}${integer}${fraction ? `,${fraction}` : ''}`;
+}
+
+/** Texto pt-BR que veio da API ("15000", "27758,38") → para EXIBIR com milhar ("15.000", "27.758,38"); o resto volta igual. */
+export function comMilhar(texto) {
+  const lido = lerNumeroPtBr(String(texto ?? ''), { casas: 15 });
+  return lido.ok ? formatarNumeroPtBr(lido.valor, { milhar: true }) : texto;
 }

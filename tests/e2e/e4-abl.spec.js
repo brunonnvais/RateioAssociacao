@@ -169,3 +169,72 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
   await expect(page.getByRole('listitem').filter({ hasText: lanc.numero }).getByText('Excluído', { exact: true })).toBeVisible();
   await approver.close();
 });
+
+test('QA da E4 (ALTA): marcar o grupo com área, % fixo e cliente não marcado não trava a página; lança com esses dados', async ({
+  page,
+  browser,
+}, testInfo) => {
+  const approver = await openSession(browser, 'aprovador.ficticio', testInfo.project.use.baseURL);
+  await page.goto('/login');
+  await page.getByLabel('Usuário').fill('operador.ficticio');
+  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Acessar' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  const months = (await getJson(page, '/api/competencias')).itens.sort((a, b) => a.mes.localeCompare(b.mes));
+  const month = months.findLast((c) => c.rateios.some((r) => r.rateio === 'ABL' && r.estado === 'ABERTO')).mes;
+
+  // Grupo próprio com os três casos do QA: CLI-28 por área, CLI-29 com 10% fixo, CLI-30 por área e não marcado.
+  if (!(await getJson(page, '/api/grupos')).itens.some((g) => g.codigo === 'ABL2')) {
+    await approver.decide(await submitViaApi(page, 'POST', '/api/grupos', { codigo: 'ABL2', nome: 'Grupo ABL do QA' }));
+  }
+
+  const group = (await getJson(page, '/api/grupos')).itens.find((g) => g.codigo === 'ABL2').id;
+  const known = (await getJson(page, '/api/clientes/opcoes')).itens.map((c) => c.nome);
+  for (const nome of ['CLI-28', 'CLI-29', 'CLI-30']) {
+    if (!known.includes(nome)) {
+      await approver.decide(await submitViaApi(page, 'POST', '/api/clientes', { nome, grupos: [{ grupo: group, inicio: '2026-01' }] }));
+    }
+  }
+
+  const clients = (await getJson(page, '/api/clientes/opcoes')).itens;
+  const id = (nome) => clients.find((c) => c.nome === nome).id;
+  const vig = { inicio: month, justificativa: 'QA da E4' };
+  const setup = await getJson(page, '/api/abl/cadastros');
+  for (const [nome, extra] of [
+    ['CLI-28', { area: '2.000,00' }],
+    ['CLI-29', { pctFixo: '10' }],
+    ['CLI-30', { area: '500,00', marcadoPorPadrao: false }],
+  ]) {
+    if (!setup.areas.some((a) => a.nome === `${nome} · ABL2`)) {
+      await approver.decide(
+        await submitViaApi(page, 'POST', '/api/abl/cadastros/areas', { cliente: id(nome), grupo: group, ...extra, ...vig }),
+      );
+    }
+  }
+
+  await page.goto(`/abl/meses/${month}`);
+  await page.locator('summary', { hasText: 'Novo lançamento' }).click();
+  await page.getByLabel('Descrição do serviço').fill('Rateio QA ABL2');
+  await page.getByLabel('Valor total (R$)').fill('10.000,00');
+  await page.getByLabel('ABL2', { exact: true }).check();
+  await expect(page.getByRole('group', { name: 'CLI-30' })).toBeVisible();
+  // A página continua respondendo depois de marcar o grupo (o defeito do QA era o renderer travado).
+  const alive = await Promise.race([page.evaluate(() => 'ok'), new Promise((resolve) => setTimeout(() => resolve('travou'), 3000))]);
+  expect(alive).toBe('ok');
+  await expect(page.getByRole('group', { name: 'CLI-28' }).getByLabel('Participa')).toBeChecked();
+  await expect(page.getByRole('group', { name: 'CLI-29' }).getByText('10% fixo')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'CLI-30' }).getByLabel('Participa')).not.toBeChecked();
+  // Marcar e desmarcar depressa: só a última resposta monta a lista.
+  await page.getByLabel('ABL2', { exact: true }).uncheck();
+  await page.getByLabel('ABL2', { exact: true }).check();
+  await expect(page.getByRole('group', { name: 'CLI-30' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Lançar' }).click();
+  await expect(page.locator('.pf-flash')).toContainText(/Lançamento OPS-\d{4}-\d{4} gravado\./);
+
+  const listed = await getJson(page, `/api/abl/meses/${month}/lancamentos`);
+  const lanc = listed.lancamentos.findLast((l) => l.descricao === 'Rateio QA ABL2' && l.situacao === 'ativo');
+  const byName = Object.fromEntries(lanc.participantes.map((p) => [p.clienteNome, [p.valorBase, p.valorFinal]]));
+  // Fixo: 10% de 10.000 = 1.000; o resto (9.000) só para CLI-28 (CLI-30 desmarcado); ÷ 0,85 da tx adm.
+  expect(byName).toEqual({ 'CLI-28': ['9.000,00', '10.588,24'], 'CLI-29': ['1.000,00', '1.176,47'] });
+  await approver.close();
+});

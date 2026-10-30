@@ -5,7 +5,7 @@
 // ponto seguido de 3 dígitos ("1.234").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_PLACES, formatarNumeroPtBr, lerNumeroPtBr } from '../../src/shared/numero-ptbr.js';
+import { MAX_PLACES, comMilhar, formatarNumeroPtBr, lerNumeroPtBr } from '../../src/shared/numero-ptbr.js';
 
 /** LCG de 32 bits: determinístico, sem Math.random. */
 function generator(seed) {
@@ -95,6 +95,14 @@ for (const field of FIELDS) {
     assert.ok(ambiguous > 0, 'o conjunto também tem o caso ambíguo');
   });
 }
+
+test('PTBR-MILHAR exibição com milhar (área na lista: "15.000 m²"); o valor do campo editável continua sem ponto ("15000")', () => {
+  assert.equal(formatarNumeroPtBr('15000', { milhar: true }), '15.000');
+  assert.equal(formatarNumeroPtBr('27758.38', { milhar: true }), '27.758,38');
+  assert.equal(formatarNumeroPtBr('999', { milhar: true }), '999');
+  assert.equal(formatarNumeroPtBr('15000'), '15000', 'sem a opção: o que o campo editável mostra');
+  assert.deepEqual(['15000', '27758,38', '1.234,5', '500', ''].map(comMilhar), ['15.000', '27.758,38', '1.234,5', '500', '']);
+});
 
 test('PTBR-PROP-formato: inteiro sem ponto de milhar; com decimais, com ponto; R$ sempre 2 casas', () => {
   assert.equal(formatarNumeroPtBr('1234'), '1234');

@@ -12,7 +12,8 @@ mês. **M** é o primeiro mês aberto do ABL.
 
 ## 1. Cadastros do ABL (áreas, % fixo, comunicado)
 1. **Cadastros do ABL** → nova área: cliente, grupo G3, área `27.758,38`, vale a partir de **M** → aprovar → aparece
-   "1. CLI-xx · G3" com "Área: 27758,38 m²".
+   "1. CLI-xx · G3" com "Área: 27.758,38 m²". Área inteira (ex.: `15000`) aparece "15.000 m²" na lista e
+   continua `15000` no campo de edição.
 2. A **vacância** com "Entra marcado no lançamento" **desmarcado** → aparece "Não entra marcado".
 3. Mesmo cliente no mesmo grupo de novo → erro "Este cliente já tem área neste grupo no período".
 4. Área **e** % fixo juntos → erro "um dos dois"; % fixo `100` → erro de faixa.

@@ -240,7 +240,7 @@ export function createG3CalcService({
         if (!(error instanceof NotFoundError)) throw error;
       }
 
-      return closeSummary({ latest: await store.latestCalc(month, RATEIO), currentHash, label: `a Energia G3 de ${monthLabel(month)}` });
+      return closeSummary({ latest: await store.latestCalc(month, RATEIO), currentHash, label: `Energia G3 de ${monthLabel(month)}` });
     },
 
     /**

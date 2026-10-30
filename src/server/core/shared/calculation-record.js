@@ -105,18 +105,19 @@ export function reaisText(value) {
 /**
  * Trava do fechamento (QA da E4 na tela, defeito 1): pedir e aprovar o fechamento são recusados (409) sem cálculo ou se o
  * hash das entradas de agora difere do último cálculo. Passando, devolve o resumo que o gestor vê no pedido (defeito 4).
- * @param {{ latest: object|null, currentHash: string|undefined, label: string }} input
+ * @param {{ latest: object|null, currentHash: string|undefined, label: string }} input label: o nome do rateio no mês, feminino
+ *   ("Energia G3 de 12/2026"): as mensagens dizem "a" e "da" (QA da E4: "de a Energia" era erro).
  *   currentHash: undefined quando as entradas nem se montam (cadastro do mês incompleto).
  */
 export function closeSummary({ latest, currentHash, label }) {
   if (!latest) {
-    throw new StateConflictError('no-calculation', `Calcule ${label} antes de pedir o fechamento.`);
+    throw new StateConflictError('no-calculation', `Calcule a ${label} antes de pedir o fechamento.`);
   }
 
   if (currentHash !== latest.hash) {
     throw new StateConflictError(
       'calculation-outdated',
-      `As entradas de ${label} mudaram depois do último cálculo (versão ${latest.versao}): calcule de novo antes de fechar.`,
+      `As entradas da ${label} mudaram depois do último cálculo (versão ${latest.versao}): calcule de novo antes de fechar.`,
     );
   }
 

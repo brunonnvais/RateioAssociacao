@@ -8,6 +8,7 @@ import { createStatusRegion } from '../components/form-status.js';
 import { field, monthInput, periodText, select } from '../components/rows.js';
 import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
+import { comMilhar } from '../compartilhado/numero-ptbr.js';
 
 const SENT = 'Enviado para aprovação. O cadastro só muda depois de aprovado (acompanhe em "Aprovações").';
 const SENT_CANCEL = 'Enviado para aprovação. A vigência só é cancelada depois de aprovada (acompanhe em "Aprovações").';
@@ -234,7 +235,7 @@ const PAGES = Object.freeze({
         newLabel: 'Nova área',
         hint: 'No lançamento, cada cliente por área paga o restante × a área dele ÷ a soma das áreas; quem tem % fixo paga total × %.',
         describe: (row) => [
-          row.pctFixo ? `% fixo: ${row.pctFixo}%` : `Área: ${row.area} m²`,
+          row.pctFixo ? `% fixo: ${row.pctFixo}%` : `Área: ${comMilhar(row.area)} m²`,
           row.marcadoPorPadrao ? 'Entra marcado no lançamento' : 'Não entra marcado (vacância, "Outros")',
         ],
         changes: [

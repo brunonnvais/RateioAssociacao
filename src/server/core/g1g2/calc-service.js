@@ -170,7 +170,7 @@ export function createG1G2CalcService({
         if (!(error instanceof NotFoundError)) throw error;
       }
 
-      return closeSummary({ latest: await store.latestCalc(month, RATEIO), currentHash, label: `a Energia G1+G2 de ${monthLabel(month)}` });
+      return closeSummary({ latest: await store.latestCalc(month, RATEIO), currentHash, label: `Energia G1+G2 de ${monthLabel(month)}` });
     },
 
     /** DA-49: a foto, na transação do fechamento aprovado do G1+G2. */

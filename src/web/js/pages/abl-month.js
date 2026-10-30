@@ -9,6 +9,7 @@ import { createStatusRegion } from '../components/form-status.js';
 import { field, select } from '../components/rows.js';
 import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
+import { comMilhar } from '../compartilhado/numero-ptbr.js';
 
 const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
 const dateText = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -80,7 +81,7 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
         l.participantes.map((p) =>
           el('li', {}, [
             el('strong', {}, [p.clienteNome]),
-            ` (${p.grupoCodigo}${p.pctFixo ? `, ${p.pctFixo}% fixo` : `, ${p.area} m²`}) · ${p.participacao}% · base R$ ${p.valorBase} → R$ ${p.valorFinal}`,
+            ` (${p.grupoCodigo}${p.pctFixo ? `, ${p.pctFixo}% fixo` : `, ${comMilhar(p.area)} m²`}) · ${p.participacao}% · base R$ ${p.valorBase} → R$ ${p.valorFinal}`,
             p.emiteNf ? ` · NF ${p.pctImposto}%` : ' · sem NF',
             ...(p.valorNegociado ? [` · negociado: ${p.justificativaExcecao}`] : []),
             ...(p.justificativaNf ? [` · NF mudada: ${p.justificativaNf}`] : []),
@@ -145,22 +146,28 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
     );
     const participantsBox = el('div', {}, [el('p', { class: 'pf-muted' }, ['Marque os grupos para ver os participantes.'])]);
     let rows = [];
+    let loading = 0; // cada marcação conta; só a resposta da última monta a lista (marcar e desmarcar depressa)
 
     async function loadCandidates() {
+      const current = ++loading;
       const marked = groupBoxes
         .map((box) => box.firstChild)
         .filter((box) => box.checked)
         .map((box) => box.value);
       if (marked.length === 0) {
         rows = [];
+        participantsBox.removeAttribute('aria-busy');
         participantsBox.replaceChildren(el('p', { class: 'pf-muted' }, ['Marque os grupos para ver os participantes.']));
         return;
       }
 
+      participantsBox.setAttribute('aria-busy', 'true');
       const { status: result, body: reply } = await requestJson(
         'GET',
         `/api/abl/meses/${encodeURIComponent(month)}/candidatos?grupos=${marked.map(encodeURIComponent).join(',')}`,
       );
+      if (current !== loading) return; // chegou depois de outra marcação: descartada
+      participantsBox.removeAttribute('aria-busy');
       if (result !== 200) {
         participantsBox.replaceChildren(stateView('error', reply?.error ?? 'Não foi possível carregar os participantes.'));
         return;
@@ -171,7 +178,10 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
         const marcado = el('input', { id: `${prefix}-marcado`, type: 'checkbox', ...(c.marcado ? { checked: '' } : {}) });
         const grupo = select(
           `${prefix}-grupo`,
-          c.grupos.map((g) => ({ valor: g.grupo, rotulo: `${g.codigo} — ${g.pctFixo ? `${g.pctFixo}% fixo` : `${g.area} m²`}` })),
+          c.grupos.map((g) => ({
+            valor: g.grupo,
+            rotulo: `${g.codigo} — ${g.pctFixo ? `${g.pctFixo}% fixo` : `${comMilhar(g.area)} m²`}`,
+          })),
           c.grupos[0].grupo,
         );
         const emiteNf = el('input', { id: `${prefix}-nf`, type: 'checkbox', ...(c.emiteNf ? { checked: '' } : {}) });
@@ -186,7 +196,7 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
             ? [field(grupo, 'Grupo de origem (a área usada)')]
             : [
                 el('p', { class: 'pf-muted' }, [
-                  c.grupos[0].pctFixo ? `${c.grupos[0].pctFixo}% fixo` : `${c.grupos[0].area} m² (${c.grupos[0].codigo})`,
+                  c.grupos[0].pctFixo ? `${c.grupos[0].pctFixo}% fixo` : `${comMilhar(c.grupos[0].area)} m² (${c.grupos[0].codigo})`,
                 ]),
               ]),
           el('p', { class: 'pf-muted' }, [c.emiteNf ? `Emite NF (${c.pctImposto}%, do cadastro)` : 'Não emite NF (do cadastro)']),
