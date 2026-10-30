@@ -36,6 +36,9 @@ import { createPrismaG1G2EntriesStore } from './adapters/prisma/prisma-g1g2-stor
 import { createG1G2EntriesService } from './core/g1g2/entries-service.js';
 import { createG1G2CalcService } from './core/g1g2/calc-service.js';
 import { createG1G2Routes } from './http/g1g2-routes.js';
+import { createPrismaAblStore } from './adapters/prisma/prisma-abl-stores.js';
+import { createAblLancamentosService } from './core/abl/lancamentos-service.js';
+import { createAblRoutes } from './http/abl-routes.js';
 import { createPrismaG3CalcStore, createPrismaG3EntriesStore, createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
 import { createG3CalcService } from './core/g3/calc-service.js';
 import { createG3EntriesService } from './core/g3/entries-service.js';
@@ -139,6 +142,19 @@ export function composeApp({ prisma, logger, config }) {
     ...e1,
   });
   competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
+  // E4: ABL — áreas, % fixos e modelo do comunicado no cadastro por rateio (fila); lançamentos sem fila; foto no fechamento.
+  const ablSetup = createSetupService({ rateio: 'ABL', store: g3SetupStore, clients: registryStore, competences, ...e1 });
+  approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
+  const abl = createAblLancamentosService({
+    store: createPrismaAblStore(context),
+    snapshots: g3CalcStore,
+    setup: ablSetup,
+    clients: registryStore,
+    parameters,
+    competences,
+    ...e1,
+  });
+  competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -170,6 +186,7 @@ export function composeApp({ prisma, logger, config }) {
       createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
       createG3Routes({ g3Setup, g3Entries, g3Calc, clients: registryStore, authorizer }),
       createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
+      createAblRoutes({ ablSetup, abl, clients: registryStore, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({

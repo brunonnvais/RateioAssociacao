@@ -22,6 +22,8 @@ import { createG3SetupService, createSetupService, g3SetupExecutor } from '../..
 import { createMemoryG1G2EntriesStore } from '../../src/server/adapters/memory/memory-g1g2-stores.js';
 import { createG1G2EntriesService } from '../../src/server/core/g1g2/entries-service.js';
 import { createG1G2CalcService } from '../../src/server/core/g1g2/calc-service.js';
+import { createMemoryAblStore } from '../../src/server/adapters/memory/memory-abl-stores.js';
+import { createAblLancamentosService } from '../../src/server/core/abl/lancamentos-service.js';
 
 export async function createE1World({ clock = () => new Date('2026-10-15T12:00:00.000Z'), conference } = {}) {
   const env = await createApprovalWorld();
@@ -100,6 +102,28 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     newId: sequentialIds('calc12'),
   });
   competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
+  // E4: ABL — áreas e modelos no cadastro por rateio (fila), lançamentos sem fila, foto no fechamento.
+  const ablSetup = createSetupService({
+    ...deps,
+    rateio: 'ABL',
+    store: g3SetupStore,
+    clients: registryStore,
+    competences,
+    newId: sequentialIds('abl'),
+  });
+  approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
+  const ablStore = world.track(createMemoryAblStore());
+  const abl = createAblLancamentosService({
+    ...deps,
+    store: ablStore,
+    snapshots: g3CalcStore,
+    setup: ablSetup,
+    clients: registryStore,
+    parameters,
+    competences,
+    newId: sequentialIds('lanc'),
+  });
+  competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {
@@ -162,6 +186,9 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     g1g2Entries,
     g1g2EntriesStore,
     g1g2Calc,
+    ablSetup,
+    ablStore,
+    abl,
     submit,
     approve,
     passThrough,

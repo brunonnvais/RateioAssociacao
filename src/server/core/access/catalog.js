@@ -56,6 +56,9 @@ export const MODULES = Object.freeze({
     actions: Object.freeze(['view', 'edit']),
   }),
   g1g2: Object.freeze({ label: 'Energia G1+G2 do mês (entradas e cálculo)', feature: 'E3', actions: Object.freeze(['view', 'edit']) }),
+  // E4: áreas, % fixos e modelo do comunicado do ABL (pela fila) e os lançamentos do mês (sem fila; a revisão é o fechamento).
+  'abl-setup': Object.freeze({ label: 'Cadastros do ABL (áreas e comunicado)', feature: 'E4', actions: Object.freeze(['view', 'edit']) }),
+  abl: Object.freeze({ label: 'Rateio por área ABL (lançamentos)', feature: 'E4', actions: Object.freeze(['view', 'edit']) }),
   // DA-41: o gestor (APROVADOR) decide cadastro, parâmetros e o fechamento/reabertura do mês.
   'approvals-registry': Object.freeze({
     label: 'Aprovações de cadastro (clientes e grupos)',
