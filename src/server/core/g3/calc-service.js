@@ -3,11 +3,12 @@
 // resultado com versão e o HASH das entradas. Calcular não vai para a fila (a revisão é o fechamento, aprovado) e só vale
 // com o G3 aberto ou em conferência. No fechamento aprovado grava a FOTO das entradas e vigências usadas (DA-49): mês
 // reaberto e recalculado sem mudança nas entradas daquele mês dá o mesmo hash e os mesmos centavos.
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
-import { covers, isMonth, monthLabel } from '../shared/vigencia.js';
+import { isMonth, monthLabel } from '../shared/vigencia.js';
+import { clientRegistryAt, hashOf, serialize } from '../shared/calculation-record.js';
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
-import { calculateG3, decimalText, exactText } from './calculation.js';
+import { calculateG3, decimalText } from './calculation.js';
 
 const MODULE = 'g3';
 const RATEIO = 'G3';
@@ -26,32 +27,6 @@ const PARAMETER_KEYS = Object.freeze({
   acPrefixo: 'g3.ajuste_ac_prefixo_camara',
 });
 const DISTRIBUTION_KEYS = PARAMETER_DEFINITIONS.filter((d) => d.kind === 'distribuicao' && d.rateio === RATEIO).map((d) => d.key);
-
-/** JSON com as chaves em ordem: o mesmo conteúdo dá sempre o mesmo texto (e o mesmo hash). */
-export function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value)
-      .sort()
-      .filter((key) => value[key] !== undefined)
-      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
-      .join(',')}}`;
-  }
-
-  return JSON.stringify(value ?? null);
-}
-
-const hashOf = (input) => createHash('sha256').update(canonicalJson(input)).digest('hex');
-const isRational = (value) => value && typeof value === 'object' && typeof value.n === 'bigint' && typeof value.d === 'bigint';
-
-/** Resultado → JSON gravável: racional vira { exato: "n/d", decimal } e centavos (BigInt) viram texto. */
-function serialize(value) {
-  if (isRational(value)) return { exato: exactText(value), decimal: decimalText(value) };
-  if (typeof value === 'bigint') return value.toString();
-  if (Array.isArray(value)) return value.map(serialize);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, serialize(item)]));
-  return value;
-}
 
 /** Só os campos do cadastro que o cálculo usa (o id da vigência vai junto: identifica a versão na foto). */
 const pickSetup = (setup) => ({
@@ -255,32 +230,22 @@ export function createG3CalcService({
       const hash = hashOf(input);
       // Revisão independente da E2 (M2): a foto leva também o cadastro do cliente que valia no mês (grupos, imposto/NF e
       // códigos do G3, DA-47) de todo cliente citado. Fica fora do hash: o cálculo do G3 não lê esses atributos.
-      const ids = new Set([
-        ...input.entries.consumos.map((row) => row.clienteId),
-        ...input.setup.relogios.map((meter) => meter.clienteId),
-        ...Object.keys(input.params.alvo),
-        ...Object.values(input.params.distribuicoes).flatMap((items) => (items ?? []).map((item) => item.clienteId)),
-        ...input.ajustes.map((a) => a.clienteId),
-        input.params.clienteBaseMenos85,
-        input.params.clienteManutencaoDesignada,
-        input.params.acCede,
-        input.params.acRecebe,
-      ]);
-      const cadastroClientes = [];
-      for (const id of [...ids].filter(Boolean).sort()) {
-        const client = await clients.getClient(id);
-        if (!client) continue;
-        const at = (rows) => (rows ?? []).filter((row) => covers(row, month));
-        cadastroClientes.push({
-          id,
-          nome: client.shortName,
-          grupos: at(client.grupos).map(({ grupoId }) => grupoId),
-          fiscal: at(client.fiscal).map(({ emiteNf, pctImposto }) => ({ emiteNf, pctImposto })),
-          codigos: at(client.codigos)
-            .filter((row) => row.rateio === RATEIO)
-            .map(({ tipo, codigo }) => ({ tipo, codigo })),
-        });
-      }
+      const cadastroClientes = await clientRegistryAt(
+        clients,
+        [
+          ...input.entries.consumos.map((row) => row.clienteId),
+          ...input.setup.relogios.map((meter) => meter.clienteId),
+          ...Object.keys(input.params.alvo),
+          ...Object.values(input.params.distribuicoes).flatMap((items) => (items ?? []).map((item) => item.clienteId)),
+          ...input.ajustes.map((a) => a.clienteId),
+          input.params.clienteBaseMenos85,
+          input.params.clienteManutencaoDesignada,
+          input.params.acCede,
+          input.params.acRecebe,
+        ],
+        month,
+        RATEIO,
+      );
       const latest = await store.latestCalc(month, RATEIO);
       const snapshot = {
         id: newId(),

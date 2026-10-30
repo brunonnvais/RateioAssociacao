@@ -18,7 +18,10 @@ import {
 } from '../../src/server/adapters/memory/memory-g3-stores.js';
 import { createG3CalcService } from '../../src/server/core/g3/calc-service.js';
 import { createG3EntriesService } from '../../src/server/core/g3/entries-service.js';
-import { createG3SetupService, g3SetupExecutor } from '../../src/server/core/g3/setup-service.js';
+import { createG3SetupService, createSetupService, g3SetupExecutor } from '../../src/server/core/g3/setup-service.js';
+import { createMemoryG1G2EntriesStore } from '../../src/server/adapters/memory/memory-g1g2-stores.js';
+import { createG1G2EntriesService } from '../../src/server/core/g1g2/entries-service.js';
+import { createG1G2CalcService } from '../../src/server/core/g1g2/calc-service.js';
 
 export async function createE1World({ clock = () => new Date('2026-10-15T12:00:00.000Z'), conference } = {}) {
   const env = await createApprovalWorld();
@@ -75,6 +78,28 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     newId: sequentialIds('calc'),
   });
   competences.registerCloseHook('G3', (month, actor) => g3Calc.snapshotOnClose(month, actor));
+  // E3: G1+G2 — categorias no mesmo cadastro (por rateio), entradas, cálculo e foto.
+  const g1g2Setup = createSetupService({
+    ...deps,
+    rateio: 'G1G2',
+    store: g3SetupStore,
+    clients: registryStore,
+    competences,
+    newId: sequentialIds('g12'),
+  });
+  approvals.registerExecutor('g1g2-setup', g3SetupExecutor(g1g2Setup));
+  const g1g2EntriesStore = world.track(createMemoryG1G2EntriesStore());
+  const g1g2Entries = createG1G2EntriesService({ ...deps, store: g1g2EntriesStore, setup: g1g2Setup, clients: registryStore, competences });
+  const g1g2Calc = createG1G2CalcService({
+    ...deps,
+    store: g3CalcStore,
+    setup: g1g2Setup,
+    entries: g1g2Entries,
+    competences,
+    clients: registryStore,
+    newId: sequentialIds('calc12'),
+  });
+  competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {
@@ -133,6 +158,10 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     g3EntriesStore,
     g3Calc,
     g3CalcStore,
+    g1g2Setup,
+    g1g2Entries,
+    g1g2EntriesStore,
+    g1g2Calc,
     submit,
     approve,
     passThrough,

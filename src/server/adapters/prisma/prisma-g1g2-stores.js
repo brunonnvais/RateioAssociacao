@@ -5,7 +5,7 @@ import { ConcurrencyError } from '../../core/shared/errors.js';
 
 const SECTIONS = Object.freeze({
   custos: { model: 'custoMes', fields: ['categoriaId', 'valor'], extra: { rateio: 'G1G2' } },
-  consumos: { model: 'g1g2Consumo', fields: ['clienteId', 'kwh'] },
+  consumos: { model: 'g1G2Consumo', fields: ['clienteId', 'kwh'] },
 });
 
 /** @param {{ db: () => import('@prisma/client').PrismaClient }} context */
@@ -13,16 +13,16 @@ export function createPrismaG1G2EntriesStore({ db }) {
   const pick = (row, fields) => Object.fromEntries(fields.map((field) => [field, row[field] ?? null]));
   return Object.freeze({
     async getMonth(mes) {
-      return db().g1g2Mes.findUnique({ where: { mes } });
+      return db().g1G2Mes.findUnique({ where: { mes } });
     },
     async saveMonth(header, expectedVersion) {
       if (expectedVersion === null) {
-        await db().g1g2Mes.create({ data: header });
+        await db().g1G2Mes.create({ data: header });
         return;
       }
 
       const { mes, ...data } = header;
-      const { count } = await db().g1g2Mes.updateMany({ where: { mes, version: expectedVersion }, data });
+      const { count } = await db().g1G2Mes.updateMany({ where: { mes, version: expectedVersion }, data });
       if (count === 0) throw new ConcurrencyError();
     },
     async listSection(section, mes) {
