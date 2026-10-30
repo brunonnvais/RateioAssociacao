@@ -68,6 +68,16 @@ test('Energia G3 do mês: campos do mês, espelho e consumo pela tela; número a
     await approver.decide(await submitViaApi(page, 'POST', '/api/g3/cadastros/linhas', line));
   }
 
+  if (!entries.custos.some((c) => c.nome === 'Encargo E2E')) {
+    const category = { nome: 'Encargo E2E', entraEmA: true, ordem: 20, inicio: month, justificativa: 'Teste E2E' };
+    await approver.decide(await submitViaApi(page, 'POST', '/api/g3/cadastros/categorias', category));
+  }
+
+  if (!entries.relogios.some((r) => r.nome === 'Relógio E2E')) {
+    const meter = { nome: 'Relógio E2E', unidade: 'KWH', destino: 'NAO_COBRADO', ordem: 20, inicio: month, justificativa: 'Teste E2E' };
+    await approver.decide(await submitViaApi(page, 'POST', '/api/g3/cadastros/relogios', meter));
+  }
+
   const clientName = 'CLI-21';
   const clients = (await getJson(page, '/api/clientes/opcoes')).itens;
   if (!clients.some((c) => c.nome === clientName))
@@ -90,9 +100,41 @@ test('Energia G3 do mês: campos do mês, espelho e consumo pela tela; número a
   await mirror.getByLabel('Valor (R$)').fill('48.000,00');
   await page.getByRole('button', { name: 'Gravar espelho' }).click();
   await expect(page.getByRole('alert')).toContainText('Valor ambíguo. Digite 1234 ou 1.234,00.');
-  await mirror.getByLabel('Quantidade (kW)').fill('6.200,00');
+  // QA da E2, item 4: a seção fica aberta, o campo com erro marcado, com a mensagem embaixo e o foco nele.
+  const quantity = mirror.getByLabel('Quantidade (kW)');
+  await expect(quantity).toBeFocused();
+  await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+  await expect(mirror.locator('.pf-field-error:visible')).toHaveText('Demanda ponta E2E (kW): Valor ambíguo. Digite 1234 ou 1.234,00.');
+  await quantity.fill('6.200,00');
   await page.getByRole('button', { name: 'Gravar espelho' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
+
+  await page.locator('summary', { hasText: 'Custos do mês' }).click();
+  await page.getByLabel('Encargo E2E (R$) — entra em A').fill('12.345,00');
+  await page.getByRole('button', { name: 'Gravar custos' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
+  await page.locator('summary', { hasText: 'Leituras dos relógios' }).click();
+  await page.getByLabel('Relógio E2E — kWh direto').fill('1500');
+  await page.getByRole('button', { name: 'Gravar leituras' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
+
+  // QA da E2, defeito 1: o que a tela mostra volta igual. Recarregar e gravar de novo sem mexer = "nenhuma alteração".
+  await page.reload();
+  for (const [summary, button, label, shown] of [
+    ['Espelho da fatura ENEL', 'Gravar espelho', null, null],
+    ['Custos do mês', 'Gravar custos', 'Encargo E2E (R$) — entra em A', '12.345,00'],
+    ['Leituras dos relógios', 'Gravar leituras', 'Relógio E2E — kWh direto', '1500'],
+  ]) {
+    await page.locator('summary', { hasText: summary }).click();
+    if (label) await expect(page.getByLabel(label)).toHaveValue(shown);
+    await page.getByRole('button', { name: button }).click();
+    await expect(page.locator('.pf-flash')).toHaveText('Nenhuma alteração para gravar.');
+  }
+
+  await page.locator('summary', { hasText: 'Espelho da fatura ENEL' }).click();
+  const reloaded = page.getByRole('group', { name: 'Demanda ponta E2E' });
+  await expect(reloaded.getByLabel('Quantidade (kW)')).toHaveValue('6200');
+  await expect(reloaded.getByLabel('Valor (R$)')).toHaveValue('48.000,00');
 
   await page.locator('summary', { hasText: 'Consumos e CM % da planilha' }).click();
   await page.getByRole('button', { name: 'Adicionar cliente' }).click();

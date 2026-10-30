@@ -39,17 +39,20 @@ function number(raw, { tipo, negativo = false, field, label }) {
 const optional = (raw, options) =>
   raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '') ? null : number(raw, options);
 
+/** Campo exato de uma linha da seção ("itens.2.quantidade"): a tela abre a seção e leva o foco a ele (QA da E2, item 4). */
+const at = (index, campo) => `itens.${index}.${campo}`;
+
 /** Semanas 1 a 5 (kWh); ausentes ou em branco valem 0, como no SIGA. */
-function weeks(raw, label) {
+function weeks(raw, label, index) {
   const list = raw === undefined || raw === null ? [] : raw;
   if (!Array.isArray(list) || list.length > 5) {
-    throw new ValidationError('invalid-weeks', `${label}: informe até 5 semanas.`, { field: 'itens' });
+    throw new ValidationError('invalid-weeks', `${label}: informe até 5 semanas.`, { field: at(index, 'sem1') });
   }
 
-  return [0, 1, 2, 3, 4].map((index) => {
-    const value = list[index];
+  return [0, 1, 2, 3, 4].map((week) => {
+    const value = list[week];
     const blank = value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
-    return blank ? '0' : number(value, { tipo: 'kwh', field: 'itens', label: `${label} — SEM ${index + 1}` });
+    return blank ? '0' : number(value, { tipo: 'kwh', field: at(index, `sem${week + 1}`), label: `${label} — SEM ${week + 1}` });
   });
 }
 
@@ -73,100 +76,115 @@ export function createG3EntriesService({ store, setup, clients, competences, aut
     return input;
   };
 
-  /** Linhas de uma seção validadas contra o cadastro do mês. `at`: o cadastro do G3 que vale no mês. */
-  async function parseSection(section, input, at) {
-    const unique = (items, keyOf, message) => {
+  /** Linhas de uma seção validadas contra o cadastro do mês. `setupAt`: o cadastro do G3 que vale no mês. */
+  async function parseSection(section, input, setupAt) {
+    /** Sem repetição; o erro aponta a linha repetida. */
+    const unique = (items, keyOf, campo, message) => {
       const seen = new Set();
       for (const item of items) {
-        if (seen.has(keyOf(item))) throw new ValidationError('duplicate-row', message, { field: 'itens' });
+        if (seen.has(keyOf(item))) throw new ValidationError('duplicate-row', message, { field: at(item.index, campo) });
         seen.add(keyOf(item));
       }
 
-      return items;
+      return items.map((item) => {
+        const row = { ...item };
+        delete row.index;
+        return row;
+      });
     };
-    const itemOf = (list, id, label) => {
+    const itemOf = (list, id, label, index, campo) => {
       const item = list.find((candidate) => candidate.id === id);
-      if (!item) throw new ValidationError('invalid-item', `${label}: escolha um item do cadastro que vale no mês.`, { field: 'itens' });
+      if (!item) {
+        throw new ValidationError('invalid-item', `${label}: escolha um item do cadastro que vale no mês.`, { field: at(index, campo) });
+      }
+
       return item;
     };
-    const clientOf = async (id, line) => {
+    const clientOf = async (id, index) => {
       const client = typeof id === 'string' ? await clients.getClient(id) : null;
-      if (!client) throw new ValidationError('invalid-client', `Linha ${line}: escolha um cliente cadastrado.`, { field: 'itens' });
+      if (!client) {
+        throw new ValidationError('invalid-client', `Linha ${index + 1}: escolha um cliente cadastrado.`, { field: at(index, 'cliente') });
+      }
+
       return client;
     };
 
     if (section === 'espelho') {
       const rows = [];
-      for (const raw of rowsOf(input)) {
-        const line = itemOf(at.linhas, raw?.linha, 'Linha do espelho');
-        const valor = optional(raw?.valor, { tipo: 'reais', negativo: true, field: 'itens', label: `${line.nome} (R$)` });
+      for (const [index, raw] of rowsOf(input).entries()) {
+        const line = itemOf(setupAt.linhas, raw?.linha, 'Linha do espelho', index, 'valor');
+        const valor = optional(raw?.valor, { tipo: 'reais', negativo: true, field: at(index, 'valor'), label: `${line.nome} (R$)` });
         const quantidade =
-          line.unidade === '' ? null : optional(raw?.quantidade, { tipo: 'kwh', field: 'itens', label: `${line.nome} (${line.unidade})` });
-        if (valor !== null || quantidade !== null) rows.push({ linhaId: line.id, quantidade, valor: valor ?? '0' });
+          line.unidade === ''
+            ? null
+            : optional(raw?.quantidade, { tipo: 'kwh', field: at(index, 'quantidade'), label: `${line.nome} (${line.unidade})` });
+        if (valor !== null || quantidade !== null) rows.push({ index, linhaId: line.id, quantidade, valor: valor ?? '0' });
       }
 
-      return unique(rows, (r) => r.linhaId, 'A mesma linha do espelho aparece duas vezes.');
+      return unique(rows, (r) => r.linhaId, 'valor', 'A mesma linha do espelho aparece duas vezes.');
     }
 
     if (section === 'custos') {
       const rows = [];
-      for (const raw of rowsOf(input)) {
-        const category = itemOf(at.categorias, raw?.categoria, 'Categoria');
-        const valor = optional(raw?.valor, { tipo: 'reais', negativo: true, field: 'itens', label: category.nome });
-        if (valor !== null) rows.push({ categoriaId: category.id, valor });
+      for (const [index, raw] of rowsOf(input).entries()) {
+        const category = itemOf(setupAt.categorias, raw?.categoria, 'Categoria', index, 'valor');
+        const valor = optional(raw?.valor, { tipo: 'reais', negativo: true, field: at(index, 'valor'), label: category.nome });
+        if (valor !== null) rows.push({ index, categoriaId: category.id, valor });
       }
 
-      return unique(rows, (r) => r.categoriaId, 'A mesma categoria aparece duas vezes.');
+      return unique(rows, (r) => r.categoriaId, 'valor', 'A mesma categoria aparece duas vezes.');
     }
 
     if (section === 'relogios') {
       const rows = [];
-      for (const raw of rowsOf(input)) {
-        const meter = itemOf(at.relogios, raw?.relogio, 'Relógio');
-        const valor = optional(raw?.valor, { tipo: 'kwh', field: 'itens', label: meter.nome });
-        if (valor !== null) rows.push({ relogioId: meter.id, valor });
+      for (const [index, raw] of rowsOf(input).entries()) {
+        const meter = itemOf(setupAt.relogios, raw?.relogio, 'Relógio', index, 'valor');
+        const valor = optional(raw?.valor, { tipo: 'kwh', field: at(index, 'valor'), label: meter.nome });
+        if (valor !== null) rows.push({ index, relogioId: meter.id, valor });
       }
 
-      return unique(rows, (r) => r.relogioId, 'O mesmo relógio aparece duas vezes.');
+      return unique(rows, (r) => r.relogioId, 'valor', 'O mesmo relógio aparece duas vezes.');
     }
 
     if (section === 'consumos') {
       const rows = [];
       for (const [index, raw] of rowsOf(input).entries()) {
-        const client = await clientOf(raw?.cliente, index + 1);
+        const client = await clientOf(raw?.cliente, index);
         const label = (what) => `${client.shortName} — ${what}`;
         rows.push({
+          index,
           clienteId: client.id,
-          apoioKwh: number(raw?.apoioKwh ?? '0', { tipo: 'kwh', field: 'itens', label: label('apoio (kWh)') }),
-          cmKwh: number(raw?.cmKwh ?? '0', { tipo: 'kwh', field: 'itens', label: label('CM (kWh)') }),
-          cmPct: optional(raw?.cmPct, { tipo: 'percentual', field: 'itens', label: label('CM % da planilha') }),
-          semanas: weeks(raw?.semanas, client.shortName),
+          apoioKwh: number(raw?.apoioKwh ?? '0', { tipo: 'kwh', field: at(index, 'apoioKwh'), label: label('apoio (kWh)') }),
+          cmKwh: number(raw?.cmKwh ?? '0', { tipo: 'kwh', field: at(index, 'cmKwh'), label: label('CM (kWh)') }),
+          cmPct: optional(raw?.cmPct, { tipo: 'percentual', field: at(index, 'cmPct'), label: label('CM % da planilha') }),
+          semanas: weeks(raw?.semanas, client.shortName, index),
         });
       }
 
-      return unique(rows, (r) => r.clienteId, 'O mesmo cliente aparece duas vezes nos consumos.');
+      return unique(rows, (r) => r.clienteId, 'cliente', 'O mesmo cliente aparece duas vezes nos consumos.');
     }
 
     if (section === 'camaras') {
       const rows = [];
       for (const [index, raw] of rowsOf(input).entries()) {
-        const client = await clientOf(raw?.cliente, index + 1);
+        const client = await clientOf(raw?.cliente, index);
         const codigo = typeof raw?.codigo === 'string' ? raw.codigo.normalize('NFC').trim() : '';
         if (codigo === '' || codigo.length > 40) {
           throw new ValidationError('invalid-code', `Linha ${index + 1}: informe o código da câmara (até 40 caracteres).`, {
-            field: 'itens',
+            field: at(index, 'codigo'),
           });
         }
 
         rows.push({
+          index,
           clienteId: client.id,
           codigo,
-          kwh: number(raw?.kwh ?? '0', { tipo: 'kwh', field: 'itens', label: codigo }),
-          semanas: weeks(raw?.semanas, codigo),
+          kwh: number(raw?.kwh ?? '0', { tipo: 'kwh', field: at(index, 'kwh'), label: codigo }),
+          semanas: weeks(raw?.semanas, codigo, index),
         });
       }
 
-      return unique(rows, (r) => `${r.clienteId}|${r.codigo.toLocaleUpperCase('pt-BR')}`, 'A mesma câmara aparece duas vezes.');
+      return unique(rows, (r) => `${r.clienteId}|${r.codigo.toLocaleUpperCase('pt-BR')}`, 'codigo', 'A mesma câmara aparece duas vezes.');
     }
 
     throw new NotFoundError();
@@ -275,12 +293,12 @@ export function createG3EntriesService({ store, setup, clients, competences, aut
       }
 
       await competences.assertWritable(month, RATEIO);
-      const at = await setup.setupAt(month);
-      const parsed = section === 'mes' ? parseMonthFields(input) : await parseSection(section, input, at);
+      const monthSetup = await setup.setupAt(month);
+      const parsed = section === 'mes' ? parseMonthFields(input) : await parseSection(section, input, monthSetup);
       const current = await service.entriesAt(month);
       if (current.version !== version) throw new ConcurrencyError();
-      const before = await auditView(section, section === 'mes' ? (current.version ? current.mes : null) : current[section], at);
-      const after = await auditView(section, parsed, at);
+      const before = await auditView(section, section === 'mes' ? (current.version ? current.mes : null) : current[section], monthSetup);
+      const after = await auditView(section, parsed, monthSetup);
       if (JSON.stringify(before) === JSON.stringify(after)) return { unchanged: true };
       return transaction(async () => {
         await competences.assertWritable(month, RATEIO); // de novo na transação: o mês não pode ter fechado no meio

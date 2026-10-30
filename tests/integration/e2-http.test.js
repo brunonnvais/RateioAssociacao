@@ -225,7 +225,7 @@ test('E2-IT-004 MySQL: entradas do mês do G3 — seção inteira, pt-BR, versã
   assert.deepEqual([body.versao, body.podeEditar], [2, false]);
   assert.deepEqual(
     body.espelho.map((l) => [l.nome, l.quantidade, l.valor]),
-    [['Consumo ponta TUSD', '1.000.000,5', '400.000']],
+    [['Consumo ponta TUSD', '1.000.000,5', '400.000,00']],
   );
   assert.deepEqual(body.campos, { baseAj9: '', cmFonte: 'REGRA', vucKwh: '', manutencaoDesignada: '5.544,33' });
   const [row] = await query('SELECT `quantidade`, `valor` FROM `g3_espelho_enel` WHERE `mes` = ?', '2026-10');

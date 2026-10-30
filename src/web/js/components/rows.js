@@ -7,7 +7,8 @@ let sequence = 0;
 
 /**
  * @param {{ title: string, item: string, addLabel: string, emptyText: string, initial?: object[],
- *           fields: (values: object, prefix: string) => { nodes: Node[], read: () => object, first: HTMLElement } }} options
+ *           fields: (values: object, prefix: string) => { nodes: Node[], read: () => object, first: HTMLElement,
+ *                                                        controls?: Record<string, HTMLElement> } }} options
  *   item: nome de uma linha no singular (ex.: "Grupo"), usado na legenda ("Grupo 2") e no "Remover".
  */
 export function createRows({ title, item, addLabel, emptyText, initial = [], fields }) {
@@ -37,7 +38,7 @@ export function createRows({ title, item, addLabel, emptyText, initial = [], fie
       el('span', { class: 'pf-visually-hidden' }, ['']),
     ]);
     const box = el('fieldset', { class: 'pf-row' }, [legend, ...built.nodes, el('div', { class: 'pf-form-actions' }, [remove])]);
-    const row = { box, legend, remove, read: built.read, first: built.first };
+    const row = { box, legend, remove, read: built.read, first: built.first, controls: built.controls ?? {} };
     remove.addEventListener('click', () => {
       const index = rows.indexOf(row);
       rows.splice(index, 1);
@@ -55,7 +56,13 @@ export function createRows({ title, item, addLabel, emptyText, initial = [], fie
   for (const values of initial) append(values);
   renumber();
 
-  return Object.freeze({ node, read: () => rows.map((row) => row.read()), focusTarget });
+  // controlsAt: os campos da linha N na ordem ATUAL (depois de remover linhas), para marcar o campo com erro do servidor.
+  return Object.freeze({
+    node,
+    read: () => rows.map((row) => row.read()),
+    focusTarget,
+    controlsAt: (index) => rows[index]?.controls ?? null,
+  });
 }
 
 /** Campo com rótulo (input ou select já criado), dica opcional. */

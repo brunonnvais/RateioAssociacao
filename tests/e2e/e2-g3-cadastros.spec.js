@@ -107,6 +107,23 @@ test('cadastros do G3 pela tela: linha do espelho, categoria e relógio vão par
   await expect(lines.getByText('Justificativa: Cadastro inicial')).toBeVisible();
   await expect(lines.getByRole('button', { name: 'Cancelar vigência' })).toBeVisible();
 
+  // QA da E2, item 5: a lista de vigências mostra todos os campos e o que mudou, inclusive a ordem.
+  const { linhas } = await page.evaluate(async () => (await fetch('/api/g3/cadastros')).json());
+  const start = linhas.find((l) => l.nome === 'Consumo ponta TUSD').inicio;
+  const next = new Date(Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5)), 1)).toISOString().slice(0, 7);
+  const card = lines.locator('li.pf-list-card', { hasText: '5. Consumo ponta TUSD' });
+  await card.getByRole('button', { name: 'Editar Consumo ponta TUSD' }).click();
+  await card.getByLabel('Ordem na lista').fill('1');
+  await card.getByLabel('Vale a partir de (mês)').fill(next);
+  await card.locator('form.pf-form').getByLabel('Justificativa').fill('Reordenar o espelho');
+  await card.getByRole('button', { name: 'Enviar para aprovação' }).click();
+  await approver.decide(await sentForApproval(page));
+  await page.goto('/g3/cadastros');
+  await lines.getByText('Vigências (2)').click();
+  await expect(lines.getByText('Mudou: ordem', { exact: true })).toBeVisible();
+  await expect(lines.getByText('Ordem: 1', { exact: true })).toBeVisible();
+  await expect(lines.getByText('Ordem: 5', { exact: true }).first()).toBeVisible();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(meters.getByText(`Destino: ${clientName}`).first()).toBeVisible();

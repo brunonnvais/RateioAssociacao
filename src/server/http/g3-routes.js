@@ -17,6 +17,8 @@ const SECTION = '(espelho|custos|relogios|consumos|camaras|mes)';
 const MONTH_FIELDS = ['baseAj9', 'cmFonte', 'vucKwh', 'manutencaoDesignada'];
 /** Número canônico → texto pt-BR que a tela mostra no campo (vazio quando não lançado). */
 const ptbr = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value));
+/** Valor em R$ para o campo: sempre 2 casas ("1.234,00"), aceito de volta pelo leitor (QA da E2, defeito 1). */
+const reais = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value, { casas: 2 }));
 const re = (pattern) => new RegExp(`^${pattern}$`);
 const options = (labels, labelOf = (value) => value) =>
   Object.entries(labels).map(([valor, rotulo]) => ({ valor, rotulo: labelOf(rotulo) }));
@@ -157,14 +159,14 @@ export function createG3Routes({ g3Setup, g3Entries, clients, authorizer }) {
         unidade: line.unidade,
         papel: line.papel,
         quantidade: ptbr(mirror.get(line.id)?.quantidade),
-        valor: ptbr(mirror.get(line.id)?.valor),
+        valor: reais(mirror.get(line.id)?.valor),
       })),
       custos: data.setup.categorias.map((category) => ({
         categoria: category.id,
         nome: category.nome,
         entraEmA: category.entraEmA,
         papel: category.papel,
-        valor: ptbr(costs.get(category.id)?.valor),
+        valor: reais(costs.get(category.id)?.valor),
       })),
       relogios: data.setup.relogios.map((meter) => ({
         relogio: meter.id,
@@ -184,7 +186,7 @@ export function createG3Routes({ g3Setup, g3Entries, clients, authorizer }) {
         baseAj9: ptbr(data.mes.baseAj9),
         cmFonte: data.mes.cmFonte ?? '',
         vucKwh: ptbr(data.mes.vucKwh),
-        manutencaoDesignada: ptbr(data.mes.manutencaoDesignada),
+        manutencaoDesignada: reais(data.mes.manutencaoDesignada),
       },
       opcoes: { fontesCm: options(DEFINITION_BY_KEY.get('g3.cm_fonte_padrao').opcoes) },
     });

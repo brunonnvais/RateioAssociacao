@@ -109,6 +109,33 @@ function itemForm({ type, options, clients, item, prefix, start, submitLabel, on
   return { form, first: fields[0][2] };
 }
 
+/** Campos comparados entre vigências, com o rótulo da tela ("Mudou: ordem, papel"). */
+const CHANGE_FIELDS = Object.freeze({
+  linhas: [
+    ['nome', 'nome'],
+    ['ordem', 'ordem'],
+    ['ativo', 'situação'],
+    ['unidade', 'unidade'],
+    ['papel', 'papel'],
+  ],
+  categorias: [
+    ['nome', 'nome'],
+    ['ordem', 'ordem'],
+    ['ativo', 'situação'],
+    ['entraEmA', 'entra em A'],
+    ['papel', 'papel'],
+  ],
+  relogios: [
+    ['nome', 'nome'],
+    ['ordem', 'ordem'],
+    ['ativo', 'situação'],
+    ['unidade', 'unidade'],
+    ['destino', 'destino'],
+    ['cliente', 'cliente'],
+    ['distribuicao', 'tabela de divisão'],
+  ],
+});
+
 const SECTIONS = Object.freeze([
   {
     type: 'linhas',
@@ -200,21 +227,32 @@ export function g3SetupPage({ navigate, takeFlash }) {
     return el('div', { class: 'pf-form-actions' }, [button, dialog]);
   };
 
-  /** As vigências do item (a mais nova primeiro), recolhidas. */
+  /**
+   * As vigências do item (a mais nova primeiro), recolhidas. Cada uma mostra TODOS os campos e o que mudou em relação à
+   * vigência anterior não cancelada (QA da E2, item 5: inclusive a ordem).
+   */
   const history = (section, item, options) =>
     el('details', { class: 'pf-disclosure' }, [
       el('summary', {}, [`Vigências (${item.vigencias.length})`, el('span', { class: 'pf-visually-hidden' }, [` de ${item.nome}`])]),
       el(
         'ul',
         { class: 'pf-list-cards' },
-        item.vigencias.map((v) => {
+        item.vigencias.map((v, index) => {
           const canceled = v.situacao === 'cancelada';
+          const previous = item.vigencias.slice(index + 1).find((older) => older.situacao !== 'cancelada' && older.inicio < v.inicio);
+          const changed = previous ? CHANGE_FIELDS[section.type].filter(([key]) => (v[key] ?? null) !== (previous[key] ?? null)) : [];
           return el('li', { class: `pf-card pf-list-card${canceled ? ' pf-list-card--removed' : ''}` }, [
             el('p', {}, [
               el('strong', {}, [periodText(v.inicio, v.fim)]),
               ...(canceled ? [' · ', el('span', { class: 'pf-status pf-status--reprovada' }, ['Cancelada'])] : []),
             ]),
+            el('p', { class: 'pf-muted' }, [`Nome: ${v.nome}`]),
+            el('p', { class: 'pf-muted' }, [`Ordem: ${v.ordem}`]),
+            el('p', { class: 'pf-muted' }, [`Situação: ${v.ativo ? 'Ativo' : 'Inativo'}`]),
             ...section.describe(v, options).map((line) => el('p', { class: 'pf-muted' }, [line])),
+            ...(previous
+              ? [el('p', {}, [changed.length ? `Mudou: ${changed.map(([, label]) => label).join(', ')}` : 'Sem mudança de campo'])]
+              : [el('p', {}, ['Primeira vigência'])]),
             el('p', { class: 'pf-muted' }, [`Justificativa: ${v.justificativa}`]),
             ...(canceled ? [el('p', { class: 'pf-muted' }, [`Motivo do cancelamento: ${v.motivoCancelamento}`])] : []),
             ...(v.podeCancelar ? [cancelControl(section, v)] : []),

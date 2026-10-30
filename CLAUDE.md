@@ -53,6 +53,7 @@ npm install
 npm run db:up                     # MySQL 8.4 (container rateio-mysql, 127.0.0.1:3320)
 npm run db:migrate                # prisma migrate deploy no banco do RA_ENV (trava de banco)
 npm run db:seed:dev               # SÓ development: perfis oficiais + usuários fictícios (senha: RA_DEV_USERS_PASSWORD)
+npm run db:preparar:dev           # SÓ development: migrations + semente (rodar depois de puxar uma entrega nova)
 npm start                         # http://127.0.0.1:5190
 npm run test:unit                 # rápidos (node:test) + oráculo do SIGA
 npm run test:integration          # MySQL real (bancos ra_test_*)
