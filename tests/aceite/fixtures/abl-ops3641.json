@@ -1,0 +1,368 @@
+{
+  "origem": "tests/oraculo/fixtures/abl.json (OPS-3641), gerado por scripts/aceite/gerar-fixtures-abl.mjs — não editar à mão.",
+  "mes": "2026-09",
+  "clientes": [
+    "CLI-01",
+    "CLI-02",
+    "CLI-05",
+    "CLI-08",
+    "CLI-09",
+    "CLI-10",
+    "CLI-14",
+    "CLI-16",
+    "CLI-17",
+    "CLI-19",
+    "CLI-20",
+    "CLI-22",
+    "CLI-23",
+    "CLI-24",
+    "CLI-25",
+    "Outros",
+    "Vacância (G2 ADM)",
+    "Vacância Mezanino (G3)"
+  ],
+  "areas": [
+    {
+      "grupo": "G1",
+      "cliente": "CLI-08",
+      "area": "51594.81",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G1",
+      "cliente": "CLI-10",
+      "area": "18403.88",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G1",
+      "cliente": "CLI-23",
+      "area": "3661.331",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G1",
+      "cliente": "CLI-09",
+      "area": "15276.29",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G2",
+      "cliente": "CLI-19",
+      "area": "8722.63",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G2",
+      "cliente": "CLI-14",
+      "area": "18437.13",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G2 ADM",
+      "cliente": "CLI-20",
+      "area": "452.9",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G2 ADM",
+      "cliente": "CLI-14",
+      "area": "400.19",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G2 ADM",
+      "cliente": "Vacância (G2 ADM)",
+      "area": "2165.37",
+      "marcadoPorPadrao": false
+    },
+    {
+      "grupo": "G3",
+      "cliente": "CLI-23",
+      "area": "27758.38",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3",
+      "cliente": "CLI-01",
+      "area": "42330.66",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3",
+      "cliente": "CLI-02",
+      "area": "19426.99",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3",
+      "cliente": "CLI-22",
+      "area": "28503.95",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3",
+      "cliente": "CLI-05",
+      "area": "18761.48",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3",
+      "cliente": "Vacância Mezanino (G3)",
+      "area": "4961.98",
+      "marcadoPorPadrao": false
+    },
+    {
+      "grupo": "G3 Fria",
+      "cliente": "CLI-23",
+      "area": "22799.13",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Fria",
+      "cliente": "CLI-01",
+      "area": "29161.39",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Fria",
+      "cliente": "CLI-02",
+      "area": "11495.11",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Fria",
+      "cliente": "CLI-22",
+      "area": "23317.17",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Fria",
+      "cliente": "CLI-05",
+      "area": "13873.02",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Outras",
+      "cliente": "CLI-23",
+      "area": "4959.25",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Outras",
+      "cliente": "CLI-01",
+      "area": "13169.27",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Outras",
+      "cliente": "CLI-02",
+      "area": "7931.88",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Outras",
+      "cliente": "CLI-22",
+      "area": "5186.78",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "G3 Outras",
+      "cliente": "CLI-05",
+      "area": "4888.46",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Diversos",
+      "cliente": "CLI-24",
+      "area": "700",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Diversos",
+      "cliente": "CLI-16",
+      "area": "104",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Diversos",
+      "cliente": "CLI-17",
+      "area": "99",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Diversos",
+      "cliente": "CLI-25",
+      "area": "5",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Diversos",
+      "cliente": "Outros",
+      "area": "908",
+      "marcadoPorPadrao": false
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-08",
+      "area": "51594.81",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-10",
+      "area": "18403.88",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-23",
+      "area": "31419.71",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-09",
+      "area": "15276.29",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-19",
+      "area": "8722.63",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-14",
+      "area": "18837.32",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-20",
+      "area": "452.9",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "Vacância (G2 ADM)",
+      "area": "2165.37",
+      "marcadoPorPadrao": false
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-01",
+      "area": "42330.66",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-02",
+      "area": "19426.99",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-22",
+      "area": "28503.95",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-05",
+      "area": "18761.48",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "Vacância Mezanino (G3)",
+      "area": "4961.98",
+      "marcadoPorPadrao": false
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-24",
+      "area": "700",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-16",
+      "area": "104",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-17",
+      "area": "99",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "CLI-25",
+      "area": "5",
+      "marcadoPorPadrao": true
+    },
+    {
+      "grupo": "Setor Geral",
+      "cliente": "Outros",
+      "area": "908",
+      "marcadoPorPadrao": false
+    }
+  ],
+  "lancamento": {
+    "descricao": "Esgotamento",
+    "data": "2026-09-03",
+    "valorTotalCentavos": "1947000",
+    "txAdm": "15",
+    "grupos": [
+      "G3",
+      "Diversos"
+    ],
+    "participantes": [
+      {
+        "cliente": "CLI-23",
+        "grupo": "G3",
+        "area": "27758.38",
+        "emiteNf": true,
+        "pctImposto": "14.25"
+      },
+      {
+        "cliente": "CLI-01",
+        "grupo": "G3",
+        "area": "42330.66",
+        "emiteNf": true,
+        "pctImposto": "14.25"
+      },
+      {
+        "cliente": "CLI-02",
+        "grupo": "G3",
+        "area": "19426.99",
+        "emiteNf": false,
+        "pctImposto": null
+      },
+      {
+        "cliente": "CLI-22",
+        "grupo": "G3",
+        "area": "28503.95",
+        "emiteNf": true,
+        "pctImposto": "14.25"
+      },
+      {
+        "cliente": "CLI-05",
+        "grupo": "G3",
+        "area": "18761.48",
+        "emiteNf": false,
+        "pctImposto": null
+      },
+      {
+        "cliente": "CLI-17",
+        "grupo": "Diversos",
+        "area": "99",
+        "emiteNf": false,
+        "pctImposto": null
+      }
+    ]
+  }
+}
