@@ -174,7 +174,8 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
   assert.equal((await send('POST', '/api/competencias', 'operador', { mes: '2026-11' })).status, 400, 'só o mês seguinte');
   const path = '/api/competencias/2026-09/ABL';
   assert.equal((await send('POST', `${path}/conferencia`, 'operador', {})).status, 200);
-  await approve(await send('POST', `${path}/fechamento`, 'operador', {}));
+  // ABL sem lançamento: só fecha com a confirmação "nenhum lançamento neste mês" (DA-54).
+  await approve(await send('POST', `${path}/fechamento`, 'operador', { confirmarSemLancamentos: true }));
   const state = async () =>
     (
       await query(

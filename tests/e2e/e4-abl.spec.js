@@ -134,7 +134,8 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
   }
 
   await page.goto('/abl/cadastros');
-  await expect(areas.getByText('1. CLI-26 · ABL1').first()).toBeVisible();
+  // A ordem da área nova vem com o próximo número da lista (QA da E4, defeito 6): depende do que já existe.
+  await expect(areas.getByText(/^\d+\. CLI-26 · ABL1$/).first()).toBeVisible();
   await screenshot(page, '01-cadastros-do-abl', 'CLI-26 · ABL1');
 
   // Lançamento pelo formulário.
