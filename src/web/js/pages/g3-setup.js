@@ -15,12 +15,13 @@ const NO_ROLE = { valor: '', rotulo: 'Nenhum' };
 const labelOf = (options, value, empty = '—') => options.find((option) => option.valor === (value ?? ''))?.rotulo ?? empty;
 
 /** Os campos de cada tipo: [chave do corpo, rótulo, controle a partir do valor atual]. */
-function fieldsOf(type, options, clients, item, prefix, start) {
+function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
   const text = (key, value, attributes = {}) => el('input', { id: `${prefix}-${key}`, type: 'text', value: value ?? '', ...attributes });
   const check = (key, checked) => el('input', { id: `${prefix}-${key}`, type: 'checkbox', ...(checked ? { checked: '' } : {}) });
   const common = [
     ['nome', 'Nome', text('nome', item?.nome, { maxlength: '80' })],
-    ['ordem', 'Ordem na lista', text('ordem', item?.ordem, { inputmode: 'numeric', maxlength: '3' })],
+    // QA da E4 na tela, defeito 6: no item novo, a ordem já vem com o próximo número da lista.
+    ['ordem', 'Ordem na lista', text('ordem', item?.ordem ?? nextOrder, { inputmode: 'numeric', maxlength: '3' })],
   ];
   const vigencia = [
     ['inicio', 'Vale a partir de (mês)', monthInput(`${prefix}-inicio`, start)],
@@ -35,7 +36,7 @@ function fieldsOf(type, options, clients, item, prefix, start) {
       ['area', 'Área (m² ABL)', text('area', item?.area, { inputmode: 'decimal' })],
       ['pctFixo', '% fixo (no lugar da área)', text('pctFixo', item?.pctFixo, { inputmode: 'decimal' })],
       ['marcadoPorPadrao', 'Entra marcado no lançamento', check('marcadoPorPadrao', item ? item.marcadoPorPadrao : true)],
-      ['ordem', 'Ordem na lista', text('ordem', item?.ordem ?? 1, { inputmode: 'numeric', maxlength: '3' })],
+      ['ordem', 'Ordem na lista', text('ordem', item?.ordem ?? nextOrder ?? 1, { inputmode: 'numeric', maxlength: '3' })],
       active,
       ...vigencia,
     ];
@@ -114,8 +115,8 @@ function readFields(fields) {
 }
 
 /** Formulário de um item (novo ou editar), com o lugar do erro de cada campo. */
-function itemForm({ type, options, clients, item, prefix, start, submitLabel, onSubmit, onCancel }) {
-  const fields = fieldsOf(type, options, clients, item, prefix, start);
+function itemForm({ type, options, clients, item, prefix, start, nextOrder, submitLabel, onSubmit, onCancel }) {
+  const fields = fieldsOf(type, options, clients, item, prefix, start, nextOrder);
   const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, [submitLabel]);
   const nodes = fields.map(([, label, control]) => {
     control.setAttribute('aria-describedby', `${control.id}-erro`);
@@ -321,6 +322,13 @@ function setupPage(page, { navigate, takeFlash }) {
         idOf: (campo) => inputs[campo]?.id ?? campo,
         fallback: result.error ?? 'Não foi possível enviar.',
       });
+      // QA da E4 na tela, defeito 6: o campo com erro pode estar no formulário recolhido; abre e leva o foco a ele.
+      const first = result.erros.map((item) => inputs[item.campo]).find(Boolean);
+      if (first) {
+        const details = first.closest('details');
+        if (details) details.open = true;
+        first.focus();
+      }
     } else {
       status.error(code === 0 ? 'Não foi possível conectar ao servidor.' : (result?.error ?? 'Não foi possível enviar agora.'), link);
     }
@@ -458,6 +466,7 @@ function setupPage(page, { navigate, takeFlash }) {
           clients,
           item: null,
           prefix: `pf-${page.key}-${section.type}-novo`,
+          nextOrder: items.reduce((max, item) => Math.max(max, Number(item.ordem) || 0), 0) + 1,
           start: data.proximoInicio,
           submitLabel: 'Enviar para aprovação',
           onSubmit: send('POST', `${page.api}/${section.type}`),

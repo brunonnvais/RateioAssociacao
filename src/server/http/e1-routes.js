@@ -286,7 +286,9 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       const body = await readBody(request, response, ['motivo']);
       ok(response, await competences.backToOpen(identity, month, rateio, body.motivo, correlationId));
     } else if (action === 'fechamento') {
-      await competences.requestClose(identity, month, rateio, correlationId);
+      // ABL sem lançamento: só com a confirmação explícita (QA da E4, defeito 5).
+      const body = await readBody(request, response, ['confirmarSemLancamentos']);
+      await competences.requestClose(identity, month, rateio, correlationId, { confirmEmpty: body.confirmarSemLancamentos === true });
       done(response);
     } else {
       const body = await readBody(request, response, ['justificativa']);

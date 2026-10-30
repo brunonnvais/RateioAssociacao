@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConcurrencyError, NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
 import { covers, isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrder, clientRegistryAt, hashOf, inputHash, serialize } from '../shared/calculation-record.js';
+import { clientOrder, clientRegistryAt, hashOf, inputHash, reaisText, serialize } from '../shared/calculation-record.js';
 import { fromCents, fromDecimal, mul, ratio, toCents, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { calculateAbl } from './calculation.js';
@@ -476,6 +476,45 @@ export function createAblLancamentosService({
         });
         return { id };
       });
+    },
+
+    /**
+     * Trava do fechamento (QA da E4 na tela, defeitos 1 e 5): 409 se algum lançamento ativo não confere com o cadastro do mês
+     * (o resultado gravado ficou para trás) e, sem nenhum lançamento, 409 pedindo a confirmação "nenhum lançamento neste
+     * mês". Passando, devolve o resumo que o gestor vê no pedido.
+     */
+    async closeCheck(month, { confirmEmpty = false } = {}) {
+      const lancamentos = (await store.listByMonth(month)).filter((l) => l.situacao === ATIVO);
+      if (lancamentos.length === 0) {
+        if (!confirmEmpty) {
+          throw new StateConflictError(
+            'abl-no-entries',
+            `Nenhum lançamento do ABL em ${monthLabel(month)}. Para fechar mesmo assim, confirme "nenhum lançamento neste mês".`,
+          );
+        }
+
+        return { Lançamentos: 'nenhum (confirmado por quem pediu)', 'Total cobrado': reaisText('0') };
+      }
+
+      const monthSetup = await setup.setupAt(month);
+      const divergentes = [];
+      for (const lanc of lancamentos) if (!(await matchesSetup(lanc, monthSetup))) divergentes.push(lanc.numero);
+      if (divergentes.length > 0) {
+        throw new StateConflictError(
+          'calculation-outdated',
+          `O cadastro do ABL de ${monthLabel(month)} mudou depois destes lançamentos: ${divergentes.join(', ')}. Exclua e lance de novo antes de fechar.`,
+        );
+      }
+
+      const final = lancamentos.reduce((sum, l) => sum + BigInt(JSON.parse(l.resultado).totalFinalCentavos), 0n);
+      const total = lancamentos.reduce((sum, l) => sum + BigInt(l.valorTotalCentavos), 0n);
+      return {
+        Lançamentos: lancamentos.map((l) => `${l.numero} v${l.versao}`).join(', '),
+        'Valor dos lançamentos': reaisText(total),
+        'Total cobrado': reaisText(final),
+        'Cobrado − valor dos lançamentos': reaisText(final - total),
+        'Lançamentos conferem com o cadastro do mês': 'Sim',
+      };
     },
 
     /** DA-49: a foto do mês fechado — lançamentos ativos (com o resultado gravado), áreas vigentes e cadastro do cliente. */

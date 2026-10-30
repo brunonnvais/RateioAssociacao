@@ -272,7 +272,7 @@ test('E1-TC-024 parâmetro não começa em mês FECHADO do rateio (o que valeu n
 
 // ---------------------------------------------------------------------------------------------------------------- competência
 test('E1-TC-030 competência: meses em ordem; ABERTO → EM CONFERÊNCIA → (voltar com motivo) → fechamento pela fila', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const operador = env.as('operador');
   await env.competences.open(operador, '2026-09', 'c');
   await assert.rejects(env.competences.open(operador, '2026-11', 'c'), code('not-next-month'));
@@ -305,7 +305,7 @@ test('E1-TC-031 fechamento recusado com ERRO no painel de conferência (agora e 
 });
 
 test('E1-TC-032 reabertura: justificativa obrigatória, pela fila; depois volta a aceitar ajustes', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { ids } = await env.seedClients(1);
   const operador = env.as('operador');
   await env.competences.open(operador, '2026-09', 'c');
@@ -353,7 +353,7 @@ test('E1-TC-033 ajustes: centavos exatos, justificativa, zero recusado, exclusã
 
 // ---------------------------------------------------------------------------------------------- revisão independente da E1
 test('E1-TC-034 achado A2: com o fechamento pedido, ajuste, exclusão e "voltar" esperam a decisão (409)', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { ids } = await env.seedClients(1);
   const operador = env.as('operador');
   await env.competences.open(operador, '2026-09', 'c');

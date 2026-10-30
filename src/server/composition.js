@@ -123,6 +123,7 @@ export function composeApp({ prisma, logger, config }) {
     ...e1,
   });
   competences.registerCloseHook('G3', (month, actor) => g3Calc.snapshotOnClose(month, actor));
+  competences.registerCloseGuard('G3', (month) => g3Calc.closeCheck(month));
   // E3: Energia G1+G2 — categorias no cadastro por rateio (fila), entradas e cálculo sem fila, foto no fechamento.
   const g1g2Setup = createSetupService({ rateio: 'G1G2', store: g3SetupStore, clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('g1g2-setup', g3SetupExecutor(g1g2Setup));
@@ -142,6 +143,7 @@ export function composeApp({ prisma, logger, config }) {
     ...e1,
   });
   competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
+  competences.registerCloseGuard('G1G2', (month) => g1g2Calc.closeCheck(month));
   // E4: ABL — áreas, % fixos e modelo do comunicado no cadastro por rateio (fila); lançamentos sem fila; foto no fechamento.
   const ablSetup = createSetupService({ rateio: 'ABL', store: g3SetupStore, clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
@@ -155,6 +157,7 @@ export function composeApp({ prisma, logger, config }) {
     ...e1,
   });
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
+  competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,

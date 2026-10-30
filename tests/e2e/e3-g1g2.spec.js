@@ -87,7 +87,21 @@ test('Energia G1+G2: categoria pela tela, custos e consumos, gravar de novo sem 
   await page.getByRole('link', { name: 'Cadastros do G1+G2' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cadastros do G1+G2');
   const categories = page.getByRole('region', { name: 'Categorias de custo do G1+G2' });
-  const existing = (await getJson(page, '/api/g1g2/cadastros')).categorias.map((c) => c.nome);
+  const listed = (await getJson(page, '/api/g1g2/cadastros')).categorias;
+  const existing = listed.map((c) => c.nome);
+
+  // QA da E4 na tela, defeito 6: a ordem vem com o próximo número; erro abre o formulário e leva o foco ao campo.
+  expected.get(page).push('(Bad Request) http://127.0.0.1:5191/api/g1g2/cadastros/categorias');
+  await categories.getByText('Nova categoria de custo').click();
+  const nextOrder = listed.reduce((max, c) => Math.max(max, c.ordem), 0) + 1;
+  await expect(categories.getByLabel('Ordem na lista')).toHaveValue(String(nextOrder));
+  await categories.getByLabel('Justificativa').fill('Sem nome');
+  await categories.getByRole('button', { name: 'Enviar para aprovação' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(categories.getByLabel('Nome')).toBeFocused();
+  await expect(categories.getByLabel('Nome')).toHaveAttribute('aria-invalid', 'true');
+  await categories.getByText('Nova categoria de custo').click(); // recolhe de novo para o fluxo abaixo
+
   if (!existing.includes('ENEL E2E')) {
     await categories.getByText('Nova categoria de custo').click();
     await categories.getByLabel('Nome').fill('ENEL E2E');

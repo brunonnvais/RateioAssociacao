@@ -10,7 +10,7 @@ import { AccessDeniedError, StateConflictError } from '../../../src/server/core/
 const code = (expected) => (error) => error.code === expected;
 
 test('ABL-TC-001 áreas: área m² OU % fixo, um par cliente × grupo por mês, fila e 409 no mês fechado do ABL', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { clientId, groups } = await loadAblFixture(env);
   const operador = env.as('operador');
   const save = (input) => env.ablSetup.save(operador, 'areas', { inicio: '2026-09', justificativa: 'x', ...input }, {}, 'c');

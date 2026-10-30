@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrder, clientRegistryAt, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrder, clientRegistryAt, closeSummary, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
 import { calculateG3, decimalText } from './calculation.js';
 
@@ -231,9 +231,21 @@ export function createG3CalcService({
       });
     },
 
+    /** Trava do fechamento (QA da E4, defeito 1): 409 sem cálculo ou com as entradas mudadas; senão o resumo do pedido. */
+    async closeCheck(month) {
+      let currentHash;
+      try {
+        currentHash = hashOf(await gather(month));
+      } catch (error) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+
+      return closeSummary({ latest: await store.latestCalc(month, RATEIO), currentHash, label: `a Energia G3 de ${monthLabel(month)}` });
+    },
+
     /**
      * DA-49: na transação do fechamento aprovado, a foto das entradas e vigências usadas, com o último cálculo e se ele
-     * confere com as entradas de agora (o bloqueio do fechamento sem cálculo atual entra na E6, com o painel).
+     * confere com as entradas de agora (o fechamento sem cálculo atual já é recusado antes, por closeCheck).
      */
     async snapshotOnClose(month, { userId }) {
       const input = await gather(month);

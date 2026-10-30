@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrder, clientRegistryAt, decimalText, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrder, clientRegistryAt, closeSummary, decimalText, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
 import { calculateG1G2 } from './calculation.js';
 
 const MODULE = 'g1g2';
@@ -159,6 +159,18 @@ export function createG1G2CalcService({
         });
         return view(calc, hash);
       });
+    },
+
+    /** Trava do fechamento (QA da E4, defeito 1): 409 sem cálculo ou com as entradas mudadas; senão o resumo do pedido. */
+    async closeCheck(month) {
+      let currentHash;
+      try {
+        currentHash = hashOf(await gather(month));
+      } catch (error) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+
+      return closeSummary({ latest: await store.latestCalc(month, RATEIO), currentHash, label: `a Energia G1+G2 de ${monthLabel(month)}` });
     },
 
     /** DA-49: a foto, na transação do fechamento aprovado do G1+G2. */

@@ -25,7 +25,11 @@ import { createG1G2CalcService } from '../../src/server/core/g1g2/calc-service.j
 import { createMemoryAblStore } from '../../src/server/adapters/memory/memory-abl-stores.js';
 import { createAblLancamentosService } from '../../src/server/core/abl/lancamentos-service.js';
 
-export async function createE1World({ clock = () => new Date('2026-10-15T12:00:00.000Z'), conference } = {}) {
+/**
+ * travaDoFechamento: false só nos testes sobre OUTRA proteção do mês fechado (cadastro, entradas, vigências), que fecham
+ * meses sem cálculo; a trava (QA da E4, defeito 1) tem os testes próprios em e4-qa-fechamento.test.js.
+ */
+export async function createE1World({ clock = () => new Date('2026-10-15T12:00:00.000Z'), conference, travaDoFechamento = true } = {}) {
   const env = await createApprovalWorld();
   const { world, approvals, gate } = env;
   const registryStore = world.track(createMemoryRegistryStore());
@@ -80,6 +84,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     newId: sequentialIds('calc'),
   });
   competences.registerCloseHook('G3', (month, actor) => g3Calc.snapshotOnClose(month, actor));
+  if (travaDoFechamento) competences.registerCloseGuard('G3', (month) => g3Calc.closeCheck(month));
   // E3: G1+G2 — categorias no mesmo cadastro (por rateio), entradas, cálculo e foto.
   const g1g2Setup = createSetupService({
     ...deps,
@@ -102,6 +107,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     newId: sequentialIds('calc12'),
   });
   competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
+  if (travaDoFechamento) competences.registerCloseGuard('G1G2', (month) => g1g2Calc.closeCheck(month));
   // E4: ABL — áreas e modelos no cadastro por rateio (fila), lançamentos sem fila, foto no fechamento.
   const ablSetup = createSetupService({
     ...deps,
@@ -124,6 +130,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     newId: sequentialIds('lanc'),
   });
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
+  if (travaDoFechamento) competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {

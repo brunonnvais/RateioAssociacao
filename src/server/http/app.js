@@ -32,6 +32,14 @@ const sendJson = (response, status, body) => response.status(status).type(JSON_T
  *   apiRoutes: rotas de módulo em /api/ (middlewares Express), depois da sessão e da proteção de origem.
  *   trustProxy: de quem aceitar X-Forwarded-For para obter o IP do cliente (padrão: só do próprio servidor, como o Nginx local).
  */
+/**
+ * Falha de conexão com o banco (sem importar o Prisma aqui: pelo nome e pelo código do erro). P1001: servidor inacessível;
+ * P1002: tempo esgotado ao conectar; P1017: o servidor fechou a conexão; P2024: tempo esgotado esperando conexão do pool.
+ */
+const DATABASE_DOWN_CODES = new Set(['P1001', 'P1002', 'P1017', 'P2024']);
+export const isDatabaseUnavailable = (error) =>
+  error?.name === 'PrismaClientInitializationError' || DATABASE_DOWN_CODES.has(error?.code) || DATABASE_DOWN_CODES.has(error?.errorCode);
+
 export function createApp({ logger, publicRoot = PUBLIC_ROOT, auth, trustProxy = 'loopback', apiRoutes = [], environmentInfo = null }) {
   const app = express();
   app.disable('x-powered-by');
@@ -130,6 +138,20 @@ export function createApp({ logger, publicRoot = PUBLIC_ROOT, auth, trustProxy =
   // Mensagem genérica ao usuário; detalhe (mascarado) só no log, com o id de correlação.
   app.use((error, _request, response, _next) => {
     const { correlationId, path } = response.locals;
+    // QA da E4 na tela, defeito 2: com o MySQL fora do ar (Docker travado), toda rota dava "Erro inesperado". Agora é 503
+    // com a causa dita, e o log separa banco indisponível de erro do sistema.
+    if (isDatabaseUnavailable(error)) {
+      logger.error('Banco de dados indisponível.', { correlationId, path, error });
+      if (!response.headersSent) {
+        sendJson(response, 503, {
+          error: 'Banco de dados indisponível no momento. Tente de novo em instantes; se continuar, avise a TI.',
+          correlationId,
+        });
+      }
+
+      return;
+    }
+
     logger.error('Erro não tratado na requisição.', { correlationId, path, error });
     if (!response.headersSent) {
       sendJson(response, 500, { error: 'Erro inesperado.', correlationId });

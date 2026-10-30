@@ -5,6 +5,8 @@
 import { createHash } from 'node:crypto';
 import { covers } from './vigencia.js';
 import { toFixed } from '../money/rational.js';
+import { StateConflictError } from './errors.js';
+import { formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
 
 /** JSON com as chaves em ordem: o mesmo conteúdo dá sempre o mesmo texto (e o mesmo hash). */
 export function canonicalJson(value) {
@@ -92,4 +94,37 @@ export async function clientOrder(clients, ids) {
   const coded = [];
   for (const id of [...new Set(ids)].filter(Boolean)) coded.push({ id, codigo: (await clients.getClient(id))?.codigo ?? Infinity });
   return coded.sort((a, b) => a.codigo - b.codigo || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((item) => item.id);
+}
+
+/** Centavos (texto) ou racional → "R$ 1.234,56", para o pedido que o gestor lê. */
+export function reaisText(value) {
+  const rational = typeof value === 'string' || typeof value === 'bigint' ? { n: BigInt(value), d: 100n } : value;
+  return `R$ ${formatarNumeroPtBr(toFixed(rational, 2), { casas: 2 })}`;
+}
+
+/**
+ * Trava do fechamento (QA da E4 na tela, defeito 1): pedir e aprovar o fechamento são recusados (409) sem cálculo ou se o
+ * hash das entradas de agora difere do último cálculo. Passando, devolve o resumo que o gestor vê no pedido (defeito 4).
+ * @param {{ latest: object|null, currentHash: string|undefined, label: string }} input
+ *   currentHash: undefined quando as entradas nem se montam (cadastro do mês incompleto).
+ */
+export function closeSummary({ latest, currentHash, label }) {
+  if (!latest) {
+    throw new StateConflictError('no-calculation', `Calcule ${label} antes de pedir o fechamento.`);
+  }
+
+  if (currentHash !== latest.hash) {
+    throw new StateConflictError(
+      'calculation-outdated',
+      `As entradas de ${label} mudaram depois do último cálculo (versão ${latest.versao}): calcule de novo antes de fechar.`,
+    );
+  }
+
+  const [n, d] = latest.resultado.diferenca.exato.split('/');
+  return {
+    'Versão do cálculo': String(latest.versao),
+    'Total cobrado': reaisText(latest.resultado.totalCobradoCentavos),
+    'Cobrado − custo': reaisText({ n: BigInt(n), d: BigInt(d) }),
+    'Cálculo confere com as entradas': 'Sim',
+  };
 }

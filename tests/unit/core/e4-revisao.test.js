@@ -157,8 +157,9 @@ test('REV-E4-B1/B2 área mudada no mês aberto marca o lançamento como desatual
   const second = (await env.g3SetupStore.listVigencias('area')).find((r) => r.itemId === cli23.id && r.inicio === '2026-10');
   await env.passThrough(() => env.ablSetup.cancelVigencia(operador, 'areas', { id: second.id, justificativa: 'Errado' }, 'c'));
   assert.equal((await env.abl.list(operador, '2026-10')).lancamentos[0].atual, false);
-  await env.closeMonth('2026-10', 'ABL');
-  const foto = await env.g3CalcStore.latestSnapshot('2026-10', 'ABL');
+  // QA da E4 (defeito 1): com lançamento desatualizado, o fechamento é recusado (409). A foto, se gravada, aponta o divergente.
+  await assert.rejects(env.closeMonth('2026-10', 'ABL'), code('calculation-outdated'));
+  const foto = await env.abl.snapshotOnClose('2026-10', { userId: 'u' });
   assert.deepEqual([foto.calculoConfere, foto.entradas.divergentes], [false, ['OPS-2026-0002']]);
 });
 

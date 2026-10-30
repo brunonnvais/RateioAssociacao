@@ -495,6 +495,20 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Também decidido na aprovação da E4:** a ressalva da tela de edição do lançamento ABL fica aceita por agora; **na E6 entra
   a tela de alteração do lançamento ABL** (pela fila, com justificativa), para não precisar excluir e relançar.
 
+### DA-54 — Trava do fechamento: cálculo atual e ABL sem lançamento
+- **Situação:** DECIDIDA (Bruno, 30/10/2026, no QA da E4 na tela). Antecipa da E6 a parte do bloqueio do fechamento que
+  depende do cálculo (o painel de conferência completo continua na E6).
+- **Contexto:** no G1+G2 de 12/2026, um custo mudou depois do cálculo, o fechamento foi pedido e aprovado, e a foto ficou
+  com "o cálculo NÃO confere".
+- **Decisão:**
+  - **Pedir e aprovar o fechamento são recusados (409)** se não houver cálculo ou se o hash das entradas de agora for
+    diferente do último cálculo. Vale para o G3, o G1+G2 e o ABL (no ABL: algum lançamento ativo que não confere com o
+    cadastro do mês).
+  - **ABL sem nenhum lançamento:** só fecha com a confirmação explícita "nenhum lançamento neste mês", que vai no pedido.
+  - **O pedido mostra ao gestor:** a versão do cálculo, o total cobrado, cobrado − custo e se o cálculo confere com as
+    entradas (no ABL: os lançamentos, o valor deles, o total cobrado e a diferença).
+- **Implementação:** cada rateio registra a trava (`registerCloseGuard`), chamada ao pedir e de novo ao aprovar.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
