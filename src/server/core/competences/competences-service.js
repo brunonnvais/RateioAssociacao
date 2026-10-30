@@ -380,7 +380,9 @@ export function createCompetencesService({
     /** Para os cálculos: os ajustes ATIVOS (não excluídos) do rateio no mês. */
     async adjustmentsAt(month, rateio) {
       const { entry } = await requireRateio(month, rateio);
-      return (await store.listAdjustments(entry.id)).filter((a) => !a.excluidoEm);
+      return (await store.listAdjustments(entry.id))
+        .filter((a) => !a.excluidoEm)
+        .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm) || a.id.localeCompare(b.id)); // ordem estável (revisão da E3)
     },
 
     /** Para os cadastros com vigência (DA-49): o último mês com o rateio FECHADO, ou null. */

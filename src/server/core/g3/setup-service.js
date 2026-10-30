@@ -98,10 +98,15 @@ export function createSetupService({
       persist,
     );
 
+  /**
+   * As vigências do tipo SÓ deste rateio: as categorias de todos os rateios moram na mesma tabela (revisão da E3, A1: o
+   * cancelamento lia sem filtro e a rota de um rateio cancelava a vigência do outro).
+   */
+  const listRows = async (kind) => (await store.listVigencias(kind)).filter((row) => kind !== 'categoria' || row.rateio === RATEIO);
+
   /** Vigências de cada item (só as vigentes, ou todas), agrupadas por item. */
   async function byItem(kind, { all = false } = {}) {
-    // As categorias de todos os rateios moram na mesma tabela: cada cadastro só vê as do seu rateio.
-    const rows = (await store.listVigencias(kind)).filter((row) => kind !== 'categoria' || row.rateio === RATEIO);
+    const rows = await listRows(kind);
     const groups = new Map();
     for (const row of all ? rows : active(rows)) {
       if (!groups.has(row.itemId)) groups.set(row.itemId, []);
@@ -363,7 +368,7 @@ export function createSetupService({
     async cancelVigencia(identity, type, { id, justificativa } = {}, correlationId, { approval } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
       const kind = kindOf(type);
-      const target = (await store.listVigencias(kind)).find((row) => row.id === id);
+      const target = (await listRows(kind)).find((row) => row.id === id);
       if (!target) throw new NotFoundError();
       const assertCancelable = async (row) => {
         if ((row.situacao ?? VIGENTE) === CANCELADA) throw new StateConflictError('already-canceled', 'Esta vigência já foi cancelada.');
@@ -396,7 +401,7 @@ export function createSetupService({
         return previous;
       };
       await assertCancelable(target);
-      assertReopenFree(await store.listVigencias(kind), target);
+      assertReopenFree(await listRows(kind), target);
       const why = reason(justificativa, 'do cancelamento');
       const before = { ...(await snapshot(kind, target)), Vigência: period(target) };
       const after = { ...before, Situação: 'Vigência cancelada', Justificativa: why };
@@ -418,7 +423,7 @@ export function createSetupService({
           },
         },
         async () => {
-          const rows = await store.listVigencias(kind);
+          const rows = await listRows(kind);
           const current = rows.find((row) => row.id === id);
           await assertCancelable(current);
           const previous = assertReopenFree(rows, current); // de novo na transação: outro item pode ter mudado no meio
@@ -448,9 +453,9 @@ export function createSetupService({
           .filter((row) => row?.ativo)
           .sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
       return {
-        linhas: await at('linha'),
+        linhas: config.kinds.linhas ? await at('linha') : [], // o G1+G2 não tem linhas nem relógios
         categorias: (await at('categoria')).filter((c) => c.rateio === RATEIO),
-        relogios: await at('relogio'),
+        relogios: config.kinds.relogios ? await at('relogio') : [],
       };
     },
   });

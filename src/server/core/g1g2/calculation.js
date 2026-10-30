@@ -4,7 +4,7 @@
 // set/2026). Função PURA: recebe o cadastro do mês, as entradas e os ajustes já resolvidos. Racional exato; centavos no fim.
 import { ValidationError } from '../shared/errors.js';
 import { largestRemainder } from '../money/largest-remainder.js';
-import { ZERO, compare, div, fromCents, fromDecimal, mul, sub, sum, toFixed } from '../money/rational.js';
+import { ZERO, compare, div, fromCents, fromDecimal, isZero, mul, sub, sum, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
 
 const dec = (text) => (text === null || text === undefined ? ZERO : fromDecimal(text));
@@ -47,32 +47,34 @@ export function calculateG1G2({ setup, entries, ajustes }) {
     ]),
   );
 
-  // 5. Ajustes em R$ (DA-42) fora do pool; kWh de exibição (DA-22) só muda o kWh mostrado.
+  // 5. Ajustes em R$ (DA-42) fora do pool; kWh de exibição (DA-22) só muda o kWh mostrado, e só para quem tem consumo no mês
+  // (revisão da E3, B3: a ordem dos ajustes não decide mais — primeiro todos os em R$, depois os de kWh).
   const avisos = [];
-  for (const a of ajustes) {
-    if (a.tipo === 'VALOR' && a.valorCentavos !== null) {
-      if (!lines.has(a.clienteId)) {
-        lines.set(a.clienteId, { clienteId: a.clienteId, kwh: ZERO, kwhExibicao: null, pct: ZERO, componentes: [] });
-        order.push(a.clienteId);
-      }
+  for (const a of ajustes.filter((item) => item.tipo === 'VALOR' && item.valorCentavos !== null)) {
+    if (!lines.has(a.clienteId)) {
+      lines.set(a.clienteId, { clienteId: a.clienteId, kwh: ZERO, kwhExibicao: null, pct: ZERO, componentes: [] });
+      order.push(a.clienteId);
+    }
 
-      lines.get(a.clienteId).componentes.push({
+    lines.get(a.clienteId).componentes.push({
+      clienteId: a.clienteId,
+      componente: `ajuste:${a.id}`,
+      exato: fromCents(a.valorCentavos),
+      centavos: BigInt(a.valorCentavos),
+    });
+  }
+
+  const hasConsumption = (clientId) => entries.consumos.some((row) => row.clienteId === clientId);
+  for (const a of ajustes.filter((item) => item.tipo === 'KWH_EXIBICAO' && item.kwh !== null)) {
+    if (hasConsumption(a.clienteId)) {
+      lines.get(a.clienteId).kwhExibicao = dec(a.kwh); // o último lançado vale
+    } else {
+      avisos.push({
+        codigo: 'kwh-exibicao-sem-consumo',
+        nivel: 'AVISO',
         clienteId: a.clienteId,
-        componente: `ajuste:${a.id}`,
-        exato: fromCents(a.valorCentavos),
-        centavos: BigInt(a.valorCentavos),
+        texto: 'kWh de exibição para um cliente sem consumo no mês: não aparece.',
       });
-    } else if (a.tipo === 'KWH_EXIBICAO' && a.kwh !== null) {
-      if (lines.has(a.clienteId)) {
-        lines.get(a.clienteId).kwhExibicao = dec(a.kwh); // o último lançado vale
-      } else {
-        avisos.push({
-          codigo: 'kwh-exibicao-sem-consumo',
-          nivel: 'AVISO',
-          clienteId: a.clienteId,
-          texto: 'kWh de exibição para um cliente sem consumo no mês: não aparece.',
-        });
-      }
     }
   }
 
@@ -87,8 +89,15 @@ export function calculateG1G2({ setup, entries, ajustes }) {
   const totalCobrado = sum(linhas.map((l) => l.exato));
   const totalCobradoCentavos = linhas.reduce((total, l) => total + l.centavos, 0n);
 
-  if (!positive(totalCustos)) {
+  // Revisão da E3 (B4): zero e negativo são casos diferentes.
+  if (isZero(totalCustos)) {
     avisos.push({ codigo: 'sem-custos', nivel: 'AVISO', texto: 'Nenhum custo lançado nas categorias do mês: a tarifa é zero.' });
+  } else if (!positive(totalCustos)) {
+    avisos.push({
+      codigo: 'custos-negativos',
+      nivel: 'AVISO',
+      texto: 'O total de custos do mês é negativo: os clientes ficam com crédito.',
+    });
   }
 
   for (const category of setup.categorias.filter((c) => !costs.has(c.id))) {
