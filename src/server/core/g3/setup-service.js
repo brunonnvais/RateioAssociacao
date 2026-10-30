@@ -181,7 +181,11 @@ export function createSetupService({
       .filter(([id]) => id !== itemId)
       .flatMap(([, rows]) => rows)
       .filter((row) => !isMonth(start) || reaches(row, start));
-    if (others.some((row) => fold(row.nome) === fold(nome))) {
+    // Revisão da E4 (M2): a área é única pelo par (cliente, grupo) — os ids, não o texto (o nome curto pode mudar).
+    const clash = areaKey
+      ? others.some((row) => row.clienteId === areaKey.client.id && row.grupoId === areaKey.group.id)
+      : others.some((row) => fold(row.nome) === fold(nome));
+    if (clash) {
       throw new ValidationError(
         'duplicate-name',
         areaKey ? 'Este cliente já tem área neste grupo no período.' : `Já existe ${KIND_LABELS[kind].toLowerCase()} com este nome.`,
@@ -219,6 +223,10 @@ export function createSetupService({
         return parsed.valor;
       };
       const areaM2 = hasArea ? parse(input.area, 'kwh', 'area', 'Área (m²)') : null;
+      if (areaM2 !== null && Number(areaM2) <= 0) {
+        throw new ValidationError('out-of-range', 'Área (m²): maior que zero (revisão da E4, M1).', { field: 'area' });
+      }
+
       const pctFixo = hasFixed ? parse(input.pctFixo, 'percentual', 'pctFixo', '% fixo') : null;
       if (pctFixo !== null && (Number(pctFixo) <= 0 || Number(pctFixo) >= 100)) {
         throw new ValidationError('out-of-range', '% fixo: maior que 0 e menor que 100.', { field: 'pctFixo' });
@@ -400,6 +408,10 @@ export function createSetupService({
       if (id && latest.id !== version) throw new ConcurrencyError();
       const start = input?.inicio;
       const item = await normalize(kind, input, id, start);
+      if (kind === 'area' && latest && (item.clienteId !== latest.clienteId || item.grupoId !== latest.grupoId)) {
+        throw new ValidationError('immutable-key', 'O cliente e o grupo de uma área não mudam: cadastre outra área.', { field: 'cliente' });
+      }
+
       const [before, after] = [await snapshot(kind, latest), await snapshot(kind, item)];
       if (latest && JSON.stringify(fieldsOf(kind, latest)) === JSON.stringify(fieldsOf(kind, item))) return { unchanged: true };
       await assertStart(start, latest);
@@ -419,7 +431,11 @@ export function createSetupService({
           approval,
           proposal: {
             label: `${KIND_LABELS[kind]}: ${item.nome}${latest ? '' : ' (novo)'} — a partir de ${monthLabel(start)}`,
-            lockKey: latest ? `${PREFIX}-${kind}:${id}` : `${PREFIX}-${kind}-name:${fold(item.nome)}`,
+            lockKey: latest
+              ? `${PREFIX}-${kind}:${id}`
+              : kind === 'area'
+                ? `${PREFIX}-area-key:${item.clienteId}:${item.grupoId}`
+                : `${PREFIX}-${kind}-name:${fold(item.nome)}`,
             before: auditBefore,
             after: auditAfter,
             routing: ROUTING,
@@ -473,7 +489,11 @@ export function createSetupService({
         if (!previous) return null;
         const overlaps = (other) => (row.fim === null || row.fim === undefined || other.inicio <= row.fim) && reaches(other, row.inicio);
         const others = active(rows).filter((other) => other.itemId !== row.itemId && overlaps(other));
-        const sameName = others.find((other) => fold(other.nome) === fold(previous.nome));
+        const sameName = others.find((other) =>
+          kind === 'area'
+            ? other.clienteId === previous.clienteId && other.grupoId === previous.grupoId
+            : fold(other.nome) === fold(previous.nome),
+        );
         const sameRole = previous.ativo && previous.papel && others.find((other) => other.ativo && other.papel === previous.papel);
         if (sameName || sameRole) {
           throw new StateConflictError(

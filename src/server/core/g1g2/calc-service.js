@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrderByName, clientRegistryAt, decimalText, hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrderByName, clientRegistryAt, decimalText, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
 import { calculateG1G2 } from './calculation.js';
 
 const MODULE = 'g1g2';

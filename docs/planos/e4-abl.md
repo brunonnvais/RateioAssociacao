@@ -69,12 +69,15 @@ Plano geral: `docs/plano.md`, seções 2, 3.3, 5 e 6. Regra do Bruno: nas diverg
 6. **Pool do valor final:** os valores finais (não negociados) fecham pelo maior resto sobre a soma exata; os negociados
    entram em centavos exatos.
 7. **% de participação** = parte do cliente no total do lançamento (DA-20, proposta).
-- Resultado gravado por lançamento em `calculos` e `calculo_linhas` (da E2), com versão e hash. Foto no fechamento do mês
-  (DA-49: lançamentos, áreas vigentes, cadastro do cliente).
+- Resultado gravado **no próprio lançamento** (`abl_lancamentos.resultado`, versão e hash; valores de cada participante em
+  `abl_participantes`): a tabela `calculos` é uma por mês e rateio, e o ABL tem vários lançamentos no mês. Foto no fechamento
+  do mês (DA-49: lançamentos, áreas vigentes, cadastro do cliente), com a conferência de cada lançamento contra o cadastro do
+  mês (os divergentes ficam listados).
 
 ## 5. Comunicado
 - Modelo de texto com os campos do SIGA (`{{descricao}}`, `{{cliente}}`, `{{area}}`, `{{participacao}}`, `{{valor}}`,
-  `{{numOps}}`, `{{data}}`), guardado no cadastro do ABL e alterado pela fila. O padrão inicial é o texto do SIGA.
+  `{{numOps}}`, `{{data}}`), guardado no cadastro do ABL e alterado pela fila. Entra pela tela na homologação (como os valores
+  da DA-43); o texto do SIGA (18:58-77) serve de ponto de partida.
 - Na tela do lançamento: o comunicado de cada cliente, pronto para copiar. O envio por e-mail não faz parte da E4.
 
 ## 6. Telas
@@ -103,6 +106,7 @@ Plano geral: `docs/plano.md`, seções 2, 3.3, 5 e 6. Regra do Bruno: nas diverg
 | ID | Situação | Efeito |
 |---|---|---|
 | DA-52 | decidida (30/10) | seção 1 |
+| DA-53 | aberta | chave definitiva do desempate (o nome curto não tem vigência); a ordem fica fora do hash |
 | DA-19 | decidida | exceção pelo valor após gross-up |
 | DA-20 | aberta | % de participação no total do lançamento (proposta) |
 | DA-21 | aberta | grupo de origem escolhido; vacância e "Outros" desmarcados; % fixo por cliente e grupo com vigência (propostas) |

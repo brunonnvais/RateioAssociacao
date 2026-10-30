@@ -476,6 +476,18 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   Se o cadastro ganhar um código próprio do cliente, a chave passa a ser ele.
 - **Implementação:** na E4, antes do ABL (plano da E4, seção 1).
 
+### DA-53 — Chave definitiva do desempate (DA-52) e o nome curto sem vigência
+- **Situação:** ABERTA. **Decide:** Bruno. Achado M3 da revisão independente da E4.
+- **Contexto:** a DA-52 desempata pelo **nome curto** do cliente. O nome curto pode ser editado e **não tem vigência**. Se um
+  cliente for renomeado, um mês reaberto e recalculado pode mover 1 centavo empatado para outro cliente, mesmo sem nenhuma
+  mudança nas entradas daquele mês (o que a DA-47 e a DA-49 querem evitar).
+- **O que já foi feito (E4):** a ordem do desempate ficou **fora do hash** das entradas. Renomear não marca o cálculo como
+  desatualizado; só o desempate de um recálculo pode mudar.
+- **Opções:**
+  1. **Código próprio do cliente, imutável** (campo novo no cadastro; a DA-52 já prevê trocar a chave por ele) — recomendada.
+  2. Dar vigência ao nome curto.
+  3. Manter como está e documentar que renomear pode mover o centavo empatado num recálculo.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

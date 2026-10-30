@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConcurrencyError, NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
 import { covers, isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrderByName, clientRegistryAt, hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrderByName, clientRegistryAt, hashOf, inputHash, serialize } from '../shared/calculation-record.js';
 import { fromCents, fromDecimal, mul, ratio, toCents, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { calculateAbl } from './calculation.js';
@@ -75,7 +75,8 @@ export function createAblLancamentosService({
   /** Entrada da tela/API → lançamento validado e a entrada do cálculo puro. */
   async function normalize(input, existing) {
     const data = typeof input?.data === 'string' ? input.data : '';
-    if (!DATE.test(data)) throw new ValidationError('invalid-date', 'Informe a data (AAAA-MM-DD).', { field: 'data' });
+    const real = DATE.test(data) && new Date(`${data}T00:00:00Z`).toISOString().slice(0, 10) === data; // 31/02 não existe
+    if (!real) throw new ValidationError('invalid-date', 'Informe uma data válida (AAAA-MM-DD).', { field: 'data' });
     const month = data.slice(0, 7);
     if (existing && month !== existing.mes) {
       throw new ValidationError('other-month', 'A data precisa ficar no mês do lançamento (crie outro lançamento para outro mês).', {
@@ -128,19 +129,23 @@ export function createAblLancamentosService({
       const fiscal = await fiscalAt(raw.cliente, month);
       let { emiteNf, pctImposto } = fiscal;
       let justificativaNf = null;
-      if (typeof raw?.emiteNf === 'boolean' && raw.emiteNf !== fiscal.emiteNf) {
-        justificativaNf = textOf(raw?.justificativaNf, {
-          field: at('justificativaNf'),
-          label: 'Informe por que a NF muda neste lançamento',
-          max: 500,
-        });
-        emiteNf = raw.emiteNf;
-        if (emiteNf) {
+      if (typeof raw?.emiteNf === 'boolean') {
+        let wanted = null;
+        if (raw.emiteNf) {
           const parsed = lerNumeroPtBr(raw?.pctImposto ?? '', { tipo: 'percentual', negativo: false });
           if (!parsed.ok) throw new ValidationError('invalid-value', `% de imposto: ${parsed.erro}`, { field: at('pctImposto') });
-          pctImposto = parsed.valor;
-        } else {
-          pctImposto = null;
+          wanted = parsed.valor;
+        }
+
+        // Revisão da E4 (M4): o par (NF, % de imposto) diferente do cadastro é mudança — antes, o % mudado era ignorado.
+        if (raw.emiteNf !== fiscal.emiteNf || (raw.emiteNf && wanted !== fiscal.pctImposto)) {
+          justificativaNf = textOf(raw?.justificativaNf, {
+            field: at('justificativaNf'),
+            label: 'Informe por que a NF ou o imposto mudam neste lançamento',
+            max: 500,
+          });
+          emiteNf = raw.emiteNf;
+          pctImposto = wanted;
         }
       }
 
@@ -229,6 +234,29 @@ export function createAblLancamentosService({
     return found;
   }
 
+  /**
+   * Revisão da E4 (B1): refaz a entrada do cálculo do lançamento gravado com o cadastro que vale HOJE no mês (áreas e NF do
+   * cliente, salvo a NF mudada com justificativa) e compara com o hash gravado. Diferente = o lançamento ficou desatualizado.
+   */
+  async function matchesSetup(lanc, monthSetup) {
+    const participantes = [];
+    for (const p of lanc.participantes) {
+      const area = monthSetup.areas.find((a) => a.clienteId === p.clienteId && a.grupoId === p.grupoId);
+      if (!area) return false;
+      const fiscal = p.justificativaNf ? { emiteNf: p.emiteNf, pctImposto: p.pctImposto } : await fiscalAt(p.clienteId, lanc.mes);
+      participantes.push({
+        clienteId: p.clienteId,
+        area: area.areaM2,
+        pctFixo: area.pctFixo,
+        emiteNf: fiscal.emiteNf,
+        pctImposto: fiscal.pctImposto,
+        valorNegociadoCentavos: p.valorNegociadoCentavos,
+      });
+    }
+
+    return inputHash({ valorTotalCentavos: lanc.valorTotalCentavos, txAdm: lanc.txAdm, participantes }) === lanc.hash;
+  }
+
   /** Lançamento gravado → contrato da tela, com os nomes e os comunicados. */
   async function present(lanc, monthSetup) {
     const groups = await groupsById();
@@ -266,6 +294,7 @@ export function createAblLancamentosService({
 
     return {
       ...lanc,
+      atual: lanc.situacao !== ATIVO || (await matchesSetup(lanc, monthSetup)),
       grupos: lanc.grupos.map((id) => ({ id, codigo: groups.get(id)?.code ?? id })),
       valorTotal: reais(lanc.valorTotalCentavos),
       totalFinal: reais(result.totalFinalCentavos),
@@ -334,41 +363,48 @@ export function createAblLancamentosService({
       const parsed = await normalize(input, null);
       await competences.assertWritable(parsed.month, RATEIO);
       const year = Number(parsed.data.slice(0, 4));
-      return transaction(async () => {
-        await competences.assertWritable(parsed.month, RATEIO); // de novo na transação
-        const sequencia = (await store.lastSequence(year)) + 1;
-        const lanc = {
-          id: newId(),
-          numero: `OPS-${year}-${String(sequencia).padStart(4, '0')}`,
-          ano: year,
-          sequencia,
-          mes: parsed.month,
-          descricao: parsed.descricao,
-          data: parsed.data,
-          valorTotalCentavos: parsed.valorTotalCentavos.toString(),
-          txAdm: parsed.txAdm,
-          grupos: parsed.grupos,
-          situacao: ATIVO,
-          versao: 1,
-          hash: hashOf(parsed.calcInput),
-          resultado: JSON.stringify(serialize(parsed.result)),
-          criadoEm: clock().toISOString(),
-          criadoPor: identity.userId,
-        };
-        const participantes = withValues(parsed.participantes, parsed.result).map((p, ordem) => ({ id: newId(), ordem, ...p }));
-        await store.insert(lanc, participantes);
-        await audit.record({
-          actorUserId: identity.userId,
-          operation: 'create',
-          entityType: 'abl-lancamento',
-          entityId: lanc.id,
-          before: null,
-          after: await auditView(lanc, participantes),
-          correlationId,
-          context: { actorLogin: identity.login },
-        });
-        return { id: lanc.id, numero: lanc.numero };
-      });
+      // Revisão da E4 (B5): dois lançamentos ao mesmo tempo disputam o número; quem perde tenta de novo uma vez.
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await transaction(async () => {
+            await competences.assertWritable(parsed.month, RATEIO); // de novo na transação
+            const sequencia = (await store.lastSequence(year)) + 1;
+            const lanc = {
+              id: newId(),
+              numero: `OPS-${year}-${String(sequencia).padStart(4, '0')}`,
+              ano: year,
+              sequencia,
+              mes: parsed.month,
+              descricao: parsed.descricao,
+              data: parsed.data,
+              valorTotalCentavos: parsed.valorTotalCentavos.toString(),
+              txAdm: parsed.txAdm,
+              grupos: parsed.grupos,
+              situacao: ATIVO,
+              versao: 1,
+              hash: inputHash(parsed.calcInput),
+              resultado: JSON.stringify(serialize(parsed.result)),
+              criadoEm: clock().toISOString(),
+              criadoPor: identity.userId,
+            };
+            const participantes = withValues(parsed.participantes, parsed.result).map((p, ordem) => ({ id: newId(), ordem, ...p }));
+            await store.insert(lanc, participantes);
+            await audit.record({
+              actorUserId: identity.userId,
+              operation: 'create',
+              entityType: 'abl-lancamento',
+              entityId: lanc.id,
+              before: null,
+              after: await auditView(lanc, participantes),
+              correlationId,
+              context: { actorLogin: identity.login },
+            });
+            return { id: lanc.id, numero: lanc.numero };
+          });
+        } catch (error) {
+          if (!(error instanceof ConcurrencyError) || attempt > 0) throw error;
+        }
+      }
     },
 
     /** Altera um lançamento ativo (mesmo número e mês), com a versão lida; recalcula. */
@@ -386,7 +422,7 @@ export function createAblLancamentosService({
         txAdm: parsed.txAdm,
         grupos: parsed.grupos,
         versao: current.versao + 1,
-        hash: hashOf(parsed.calcInput),
+        hash: inputHash(parsed.calcInput),
         resultado: JSON.stringify(serialize(parsed.result)),
       };
       const participantes = withValues(parsed.participantes, parsed.result).map((p, ordem) => ({ id: newId(), ordem, ...p }));
@@ -467,6 +503,9 @@ export function createAblLancamentosService({
           marcadoPorPadrao,
         })),
       };
+      const divergentes = [];
+      for (const lanc of lancamentos) if (!(await matchesSetup(lanc, monthSetup))) divergentes.push(lanc.numero);
+      entradas.divergentes = divergentes;
       const hash = hashOf(entradas);
       const snapshot = {
         id: newId(),
@@ -484,7 +523,7 @@ export function createAblLancamentosService({
         },
         calculoId: null,
         calculoVersao: null,
-        calculoConfere: true, // cada lançamento grava o próprio resultado; a foto guarda as versões e os hashes
+        calculoConfere: divergentes.length === 0, // B1: cada lançamento refeito com o cadastro do mês confere com o gravado?
         criadoEm: clock().toISOString(),
         criadoPor: userId,
       };

@@ -126,6 +126,7 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
     motivoExclusao: l.motivoExclusao ?? null,
     versao: l.versao,
     hash: l.hash,
+    atual: l.atual,
     participantes: l.participantes.map((p) => ({
       cliente: p.clienteId,
       clienteNome: p.cliente,

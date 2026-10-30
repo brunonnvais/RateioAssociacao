@@ -67,6 +67,13 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
       el('p', { class: 'pf-muted' }, [`${dateText(l.data)} · ${l.grupos.map((g) => g.codigo).join(' + ')} · tx adm. ${l.txAdm}%`]),
       el('p', {}, [`Valor do serviço: R$ ${l.valorTotal} · Total a cobrar (com tx adm. e impostos): R$ ${l.totalFinal}`]),
       ...(removed ? [el('p', { class: 'pf-muted' }, [`Motivo da exclusão: ${l.motivoExclusao}`])] : []),
+      ...(!removed && l.atual === false
+        ? [
+            el('p', { class: 'pf-d10', role: 'note' }, [
+              'O cadastro (áreas ou NF) mudou depois deste lançamento: confira e lance de novo se for o caso.',
+            ]),
+          ]
+        : []),
       el(
         'ul',
         {},
@@ -236,9 +243,10 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
           .map((r) => ({
             cliente: r.c.cliente,
             grupo: r.grupo.value,
-            ...(r.emiteNf.checked !== r.c.emiteNf
-              ? { emiteNf: r.emiteNf.checked, pctImposto: r.pctImposto.value, justificativaNf: r.justificativaNf.value }
-              : {}),
+            // NF e % de imposto sempre vão; o servidor compara com o cadastro e exige justificativa se mudou (revisão da E4, M4).
+            emiteNf: r.emiteNf.checked,
+            pctImposto: r.pctImposto.value,
+            justificativaNf: r.justificativaNf.value,
             ...(r.valorNegociado.value.trim()
               ? { valorNegociado: r.valorNegociado.value, justificativaExcecao: r.justificativaExcecao.value }
               : {}),

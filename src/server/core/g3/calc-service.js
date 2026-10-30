@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientOrderByName, clientRegistryAt, hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrderByName, clientRegistryAt, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
 import { calculateG3, decimalText } from './calculation.js';
 

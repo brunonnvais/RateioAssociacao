@@ -21,6 +21,17 @@ export function canonicalJson(value) {
 
 export const hashOf = (input) => createHash('sha256').update(canonicalJson(input)).digest('hex');
 
+/**
+ * Hash das ENTRADAS de um cálculo, sem a ordem do desempate (revisão da E4, M3): a ordem vem do nome curto do cliente, que
+ * não tem vigência; renomear não pode marcar como desatualizado um mês cujas entradas não mudaram. DA-53 (aberta) decide a
+ * chave definitiva do desempate.
+ */
+export function inputHash(input) {
+  const content = { ...input };
+  delete content.ordemClientes;
+  return hashOf(content);
+}
+
 /** Racional em texto exato ("n/d"), para gravar e reproduzir, e em decimal (10 casas) para ler. */
 export const exactText = (value) => `${value.n}/${value.d}`;
 export const decimalText = (value, places = 10) => toFixed(value, places);

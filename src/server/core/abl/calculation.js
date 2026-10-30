@@ -89,6 +89,11 @@ export function calculateAbl({ valorTotalCentavos, txAdm, participantes, ordemCl
       sum(withException.map((p) => fromCents(p.valorNegociadoCentavos))),
     );
     const weightBase = sum(without.map((p) => grossed.get(p.clienteId)));
+    // Revisão da E4 (M1): os demais pesam zero → a diferença sumiria (como "todos com exceção"): recusa.
+    if (!positive(weightBase) && !isZero(difference)) {
+      refuse('no-weight-for-difference', 'Os participantes sem exceção não têm valor para receber a diferença da exceção de pagamento.');
+    }
+
     for (const p of withException) finals.set(p.clienteId, fromCents(p.valorNegociadoCentavos));
     for (const p of without) {
       const weight = positive(weightBase) ? div(grossed.get(p.clienteId), weightBase) : ZERO;
