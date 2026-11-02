@@ -142,7 +142,7 @@ test('REV-E5-B7 trava na aprovação com o pedido na fila: a mensagem manda recu
     env.parameters.cancelVigencia(operador, { chave: 'lixo.caminhao', id: vigencias[0].id, justificativa: 'Lançado por engano' }, 'c'),
   );
   await assert.rejects(env.approve(id), (error) => {
-    assert.equal(error.code, 'calculation-outdated');
+    assert.ok(['calculation-outdated', 'conference-errors'].includes(error.code), error.code); // desde a E6, o painel pega primeiro
     assert.match(error.message, /Recuse este pedido de fechamento/);
     return true;
   });

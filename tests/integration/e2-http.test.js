@@ -79,7 +79,9 @@ async function closeMonth(mes, rateio) {
     return;
   }
 
-  assert.equal((await send('POST', `/api/competencias/${mes}/${rateio}/fechamento`, 'operador', {})).status, 409, 'sem cálculo não fecha');
+  // Sem cálculo não fecha: o painel de conferência recusa primeiro (400, ERRO do cálculo, E6); sem painel seria a trava (409).
+  const refused = await send('POST', `/api/competencias/${mes}/${rateio}/fechamento`, 'operador', {});
+  assert.deepEqual([refused.status, (await refused.json()).codigo], [400, 'conference-errors'], 'sem cálculo não fecha');
   await database.prisma.$executeRawUnsafe(
     "UPDATE `competencia_rateios` r JOIN `competencias` c ON c.`id` = r.`competencia_id` SET r.`estado` = 'FECHADO', r.`version` = r.`version` + 1 WHERE c.`mes` = ? AND r.`rateio` = ?",
     mes,

@@ -29,6 +29,11 @@ import { createGeradorEntriesService } from '../../src/server/core/gerador/entri
 import { createGeradorCalcService } from '../../src/server/core/gerador/calc-service.js';
 import { createLixoEntriesService } from '../../src/server/core/lixo/entries-service.js';
 import { createLixoCalcService } from '../../src/server/core/lixo/calc-service.js';
+import { createConferenceService, shareFromList } from '../../src/server/core/conference/conference-service.js';
+import { calculateG3 } from '../../src/server/core/g3/calculation.js';
+import { calculateG1G2 } from '../../src/server/core/g1g2/calculation.js';
+import { calculateGerador } from '../../src/server/core/gerador/calculation.js';
+import { calculateLixo } from '../../src/server/core/lixo/calculation.js';
 
 /**
  * travaDoFechamento: false só nos testes sobre OUTRA proteção do mês fechado (cadastro, entradas, vigências), que fecham
@@ -163,6 +168,33 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   });
   competences.registerCloseHook('LIXO', (month, actor) => lixoCalc.snapshotOnClose(month, actor));
   if (travaDoFechamento) competences.registerCloseGuard('LIXO', (month) => lixoCalc.closeCheck(month));
+  // E6: painel de conferência — o cálculo do mês refeito ao vivo; ERRO bloqueia o pedido e a aprovação do fechamento.
+  const conference6 = createConferenceService({
+    authorizer: world.authorizer,
+    competences,
+    clients: registryStore,
+    parameters,
+    calcStore: g3CalcStore,
+    rateios: {
+      G3: {
+        gather: g3Calc.gather,
+        calculate: calculateG3,
+        entriesAt: g3Entries.entriesAt,
+        sameAsPrevious: { espelho: 'Espelho da fatura ENEL', custos: 'Custos', consumos: 'Consumos (kWh)' },
+      },
+      G1G2: {
+        gather: g1g2Calc.gather,
+        calculate: calculateG1G2,
+        entriesAt: g1g2Entries.entriesAt,
+        sameAsPrevious: { custos: 'Custos', consumos: 'Consumos (kWh)' },
+      },
+      ABL: { signals: (month) => abl.conferenceSignals(month) },
+      GERADOR: { gather: geradorCalc.gather, calculate: calculateGerador, shareOf: (input, id) => shareFromList(input.clientes, id) },
+      LIXO: { gather: lixoCalc.gather, calculate: calculateLixo, shareOf: (input, id) => shareFromList(input.clientes, id) },
+    },
+  });
+  // O painel real só com a trava ligada e sem painel falso do teste (os testes antigos fecham meses sem dados).
+  if (travaDoFechamento && !conference) competences.registerConference(conference6);
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {
@@ -232,6 +264,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     geradorCalc,
     lixoEntries,
     lixoCalc,
+    conference: conference6,
     submit,
     approve,
     passThrough,

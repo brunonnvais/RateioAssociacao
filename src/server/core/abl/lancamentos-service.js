@@ -517,6 +517,25 @@ export function createAblLancamentosService({
       };
     },
 
+    /** Painel de conferência (E6): lançamento que não confere com o cadastro do mês é ERRO; mês sem lançamento, INFO. */
+    async conferenceSignals(month) {
+      const lancamentos = (await store.listByMonth(month)).filter((l) => l.situacao === ATIVO);
+      if (lancamentos.length === 0) return [{ codigo: 'sem-lancamentos', nivel: 'INFO', texto: 'Nenhum lançamento do ABL no mês.' }];
+      const monthSetup = await setup.setupAt(month);
+      const out = [{ codigo: 'lancamentos', nivel: 'INFO', texto: `${lancamentos.length} lançamento(s) no mês.` }];
+      for (const lanc of lancamentos) {
+        if (!(await matchesSetup(lanc, monthSetup))) {
+          out.push({
+            codigo: 'lancamento-desatualizado',
+            nivel: 'ERRO',
+            texto: `${lanc.numero}: o cadastro do mês mudou depois do lançamento.`,
+          });
+        }
+      }
+
+      return out;
+    },
+
     /** DA-49: a foto do mês fechado — lançamentos ativos (com o resultado gravado), áreas vigentes e cadastro do cliente. */
     async snapshotOnClose(month, { userId }) {
       const lancamentos = (await store.listByMonth(month)).filter((l) => l.situacao === ATIVO);

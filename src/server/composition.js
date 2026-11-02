@@ -48,6 +48,12 @@ import { createGeradorCalcService } from './core/gerador/calc-service.js';
 import { createLixoEntriesService } from './core/lixo/entries-service.js';
 import { createLixoCalcService } from './core/lixo/calc-service.js';
 import { createE5Routes } from './http/e5-routes.js';
+import { createE6Routes } from './http/e6-routes.js';
+import { createConferenceService, shareFromList } from './core/conference/conference-service.js';
+import { calculateG3 } from './core/g3/calculation.js';
+import { calculateG1G2 } from './core/g1g2/calculation.js';
+import { calculateGerador } from './core/gerador/calculation.js';
+import { calculateLixo } from './core/lixo/calculation.js';
 
 /**
  * @param {{ prisma: object, logger: object,
@@ -187,6 +193,32 @@ export function composeApp({ prisma, logger, config }) {
   });
   competences.registerCloseHook('LIXO', (month, actor) => lixoCalc.snapshotOnClose(month, actor));
   competences.registerCloseGuard('LIXO', (month) => lixoCalc.closeCheck(month));
+  // E6: painel de conferência — o cálculo do mês refeito ao vivo; ERRO bloqueia o pedido e a aprovação do fechamento.
+  const conference = createConferenceService({
+    authorizer: authorizer,
+    competences,
+    clients: registryStore,
+    parameters,
+    calcStore: g3CalcStore,
+    rateios: {
+      G3: {
+        gather: g3Calc.gather,
+        calculate: calculateG3,
+        entriesAt: g3Entries.entriesAt,
+        sameAsPrevious: { espelho: 'Espelho da fatura ENEL', custos: 'Custos', consumos: 'Consumos (kWh)' },
+      },
+      G1G2: {
+        gather: g1g2Calc.gather,
+        calculate: calculateG1G2,
+        entriesAt: g1g2Entries.entriesAt,
+        sameAsPrevious: { custos: 'Custos', consumos: 'Consumos (kWh)' },
+      },
+      ABL: { signals: (month) => abl.conferenceSignals(month) },
+      GERADOR: { gather: geradorCalc.gather, calculate: calculateGerador, shareOf: (input, id) => shareFromList(input.clientes, id) },
+      LIXO: { gather: lixoCalc.gather, calculate: calculateLixo, shareOf: (input, id) => shareFromList(input.clientes, id) },
+    },
+  });
+  competences.registerConference(conference);
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -220,6 +252,7 @@ export function composeApp({ prisma, logger, config }) {
       createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
       createAblRoutes({ ablSetup, abl, clients: registryStore, authorizer }),
       createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoCalc, authorizer }),
+      createE6Routes({ conference, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({

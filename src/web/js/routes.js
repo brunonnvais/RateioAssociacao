@@ -50,6 +50,14 @@ export const ROUTES = Object.freeze([
     section: '/competencias',
     paramNames: ['mes'],
   },
+  // E6: painel de conferência do mês.
+  {
+    pattern: new RegExp(`^/conferencia/${MONTH}$`),
+    title: 'Conferência do mês',
+    page: 'conference',
+    section: '/competencias',
+    paramNames: ['mes'],
+  },
   // E5: gerador e lixo orgânico (os parâmetros ficam na tela de parâmetros).
   {
     pattern: new RegExp(`^/gerador/meses/${MONTH}$`),

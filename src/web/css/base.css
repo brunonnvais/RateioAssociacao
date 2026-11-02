@@ -1951,6 +1951,16 @@ button.pf-org-box[data-nivel]:hover {
 .pf-status--nao-decidida {
   --pf-status-tone: var(--pf-cancel-border);
 }
+/* E6: luz do painel de conferência (o texto diz o nível; a cor só reforça). */
+.pf-status--vermelho {
+  --pf-status-tone: var(--pf-danger-text);
+}
+.pf-status--amarelo {
+  --pf-status-tone: var(--pf-warning);
+}
+.pf-status--verde {
+  --pf-status-tone: var(--pf-positive);
+}
 
 /* 1.1-C4.1: perguntas e respostas do pedido (texto livre: mantém as quebras de linha e quebra palavras longas). */
 .pf-approval-questions {

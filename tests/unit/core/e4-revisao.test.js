@@ -158,7 +158,11 @@ test('REV-E4-B1/B2 área mudada no mês aberto marca o lançamento como desatual
   await env.passThrough(() => env.ablSetup.cancelVigencia(operador, 'areas', { id: second.id, justificativa: 'Errado' }, 'c'));
   assert.equal((await env.abl.list(operador, '2026-10')).lancamentos[0].atual, false);
   // QA da E4 (defeito 1): com lançamento desatualizado, o fechamento é recusado (409). A foto, se gravada, aponta o divergente.
-  await assert.rejects(env.closeMonth('2026-10', 'ABL'), code('calculation-outdated'));
+  // Desde a E6, o painel de conferência pega primeiro (lançamento desatualizado é ERRO, plano 3.8).
+  await assert.rejects(
+    env.closeMonth('2026-10', 'ABL'),
+    (error) => error.code === 'conference-errors' && error.message.includes('OPS-2026-0002'),
+  );
   const foto = await env.abl.snapshotOnClose('2026-10', { userId: 'u' });
   assert.deepEqual([foto.calculoConfere, foto.entradas.divergentes], [false, ['OPS-2026-0002']]);
 });

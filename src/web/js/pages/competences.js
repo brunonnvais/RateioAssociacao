@@ -346,7 +346,11 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
         ...(data.podeAjustar && entry.estado !== 'FECHADO' ? [adjustmentForm(data, entry, clients)] : []),
       ]);
     });
-    body.replaceChildren(el('div', { class: 'pf-detail-actions' }, [back()]), ...sections);
+    // E6: o painel de conferência do mês (ERRO bloqueia o fechamento).
+    const panel = el('a', { href: `/conferencia/${encodeURIComponent(month)}`, 'data-link': '', class: 'pf-button pf-button--view' }, [
+      'Painel de conferência',
+    ]);
+    body.replaceChildren(el('div', { class: 'pf-detail-actions' }, [back(), panel]), ...sections);
   })();
 
   return [title, status.node, body];

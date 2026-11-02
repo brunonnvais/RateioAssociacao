@@ -20,6 +20,7 @@ import { ablMonthPage } from './pages/abl-month.js';
 import { g1g2MonthPage } from './pages/g1g2-month.js';
 import { geradorMonthPage } from './pages/gerador-month.js';
 import { lixoMonthPage } from './pages/lixo-month.js';
+import { conferencePage } from './pages/conference.js';
 import { g3MonthPage } from './pages/g3-month.js';
 
 let currentUser = null;
@@ -64,6 +65,7 @@ const pages = {
   g1g2Month: (route, context) => g1g2MonthPage(route.params.mes, context),
   geradorMonth: (route, context) => geradorMonthPage(route.params.mes, context),
   lixoMonth: (route, context) => lixoMonthPage(route.params.mes, context),
+  conference: (route) => conferencePage(route.params.mes),
   changePassword: (_route, context) => changePasswordPage(context),
   login: (_route, context) => loginPage({ onSuccess: () => start(returnTo, { focus: true }), notice: context.takeFlash() }),
   notFound: () => [

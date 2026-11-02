@@ -60,6 +60,7 @@ export function createCompetencesService({
   const write = (identity, change, persist) =>
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
   /** Ganchos do fechamento por rateio (ex.: a foto do G3), registrados pela composição: evitam a dependência circular. */
+  let conferencePanel = conference; // E6: o painel registra-se depois (registerConference), como os ganchos do fechamento
   const closeHooks = new Map();
   const closeGuards = new Map(); // rateio → trava do fechamento (QA da E4, defeito 1): 409 ou o resumo para o gestor
 
@@ -265,10 +266,21 @@ export function createCompetencesService({
         throw new StateConflictError('wrong-state', 'Só fecha um rateio que está "Em conferência".');
       }
 
-      const errors = await conference.errorsOf(month, rateio);
-      if (errors.length > 0) {
-        throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${errors.join(' · ')}`, { field: 'conferencia' });
-      }
+      // Na aprovação (adjustmentsSeen vem do pedido), corrigir e recalcular está bloqueado pela pendência: a orientação é recusar
+      // o pedido antes (revisão da E5, B7), também para os erros do painel (E6).
+      const onApproval = adjustmentsSeen !== undefined;
+      const refuseAfterQueue = onApproval
+        ? ' Recuse este pedido de fechamento, corrija ou calcule de novo e peça o fechamento outra vez.'
+        : '';
+      const assertConference = async () => {
+        const errors = await conferencePanel.errorsOf(month, rateio);
+        if (errors.length > 0) {
+          throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${errors.join(' · ')}.${refuseAfterQueue}`, {
+            field: 'conferencia',
+          });
+        }
+      };
+      await assertConference();
 
       // Sem cálculo, ou com as entradas mudadas depois dele, não fecha (409); o resumo do cálculo vai para o pedido. Na aprovação
       // (adjustmentsSeen vem do pedido), calcular está bloqueado pela pendência: a orientação é recusar o pedido antes (revisão
@@ -309,12 +321,7 @@ export function createCompetencesService({
         },
         async () => {
           const { entry: current } = await requireRateio(month, rateio);
-          const now = await conference.errorsOf(month, rateio);
-          if (now.length > 0) {
-            throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${now.join(' · ')}`, {
-              field: 'conferencia',
-            });
-          }
+          await assertConference();
 
           // O gestor decide sobre a lista que viu: se os ajustes mudaram depois do pedido, recusa (achado A2).
           if (adjustmentsSeen !== undefined && (await adjustmentsText(current)) !== adjustmentsSeen) {
@@ -389,6 +396,11 @@ export function createCompetencesService({
           .map((c) => c.mes)
           .sort()[0] ?? null
       );
+    },
+
+    /** Composição (E6): o painel de conferência; os sinais ERRO dele bloqueiam o pedido e a aprovação do fechamento. */
+    registerConference(panel) {
+      conferencePanel = panel;
     },
 
     /** Composição: o rateio registra o que fazer na transação do fechamento aprovado (DA-49: a foto). */
