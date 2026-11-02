@@ -139,7 +139,7 @@ test('DA49-TC-001 alteração é vigência nova: a anterior fecha no mês de ant
 });
 
 test('DA49-TC-002 início que cubra mês FECHADO do G3 → 409; outro rateio fechado não impede; fechar antes de aprovar derruba', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const seeded = await seedLine(env);
   await env.closeMonth('2026-09', 'G1G2');
   const pending = await env.submit(() => edit(env, seeded, { ordem: 2, inicio: '2026-09' })); // G1+G2 fechado não trava o G3
@@ -163,7 +163,7 @@ test('DA49-TC-002 início que cubra mês FECHADO do G3 → 409; outro rateio fec
 });
 
 test('DA49-TC-003 cancelar vigência não usada em mês fechado (pela fila, com justificativa); a usada é imutável', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const seeded = await seedLine(env);
   await env.passThrough(() => edit(env, seeded, { ordem: 2, inicio: '2027-01', justificativa: 'Errado' }));
   const rows = await env.g3SetupStore.listVigencias('linha');

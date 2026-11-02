@@ -132,6 +132,7 @@ model Grupo {
 /// Cliente por ID (nunca vínculo por nome em texto). short_name único sem diferenciar maiúsculas (collation na migration).
 model Cliente {
   id        String           @id @db.VarChar(36)
+  codigo    Int              @unique
   shortName String           @unique @map("short_name") @db.VarChar(60)
   legalName String?          @map("legal_name") @db.VarChar(200)
   cnpj      String?          @unique @db.VarChar(14)
@@ -537,4 +538,99 @@ model G1G2Consumo {
 
   @@unique([mes, clienteId])
   @@map("g1g2_consumos")
+}
+
+/// E4 — área ABL de um cliente num grupo, por vigência (DA-49): área m² OU % fixo (DA-21) e se entra marcado no lançamento.
+model AblArea {
+  id                 String    @id @db.VarChar(36)
+  itemId             String    @map("item_id") @db.VarChar(36)
+  nome               String    @db.VarChar(80)
+  ordem              Int
+  ativo              Boolean
+  clienteId          String    @map("cliente_id") @db.VarChar(36)
+  grupoId            String    @map("grupo_id") @db.VarChar(36)
+  areaM2             String?   @map("area_m2") @db.VarChar(40)
+  pctFixo            String?   @map("pct_fixo") @db.VarChar(40)
+  marcadoPorPadrao   Boolean   @map("marcado_por_padrao")
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
+
+  @@index([itemId])
+  @@map("abl_areas")
+}
+
+/// E4 — modelo do comunicado do ABL, por vigência (campos {{cliente}}, {{valor}}…; SIGA 18:58-77).
+model AblModelo {
+  id                 String    @id @db.VarChar(36)
+  itemId             String    @map("item_id") @db.VarChar(36)
+  nome               String    @db.VarChar(80)
+  ordem              Int
+  ativo              Boolean
+  texto              String    @db.Text
+  inicio             String    @db.Char(7)
+  fim                String?   @db.Char(7)
+  situacao           String    @default("VIGENTE") @db.VarChar(16)
+  justificativa      String    @db.VarChar(500)
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  canceladaEm        DateTime? @map("cancelada_em") @db.DateTime(3)
+  canceladaPor       String?   @map("cancelada_por") @db.VarChar(36)
+  motivoCancelamento String?   @map("motivo_cancelamento") @db.VarChar(500)
+
+  @@index([itemId])
+  @@map("abl_modelos")
+}
+
+/// E4 — lançamento do rateio por área (número OPS-AAAA-NNNN, DA-34), com o resultado gravado (versão e hash).
+model AblLancamento {
+  id                 String    @id @db.VarChar(36)
+  numero             String    @unique @db.VarChar(20)
+  ano                Int
+  sequencia          Int
+  mes                String    @db.Char(7)
+  descricao          String    @db.VarChar(200)
+  data               String    @db.Char(10)
+  valorTotalCentavos BigInt    @map("valor_total_centavos")
+  txAdm              String    @map("tx_adm") @db.VarChar(40)
+  grupos             String    @db.Text
+  situacao           String    @default("ATIVO") @db.VarChar(16)
+  motivoExclusao     String?   @map("motivo_exclusao") @db.VarChar(500)
+  excluidoEm         DateTime? @map("excluido_em") @db.DateTime(3)
+  excluidoPor        String?   @map("excluido_por") @db.VarChar(36)
+  versao             Int
+  hash               String    @db.Char(64)
+  resultado          String    @db.LongText
+  criadoEm           DateTime  @map("criado_em") @db.DateTime(3)
+  criadoPor          String    @map("criado_por") @db.VarChar(36)
+
+  @@unique([ano, sequencia])
+  @@index([mes])
+  @@map("abl_lancamentos")
+}
+
+/// E4 — participante de um lançamento ABL: grupo de origem, área ou % fixo usado, NF e imposto (cópia do cadastro, DA-47),
+/// exceção de pagamento (DA-19) e os valores calculados.
+model AblParticipante {
+  id                     String  @id @db.VarChar(36)
+  lancamentoId           String  @map("lancamento_id") @db.VarChar(36)
+  ordem                  Int
+  clienteId              String  @map("cliente_id") @db.VarChar(36)
+  grupoId                String  @map("grupo_id") @db.VarChar(36)
+  area                   String? @db.VarChar(40)
+  pctFixo                String? @map("pct_fixo") @db.VarChar(40)
+  emiteNf                Boolean @map("emite_nf")
+  pctImposto             String? @map("pct_imposto") @db.VarChar(40)
+  justificativaNf        String? @map("justificativa_nf") @db.VarChar(500)
+  valorNegociadoCentavos BigInt? @map("valor_negociado_centavos")
+  justificativaExcecao   String? @map("justificativa_excecao") @db.VarChar(500)
+  valorBaseCentavos      BigInt  @map("valor_base_centavos")
+  valorFinalCentavos     BigInt  @map("valor_final_centavos")
+
+  @@index([lancamentoId])
+  @@map("abl_participantes")
 }

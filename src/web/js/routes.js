@@ -41,6 +41,15 @@ export const ROUTES = Object.freeze([
   },
   // E2: Energia G3.
   { path: '/g3/cadastros', title: 'Cadastros do G3', page: 'g3Setup', permission: 'g3-setup:view' },
+  // E4: rateio por área ABL.
+  { path: '/abl/cadastros', title: 'Cadastros do ABL', page: 'ablSetup', permission: 'abl-setup:view' },
+  {
+    pattern: new RegExp(`^/abl/meses/${MONTH}$`),
+    title: 'ABL do mês',
+    page: 'ablMonth',
+    section: '/competencias',
+    paramNames: ['mes'],
+  },
   // E3: Energia G1+G2.
   { path: '/g1g2/cadastros', title: 'Cadastros do G1+G2', page: 'g1g2Setup', permission: 'g1g2-setup:view' },
   {

@@ -7,7 +7,7 @@ const copy = (value) => structuredClone(value);
 
 /** Linhas do espelho, categorias de custo e relógios: uma linha por vigência (DA-49), por tipo. */
 export function createMemoryG3SetupStore() {
-  const byKind = { linha: new Map(), categoria: new Map(), relogio: new Map() };
+  const byKind = { linha: new Map(), categoria: new Map(), relogio: new Map(), area: new Map(), modelo: new Map() };
   return Object.freeze({
     ...transactional(Object.values(byKind)),
     async listVigencias(kind) {

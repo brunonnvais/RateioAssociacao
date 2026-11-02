@@ -12,7 +12,7 @@ const code = (expected) => (error) => error.code === expected;
 const VIG = { inicio: '2026-09', justificativa: 'Cadastro inicial' };
 
 test('G12SETUP-TC-001 categorias do G1+G2 pela fila: sem papel, com a descrição para o cliente; nome independente do G3; 409 só em mês fechado do G1+G2', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const operador = env.as('operador');
   const save = (input, options) => env.g1g2Setup.save(operador, 'categorias', { ...VIG, ...input }, options, 'c');
   await assert.rejects(

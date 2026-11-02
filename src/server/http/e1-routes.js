@@ -12,6 +12,7 @@
 //   Ajustes     POST /api/ajustes/:id/exclusao
 import { CODE_TYPES } from '../core/registry/registry-service.js';
 import { formatCnpj } from '../core/registry/cnpj.js';
+import { formatarCodigoCliente } from '../../shared/codigo-cliente.js';
 import { RATEIOS } from '../core/shared/rateios.js';
 import { monthLabel } from '../core/shared/vigencia.js';
 import { ADJUSTMENT_TYPES, STATES } from '../core/competences/competences-service.js';
@@ -97,6 +98,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     const code = new Map(groups.map((group) => [group.id, group.code]));
     ok(response, {
       id: client.id,
+      codigo: formatarCodigoCliente(client.codigo),
       nome: client.shortName,
       razaoSocial: client.legalName,
       cnpj: client.cnpj,
@@ -284,7 +286,9 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       const body = await readBody(request, response, ['motivo']);
       ok(response, await competences.backToOpen(identity, month, rateio, body.motivo, correlationId));
     } else if (action === 'fechamento') {
-      await competences.requestClose(identity, month, rateio, correlationId);
+      // ABL sem lançamento: só com a confirmação explícita (QA da E4, defeito 5).
+      const body = await readBody(request, response, ['confirmarSemLancamentos']);
+      await competences.requestClose(identity, month, rateio, correlationId, { confirmEmpty: body.confirmarSemLancamentos === true });
       done(response);
     } else {
       const body = await readBody(request, response, ['justificativa']);

@@ -64,12 +64,27 @@ const approve = async (sent) => approveSent(base, sent, [await cookieOf('aprovad
 const query = async (sql, ...params) => database.prisma.$queryRawUnsafe(sql, ...params);
 const clientId = async (name) => (await query('SELECT `id` FROM `clientes` WHERE `short_name` = ?', name))[0]?.id;
 
-/** Abre (se preciso), manda para conferência e fecha um rateio do mês pela fila. */
+/**
+ * Abre (se preciso), manda para conferência e fecha um rateio do mês. O ABL sem lançamento fecha pela fila com a confirmação
+ * "nenhum lançamento neste mês" (DA-54). O G3 aqui é só o CENÁRIO "mês fechado" para as proteções do cadastro e das
+ * entradas: sem cálculo, a trava do fechamento (DA-54) recusa o pedido, então o estado é montado direto no banco de teste.
+ * O fechamento real do G3, com cálculo e trava, está em e2-aceite-http.test.js e em e4-qa-fechamento.test.js.
+ */
 async function closeMonth(mes, rateio) {
   const opened = await send('POST', '/api/competencias', 'operador', { mes });
   assert.ok([200, 400].includes(opened.status));
   assert.equal((await send('POST', `/api/competencias/${mes}/${rateio}/conferencia`, 'operador', {})).status, 200);
-  await approve(await send('POST', `/api/competencias/${mes}/${rateio}/fechamento`, 'operador', {}));
+  if (rateio === 'ABL') {
+    await approve(await send('POST', `/api/competencias/${mes}/ABL/fechamento`, 'operador', { confirmarSemLancamentos: true }));
+    return;
+  }
+
+  assert.equal((await send('POST', `/api/competencias/${mes}/${rateio}/fechamento`, 'operador', {})).status, 409, 'sem cálculo não fecha');
+  await database.prisma.$executeRawUnsafe(
+    "UPDATE `competencia_rateios` r JOIN `competencias` c ON c.`id` = r.`competencia_id` SET r.`estado` = 'FECHADO', r.`version` = r.`version` + 1 WHERE c.`mes` = ? AND r.`rateio` = ?",
+    mes,
+    rateio,
+  );
 }
 
 test('E2-IT-001 MySQL (DA-47): imposto que valeu em set/2026 fechado não muda (409 pela API); linha nova a partir de 10/2026 passa', async () => {

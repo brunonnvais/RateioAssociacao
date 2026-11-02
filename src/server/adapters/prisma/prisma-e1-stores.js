@@ -10,6 +10,7 @@ const CLIENT_INCLUDE = Object.freeze({ grupos: true, fiscal: true, codigos: true
 const toGroup = ({ id, code, name, active, version }) => ({ id, code, name, active, version });
 const toClient = (row) => ({
   id: row.id,
+  codigo: row.codigo,
   shortName: row.shortName,
   legalName: row.legalName,
   cnpj: row.cnpj,
@@ -97,7 +98,9 @@ export function createPrismaRegistryStore({ db }, { newId = () => globalThis.cry
       };
       try {
         if (expectedVersion === null) {
-          await db().cliente.create({ data: { id: client.id, ...data } });
+          // DA-53: código próprio, o próximo da sequência; o FOR UPDATE trava o fim do índice e serializa duas criações.
+          const [{ ultimo }] = await db().$queryRaw`SELECT COALESCE(MAX(codigo), 0) AS ultimo FROM clientes FOR UPDATE`;
+          await db().cliente.create({ data: { id: client.id, codigo: Number(ultimo) + 1, ...data } });
         } else {
           const { count } = await db().cliente.updateMany({ where: { id: client.id, version: expectedVersion }, data });
           if (count === 0) throw new ConcurrencyError();

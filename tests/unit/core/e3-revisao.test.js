@@ -10,7 +10,7 @@ const code = (expected) => (error) => error.code === expected;
 const VIG = { inicio: '2026-09', justificativa: 'Cadastro inicial' };
 
 test('REV-E3-A1 a rota de um rateio não cancela a vigência do outro (G3 fechado continua protegido); nos dois sentidos', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const operador = env.as('operador');
   await env.passThrough(() => env.g3Setup.save(operador, 'categorias', { ...VIG, nome: 'ENEL', entraEmA: true, ordem: 1 }, {}, 'c'));
   await env.passThrough(() => env.g1g2Setup.save(operador, 'categorias', { ...VIG, nome: 'SPOT', ordem: 1 }, {}, 'c'));

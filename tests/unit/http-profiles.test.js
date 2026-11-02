@@ -85,6 +85,8 @@ test('PERFIS-TC-042 novo perfil: todos os erros de uma vez; nome único sem mai�
         ['g3', ['view', 'edit']],
         ['g1g2-setup', ['view', 'edit']],
         ['g1g2', ['view', 'edit']],
+        ['abl-setup', ['view', 'edit']],
+        ['abl', ['view', 'edit']],
         ['approvals-registry', ['approve']],
         ['approvals-parameters', ['approve']],
         ['approvals-competence', ['approve']],
@@ -109,6 +111,8 @@ test('PERFIS-TC-043 efeito imediato: dar "Usuários × ver" à DIRETORIA libera 
       { modulo: 'g3', acao: 'view' },
       { modulo: 'g1g2-setup', acao: 'view' },
       { modulo: 'g1g2', acao: 'view' },
+      { modulo: 'abl-setup', acao: 'view' },
+      { modulo: 'abl', acao: 'view' },
     ]);
     const withUsers = [...granted(detail), { modulo: 'users', acao: 'view' }];
     const added = await send('PUT', `/api/perfis/${diretoriaId}/permissoes`, 'admin', { permissoes: withUsers, versao: 1 });

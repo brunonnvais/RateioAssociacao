@@ -219,10 +219,12 @@ test('B1-TC-010 apresentação: "de → para" de perfis e usuários, sem id téc
         { module: 'audit', action: 'view' },
         { module: 'users', action: 'view' },
         // consultas da E1 e da E2 que a DIRETORIA já tem (DA-41): continuam marcadas
-        ...['clients', 'parameters', 'competences', 'adjustments', 'g3-setup', 'g3', 'g1g2-setup', 'g1g2'].map((module) => ({
-          module,
-          action: 'view',
-        })),
+        ...['clients', 'parameters', 'competences', 'adjustments', 'g3-setup', 'g3', 'g1g2-setup', 'g1g2', 'abl-setup', 'abl'].map(
+          (module) => ({
+            module,
+            action: 'view',
+          }),
+        ),
       ],
       1,
       'c',

@@ -61,6 +61,7 @@ export function createCompetencesService({
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
   /** Ganchos do fechamento por rateio (ex.: a foto do G3), registrados pela composição: evitam a dependência circular. */
   const closeHooks = new Map();
+  const closeGuards = new Map(); // rateio → trava do fechamento (QA da E4, defeito 1): 409 ou o resumo para o gestor
 
   /** Gravação direta com trilha (transições que não precisam de segunda pessoa; ajustes com a exceção DA-42 marcada). */
   const direct = (identity, { entityType, entityId, operation, before, after, correlationId, context = {} }, persist) =>
@@ -257,7 +258,7 @@ export function createCompetencesService({
     },
 
     /** EM CONFERÊNCIA → FECHADO: pedido na fila; recusado se a conferência tiver ERRO (agora e de novo ao aprovar). */
-    async requestClose(identity, month, rateio, correlationId, { approval, adjustmentsSeen } = {}) {
+    async requestClose(identity, month, rateio, correlationId, { approval, adjustmentsSeen, confirmEmpty = false } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
       const { entry } = await requireRateio(month, rateio);
       if (entry.estado !== 'EM_CONFERENCIA') {
@@ -269,9 +270,11 @@ export function createCompetencesService({
         throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${errors.join(' · ')}`, { field: 'conferencia' });
       }
 
+      // Sem cálculo, ou com as entradas mudadas depois dele, não fecha (409); o resumo do cálculo vai para o pedido.
+      const summary = (await closeGuards.get(rateio)?.(month, { confirmEmpty })) ?? {};
       const before = stateSnapshot(month, rateio, 'EM_CONFERENCIA');
       // O gestor vê no pedido todos os ajustes do mês (DA-42: a revisão dos ajustes é o fechamento).
-      const after = { ...stateSnapshot(month, rateio, 'FECHADO'), 'Ajustes do mês': await adjustmentsText(entry) };
+      const after = { ...stateSnapshot(month, rateio, 'FECHADO'), ...summary, 'Ajustes do mês': await adjustmentsText(entry) };
       return write(
         identity,
         {
@@ -288,7 +291,7 @@ export function createCompetencesService({
             after,
             routing: ROUTING,
             // A lista que o gestor vê no pedido vai junto: ao aprovar, o fechamento só vale para ela (achado A2).
-            replay: { action: 'requestClose', args: { month, rateio, ajustes: after['Ajustes do mês'] } },
+            replay: { action: 'requestClose', args: { month, rateio, ajustes: after['Ajustes do mês'], confirmEmpty } },
           },
         },
         async () => {
@@ -308,6 +311,8 @@ export function createCompetencesService({
             );
           }
 
+          // De novo ao aprovar: as entradas podem ter mudado depois do pedido (QA da E4, defeito 1).
+          await closeGuards.get(rateio)?.(month, { confirmEmpty });
           await moveTo(current, 'EM_CONFERENCIA', 'FECHADO');
           // DA-49: a foto do que o cálculo usou, na MESMA transação do fechamento (o rateio registra o gancho).
           await closeHooks.get(rateio)?.(month, { userId: identity.userId });
@@ -375,6 +380,11 @@ export function createCompetencesService({
     /** Composição: o rateio registra o que fazer na transação do fechamento aprovado (DA-49: a foto). */
     registerCloseHook(rateio, hook) {
       closeHooks.set(rateio, hook);
+    },
+
+    /** Composição: a trava do fechamento do rateio — lança 409 ou devolve o resumo que o gestor vê no pedido. */
+    registerCloseGuard(rateio, guard) {
+      closeGuards.set(rateio, guard);
     },
 
     /** Para os cálculos: os ajustes ATIVOS (não excluídos) do rateio no mês. */
@@ -505,6 +515,7 @@ export const competencesExecutor = (service) => (request, approval) => {
     return service.requestClose(identity, args.month, args.rateio, request.correlationId, {
       ...options,
       adjustmentsSeen: args.ajustes ?? '',
+      confirmEmpty: args.confirmEmpty === true,
     });
   }
 

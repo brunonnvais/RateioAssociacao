@@ -472,9 +472,42 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Decisão:** quando duas parcelas de um pool empatam na fração de centavo, o centavo vai pela **ordem do cadastro de
   clientes (código do cliente)**, nunca pela ordem em que a lista foi digitada. Vale para o G1+G2 e o G3 (e para os rateios
   seguintes). Teste obrigatório: reordenar a lista de entrada não muda o resultado.
-- **Chave usada:** o **nome curto** do cliente, que é o identificador único do cadastro (nas fixtures, o código ).
-  Se o cadastro ganhar um código próprio do cliente, a chave passa a ser ele.
+- **Chave usada:** na E4, o nome curto; desde a **DA-53**, o **código próprio do cliente** (`CLI-0001`), que nunca muda.
 - **Implementação:** na E4, antes do ABL (plano da E4, seção 1).
+
+### DA-53 — Chave definitiva do desempate: código próprio do cliente
+- **Situação:** DECIDIDA (Bruno, 30/10/2026, na aprovação da E4: opção 1). Origem: achado M3 da revisão independente da E4.
+- **Contexto:** a DA-52 desempatava pelo nome curto, que pode ser editado e não tem vigência. Renomear um cliente podia mover
+  o centavo empatado num recálculo de mês reaberto, sem nenhuma mudança nas entradas daquele mês (contra a DA-47 e a DA-49).
+- **Decisão:**
+  - O cliente ganha um **código próprio, gerado pelo sistema, que nunca muda** (exibido como `CLI-0001`).
+  - Os clientes existentes recebem o código **pela ordem atual do cadastro** (nome curto, a ordem da lista); os novos, o
+    próximo da sequência, na aprovação do cadastro.
+  - O código é a **chave do desempate em todos os rateios** (G3, G1+G2, ABL e os seguintes) e vai na **foto do fechamento**.
+  - O **nome curto pode ser renomeado livremente** sem afetar cálculo.
+- **Implementação (E4, antes do merge):**
+  - migration `20261030180000_da53_codigo_cliente`: coluna nova preenchida pela ordem do nome (DA-50), índice único e
+    trigger que recusa mudar o código, inclusive por SQL direto;
+  - o código aparece na lista (coluna "Código") e no detalhe do cliente, só para leitura;
+  - a ordem do desempate segue fora do hash: ela sai do código imutável dos clientes que já estão nas entradas.
+- **Teste obrigatório:** renomear o cliente e recalcular um mês reaberto não move nenhum centavo (DA53-TC-002 a 004: G1+G2,
+  G3 com o empate do VUC e ABL).
+- **Também decidido na aprovação da E4:** a ressalva da tela de edição do lançamento ABL fica aceita por agora; **na E6 entra
+  a tela de alteração do lançamento ABL** (pela fila, com justificativa), para não precisar excluir e relançar.
+
+### DA-54 — Trava do fechamento: cálculo atual e ABL sem lançamento
+- **Situação:** DECIDIDA (Bruno, 30/10/2026, no QA da E4 na tela). Antecipa da E6 a parte do bloqueio do fechamento que
+  depende do cálculo (o painel de conferência completo continua na E6).
+- **Contexto:** no G1+G2 de 12/2026, um custo mudou depois do cálculo, o fechamento foi pedido e aprovado, e a foto ficou
+  com "o cálculo NÃO confere".
+- **Decisão:**
+  - **Pedir e aprovar o fechamento são recusados (409)** se não houver cálculo ou se o hash das entradas de agora for
+    diferente do último cálculo. Vale para o G3, o G1+G2 e o ABL (no ABL: algum lançamento ativo que não confere com o
+    cadastro do mês).
+  - **ABL sem nenhum lançamento:** só fecha com a confirmação explícita "nenhum lançamento neste mês", que vai no pedido.
+  - **O pedido mostra ao gestor:** a versão do cálculo, o total cobrado, cobrado − custo e se o cálculo confere com as
+    entradas (no ABL: os lançamentos, o valor deles, o total cobrado e a diferença).
+- **Implementação:** cada rateio registra a trava (`registerCloseGuard`), chamada ao pedir e de novo ao aprovar.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

@@ -62,7 +62,10 @@ export function createMemoryRegistryStore() {
           throw new ValidationError('duplicate-cnpj', 'Já existe um cliente com este CNPJ.', { field: 'cnpj' });
       }
 
-      clients.set(client.id, copy(client));
+      // DA-53: o código é dado na criação (o próximo da sequência) e nunca muda depois.
+      const codigo =
+        expectedVersion === null ? Math.max(0, ...[...clients.values()].map((c) => c.codigo)) + 1 : clients.get(client.id).codigo;
+      clients.set(client.id, copy({ ...client, codigo }));
     },
     async getContacts(clientId) {
       return copy(contacts.get(clientId) ?? []);

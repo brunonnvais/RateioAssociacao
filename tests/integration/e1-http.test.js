@@ -116,8 +116,8 @@ test('E1-IT-002 MySQL: nome (sem caixa), CNPJ e alias únicos — recusados no p
   // Última barreira: as chaves únicas do banco (nome sem caixa, CNPJ, origem + texto do alias).
   const id = await clientId('CLI-01');
   for (const sql of [
-    "INSERT INTO `clientes` (`id`, `short_name`, `active`, `version`) VALUES (UUID(), 'cli-02', 1, 1)",
-    "INSERT INTO `clientes` (`id`, `short_name`, `cnpj`, `active`, `version`) VALUES (UUID(), 'CLI-77', '11222333000181', 1, 1)",
+    "INSERT INTO `clientes` (`id`, `codigo`, `short_name`, `active`, `version`) VALUES (UUID(), 9001, 'cli-02', 1, 1)",
+    "INSERT INTO `clientes` (`id`, `codigo`, `short_name`, `cnpj`, `active`, `version`) VALUES (UUID(), 9002, 'CLI-77', '11222333000181', 1, 1)",
     `INSERT INTO \`cliente_aliases\` (\`id\`, \`cliente_id\`, \`origem\`, \`texto\`) VALUES (UUID(), '${id}', 'G3', 'CLIENTE UM LTDA')`,
   ]) {
     await assert.rejects(query(sql), /Duplicate entry|Unique constraint/, sql);
@@ -174,7 +174,8 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
   assert.equal((await send('POST', '/api/competencias', 'operador', { mes: '2026-11' })).status, 400, 'só o mês seguinte');
   const path = '/api/competencias/2026-09/ABL';
   assert.equal((await send('POST', `${path}/conferencia`, 'operador', {})).status, 200);
-  await approve(await send('POST', `${path}/fechamento`, 'operador', {}));
+  // ABL sem lançamento: só fecha com a confirmação "nenhum lançamento neste mês" (DA-54).
+  await approve(await send('POST', `${path}/fechamento`, 'operador', { confirmarSemLancamentos: true }));
   const state = async () =>
     (
       await query(

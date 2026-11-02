@@ -54,12 +54,7 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   table('g3.vuc', 'G3', 'Divisão das tomadas de carro elétrico (VUC)', 'soma-100', { origem: '15:40' }),
   // ------------------------------------------------------------------ Rateio por área (18-rateios.js)
   value('abl.tx_adm_padrao', 'ABL', 'Taxa de administração padrão', 'percentual', { min: '0', max: '99.99', origem: '18:158' }),
-  value('abl.percentual_fixo', 'ABL', '% fixo do cliente no rateio por área', 'percentual', {
-    escopo: 'por-cliente',
-    min: '0',
-    max: '99.99',
-    origem: '18:410-416 (DA-21)',
-  }),
+  // O % fixo do ABL fica no cadastro de áreas, por cliente E grupo, com vigência (E4, DA-21): não é parâmetro.
   // ------------------------------------------------------------------ Gerador G3 (06-rateios-gerador.js)
   value('gerador.litros_hora', 'GERADOR', 'Consumo do gerador', 'decimal', { casas: 4, min: '0', unidade: 'L/h', origem: '06:13' }),
   value('gerador.kw_hora', 'GERADOR', 'Geração do gerador', 'decimal', { casas: 4, min: '0', unidade: 'kW/h', origem: '06:13' }),

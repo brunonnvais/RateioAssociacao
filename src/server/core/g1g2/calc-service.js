@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientRegistryAt, decimalText, hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrder, clientRegistryAt, closeSummary, decimalText, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
 import { calculateG1G2 } from './calculation.js';
 
 const MODULE = 'g1g2';
@@ -39,17 +39,20 @@ export function createG1G2CalcService({
   async function gather(month) {
     const monthEntries = await entries.entriesAt(month);
     const monthSetup = await setup.setupAt(month);
+    const ajustes = (await competences.adjustmentsAt(month, RATEIO)).map(({ id, clienteId, tipo, valorCentavos, kwh }) => ({
+      id,
+      clienteId,
+      tipo,
+      valorCentavos,
+      kwh,
+    }));
     return {
       month,
       setup: { categorias: monthSetup.categorias.map(({ id, vigenciaId, nome, ordem }) => ({ id, vigenciaId, nome, ordem })) },
       entries: { custos: monthEntries.custos, consumos: monthEntries.consumos },
-      ajustes: (await competences.adjustmentsAt(month, RATEIO)).map(({ id, clienteId, tipo, valorCentavos, kwh }) => ({
-        id,
-        clienteId,
-        tipo,
-        valorCentavos,
-        kwh,
-      })),
+      ajustes,
+      // DA-52 e DA-53: a ordem do código próprio do cliente, para o desempate do maior resto.
+      ordemClientes: await clientOrder(clients, [...monthEntries.consumos.map((row) => row.clienteId), ...ajustes.map((a) => a.clienteId)]),
     };
   }
 
@@ -156,6 +159,18 @@ export function createG1G2CalcService({
         });
         return view(calc, hash);
       });
+    },
+
+    /** Trava do fechamento (QA da E4, defeito 1): 409 sem cálculo ou com as entradas mudadas; senão o resumo do pedido. */
+    async closeCheck(month) {
+      let currentHash;
+      try {
+        currentHash = hashOf(await gather(month));
+      } catch (error) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+
+      return closeSummary({ latest: await store.latestCalc(month, RATEIO), currentHash, label: `Energia G1+G2 de ${monthLabel(month)}` });
     },
 
     /** DA-49: a foto, na transação do fechamento aprovado do G1+G2. */

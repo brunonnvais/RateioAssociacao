@@ -56,7 +56,7 @@ test('DA47-TC-001 função pura: só conta o valor vigente em cada mês fechado;
 });
 
 test('DA47-TC-002 alterar o imposto numa vigência que cobre set/2026 FECHADO → 409 com a orientação; linha nova a partir do mês aberto → aceita', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { update } = await seedClient(env);
   await close(env, '2026-09', 'ABL');
 
@@ -85,7 +85,7 @@ test('DA47-TC-002 alterar o imposto numa vigência que cobre set/2026 FECHADO �
 });
 
 test('DA47-TC-003 mês reaberto pelo fluxo justificado → a mesma mudança passa; código CV/UC só olha o rateio dele', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { update } = await seedClient(env);
   await close(env, '2026-09', 'G1G2');
   // G3 aberto: trocar o código do G3 desde 01/2026 passa (o fechado é o G1+G2)
@@ -110,7 +110,7 @@ test('DA47-TC-004 pedido aceito e, antes da aprovação, o mês fecha → a apro
 });
 
 test('DA47-TC-005 cliente novo não pode nascer valendo num mês fechado (recusa e orienta o mês seguinte)', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { groupId } = await env.seedClients(0);
   await close(env, '2026-09', 'G3');
   const create = (inicio) => env.registry.createClient(env.as('operador'), { nome: 'CLI-02', grupos: [{ grupo: groupId, inicio }] }, 'c');

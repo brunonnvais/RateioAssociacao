@@ -9,6 +9,7 @@ import { assertPeriods, covers, monthInSaoPaulo, monthLabel, nextMonth } from '.
 import { closedMonthViolation } from './closed-months.js';
 import { RATEIOS, isRateio } from '../shared/rateios.js';
 import { lerNumeroPtBr, formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
+import { formatarCodigoCliente } from '../../../shared/codigo-cliente.js';
 import { compare, fromDecimal, ratio } from '../money/rational.js';
 import { cnpjChars, formatCnpj, isValidCnpj } from './cnpj.js';
 import { ExportTooLargeError, defineGrid, parseGridQuery, projectRow } from '../grid/grid.js';
@@ -29,6 +30,8 @@ const periodText = (p) => `${monthLabel(p.inicio)} a ${p.fim ? monthLabel(p.fim)
 export const CLIENT_GRID = defineGrid({
   id: 'clientes',
   columns: [
+    // DA-53: o código próprio (CLI-0001), dado pelo sistema e que nunca muda; com 4 dígitos, a ordem do texto é a do número.
+    { key: 'codigo', label: 'Código', type: 'text', field: 'code', filter: true, searchable: true },
     { key: 'nome', label: 'Nome', type: 'text', field: 'shortName', filter: true, searchable: true, principal: true },
     { key: 'razaosocial', label: 'Razão social', type: 'text', field: 'legalName', filter: true, searchable: true, secondary: true },
     { key: 'cnpj', label: 'CNPJ', type: 'text', field: 'cnpj', filter: true, searchable: true },
@@ -250,6 +253,7 @@ export function createRegistryService({
     const month = currentMonth();
     return (await store.listClients()).map((client) => ({
       id: client.id,
+      code: formatarCodigoCliente(client.codigo),
       shortName: client.shortName,
       legalName: client.legalName ?? '—',
       cnpj: client.cnpj ? formatCnpj(client.cnpj) : '—',

@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
-import { clientRegistryAt, hashOf, serialize } from '../shared/calculation-record.js';
+import { clientOrder, clientRegistryAt, closeSummary, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
 import { calculateG3, decimalText } from './calculation.js';
 
@@ -103,7 +103,17 @@ export function createG3CalcService({
       tipo,
       valorCentavos,
     }));
-    return { month, params: { ...params, alvo, distribuicoes }, setup: pickSetup(await setup.setupAt(month)), entries: values, ajustes };
+    const monthSetup = pickSetup(await setup.setupAt(month));
+    // DA-52 e DA-53: a ordem do código próprio do cliente de todo cliente citado, para o desempate do maior resto.
+    const ordemClientes = await clientOrder(clients, [
+      ...values.consumos.map((row) => row.clienteId),
+      ...values.camaras.map((row) => row.clienteId),
+      ...monthSetup.relogios.map((meter) => meter.clienteId),
+      ...Object.values(distribuicoes).flatMap((items) => (items ?? []).map((item) => item.clienteId)),
+      ...ajustes.map((a) => a.clienteId),
+      params.clienteManutencaoDesignada,
+    ]);
+    return { month, params: { ...params, alvo, distribuicoes }, setup: monthSetup, entries: values, ajustes, ordemClientes };
   }
 
   /** Resultado gravado → contrato da tela (nomes dos clientes, valores em texto). */
@@ -221,9 +231,21 @@ export function createG3CalcService({
       });
     },
 
+    /** Trava do fechamento (QA da E4, defeito 1): 409 sem cálculo ou com as entradas mudadas; senão o resumo do pedido. */
+    async closeCheck(month) {
+      let currentHash;
+      try {
+        currentHash = hashOf(await gather(month));
+      } catch (error) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+
+      return closeSummary({ latest: await store.latestCalc(month, RATEIO), currentHash, label: `Energia G3 de ${monthLabel(month)}` });
+    },
+
     /**
      * DA-49: na transação do fechamento aprovado, a foto das entradas e vigências usadas, com o último cálculo e se ele
-     * confere com as entradas de agora (o bloqueio do fechamento sem cálculo atual entra na E6, com o painel).
+     * confere com as entradas de agora (o fechamento sem cálculo atual já é recusado antes, por closeCheck).
      */
     async snapshotOnClose(month, { userId }) {
       const input = await gather(month);

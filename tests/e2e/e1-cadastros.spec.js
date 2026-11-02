@@ -128,7 +128,12 @@ test('competência: abrir set/2026 → conferência → fechamento aprovado → 
   const abl = page.getByRole('region', { name: 'Rateio por área (ABL)' });
   await abl.getByRole('button', { name: 'Enviar para conferência' }).click();
   await expect(abl.getByText('Em conferência')).toBeVisible();
+  // ABL sem lançamento (DA-54): o servidor recusa (409) e a tela pede a confirmação "nenhum lançamento neste mês".
+  expected.get(page).push('(Conflict) http://127.0.0.1:5191/api/competencias/2026-09/ABL/fechamento');
   await abl.getByRole('button', { name: 'Pedir fechamento' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Rateio por área (ABL): nenhum lançamento neste mês' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Fechar sem lançamentos' }).click();
   await approver.decide(await sentForApproval(page));
 
   await page.goto('/competencias/2026-09');

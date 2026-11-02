@@ -15,7 +15,8 @@ import { groupsPage } from './pages/groups.js';
 import { clientDetailPage, clientEditPage, clientNewPage, clientsPage } from './pages/clients.js';
 import { parameterDetailPage, parametersPage } from './pages/parameters.js';
 import { competenceDetailPage, competencesPage } from './pages/competences.js';
-import { g1g2SetupPage, g3SetupPage } from './pages/g3-setup.js';
+import { ablSetupPage, g1g2SetupPage, g3SetupPage } from './pages/g3-setup.js';
+import { ablMonthPage } from './pages/abl-month.js';
 import { g1g2MonthPage } from './pages/g1g2-month.js';
 import { g3MonthPage } from './pages/g3-month.js';
 
@@ -32,7 +33,7 @@ const pages = {
     createStatusRegion({ notice: context.takeFlash() }).node,
     el('p', {}, ['Rateios do Centro Logístico VSA Anhanguera (Grupo Serbom).']),
     el('p', { class: 'pf-muted' }, [
-      'Cadastros, parâmetros com vigência e competências (entrega E1). Os cálculos dos rateios entram nas próximas entregas.',
+      'Energia G3, Energia G1+G2 e rateio por área (ABL): cadastros com vigência, entradas e cálculo do mês, a partir de Competências. Gerador, lixo orgânico, demonstrativos em PDF e Excel entram nas próximas entregas.',
     ]),
   ],
   profiles: (_route, context) => profilesPage(context),
@@ -56,6 +57,8 @@ const pages = {
   g3Setup: (_route, context) => g3SetupPage(context),
   g3Month: (route, context) => g3MonthPage(route.params.mes, context),
   g1g2Setup: (_route, context) => g1g2SetupPage(context),
+  ablSetup: (_route, context) => ablSetupPage(context),
+  ablMonth: (route, context) => ablMonthPage(route.params.mes, context),
   g1g2Month: (route, context) => g1g2MonthPage(route.params.mes, context),
   changePassword: (_route, context) => changePasswordPage(context),
   login: (_route, context) => loginPage({ onSuccess: () => start(returnTo, { focus: true }), notice: context.takeFlash() }),

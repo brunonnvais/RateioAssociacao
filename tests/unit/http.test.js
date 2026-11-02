@@ -116,6 +116,34 @@ test('erro inesperado: 500 genérico com correlation ID, sem detalhe interno; de
   }
 });
 
+test('QA-E4-F2 banco fora do ar (servidor inacessível, pool esgotado): 503 com a causa dita, não "Erro inesperado"; log separado', async () => {
+  const lines = [];
+  const failing = (code) => (_request, _response, next) => next(Object.assign(new Error("Can't reach database server"), { code }));
+  const app = createApp({
+    logger: createLogger({ sink: (l) => lines.push(l) }),
+    publicRoot: null,
+    apiRoutes: [
+      (request, response, next) => (request.path === '/api/p1001' ? failing('P1001') : failing('P2024'))(request, response, next),
+    ],
+  });
+  const server = createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    for (const path of ['/api/p1001', '/api/p2024']) {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`);
+      assert.equal(response.status, 503, path);
+      const body = await response.json();
+      assert.match(body.error, /^Banco de dados indisponível no momento/);
+      assert.equal(body.correlationId, response.headers.get('x-correlation-id'));
+    }
+
+    assert.ok(lines.some((line) => line.includes('Banco de dados indisponível')));
+    assert.ok(!lines.some((line) => line.includes('Erro não tratado')));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('roteamento exato pelo caminho normalizado: maiúsculas e barra final contam; /api sem barra é página', async () => {
   await withServer(async (base, lines) => {
     assert.equal((await fetch(`${base}/health/live`)).status, 200);

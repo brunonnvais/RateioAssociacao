@@ -126,6 +126,46 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
     if (message) status.error(message);
   }
 
+  /** Confirmação "nenhum lançamento neste mês" para pedir o fechamento de um rateio sem lançamentos (ABL). */
+  function emptyCloseDialog(entry, opener) {
+    const id = `pf-fechar-vazio-${entry.rateio}`;
+    const error = el('p', { class: 'pf-field-error', hidden: '' });
+    const confirm = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, ['Fechar sem lançamentos']);
+    const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar']);
+    const form = el('form', { method: 'dialog', novalidate: '' }, [
+      el('h2', { id: `${id}-titulo` }, [`${entry.rateioRotulo}: nenhum lançamento neste mês`]),
+      el('p', {}, [
+        'Não há lançamento ativo neste mês. Confirme para pedir o fechamento assim mesmo; o gestor vê a confirmação no pedido.',
+      ]),
+      error,
+      el('div', { class: 'pf-dialog-actions' }, [cancel, confirm]),
+    ]);
+    const dialog = el('dialog', { class: 'pf-dialog', 'aria-labelledby': `${id}-titulo` }, [form]);
+    cancel.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => opener.focus());
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      confirm.disabled = true;
+      const message = await act('POST', api(entry.rateio, 'fechamento'), { confirmarSemLancamentos: true }, '');
+      confirm.disabled = false;
+      if (message) {
+        error.textContent = message;
+        error.hidden = false;
+        return;
+      }
+
+      dialog.close();
+    });
+    return {
+      dialog,
+      open: () => {
+        error.hidden = true;
+        dialog.showModal();
+        confirm.focus();
+      },
+    };
+  }
+
   function stateActions(data, entry) {
     if (!data.podeEditar) return [];
     const nodes = [];
@@ -147,8 +187,18 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
         onConfirm: (motivo) => act('POST', api(entry.rateio, 'voltar'), { motivo }, `${entry.rateioRotulo}: de volta ao lançamento.`),
       });
       const close = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Pedir fechamento']);
-      close.addEventListener('click', () => actDirect(close, 'POST', api(entry.rateio, 'fechamento'), {}, ''));
-      nodes.push(backToOpen.button, backToOpen.dialog, close);
+      const empty = emptyCloseDialog(entry, close);
+      close.addEventListener('click', async () => {
+        close.disabled = true;
+        status.clear();
+        const { status: code, body: answer } = await requestJson('POST', api(entry.rateio, 'fechamento'), {});
+        close.disabled = false;
+        if (code === 202) navigate(`/aprovacoes/${encodeURIComponent(answer.aprovacao)}`, { notice: SENT });
+        // ABL sem lançamento (QA da E4, defeito 5): só com a confirmação explícita.
+        else if (code === 409 && answer?.codigo === 'abl-no-entries') empty.open();
+        else status.error(code === 0 ? 'Não foi possível conectar ao servidor.' : (answer?.error ?? 'Não foi possível concluir agora.'));
+      });
+      nodes.push(backToOpen.button, backToOpen.dialog, close, empty.dialog);
     } else if (entry.estado === 'FECHADO') {
       const reopen = reasonDialog({
         id: `pf-reabrir-${entry.rateio}`,
@@ -265,6 +315,10 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
         // E2: as entradas e o cálculo do G3 têm tela própria (a permissão é conferida de novo na API).
         ...(entry.rateio === 'G3' && user?.permissions?.includes('g3:view')
           ? [el('p', {}, [el('a', { href: `/g3/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir Energia G3 do mês'])])]
+          : []),
+        // E4: os lançamentos do ABL do mês.
+        ...(entry.rateio === 'ABL' && user?.permissions?.includes('abl:view')
+          ? [el('p', {}, [el('a', { href: `/abl/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir ABL do mês'])])]
           : []),
         // E3: o mesmo para o G1+G2.
         ...(entry.rateio === 'G1G2' && user?.permissions?.includes('g1g2:view')

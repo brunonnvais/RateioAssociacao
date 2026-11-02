@@ -6,12 +6,14 @@
 // anterior no mês de antes; nada que cubra mês FECHADO do G3 muda; a vigência ainda não usada em mês fechado pode ser
 // cancelada. O cálculo lê o cadastro do mês da competência (setupAt), então mês reaberto e recalculado usa o que valia nele.
 // E3: o mesmo serviço, parametrizado por rateio (RATEIO_SETUP), mantém as categorias do G1+G2 (sem papéis, com a descrição
-// para o cliente), com a mesma vigência (DA-47/DA-49) e a mesma fila.
+// para o cliente), com a mesma vigência (DA-47/DA-49) e a mesma fila. E4: o ABL mantém aqui as áreas por cliente e grupo
+// (área m² ou % fixo, "marcado por padrão" no lançamento; DA-21) e o modelo do comunicado (18:58-77).
 import { randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
 import { ConcurrencyError, NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
 import { covers, isMonth, monthInSaoPaulo, monthLabel, nextMonth, previousMonth } from '../shared/vigencia.js';
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
+import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { COST_ROLES, LINE_ROLES, LINE_UNITS, METER_TARGETS, METER_UNITS, SETUP_KINDS } from './setup-catalog.js';
 
 const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'cadastro' })] });
@@ -29,6 +31,13 @@ export const RATEIO_SETUP = Object.freeze({
     kinds: Object.freeze({ categorias: 'categoria' }),
     roles: null,
   }),
+  ABL: Object.freeze({
+    module: 'abl-setup',
+    prefix: 'abl',
+    short: 'ABL',
+    kinds: Object.freeze({ areas: 'area', modelos: 'modelo' }),
+    roles: null,
+  }),
 });
 const VIGENTE = 'VIGENTE';
 const CANCELADA = 'CANCELADA';
@@ -43,9 +52,17 @@ const KIND_FIELDS = Object.freeze({
   linha: ['unidade', 'papel'],
   categoria: ['rateio', 'entraEmA', 'papel', 'descricaoCliente'],
   relogio: ['unidade', 'destino', 'clienteId', 'distribuicao'],
+  area: ['clienteId', 'grupoId', 'areaM2', 'pctFixo', 'marcadoPorPadrao'],
+  modelo: ['texto'],
 });
 
-const KIND_LABELS = Object.freeze({ linha: 'Linha do espelho ENEL', categoria: 'Categoria de custo', relogio: 'Relógio' });
+const KIND_LABELS = Object.freeze({
+  linha: 'Linha do espelho ENEL',
+  categoria: 'Categoria de custo',
+  relogio: 'Relógio',
+  area: 'Área ABL (cliente e grupo)',
+  modelo: 'Modelo do comunicado',
+});
 const text = (value) => (typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
 const fold = (value) => text(value).toLocaleUpperCase('pt-BR');
 const active = (rows) => rows.filter((row) => (row.situacao ?? VIGENTE) === VIGENTE);
@@ -145,17 +162,35 @@ export function createSetupService({
 
   /** Entrada da tela/API → campos canônicos validados, para uma vigência que começa em `start`. */
   async function normalize(kind, input, itemId, start) {
-    const nome = text(input?.nome);
+    // Área ABL: o "nome" é o par cliente × grupo (único por mês), montado do cadastro — nunca digitado.
+    let areaKey = null;
+    if (kind === 'area') {
+      const client = typeof input?.cliente === 'string' ? await clients.getClient(input.cliente) : null;
+      if (!client) throw new ValidationError('invalid-client', 'Escolha o cliente.', { field: 'cliente' });
+      const group = (await clients.listGroups()).find((g) => g.id === input?.grupo);
+      if (!group) throw new ValidationError('invalid-group', 'Escolha o grupo.', { field: 'grupo' });
+      areaKey = { client, group, nome: `${client.shortName} · ${group.code}` };
+    }
+
+    const nome = areaKey ? areaKey.nome : text(input?.nome);
     if (nome === '' || nome.length > 80)
       throw new ValidationError('invalid-name', 'Informe o nome (até 80 caracteres).', { field: 'nome' });
-    const base = { nome, ordem: readOrder(input?.ordem), ativo: input?.ativo !== false };
+    const base = { nome, ordem: readOrder(input?.ordem ?? (areaKey ? 1 : undefined)), ativo: input?.ativo !== false };
     // Os outros itens no período da vigência nova (de `start` em diante); sem início válido, todas as vigências deles.
     const others = [...(await byItem(kind)).entries()]
       .filter(([id]) => id !== itemId)
       .flatMap(([, rows]) => rows)
       .filter((row) => !isMonth(start) || reaches(row, start));
-    if (others.some((row) => fold(row.nome) === fold(nome))) {
-      throw new ValidationError('duplicate-name', `Já existe ${KIND_LABELS[kind].toLowerCase()} com este nome.`, { field: 'nome' });
+    // Revisão da E4 (M2): a área é única pelo par (cliente, grupo) — os ids, não o texto (o nome curto pode mudar).
+    const clash = areaKey
+      ? others.some((row) => row.clienteId === areaKey.client.id && row.grupoId === areaKey.group.id)
+      : others.some((row) => fold(row.nome) === fold(nome));
+    if (clash) {
+      throw new ValidationError(
+        'duplicate-name',
+        areaKey ? 'Este cliente já tem área neste grupo no período.' : `Já existe ${KIND_LABELS[kind].toLowerCase()} com este nome.`,
+        { field: areaKey ? 'cliente' : 'nome' },
+      );
     }
 
     /** Papel único entre os itens ativos em cada mês (o cálculo precisa achar um só). */
@@ -171,6 +206,50 @@ export function createSetupService({
         );
       }
     };
+
+    if (kind === 'area') {
+      // Área m² ou % fixo, um dos dois (18:300-416; DA-21: % fixo por cliente e grupo, com vigência).
+      const hasArea = !(input?.area === undefined || input?.area === null || String(input.area).trim() === '');
+      const hasFixed = !(input?.pctFixo === undefined || input?.pctFixo === null || String(input.pctFixo).trim() === '');
+      if (hasArea === hasFixed) {
+        throw new ValidationError('area-or-fixed', 'Informe a área (m²) ou o % fixo — um dos dois.', {
+          field: hasArea ? 'pctFixo' : 'area',
+        });
+      }
+
+      const parse = (raw, tipo, field, label) => {
+        const parsed = lerNumeroPtBr(raw, { tipo, negativo: false });
+        if (!parsed.ok) throw new ValidationError('invalid-value', `${label}: ${parsed.erro}`, { field });
+        return parsed.valor;
+      };
+      const areaM2 = hasArea ? parse(input.area, 'kwh', 'area', 'Área (m²)') : null;
+      if (areaM2 !== null && Number(areaM2) <= 0) {
+        throw new ValidationError('out-of-range', 'Área (m²): maior que zero (revisão da E4, M1).', { field: 'area' });
+      }
+
+      const pctFixo = hasFixed ? parse(input.pctFixo, 'percentual', 'pctFixo', '% fixo') : null;
+      if (pctFixo !== null && (Number(pctFixo) <= 0 || Number(pctFixo) >= 100)) {
+        throw new ValidationError('out-of-range', '% fixo: maior que 0 e menor que 100.', { field: 'pctFixo' });
+      }
+
+      return {
+        ...base,
+        clienteId: areaKey.client.id,
+        grupoId: areaKey.group.id,
+        areaM2,
+        pctFixo,
+        marcadoPorPadrao: input?.marcadoPorPadrao !== false,
+      };
+    }
+
+    if (kind === 'modelo') {
+      const texto = typeof input?.texto === 'string' ? input.texto.normalize('NFC').trim() : '';
+      if (texto === '' || texto.length > 4000) {
+        throw new ValidationError('invalid-text', 'Informe o texto do modelo (até 4.000 caracteres).', { field: 'texto' });
+      }
+
+      return { ...base, texto };
+    }
 
     if (kind === 'linha') {
       const unidade = typeof input?.unidade === 'string' ? input.unidade : '';
@@ -237,6 +316,17 @@ export function createSetupService({
     if (!item) return null;
     const common = { Nome: item.nome, Ordem: String(item.ordem), Situação: item.ativo ? 'Ativo' : 'Inativo' };
     if (kind === 'linha') return { ...common, Unidade: LINE_UNITS[item.unidade], Papel: item.papel ? LINE_ROLES[item.papel] : '—' };
+    if (kind === 'area') {
+      return {
+        Cliente: (await clients.getClient(item.clienteId))?.shortName ?? '(cliente removido)',
+        Grupo: (await clients.listGroups()).find((g) => g.id === item.grupoId)?.code ?? '(grupo removido)',
+        ...(item.areaM2 !== null ? { 'Área (m²)': formatarNumeroPtBr(item.areaM2) } : { '% fixo': `${formatarNumeroPtBr(item.pctFixo)}%` }),
+        'Marcado por padrão no lançamento': item.marcadoPorPadrao ? 'Sim' : 'Não',
+        Situação: common.Situação,
+      };
+    }
+
+    if (kind === 'modelo') return { ...common, Texto: item.texto };
     if (kind === 'categoria') {
       const described = { ...common, 'Descrição para o cliente': item.descricaoCliente ?? '—' };
       if (!config.roles) return described;
@@ -296,8 +386,10 @@ export function createSetupService({
       return {
         month,
         linhas: config.kinds.linhas ? await listKind('linha') : [],
-        categorias: await listKind('categoria'),
+        categorias: config.kinds.categorias ? await listKind('categoria') : [],
         relogios: config.kinds.relogios ? await listKind('relogio') : [],
+        areas: config.kinds.areas ? await listKind('area') : [],
+        modelos: config.kinds.modelos ? await listKind('modelo') : [],
         proximoInicio: await suggestedStart(),
         canEdit,
       };
@@ -316,6 +408,10 @@ export function createSetupService({
       if (id && latest.id !== version) throw new ConcurrencyError();
       const start = input?.inicio;
       const item = await normalize(kind, input, id, start);
+      if (kind === 'area' && latest && (item.clienteId !== latest.clienteId || item.grupoId !== latest.grupoId)) {
+        throw new ValidationError('immutable-key', 'O cliente e o grupo de uma área não mudam: cadastre outra área.', { field: 'cliente' });
+      }
+
       const [before, after] = [await snapshot(kind, latest), await snapshot(kind, item)];
       if (latest && JSON.stringify(fieldsOf(kind, latest)) === JSON.stringify(fieldsOf(kind, item))) return { unchanged: true };
       await assertStart(start, latest);
@@ -335,7 +431,11 @@ export function createSetupService({
           approval,
           proposal: {
             label: `${KIND_LABELS[kind]}: ${item.nome}${latest ? '' : ' (novo)'} — a partir de ${monthLabel(start)}`,
-            lockKey: latest ? `${PREFIX}-${kind}:${id}` : `${PREFIX}-${kind}-name:${fold(item.nome)}`,
+            lockKey: latest
+              ? `${PREFIX}-${kind}:${id}`
+              : kind === 'area'
+                ? `${PREFIX}-area-key:${item.clienteId}:${item.grupoId}`
+                : `${PREFIX}-${kind}-name:${fold(item.nome)}`,
             before: auditBefore,
             after: auditAfter,
             routing: ROUTING,
@@ -389,7 +489,11 @@ export function createSetupService({
         if (!previous) return null;
         const overlaps = (other) => (row.fim === null || row.fim === undefined || other.inicio <= row.fim) && reaches(other, row.inicio);
         const others = active(rows).filter((other) => other.itemId !== row.itemId && overlaps(other));
-        const sameName = others.find((other) => fold(other.nome) === fold(previous.nome));
+        const sameName = others.find((other) =>
+          kind === 'area'
+            ? other.clienteId === previous.clienteId && other.grupoId === previous.grupoId
+            : fold(other.nome) === fold(previous.nome),
+        );
         const sameRole = previous.ativo && previous.papel && others.find((other) => other.ativo && other.papel === previous.papel);
         if (sameName || sameRole) {
           throw new StateConflictError(
@@ -454,8 +558,10 @@ export function createSetupService({
           .sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
       return {
         linhas: config.kinds.linhas ? await at('linha') : [], // o G1+G2 não tem linhas nem relógios
-        categorias: (await at('categoria')).filter((c) => c.rateio === RATEIO),
+        categorias: config.kinds.categorias ? (await at('categoria')).filter((c) => c.rateio === RATEIO) : [],
         relogios: config.kinds.relogios ? await at('relogio') : [],
+        areas: config.kinds.areas ? await at('area') : [],
+        modelos: config.kinds.modelos ? await at('modelo') : [],
       };
     },
   });

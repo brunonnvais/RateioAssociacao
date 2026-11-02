@@ -5,7 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { ConcurrencyError } from '../../core/shared/errors.js';
 import { isUniqueViolation } from './prisma-context.js';
 
-const MODELS = Object.freeze({ linha: 'g3LinhaEspelho', categoria: 'categoriaCusto', relogio: 'g3Relogio' });
+const MODELS = Object.freeze({
+  linha: 'g3LinhaEspelho',
+  categoria: 'categoriaCusto',
+  relogio: 'g3Relogio',
+  area: 'ablArea', // E4
+  modelo: 'ablModelo', // E4
+});
 
 const toRow = (row) => ({
   ...row,

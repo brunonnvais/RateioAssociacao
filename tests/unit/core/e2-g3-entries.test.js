@@ -10,8 +10,8 @@ const code = (expected) => (error) => error.code === expected;
 const VIG = { inicio: '2026-09', justificativa: 'Cadastro inicial' };
 
 /** Cadastro mínimo do G3 desde 09/2026, dois clientes e a competência 09/2026 aberta. */
-async function seed() {
-  const env = await createE1World();
+async function seed(options = {}) {
+  const env = await createE1World(options);
   const { ids } = await env.seedClients(2);
   const operador = env.as('operador');
   const save = (type, input) => env.passThrough(() => env.g3Setup.save(operador, type, { ...VIG, ...input }, {}, 'c'));
@@ -137,7 +137,7 @@ test('G3ENT-TC-002 consumos, câmaras e campos do mês: cliente por id, sem repe
 });
 
 test('G3ENT-TC-003 só com o G3 aberto ou em conferência: fechamento pendente congela, mês fechado → 409', async () => {
-  const { env, setup, operador } = await seed();
+  const { env, setup, operador } = await seed({ travaDoFechamento: false });
   const save = (version) =>
     env.g3Entries.save(operador, '2026-09', 'relogios', [{ relogio: setup.relogios[0].id, valor: '1' }], version, 'c');
   await assert.rejects(env.g3Entries.save(operador, '2026-10', 'relogios', [], 0, 'c'), code('not-found'));

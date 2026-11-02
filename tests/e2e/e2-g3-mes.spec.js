@@ -105,16 +105,21 @@ test('Energia G3 do mês: campos do mês, espelho e consumo pela tela; número a
   await expect(quantity).toBeFocused();
   await expect(quantity).toHaveAttribute('aria-invalid', 'true');
   await expect(mirror.locator('.pf-field-error:visible')).toHaveText('Demanda ponta E2E (kW): Valor ambíguo. Digite 1234 ou 1.234,00.');
+  // QA da E4 na tela, defeito 3: um ponto com outra quantidade de dígitos pede vírgula (mensagem do servidor).
+  await quantity.fill('1.5');
+  await page.getByRole('button', { name: 'Gravar espelho' }).click();
+  await expect(page.getByRole('alert')).toContainText('Use vírgula para os decimais (ex.: 1,5).');
   await quantity.fill('6.200,00');
   await page.getByRole('button', { name: 'Gravar espelho' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
 
   await page.locator('summary', { hasText: 'Custos do mês' }).click();
-  await page.getByLabel('Encargo E2E (R$) — entra em A').fill('12.345,00');
+  // Dois ou mais pontos sem vírgula só podem ser milhar: aceito pelo servidor (QA da E4, defeito 3).
+  await page.getByLabel('Encargo E2E (R$) — entra em A').fill('1.172.959');
   await page.getByRole('button', { name: 'Gravar custos' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
   await page.locator('summary', { hasText: 'Leituras dos relógios' }).click();
-  await page.getByLabel('Relógio E2E — kWh direto').fill('1500');
+  await page.getByLabel('Relógio E2E — kWh direto').fill('5.742.718');
   await page.getByRole('button', { name: 'Gravar leituras' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
 
@@ -122,8 +127,8 @@ test('Energia G3 do mês: campos do mês, espelho e consumo pela tela; número a
   await page.reload();
   for (const [summary, button, label, shown] of [
     ['Espelho da fatura ENEL', 'Gravar espelho', null, null],
-    ['Custos do mês', 'Gravar custos', 'Encargo E2E (R$) — entra em A', '12.345,00'],
-    ['Leituras dos relógios', 'Gravar leituras', 'Relógio E2E — kWh direto', '1500'],
+    ['Custos do mês', 'Gravar custos', 'Encargo E2E (R$) — entra em A', '1.172.959,00'],
+    ['Leituras dos relógios', 'Gravar leituras', 'Relógio E2E — kWh direto', '5742718'],
   ]) {
     await page.locator('summary', { hasText: summary }).click();
     if (label) await expect(page.getByLabel(label)).toHaveValue(shown);
