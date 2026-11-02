@@ -49,6 +49,12 @@ import { createLixoEntriesService } from './core/lixo/entries-service.js';
 import { createLixoCalcService } from './core/lixo/calc-service.js';
 import { createE5Routes } from './http/e5-routes.js';
 import { createE6Routes } from './http/e6-routes.js';
+import { createEmissionService, emissionExecutor } from './core/emissions/emission-service.js';
+import { createDocumentBuilders } from './core/documents/builders.js';
+import { renderDocumentPdf } from './adapters/pdf/document-pdf.js';
+import { cryptoShuffle } from './adapters/crypto-shuffle.js';
+import { createPrismaDocumentStore } from './adapters/prisma/prisma-e5-stores.js';
+
 import { createConferenceService, shareFromList } from './core/conference/conference-service.js';
 import { calculateG3 } from './core/g3/calculation.js';
 import { calculateG1G2 } from './core/g1g2/calculation.js';
@@ -219,6 +225,18 @@ export function composeApp({ prisma, logger, config }) {
     },
   });
   competences.registerConference(conference);
+  // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
+  const emissions = createEmissionService({
+    ...e1,
+    store: createPrismaDocumentStore(context),
+    calcStore: g3CalcStore,
+    competences,
+    clients: registryStore,
+    builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences }),
+    render: renderDocumentPdf,
+    shuffle: cryptoShuffle,
+  });
+  approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -252,7 +270,7 @@ export function composeApp({ prisma, logger, config }) {
       createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
       createAblRoutes({ ablSetup, abl, clients: registryStore, authorizer }),
       createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoCalc, authorizer }),
-      createE6Routes({ conference, authorizer }),
+      createE6Routes({ conference, emissions, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({

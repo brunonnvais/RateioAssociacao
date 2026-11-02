@@ -24,11 +24,20 @@ import { createG1G2EntriesService } from '../../src/server/core/g1g2/entries-ser
 import { createG1G2CalcService } from '../../src/server/core/g1g2/calc-service.js';
 import { createMemoryAblStore } from '../../src/server/adapters/memory/memory-abl-stores.js';
 import { createAblLancamentosService } from '../../src/server/core/abl/lancamentos-service.js';
-import { createMemoryGeradorEntriesStore, createMemoryLixoEntriesStore } from '../../src/server/adapters/memory/memory-e5-stores.js';
+import {
+  createMemoryDocumentStore,
+  createMemoryGeradorEntriesStore,
+  createMemoryLixoEntriesStore,
+} from '../../src/server/adapters/memory/memory-e5-stores.js';
 import { createGeradorEntriesService } from '../../src/server/core/gerador/entries-service.js';
 import { createGeradorCalcService } from '../../src/server/core/gerador/calc-service.js';
 import { createLixoEntriesService } from '../../src/server/core/lixo/entries-service.js';
 import { createLixoCalcService } from '../../src/server/core/lixo/calc-service.js';
+import { createEmissionService, emissionExecutor } from '../../src/server/core/emissions/emission-service.js';
+import { createDocumentBuilders } from '../../src/server/core/documents/builders.js';
+import { renderDocumentPdf } from '../../src/server/adapters/pdf/document-pdf.js';
+import { cryptoShuffle } from '../../src/server/adapters/crypto-shuffle.js';
+
 import { createConferenceService, shareFromList } from '../../src/server/core/conference/conference-service.js';
 import { calculateG3 } from '../../src/server/core/g3/calculation.js';
 import { calculateG1G2 } from '../../src/server/core/g1g2/calculation.js';
@@ -195,6 +204,20 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   });
   // O painel real só com a trava ligada e sem painel falso do teste (os testes antigos fecham meses sem dados).
   if (travaDoFechamento && !conference) competences.registerConference(conference6);
+  const documentStore = world.track(createMemoryDocumentStore());
+  // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
+  const emissions = createEmissionService({
+    ...deps,
+    newId: sequentialIds('doc'),
+    store: documentStore,
+    calcStore: g3CalcStore,
+    competences,
+    clients: registryStore,
+    builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences }),
+    render: renderDocumentPdf,
+    shuffle: cryptoShuffle,
+  });
+  approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {
@@ -265,6 +288,8 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     lixoEntries,
     lixoCalc,
     conference: conference6,
+    emissions,
+    documentStore,
     submit,
     approve,
     passThrough,

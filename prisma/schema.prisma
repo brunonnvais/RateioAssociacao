@@ -670,3 +670,36 @@ model LixoMes {
 
   @@map("lixo_meses")
 }
+
+/// E6 — documento emitido (DA-34, DA-26): PDF ao cliente (numerado RA-AAAA-NNNNNN, com versões) ou Excel interno (sem número),
+/// guardado com o SHA-256; o mapa das letras sorteadas fica só aqui (interno).
+model Demonstrativo {
+  id           String   @id @db.VarChar(36)
+  numero       String?  @db.VarChar(20)
+  ano          Int?
+  sequencia    Int?
+  versao       Int
+  mes          String   @db.Char(7)
+  rateio       String   @db.VarChar(16)
+  tipo         String   @db.VarChar(20)
+  clienteId    String?  @map("cliente_id") @db.VarChar(36)
+  lancamentoId String?  @map("lancamento_id") @db.VarChar(36)
+  calculoId    String?  @map("calculo_id") @db.VarChar(36)
+  nomeArquivo  String   @map("nome_arquivo") @db.VarChar(200)
+  formato      String   @db.VarChar(10)
+  conteudo     Bytes    @db.LongBlob
+  sha256       String   @db.Char(64)
+  mapaLetras   String?  @map("mapa_letras") @db.Text
+  situacao     String   @db.VarChar(12)
+  motivo       String?  @db.VarChar(500)
+  pedidoId     String?  @map("pedido_id") @db.VarChar(36)
+  emitidoEm    DateTime @map("emitido_em") @db.DateTime(3)
+  pedidoPor    String   @map("pedido_por") @db.VarChar(36)
+  aprovadoPor  String?  @map("aprovado_por") @db.VarChar(200)
+  substituiId  String?  @map("substitui_id") @db.VarChar(36)
+
+  @@unique([numero, versao])
+  @@unique([ano, sequencia, versao])
+  @@index([mes, rateio])
+  @@map("demonstrativos")
+}

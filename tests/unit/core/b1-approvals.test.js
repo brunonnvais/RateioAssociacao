@@ -78,6 +78,7 @@ test('B1-TC-003 cada etapa é decidida pela permissão do catálogo, nunca pelo 
       cadastro: 'approvals-registry:approve',
       parametros: 'approvals-parameters:approve',
       competencia: 'approvals-competence:approve',
+      emissao: 'approvals-emission:approve',
     },
   );
   const env = await createApprovalWorld();
@@ -232,6 +233,7 @@ test('B1-TC-010 apresentação: "de → para" de perfis e usuários, sem id téc
           'abl',
           'gerador',
           'lixo',
+          'demonstrativos',
         ].map((module) => ({
           module,
           action: 'view',

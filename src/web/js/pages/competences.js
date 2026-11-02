@@ -350,7 +350,14 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
     const panel = el('a', { href: `/conferencia/${encodeURIComponent(month)}`, 'data-link': '', class: 'pf-button pf-button--view' }, [
       'Painel de conferência',
     ]);
-    body.replaceChildren(el('div', { class: 'pf-detail-actions' }, [back(), panel]), ...sections);
+    const documents = user?.permissions?.includes('demonstrativos:view')
+      ? [
+          el('a', { href: `/demonstrativos/${encodeURIComponent(month)}`, 'data-link': '', class: 'pf-button pf-button--view' }, [
+            'Demonstrativos',
+          ]),
+        ]
+      : [];
+    body.replaceChildren(el('div', { class: 'pf-detail-actions' }, [back(), panel, ...documents]), ...sections);
   })();
 
   return [title, status.node, body];

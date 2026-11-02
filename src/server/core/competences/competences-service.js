@@ -388,6 +388,12 @@ export function createCompetencesService({
       return entry;
     },
 
+    /** E6: o estado do rateio no mês (ABERTO, EM_CONFERENCIA, FECHADO), ou null se o mês não foi aberto. */
+    async stateOf(month, rateio) {
+      const competence = await store.getByMonth(month);
+      return competence?.rateios.find((r) => r.rateio === rateio)?.estado ?? null;
+    },
+
     /** Para os parâmetros: o primeiro mês ≥ month com algum dos rateios fechado, ou null. */
     async closedFrom(month, rateios) {
       return (

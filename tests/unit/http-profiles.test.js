@@ -89,9 +89,11 @@ test('PERFIS-TC-042 novo perfil: todos os erros de uma vez; nome único sem mai�
         ['abl', ['view', 'edit']],
         ['gerador', ['view', 'edit']],
         ['lixo', ['view', 'edit']],
+        ['demonstrativos', ['view', 'edit']],
         ['approvals-registry', ['approve']],
         ['approvals-parameters', ['approve']],
         ['approvals-competence', ['approve']],
+        ['approvals-emission', ['approve']],
       ],
     );
     assert.ok(body.matriz.flatMap((entry) => entry.acoes).every((item) => item.concedida === false));
@@ -117,6 +119,7 @@ test('PERFIS-TC-043 efeito imediato: dar "Usuários × ver" à DIRETORIA libera 
       { modulo: 'abl', acao: 'view' },
       { modulo: 'gerador', acao: 'view' },
       { modulo: 'lixo', acao: 'view' },
+      { modulo: 'demonstrativos', acao: 'view' },
     ]);
     const withUsers = [...granted(detail), { modulo: 'users', acao: 'view' }];
     const added = await send('PUT', `/api/perfis/${diretoriaId}/permissoes`, 'admin', { permissoes: withUsers, versao: 1 });

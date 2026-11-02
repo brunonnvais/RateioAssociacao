@@ -58,6 +58,13 @@ export const ROUTES = Object.freeze([
     section: '/competencias',
     paramNames: ['mes'],
   },
+  {
+    pattern: new RegExp(`^/demonstrativos/${MONTH}$`),
+    title: 'Demonstrativos do mês',
+    page: 'documents',
+    section: '/competencias',
+    paramNames: ['mes'],
+  },
   // E5: gerador e lixo orgânico (os parâmetros ficam na tela de parâmetros).
   {
     pattern: new RegExp(`^/gerador/meses/${MONTH}$`),
