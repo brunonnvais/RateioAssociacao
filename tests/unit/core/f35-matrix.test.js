@@ -21,17 +21,28 @@ const service = (world, overrides = {}) =>
   });
 /** Consultas da E1 e da E2 que a DIRETORIA já tem (DA-41): repetidas nas matrizes salvas para não serem retiradas. */
 const DIRETORIA_E1 = Object.freeze(
-  ['clients', 'parameters', 'competences', 'adjustments', 'g3-setup', 'g3', 'g1g2-setup', 'g1g2', 'abl-setup', 'abl'].map((module) =>
-    Object.freeze({ module, action: 'view' }),
-  ),
+  [
+    'clients',
+    'parameters',
+    'competences',
+    'adjustments',
+    'g3-setup',
+    'g3',
+    'g1g2-setup',
+    'g1g2',
+    'abl-setup',
+    'abl',
+    'gerador',
+    'lixo',
+  ].map((module) => Object.freeze({ module, action: 'view' })),
 );
 const marked = (detail) =>
   detail.matrix.flatMap((entry) => entry.actions.filter((a) => a.granted).map((a) => `${entry.module}:${a.action}`));
 
-test('F35-TC-030 a matriz vem do catálogo do código: 36 caixas (só ações usadas: 9 da E0 + 15 da E1 + 4 da E2 + 4 da E3 + 4 da E4); "aprovar" só nas aprovações; "excluir" não aparece', () => {
+test('F35-TC-030 a matriz vem do catálogo do código: 40 caixas (só ações usadas: 9 da E0 + 15 da E1 + 4 da E2 + 4 da E3 + 4 da E4 + 4 da E5); "aprovar" só nas aprovações; "excluir" não aparece', () => {
   assert.equal(
     PERMISSION_MATRIX.reduce((total, entry) => total + entry.actions.length, 0),
-    36,
+    40,
   );
   assert.ok(PERMISSION_MATRIX.every((entry) => !entry.actions.includes('delete')));
   assert.deepEqual(
@@ -63,11 +74,13 @@ test('F35-TC-031 detalhe: matriz marcada do perfil; ADMIN oficial não pode ser 
     'g1g2:view',
     'abl-setup:view',
     'abl:view',
+    'gerador:view',
+    'lixo:view',
   ]);
   assert.deepEqual([diretoria.official, diretoria.canDeactivate, diretoria.canEdit], [true, true, true]);
   const adminProfile = await service(world).getProfile(admin, world.profileIds.get('ADMIN'));
   assert.equal(adminProfile.canDeactivate, false);
-  assert.equal(marked(adminProfile).length, 18); // 9 da E0 + consulta de clientes, parâmetros, competências, cadastros e mês do G3 e do G1+G2
+  assert.equal(marked(adminProfile).length, 20); // 9 da E0 + consulta de clientes, parâmetros, competências e dos rateios (G3, G1+G2, ABL, gerador, lixo)
   assert.ok(
     marked(await service(world).getProfile(admin, world.profileIds.get('OPERADOR'))).every(
       (key) => !key.startsWith('access-') && !key.startsWith('users'),

@@ -192,7 +192,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o código. A diferença vira desconto dos demais, documentado em `regras/lixo.md`.
 - **O que o SIGA faz:** quando o calculado fica abaixo do contrato, o Swift paga os 3.500 assim mesmo. A diferença vira **desconto** para G1/G2 e Xodó (07:67, 07:81). Não há piso.
 - **Pergunta:** o contrato vale nos dois sentidos?
-- **Proposta:** reproduzir, com um sinal INFO quando acontecer.
+- **Proposta:** reproduzir, com um sinal INFO quando acontecer. Na E5, o cálculo mostra um AVISO; o nível no painel de
+  conferência é da E6.
 
 ### DA-16 — Divisão G2/G3 do Xodó
 - **Situação:** ABERTA. **Decide:** gestor da área.
@@ -208,8 +209,10 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Proposta:**
   - Queda e retorno com data e hora.
   - Entra na competência pela data da queda.
-  - Duração ≥ 24 h permitida, com sinal ALERTA.
+  - Duração ≥ 24 h permitida, com sinal ALERTA (na E5, AVISO no cálculo; o nível no painel de conferência é da E6).
   - Para os dados existentes, o resultado é idêntico.
+- **Complemento DECIDIDO** (Bruno, 02/11/2026, na aprovação da E5): queda de **mais de 72 h** exige **confirmação explícita**
+  no lançamento ("Confirmo a duração"), além do AVISO de 24 h; a confirmação fica gravada na ocorrência.
 
 ### DA-18 — Detalhes do lixo
 - **Situação:** ABERTA. **Decide:** gestor da área.
@@ -508,6 +511,27 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - **O pedido mostra ao gestor:** a versão do cálculo, o total cobrado, cobrado − custo e se o cálculo confere com as
     entradas (no ABL: os lançamentos, o valor deles, o total cobrado e a diferença).
 - **Implementação:** cada rateio registra a trava (`registerCloseGuard`), chamada ao pedir e de novo ao aprovar.
+
+### DA-55 — Pesos do lixo: pesagem em kg e fração exata
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na aprovação da E5).
+- **Contexto:** no SIGA os pesos do lixo são frações exatas da pesagem (1980/10100, 3720/10100…, 07:16), dízimas periódicas
+  em percentual. Guardados como percentual, nunca somam exatamente 100%. Na E5 a proposta foi normalizar pela soma, com uma
+  folga de 0,001 p.p. e AVISO.
+- **Decisão:** guardar a **pesagem em kg** (ex.: 1980, 3720, 1720 e 2680) e calcular cada peso como a **fração exata** kg ÷
+  total da pesagem. Saem a normalização e a folga. Os ajustes de peso continuam em p.p. e precisam somar zero.
+- **Implementação:** parâmetros `lixo.pesagem_g12`, `lixo.pesagem_cliente_g2g3`, `lixo.pesagem_cliente_contrato` e
+  `lixo.pesagem_via` (kg, com vigência), no lugar dos antigos `lixo.peso_*` em % (chaves novas, para um valor antigo em % nunca
+  ser lido como kg). O aceite contra o SIGA e os 500 cenários aleatórios continuam passando.
+
+### DA-56 — Lixo: total negativo de cliente
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na aprovação da E5). Origem: achado M2 da revisão independente da E5.
+- **Contexto:** o SIGA aceita em silêncio total negativo de cliente (ex.: ajuste de peso maior que a pesagem; ajuste de ADM
+  negativo num cliente com 0%; desconto do contrato fixo).
+- **Decisão:** total negativo de cliente no lixo **recusa o cálculo** (erro), com mensagem dizendo **o cliente e o ajuste que
+  causou**. Crédito, se um dia for necessário, entra como **ajuste em R$ com justificativa** (ajuste da competência, fora do
+  pool).
+- **Implementação:** `calculateLixo` recusa e aponta a causa (ajuste de ADM, ajuste de peso maior que a pesagem, desconto do
+  contrato); o serviço troca o id pelo nome curto. Peso usado negativo que não chegue a deixar total negativo continua AVISO.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

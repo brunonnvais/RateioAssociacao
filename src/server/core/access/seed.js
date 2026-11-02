@@ -70,6 +70,13 @@ export const INITIAL_GRANTS = Object.freeze([
     ...grants(profile, 'abl-setup', ['view'], 'E4 §2 (DA-41, DA-45)'),
     ...grants(profile, 'abl', ['view'], 'E4 §3 (DA-45)'),
   ]),
+  // E5 (plano da E5, seção 3): Facilities lança e calcula o gerador e o lixo; os demais consultam (DA-45).
+  ...grants('OPERADOR', 'gerador', ['view', 'edit'], 'E5 §1'),
+  ...grants('OPERADOR', 'lixo', ['view', 'edit'], 'E5 §2'),
+  ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA', 'ADMIN'].flatMap((profile) => [
+    ...grants(profile, 'gerador', ['view'], 'E5 §1 (DA-45)'),
+    ...grants(profile, 'lixo', ['view'], 'E5 §2 (DA-45)'),
+  ]),
   ...grants('APROVADOR', 'approvals-registry', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-parameters', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-competence', ['approve'], 'DA-41 (proposta)'),

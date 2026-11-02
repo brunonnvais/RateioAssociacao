@@ -1,0 +1,57 @@
+{
+  "origem": "tests/oraculo/fixtures/gerador.json (2026-08), gerado por scripts/aceite/gerar-fixtures-gerador-lixo.mjs — não editar à mão.",
+  "mes": "2026-08",
+  "clientes": ["CLI-26", "CLI-27", "CLI-28", "CLI-29"],
+  "parametros": {
+    "gerador.litros_hora": "93.2",
+    "gerador.kw_hora": "400",
+    "gerador.preco_diesel": "6.9534",
+    "gerador.manutencao_kw": "0.5",
+    "gerador.depreciacao_kw": "0.222325293922249"
+  },
+  "distribuicao": [
+    {
+      "cliente": "CLI-26",
+      "percentual": "13"
+    },
+    {
+      "cliente": "CLI-27",
+      "percentual": "58"
+    },
+    {
+      "cliente": "CLI-28",
+      "percentual": "9"
+    },
+    {
+      "cliente": "CLI-29",
+      "percentual": "20"
+    }
+  ],
+  "ocorrencias": [
+    {
+      "queda": "2026-08-03T09:00",
+      "retorno": "2026-08-03T09:20",
+      "obs": "teste semanal"
+    },
+    {
+      "queda": "2026-08-10T09:00",
+      "retorno": "2026-08-10T09:20",
+      "obs": "teste semanal"
+    },
+    {
+      "queda": "2026-08-17T09:00",
+      "retorno": "2026-08-17T09:20",
+      "obs": "teste semanal"
+    },
+    {
+      "queda": "2026-08-24T09:00",
+      "retorno": "2026-08-24T09:20",
+      "obs": "teste semanal"
+    },
+    {
+      "queda": "2026-08-31T09:00",
+      "retorno": "2026-08-31T09:20",
+      "obs": "teste semanal"
+    }
+  ]
+}

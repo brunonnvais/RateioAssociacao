@@ -66,10 +66,21 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   value('lixo.adm_pct', 'LIXO', 'Taxa de administração do lixo', 'percentual', { min: '0', max: '99.99', origem: '07:15' }),
   value('lixo.caminhao', 'LIXO', 'Caminhão (valor mensal)', 'reais', { min: '0', origem: '07:15' }),
   value('lixo.pragas', 'LIXO', 'Controle de pragas (valor mensal)', 'reais', { min: '0', origem: '07:15' }),
-  value('lixo.peso_g12', 'LIXO', 'Peso do bloco G1/G2', 'percentual', { min: '0', max: '100', origem: '07:16' }),
-  value('lixo.peso_cliente_g2g3', 'LIXO', 'Peso do cliente dividido G2/G3', 'percentual', { min: '0', max: '100', origem: '07:16' }),
-  value('lixo.peso_cliente_contrato', 'LIXO', 'Peso do cliente com contrato fixo', 'percentual', { min: '0', max: '100', origem: '07:16' }),
-  value('lixo.peso_via', 'LIXO', 'Peso da Via', 'percentual', { min: '0', max: '100', origem: '07:16' }),
+  // DA-55 (Bruno, 02/11/2026): a pesagem do Estudo Base em kg; o peso de cada grupo é a fração exata kg ÷ total (07:16).
+  value('lixo.pesagem_g12', 'LIXO', 'Pesagem do bloco G1/G2', 'decimal', { casas: 3, min: '0', unidade: 'kg', origem: '07:16 (DA-55)' }),
+  value('lixo.pesagem_cliente_g2g3', 'LIXO', 'Pesagem do cliente dividido G2/G3', 'decimal', {
+    casas: 3,
+    min: '0',
+    unidade: 'kg',
+    origem: '07:16 (DA-55)',
+  }),
+  value('lixo.pesagem_cliente_contrato', 'LIXO', 'Pesagem do cliente com contrato fixo', 'decimal', {
+    casas: 3,
+    min: '0',
+    unidade: 'kg',
+    origem: '07:16 (DA-55)',
+  }),
+  value('lixo.pesagem_via', 'LIXO', 'Pesagem da Via', 'decimal', { casas: 3, min: '0', unidade: 'kg', origem: '07:16 (DA-55)' }),
   value('lixo.ajuste_peso_g12', 'LIXO', 'Ajuste do peso do bloco G1/G2', 'percentual', { min: '-100', max: '100', origem: '07:17' }),
   value('lixo.ajuste_peso_cliente_g2g3', 'LIXO', 'Ajuste do peso do cliente dividido G2/G3', 'percentual', {
     min: '-100',

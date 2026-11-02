@@ -252,7 +252,7 @@ test('E1-TC-023 tabela de divisão soma-100: soma exata (sem tolerância), clien
 });
 
 test('E1-TC-024 parâmetro não começa em mês FECHADO do rateio (o que valeu num mês fechado não muda)', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const operador = env.as('operador');
   await env.competences.open(operador, '2026-09', 'c');
   await env.competences.sendToReview(operador, '2026-09', 'LIXO', 'c');
@@ -293,7 +293,7 @@ test('E1-TC-030 competência: meses em ordem; ABERTO → EM CONFERÊNCIA → (vo
 
 test('E1-TC-031 fechamento recusado com ERRO no painel de conferência (agora e de novo ao aprovar)', async () => {
   let errors = ['Soma dos percentuais diferente de 100%'];
-  const env = await createE1World({ conference: { errorsOf: async () => errors } });
+  const env = await createE1World({ travaDoFechamento: false, conference: { errorsOf: async () => errors } });
   const operador = env.as('operador');
   await env.competences.open(operador, '2026-09', 'c');
   await env.competences.sendToReview(operador, '2026-09', 'GERADOR', 'c');
@@ -374,7 +374,7 @@ test('E1-TC-034 achado A2: com o fechamento pedido, ajuste, exclusão e "voltar"
 });
 
 test('E1-TC-035 achado A2: se os ajustes mudarem por outro caminho depois do pedido, a aprovação do fechamento é recusada', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { ids } = await env.seedClients(1);
   const operador = env.as('operador');
   await env.competences.open(operador, '2026-09', 'c');

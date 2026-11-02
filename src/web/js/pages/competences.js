@@ -324,6 +324,13 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
         ...(entry.rateio === 'G1G2' && user?.permissions?.includes('g1g2:view')
           ? [el('p', {}, [el('a', { href: `/g1g2/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir Energia G1+G2 do mês'])])]
           : []),
+        // E5: o gerador e o lixo do mês.
+        ...(entry.rateio === 'GERADOR' && user?.permissions?.includes('gerador:view')
+          ? [el('p', {}, [el('a', { href: `/gerador/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir Gerador do mês'])])]
+          : []),
+        ...(entry.rateio === 'LIXO' && user?.permissions?.includes('lixo:view')
+          ? [el('p', {}, [el('a', { href: `/lixo/meses/${encodeURIComponent(month)}`, 'data-link': '' }, ['Abrir Lixo orgânico do mês'])])]
+          : []),
         ...(entry.ajustes === null
           ? []
           : [

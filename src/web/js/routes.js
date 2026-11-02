@@ -50,6 +50,21 @@ export const ROUTES = Object.freeze([
     section: '/competencias',
     paramNames: ['mes'],
   },
+  // E5: gerador e lixo orgânico (os parâmetros ficam na tela de parâmetros).
+  {
+    pattern: new RegExp(`^/gerador/meses/${MONTH}$`),
+    title: 'Gerador do mês',
+    page: 'geradorMonth',
+    section: '/competencias',
+    paramNames: ['mes'],
+  },
+  {
+    pattern: new RegExp(`^/lixo/meses/${MONTH}$`),
+    title: 'Lixo orgânico do mês',
+    page: 'lixoMonth',
+    section: '/competencias',
+    paramNames: ['mes'],
+  },
   // E3: Energia G1+G2.
   { path: '/g1g2/cadastros', title: 'Cadastros do G1+G2', page: 'g1g2Setup', permission: 'g1g2-setup:view' },
   {

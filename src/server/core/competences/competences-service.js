@@ -270,8 +270,21 @@ export function createCompetencesService({
         throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${errors.join(' · ')}`, { field: 'conferencia' });
       }
 
-      // Sem cálculo, ou com as entradas mudadas depois dele, não fecha (409); o resumo do cálculo vai para o pedido.
-      const summary = (await closeGuards.get(rateio)?.(month, { confirmEmpty })) ?? {};
+      // Sem cálculo, ou com as entradas mudadas depois dele, não fecha (409); o resumo do cálculo vai para o pedido. Na aprovação
+      // (adjustmentsSeen vem do pedido), calcular está bloqueado pela pendência: a orientação é recusar o pedido antes (revisão
+      // da E5, B7).
+      const guard = async () => {
+        try {
+          return (await closeGuards.get(rateio)?.(month, { confirmEmpty })) ?? {};
+        } catch (error) {
+          if (!(error instanceof StateConflictError) || adjustmentsSeen === undefined) throw error;
+          throw new StateConflictError(
+            error.code,
+            `${error.message} Recuse este pedido de fechamento, corrija ou calcule de novo e peça o fechamento outra vez.`,
+          );
+        }
+      };
+      const summary = await guard();
       const before = stateSnapshot(month, rateio, 'EM_CONFERENCIA');
       // O gestor vê no pedido todos os ajustes do mês (DA-42: a revisão dos ajustes é o fechamento).
       const after = { ...stateSnapshot(month, rateio, 'FECHADO'), ...summary, 'Ajustes do mês': await adjustmentsText(entry) };
@@ -312,7 +325,8 @@ export function createCompetencesService({
           }
 
           // De novo ao aprovar: as entradas podem ter mudado depois do pedido (QA da E4, defeito 1).
-          await closeGuards.get(rateio)?.(month, { confirmEmpty });
+          await guard();
+
           await moveTo(current, 'EM_CONFERENCIA', 'FECHADO');
           // DA-49: a foto do que o cálculo usou, na MESMA transação do fechamento (o rateio registra o gancho).
           await closeHooks.get(rateio)?.(month, { userId: identity.userId });

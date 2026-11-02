@@ -305,7 +305,8 @@ test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acess
   assert.deepEqual(byFeature('E2'), ['g3-setup', 'g3']);
   assert.deepEqual(byFeature('E3'), ['g1g2-setup', 'g1g2']);
   assert.deepEqual(byFeature('E4'), ['abl-setup', 'abl']);
-  assert.equal(Object.keys(MODULES).length, 18, 'nenhum módulo sem entrega');
+  assert.deepEqual(byFeature('E5'), ['gerador', 'lixo']);
+  assert.equal(Object.keys(MODULES).length, 20, 'nenhum módulo sem entrega');
 
   assert.deepEqual(SEGREGATION_RULES, []);
   assert.equal(SELF_GRANT_FORBIDDEN.size, 0);
@@ -338,6 +339,8 @@ test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN m
     'g1g2:view',
     'abl-setup:view',
     'abl:view',
+    'gerador:view',
+    'lixo:view',
   ];
   const adminPermissions = [
     'access-profiles:view',
@@ -381,6 +384,10 @@ test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN m
       'abl-setup:edit',
       'abl:view',
       'abl:edit',
+      'gerador:view',
+      'gerador:edit',
+      'lixo:view',
+      'lixo:edit',
     ].sort(),
   );
   assert.deepEqual(
