@@ -18,6 +18,8 @@ import { competenceDetailPage, competencesPage } from './pages/competences.js';
 import { ablSetupPage, g1g2SetupPage, g3SetupPage } from './pages/g3-setup.js';
 import { ablMonthPage } from './pages/abl-month.js';
 import { g1g2MonthPage } from './pages/g1g2-month.js';
+import { geradorMonthPage } from './pages/gerador-month.js';
+import { lixoMonthPage } from './pages/lixo-month.js';
 import { g3MonthPage } from './pages/g3-month.js';
 
 let currentUser = null;
@@ -60,6 +62,8 @@ const pages = {
   ablSetup: (_route, context) => ablSetupPage(context),
   ablMonth: (route, context) => ablMonthPage(route.params.mes, context),
   g1g2Month: (route, context) => g1g2MonthPage(route.params.mes, context),
+  geradorMonth: (route, context) => geradorMonthPage(route.params.mes, context),
+  lixoMonth: (route, context) => lixoMonthPage(route.params.mes, context),
   changePassword: (_route, context) => changePasswordPage(context),
   login: (_route, context) => loginPage({ onSuccess: () => start(returnTo, { focus: true }), notice: context.takeFlash() }),
   notFound: () => [

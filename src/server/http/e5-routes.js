@@ -19,7 +19,8 @@ const reais = (value) => (value === null || value === undefined ? '' : formatarN
 const brl = (rational) => `R$ ${formatarNumeroPtBr(toFixed(rational, 2), { casas: 2 })}`;
 const brlCents = (cents) => brl(fromCents(BigInt(cents)));
 const number = (rational, places = 2) => formatarNumeroPtBr(toFixed(rational, places), { casas: places, milhar: true });
-const percent = (rational) => `${formatarNumeroPtBr(toFixed(rational, 4))}%`;
+/** Percentual com até 4 casas, sem zeros à direita ("3%", "52,6764%"). */
+const percent = (rational) => `${formatarNumeroPtBr(toFixed(rational, 4).replace(/\.?0+$/, ''))}%`;
 /** Horas exatas → "h:mm" (a duração de uma ocorrência é sempre de minutos inteiros). */
 const hoursText = (rational) => {
   const minutes = Number(toFixed(mul(rational, ratio(60n)), 0));
