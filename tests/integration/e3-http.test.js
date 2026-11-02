@@ -155,3 +155,49 @@ test('E3-IT-001 G1+G2 ponta a ponta: fixture de set/2026 pela API → cálculo =
   assert.equal((await send('POST', `/api/g1g2/meses/${month}/calculo`, 'operador')).status, 409);
   assert.equal((await send('PUT', `/api/g1g2/meses/${month}/entradas/custos`, 'operador', { itens: [], versao: 2 })).status, 409);
 });
+
+// E6 — emissão dos demonstrativos no MySQL, sobre o G1+G2 de set/2026 que o E3-IT-001 deixou FECHADO neste banco.
+test('E6-IT-001 emissão do G1+G2 pela API: prévia sem número; pedido na fila; RA-AAAA-NNNNNN; arquivo igual ao hash; reemissão v2', async () => {
+  const month = '2026-09';
+  const listed = await (await get(`/api/demonstrativos/${month}`, 'operador')).json();
+  const g1g2 = listed.rateios.find((r) => r.rateio === 'G1G2');
+  assert.equal(g1g2.emitivel, true, g1g2.motivo);
+  assert.ok(g1g2.previas.length > 1);
+
+  const preview = await get(`/api/demonstrativos/${month}/G1G2/previa/${g1g2.previas[0].id}`, 'financeiro');
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get('content-type'), 'application/pdf');
+  assert.equal(
+    Buffer.from(await preview.arrayBuffer())
+      .subarray(0, 5)
+      .toString(),
+    '%PDF-',
+  );
+  assert.equal((await send('POST', `/api/demonstrativos/${month}/G1G2/emissao`, 'financeiro')).status, 403);
+
+  await approve(await send('POST', `/api/demonstrativos/${month}/G1G2/emissao`, 'operador'));
+  const docs = (await (await get(`/api/demonstrativos/${month}`, 'diretoria')).json()).documentos;
+  assert.equal(docs.length, g1g2.previas.length);
+  assert.ok(docs.every((d) => /^RA-\d{4}-\d{6}$/.test(d.numero) && d.versao === 1 && d.situacao === 'VIGENTE'));
+  const file = await get(`/api/demonstrativos/arquivos/${docs[0].id}`, 'financeiro');
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const { createHash } = await import('node:crypto');
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), docs[0].sha256, 'o arquivo baixado é o guardado');
+  assert.equal(file.headers.get('x-content-sha256'), docs[0].sha256);
+
+  await approve(
+    await send('POST', `/api/demonstrativos/arquivos/${docs[0].id}/reemissao`, 'operador', { motivo: 'Segunda via corrigida' }),
+  );
+  const after = (await (await get(`/api/demonstrativos/${month}`, 'operador')).json()).documentos.filter(
+    (d) => d.numero === docs[0].numero,
+  );
+  assert.deepEqual(
+    after.map((d) => [d.versao, d.situacao]),
+    [
+      [1, 'SUBSTITUIDO'],
+      [2, 'VIGENTE'],
+    ],
+  );
+  const [{ total }] = await database.prisma.$queryRawUnsafe('SELECT COUNT(*) AS total FROM demonstrativos WHERE mapa_letras IS NOT NULL');
+  assert.equal(Number(total), 0, 'o G1+G2 não cita outros clientes: sem letras');
+});
