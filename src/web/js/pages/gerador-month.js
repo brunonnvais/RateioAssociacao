@@ -31,12 +31,26 @@ export function geradorMonthPage(month, { navigate, takeFlash }) {
             const queda = input(`${prefix}-queda`, values.queda, { type: 'datetime-local' });
             const retorno = input(`${prefix}-retorno`, values.retorno, { type: 'datetime-local' });
             const obs = input(`${prefix}-obs`, values.obs, { maxlength: '200' });
+            // DA-17: acima de 72 h, o servidor exige a confirmação explícita da duração.
+            const confirmed = el('input', {
+              id: `${prefix}-duracaoConfirmada`,
+              type: 'checkbox',
+              ...(values.duracaoConfirmada ? { checked: '' } : {}),
+            });
             for (const control of [queda, retorno, obs]) control.removeAttribute('inputmode');
             return {
-              nodes: [fieldOf(queda, 'Queda (data e hora)'), fieldOf(retorno, 'Retorno (data e hora)'), fieldOf(obs, 'Observação')],
-              read: () => ({ queda: queda.value, retorno: retorno.value, obs: obs.value }),
+              nodes: [
+                fieldOf(queda, 'Queda (data e hora)'),
+                fieldOf(retorno, 'Retorno (data e hora)'),
+                el('div', { class: 'pf-picker-option' }, [
+                  confirmed,
+                  el('label', { for: confirmed.id }, ['Confirmo a duração (queda de mais de 72 horas)']),
+                ]),
+                fieldOf(obs, 'Observação'),
+              ],
+              read: () => ({ queda: queda.value, retorno: retorno.value, obs: obs.value, duracaoConfirmada: confirmed.checked }),
               first: queda,
-              controls: { queda, retorno, obs },
+              controls: { queda, retorno, obs, duracaoConfirmada: confirmed },
             };
           },
         });

@@ -12,31 +12,67 @@ const MONTH = '2026-08';
 const code = (expected) => (error) => error.code === expected;
 const codes = (result) => result.avisos.map((a) => a.codigo);
 
-test('REV-E5-M1 pesos: folga de 0,001 p.p. (100,0051% recusado); 4 casas normalizadas com AVISO; 15 casas sem aviso (DA-55)', () => {
+test('REV-E5-M1 / DA-55 (decidida): pesagem em kg, pesos como fração exata; ajustes de peso que não somam zero recusam', () => {
   const base = calcInputLixo(fixtureLixo(MONTH));
-  assert.ok(!codes(calculateLixo(base)).includes('pesos-normalizados'), 'as 15 casas da fixture só diferem pelo arredondamento');
-  const typo = {
-    ...base,
-    params: { ...base.params, pesoG12: '19.6140', pesoVia: '26.5297', pesoDividido: '36.8317', pesoContrato: '17.0297' },
-  };
-  assert.throws(() => calculateLixo(typo), code('calculation-blocked'));
-  const four = {
-    ...base,
-    params: { ...base.params, pesoG12: '19.6040', pesoDividido: '36.8317', pesoContrato: '17.0297', pesoVia: '26.5347' },
-  };
-  assert.ok(codes(calculateLixo(four)).includes('pesos-normalizados'));
+  assert.equal(calculateLixo(base).totalCobradoCentavos, 2504660n);
+  assert.throws(() => calculateLixo({ ...base, params: { ...base.params, ajustePesoG12: '10.01' } }), code('calculation-blocked'));
+  // Um erro de pesagem (1990 em vez de 1980) é outra pesagem, não "arredondamento": muda o resultado, sem ajuste escondido.
+  const other = { ...base, params: { ...base.params, pesagemG12: '1990' } };
+  assert.notEqual(calculateLixo(other).linhas.find((l) => l.clienteId === 'CLI-29').centavos, 1086302n);
+  assert.equal(calculateLixo(other).totalCobradoCentavos, calculateLixo(other).totalCentavos);
 });
 
-test('REV-E5-M2 peso usado negativo e total negativo de cliente saem como AVISO (DA-56, aberta); o SIGA calcula igual', () => {
+test('REV-E5-M2 / DA-56 (decidida): total negativo de cliente RECUSA o cálculo, com o cliente e o ajuste que causou', () => {
   const base = calcInputLixo(fixtureLixo(MONTH));
-  const negative = {
+  // Ajuste de ADM negativo num cliente com 0% (CLI-07), compensado no CLI-30.
+  const adm = {
     ...base,
-    params: { ...base.params, pesoG12: '5', ajustePesoG12: '-10', pesoDividido: '51.4356', ajustePesoDividido: '10' },
+    clientes: base.clientes.map((c) =>
+      c.clienteId === 'CLI-07' ? { ...c, ajusteAdm: '-30' } : c.clienteId === 'CLI-30' ? { ...c, ajusteAdm: '-15' } : c,
+    ),
   };
-  const result = calculateLixo(negative);
-  assert.ok(codes(result).includes('peso-negativo'));
-  assert.ok(codes(result).includes('total-negativo'));
-  assert.equal(result.totalCobradoCentavos, result.totalCentavos);
+  assert.throws(
+    () => calculateLixo(adm),
+    (error) =>
+      error.code === 'calculation-blocked' &&
+      error.message.includes('O total do mês de «cliente:CLI-07» ficaria negativo (R$ -') &&
+      error.message.includes('por causa do ajuste de ADM (-30 p.p.).'),
+  );
+  // Ajuste de peso maior que a pesagem: peso usado negativo nos clientes G1/G2.
+  const weight = {
+    ...base,
+    params: { ...base.params, pesagemG12: '505', pesagemDividido: '5195', ajustePesoG12: '-10', ajustePesoDividido: '10' },
+  };
+  assert.throws(
+    () => calculateLixo(weight),
+    (error) =>
+      error.code === 'calculation-blocked' &&
+      error.message.includes('por causa do ajuste de peso do bloco G1/G2 (-10 p.p., maior que a pesagem)'),
+  );
+});
+
+test('REV-E5-M2 / DA-56 pelo serviço: a mensagem diz o nome curto do cliente (a marca vira o nome; o hash não tem nomes)', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const { clientId } = await loadLixoFixture(env, fixtureLixo(MONTH));
+  const vig = { inicio: MONTH, justificativa: 'x' };
+  const { vigencias } = await env.parameters.get(operador, 'lixo.clientes');
+  assert.ok(vigencias.length > 0);
+  const fx = fixtureLixo(MONTH);
+  const itens = fx.distribuicao.map((d) => ({
+    cliente: clientId(d.cliente),
+    percentual: d.percentual.replace('.', ','),
+    extras: { ajusteAdm: d.cliente === 'CLI-07' ? '-30' : d.cliente === 'CLI-30' ? '-15' : d.ajusteAdm },
+  }));
+  await env.passThrough(() =>
+    env.parameters.cancelVigencia(operador, { chave: 'lixo.clientes', id: vigencias[0].id, justificativa: 'Corrigir ajustes' }, 'c'),
+  );
+  await env.passThrough(() => env.parameters.proposeDistribution(operador, { chave: 'lixo.clientes', itens, ...vig }, 'c'));
+  await assert.rejects(env.lixoCalc.calculate(operador, MONTH, 'c'), (error) => {
+    assert.match(error.message, /O total do mês de CLI-07 ficaria negativo/);
+    assert.ok(error.details.erros.every((e) => !e.includes('«')));
+    return true;
+  });
 });
 
 test('REV-E5-B4 o cálculo puro também recusa valor negativo (entrada ou parâmetro)', () => {
@@ -110,4 +146,20 @@ test('REV-E5-B7 trava na aprovação com o pedido na fila: a mensagem manda recu
     assert.match(error.message, /Recuse este pedido de fechamento/);
     return true;
   });
+});
+
+test('DA-17 (decidida): queda de mais de 72 h exige confirmação explícita no lançamento; até 72 h, não', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  await loadGeradorFixture(env, fixtureGerador(MONTH));
+  const save = async (itens) =>
+    env.geradorEntries.save(operador, MONTH, 'ocorrencias', itens, (await env.geradorEntries.entriesAt(MONTH)).version, 'c');
+  await save([{ queda: '2026-08-03T09:00', retorno: '2026-08-06T09:00' }]); // exatamente 72 h: só o AVISO de 24 h no cálculo
+  await assert.rejects(save([{ queda: '2026-08-03T09:00', retorno: '2026-08-06T09:01' }]), (error) => {
+    assert.equal(error.code, 'duration-unconfirmed');
+    assert.equal(error.details.field, 'itens.0.duracaoConfirmada');
+    return true;
+  });
+  await save([{ queda: '2026-08-03T09:00', retorno: '2026-08-06T09:01', duracaoConfirmada: true }]);
+  assert.equal((await env.geradorEntries.entriesAt(MONTH)).ocorrencias[0].duracaoConfirmada, true);
 });

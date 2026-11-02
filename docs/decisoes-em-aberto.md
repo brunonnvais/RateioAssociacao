@@ -211,6 +211,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - Entra na competência pela data da queda.
   - Duração ≥ 24 h permitida, com sinal ALERTA (na E5, AVISO no cálculo; o nível no painel de conferência é da E6).
   - Para os dados existentes, o resultado é idêntico.
+- **Complemento DECIDIDO** (Bruno, 02/11/2026, na aprovação da E5): queda de **mais de 72 h** exige **confirmação explícita**
+  no lançamento ("Confirmo a duração"), além do AVISO de 24 h; a confirmação fica gravada na ocorrência.
 
 ### DA-18 — Detalhes do lixo
 - **Situação:** ABERTA. **Decide:** gestor da área.
@@ -510,31 +512,26 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
     entradas (no ABL: os lançamentos, o valor deles, o total cobrado e a diferença).
 - **Implementação:** cada rateio registra a trava (`registerCloseGuard`), chamada ao pedir e de novo ao aprovar.
 
-### DA-55 — Pesos do lixo que não somam exatamente 100%
-- **Situação:** PROPOSTA ADOTADA na E5. **Decide:** Bruno.
+### DA-55 — Pesos do lixo: pesagem em kg e fração exata
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na aprovação da E5).
 - **Contexto:** no SIGA os pesos do lixo são frações exatas da pesagem (1980/10100, 3720/10100…, 07:16), dízimas periódicas
-  em percentual. Guardados como percentual (até 15 casas), eles nunca somam exatamente 100%; digitados com 4 casas, como a
-  tela do SIGA mostra, somam 100,0001%. Uma conferência exata "pesos = 100%" recusaria os valores reais.
-- **Proposta adotada:** os quatro pesos (com os ajustes) são **normalizados pela soma** antes do cálculo, com **AVISO** sempre
-  que a soma não for 100% além do arredondamento das 15 casas; soma a mais de **0,001 p.p.** de 100% é erro de digitação e
-  recusa o cálculo (`docs/regras/lixo.md`, seções 2 e 6). A folga era 0,01 p.p. e foi apertada na revisão da E5 (M1): com
-  ela, um peso digitado errado (19,6140 em vez de 19,6040) passava em silêncio e movia até R$ 1,56.
-- **Efeito no valor:** com os pesos de 15 casas, a diferença para o SIGA fica perto de 10⁻¹⁷ e não move centavo (aceite de
-  ago/2026); com 4 casas, como a tela do SIGA mostra, fica abaixo de R$ 0,01 (com AVISO). Pesos com menos casas que somam
-  100% (ex.: 19,60 / 36,83 / 17,03 / 26,54) não são normalizados: são outros pesos, e o resultado se afasta do SIGA.
-- **Alternativa:** guardar a pesagem em kg (1980, 3720, 1720, 2680), como o "Estudo Base", e calcular as frações exatas;
-  muda o tipo de quatro parâmetros do catálogo.
+  em percentual. Guardados como percentual, nunca somam exatamente 100%. Na E5 a proposta foi normalizar pela soma, com uma
+  folga de 0,001 p.p. e AVISO.
+- **Decisão:** guardar a **pesagem em kg** (ex.: 1980, 3720, 1720 e 2680) e calcular cada peso como a **fração exata** kg ÷
+  total da pesagem. Saem a normalização e a folga. Os ajustes de peso continuam em p.p. e precisam somar zero.
+- **Implementação:** parâmetros `lixo.pesagem_g12`, `lixo.pesagem_cliente_g2g3`, `lixo.pesagem_cliente_contrato` e
+  `lixo.pesagem_via` (kg, com vigência), no lugar dos antigos `lixo.peso_*` em % (chaves novas, para um valor antigo em % nunca
+  ser lido como kg). O aceite contra o SIGA e os 500 cenários aleatórios continuam passando.
 
-### DA-56 — Lixo: peso usado ou total de cliente negativo
-- **Situação:** ABERTA. **Decide:** Bruno. Origem: achado M2 da revisão independente da E5.
-- **Contexto:** o SIGA aceita, em silêncio, resultados absurdos:
-  - um ajuste de peso maior que o peso (ex.: peso G1/G2 5% com ajuste −10 p.p.) deixa o peso usado negativo, e os clientes
-    G1/G2 ficam com crédito (total negativo) enquanto o cliente dividido paga a mais;
-  - um ajuste de ADM negativo num cliente com 0% deixa o total dele negativo.
-  O catálogo aceita ajuste de peso de −100 a 100 p.p., sem relação com o peso base.
-- **O que a E5 faz:** reproduz o SIGA e mostra **AVISO** ("peso negativo", "total do mês negativo"); não recusa.
-- **Opções:** (1) recusar o cálculo quando um peso usado ou a fatia de ADM de um cliente ficar negativo; (2) manter o AVISO
-  (como está); (3) recusar só o peso negativo e avisar o total negativo.
+### DA-56 — Lixo: total negativo de cliente
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na aprovação da E5). Origem: achado M2 da revisão independente da E5.
+- **Contexto:** o SIGA aceita em silêncio total negativo de cliente (ex.: ajuste de peso maior que a pesagem; ajuste de ADM
+  negativo num cliente com 0%; desconto do contrato fixo).
+- **Decisão:** total negativo de cliente no lixo **recusa o cálculo** (erro), com mensagem dizendo **o cliente e o ajuste que
+  causou**. Crédito, se um dia for necessário, entra como **ajuste em R$ com justificativa** (ajuste da competência, fora do
+  pool).
+- **Implementação:** `calculateLixo` recusa e aponta a causa (ajuste de ADM, ajuste de peso maior que a pesagem, desconto do
+  contrato); o serviço troca o id pelo nome curto. Peso usado negativo que não chegue a deixar total negativo continua AVISO.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

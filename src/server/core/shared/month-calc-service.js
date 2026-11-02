@@ -47,6 +47,22 @@ export function createMonthCalcService({
     }
   }
 
+  /** O cálculo puro marca o cliente como «cliente:id» nas mensagens (DA-56); aqui a marca vira o nome curto. */
+  async function withClientNames(error) {
+    const names = new Map();
+    const replace = async (text) => {
+      let out = text;
+      for (const [token, id] of [...text.matchAll(/«cliente:([^»]+)»/g)]) {
+        if (!names.has(id)) names.set(id, (await clients.getClient(id))?.shortName ?? '(cliente removido)');
+        out = out.replaceAll(token, names.get(id));
+      }
+
+      return out;
+    };
+    const erros = Array.isArray(error.details.erros) ? await Promise.all(error.details.erros.map(replace)) : undefined;
+    return new ValidationError(error.code, await replace(error.message), { ...error.details, ...(erros ? { erros } : {}) });
+  }
+
   /** Resultado gravado → nomes dos clientes (o núcleo do cálculo não conhece nomes). */
   async function view(calc, currentHash) {
     if (!calc) return null;
@@ -96,7 +112,14 @@ export function createMonthCalcService({
       assertMonth(month);
       await competences.assertWritable(month, rateio);
       const input = await gather(month);
-      const result = serialize(calculate(input));
+      let computed;
+      try {
+        computed = calculate(input);
+      } catch (error) {
+        throw error instanceof ValidationError ? await withClientNames(error) : error;
+      }
+
+      const result = serialize(computed);
       const hash = hashOf(input);
       return transaction(async () => {
         await competences.assertWritable(month, rateio); // de novo na transação

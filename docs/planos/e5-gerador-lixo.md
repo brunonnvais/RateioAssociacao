@@ -74,11 +74,11 @@ Tudo em `docs/regras/lixo.md`. Resumo do que o código faz:
 |---|---|---|
 | DA-14, DA-15 | decididas | excedente 52,5/47,5; desconto abaixo do contrato |
 | DA-16 | aberta (proposta) | divisão G2/G3 do cliente dividido, só informativa |
-| DA-17 | proposta adotada | ocorrências com data e hora; competência pela data da queda; ≥ 24 h com AVISO |
+| DA-17 | proposta adotada; complemento decidido (02/11) | ocorrências com data e hora; competência pela data da queda; ≥ 24 h com AVISO; acima de 72 h, confirmação explícita no lançamento |
 | DA-18 | aberta (propostas) | CADRI fora da taxa adm. e ajuste sobre o AB14 (reproduzir); rótulos e cliente com 0% na E6 |
 | DA-25, DA-52, DA-53 | decididas | maior resto, desempate pelo código do cliente |
-| DA-55 | proposta adotada | pesos do lixo normalizados pela soma (folga de 0,001 p.p., AVISO) |
-| DA-56 | aberta | peso usado ou total de cliente negativo no lixo (hoje AVISO) |
+| DA-55 | decidida (02/11) | pesagem do lixo em kg; pesos como fração exata kg ÷ total |
+| DA-56 | decidida (02/11) | total negativo de cliente no lixo recusa o cálculo, com o cliente e o ajuste |
 | DA-50, DA-54 | decididas | migrations preservam dados; trava do fechamento |
 
 ## Pronto quando

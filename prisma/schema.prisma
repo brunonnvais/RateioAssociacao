@@ -646,12 +646,14 @@ model GeradorMes {
 
 /// E5 — queda e retorno do gerador com data e hora local "AAAA-MM-DDTHH:MM" (DA-17); entra no mês pela data da queda.
 model GeradorOcorrencia {
-  id      String  @id @db.VarChar(36)
-  mes     String  @db.Char(7)
-  ordem   Int
-  queda   String  @db.Char(16)
-  retorno String  @db.Char(16)
-  obs     String? @db.VarChar(200)
+  id                String  @id @db.VarChar(36)
+  mes               String  @db.Char(7)
+  ordem             Int
+  queda             String  @db.Char(16)
+  retorno           String  @db.Char(16)
+  obs               String? @db.VarChar(200)
+  /// DA-17: acima de 72 h, a duração foi confirmada no lançamento.
+  duracaoConfirmada Boolean @default(false) @map("duracao_confirmada")
 
   @@index([mes])
   @@map("gerador_ocorrencias")

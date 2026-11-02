@@ -50,7 +50,12 @@ export function createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoC
       versao: data.version,
       podeEditar: data.canEdit,
       observacao: data.observacao ?? '',
-      ocorrencias: data.ocorrencias.map(({ queda, retorno, obs }) => ({ queda, retorno, obs: obs ?? '' })),
+      ocorrencias: data.ocorrencias.map(({ queda, retorno, obs, duracaoConfirmada }) => ({
+        queda,
+        retorno,
+        obs: obs ?? '',
+        duracaoConfirmada: duracaoConfirmada === true,
+      })),
     });
   }
 

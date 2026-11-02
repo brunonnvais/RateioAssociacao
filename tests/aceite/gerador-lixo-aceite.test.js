@@ -131,20 +131,26 @@ describe('Aceite lixo — sistema novo × oráculo do SIGA (docs/regras/lixo.md)
     assert.equal(result.totalCobradoCentavos, result.totalCentavos);
   });
 
-  it('controles recusam: Σ % ≠ 100; Σ ajustes de ADM ≠ 0; pesos ≠ 100% (além de 0,01 p.p., DA-55); papel repetido', () => {
+  it('controles recusam: Σ % ≠ 100; Σ ajustes de ADM ≠ 0; ajustes de peso que não somam zero; pesagem zero; papel repetido', () => {
     const base = calcInputLixo(fixtureLixo('2026-08'));
     const blocked = (input) => assert.throws(() => calculateLixo(input), code('calculation-blocked'));
     blocked({ ...base, clientes: base.clientes.map((c, i) => (i === 0 ? { ...c, pct: '4' } : c)) });
     blocked({ ...base, clientes: base.clientes.map((c, i) => (i === 0 ? { ...c, ajusteAdm: '1' } : c)) });
-    blocked({ ...base, params: { ...base.params, pesoVia: '26.6' } });
+    blocked({ ...base, params: { ...base.params, ajustePesoG12: '11' } });
+    blocked({ ...base, params: { ...base.params, pesagemG12: '0', pesagemDividido: '0', pesagemContrato: '0', pesagemVia: '0' } });
     blocked({ ...base, params: { ...base.params, clienteContrato: 'CLI-28' } });
     blocked({ ...base, params: { ...base.params, clienteContrato: base.params.clienteDividido } });
-    // Pesos digitados com 4 casas (19,6040 + 36,8317 + 17,0297 + 26,5347 = 100,0001): dentro de 0,01 p.p., normalizados.
-    const typed = {
+  });
+
+  it('DA-55: os pesos são a fração exata da pesagem em kg (1980/10100…); outra escala da pesagem dá o mesmo resultado', () => {
+    const base = calcInputLixo(fixtureLixo('2026-08'));
+    const result = calculateLixo(base);
+    assert.deepEqual(result.pesos.contrato, ratio(1720n, 10100n), 'o peso do contrato é 1720 ÷ 10100, exato');
+    const half = {
       ...base,
-      params: { ...base.params, pesoG12: '19.6040', pesoDividido: '36.8317', pesoContrato: '17.0297', pesoVia: '26.5347' },
+      params: { ...base.params, pesagemG12: '990', pesagemDividido: '1860', pesagemContrato: '860', pesagemVia: '1340' },
     };
-    assert.equal(calculateLixo(typed).totalCobradoCentavos, calculateLixo(typed).totalCentavos);
+    assert.deepEqual(cents(calculateLixo(half)), cents(result));
   });
 
   it('DA-52: reordenar o bloco G1/G2 não muda nenhum centavo', () => {

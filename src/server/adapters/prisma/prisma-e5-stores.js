@@ -26,12 +26,15 @@ export function createPrismaGeradorEntriesStore({ db }) {
   return Object.freeze({
     ...headerStore(db, 'geradorMes'),
     async listRows(mes) {
-      return (await db().geradorOcorrencia.findMany({ where: { mes }, orderBy: { ordem: 'asc' } })).map(({ id, queda, retorno, obs }) => ({
-        id,
-        queda,
-        retorno,
-        obs,
-      }));
+      return (await db().geradorOcorrencia.findMany({ where: { mes }, orderBy: { ordem: 'asc' } })).map(
+        ({ id, queda, retorno, obs, duracaoConfirmada }) => ({
+          id,
+          queda,
+          retorno,
+          obs,
+          duracaoConfirmada,
+        }),
+      );
     },
     async replaceRows(mes, rows) {
       await db().geradorOcorrencia.deleteMany({ where: { mes } });
@@ -44,6 +47,7 @@ export function createPrismaGeradorEntriesStore({ db }) {
           queda: row.queda,
           retorno: row.retorno,
           obs: row.obs ?? null,
+          duracaoConfirmada: row.duracaoConfirmada === true,
         })),
       });
     },

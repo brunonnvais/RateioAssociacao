@@ -1,7 +1,7 @@
 // Propriedade do gerador e do lixo contra o oráculo do SIGA (revisão independente da E5: o teste do revisor virou teste do
 // projeto). Cenários pseudoaleatórios com semente fixa (o mesmo conjunto a cada execução): cada cliente a ± R$ 0,01 do SIGA,
 // Σ clientes = total arredondado, o cliente do contrato paga o valor exato, as colunas fecham no total de cada cliente e
-// inverter a ordem da entrada não muda nenhum centavo (DA-52). Cobre CADRI, contrato zero, cliente com 0%, cliente dividido
+// inverter a ordem da entrada não muda nenhum centavo (DA-52); onde o SIGA daria total negativo, o cálculo recusa (DA-56). Cobre CADRI, contrato zero, cliente com 0%, cliente dividido
 // com 0% e ajustes de ADM; no gerador, ocorrências virando a meia-noite. Clientes como códigos (DA-35).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -38,7 +38,7 @@ function lixoScenario(rnd) {
   }
 
   let left = 10000;
-  const pesos = [];
+  const pesos = []; // a pesagem em kg (soma 100 kg): o peso é a fração exata kg ÷ 100 (DA-55)
   for (let i = 0; i < 4; i += 1) {
     const v = i === 3 ? left : Math.floor(rnd() * left * 0.6);
     left -= v;
@@ -68,10 +68,10 @@ const lixoInput = (s, clientes) => ({
     admPct: String(s.adm),
     caminhao: String(s.caminhao),
     pragas: String(s.pragas),
-    pesoG12: String(s.pesos[0]),
-    pesoDividido: String(s.pesos[1]),
-    pesoContrato: String(s.pesos[2]),
-    pesoVia: String(s.pesos[3]),
+    pesagemG12: String(s.pesos[0]),
+    pesagemDividido: String(s.pesos[1]),
+    pesagemContrato: String(s.pesos[2]),
+    pesagemVia: String(s.pesos[3]),
     ajustePesoG12: String(s.ajuste),
     ajustePesoDividido: String(-s.ajuste),
     divididoPctG12: String(s.xp),
@@ -88,6 +88,7 @@ const lixoInput = (s, clientes) => ({
 test('PROP-LIXO 500 cenários × lixoCalc: cada cliente ± R$ 0,01; Σ = total; contrato exato; colunas fecham; ordem não importa', () => {
   const { lixoCalc } = carregarOraculo('lixo');
   const rnd = generator(12345);
+  let refused = 0;
   for (let t = 0; t < 500; t += 1) {
     const s = lixoScenario(rnd);
     const siga = lixoCalc({
@@ -110,6 +111,16 @@ test('PROP-LIXO 500 cenários × lixoCalc: cada cliente ± R$ 0,01; Σ = total; 
       'CLI-32': siga.cli32.total,
       ...Object.fromEntries(siga.clientes.map((c) => [c.nome, c.total])),
     };
+    // DA-56: onde o SIGA dá total negativo a algum cliente, o sistema recusa o cálculo (e diz o cliente e o ajuste).
+    if (Object.values(expected).some((value) => value < -1e-9)) {
+      assert.throws(
+        () => calculateLixo(lixoInput(s, s.clientes)),
+        (error) => error.code === 'calculation-blocked' && /ficaria negativo/.test(error.message),
+      );
+      refused += 1;
+      continue;
+    }
+
     const result = calculateLixo(lixoInput(s, s.clientes));
     for (const line of result.linhas) {
       const diff = Math.abs(Number(line.centavos) / 100 - expected[line.clienteId]);
@@ -125,6 +136,8 @@ test('PROP-LIXO 500 cenários × lixoCalc: cada cliente ± R$ 0,01; Σ = total; 
     if (s.contrato > 0) assert.equal(result.linhas.find((l) => l.clienteId === 'CLI-32').centavos, BigInt(Math.round(s.contrato * 100)));
     assert.equal(cents(calculateLixo(lixoInput(s, [...s.clientes].reverse()))), cents(result), `cenário ${t}: ordem`);
   }
+
+  assert.ok(refused > 0 && refused < 500, `os cenários cobrem os dois casos (recusados: ${refused})`);
 });
 
 test('PROP-GERADOR 500 cenários × gerCalc: cada cliente ± R$ 0,01; Σ = total; ordem não importa; virada de dia', () => {

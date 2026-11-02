@@ -34,7 +34,7 @@ a regra: o código não tem nenhum cliente fixo.
 | `lixo.caminhao` | `caminhao` (07:15) | R$ 5.250,00 |
 | `lixo.pragas` | `pragas` (07:15) | R$ 907,85 |
 | `lixo.adm_pct` | `admPct` (07:15) | 13,5% |
-| `lixo.peso_g12`, `lixo.peso_cliente_g2g3`, `lixo.peso_cliente_contrato`, `lixo.peso_via` | `pesos` (07:16) | 1980/10100, 3720/10100, 1720/10100, 2680/10100 |
+| `lixo.pesagem_g12`, `lixo.pesagem_cliente_g2g3`, `lixo.pesagem_cliente_contrato`, `lixo.pesagem_via` (kg) | `pesos` (07:16) | 1980, 3720, 1720 e 2680 kg (pesos 1980/10100…) |
 | `lixo.ajuste_peso_g12`, `lixo.ajuste_peso_cliente_g2g3` | `ajPesos` (07:17) | +10 p.p., −10 p.p. |
 | `lixo.cliente_g2g3_pct_g12` | `xodoPctG12` (07:18) | 5% |
 | `lixo.contrato_valor` | `swiftContrato` (07:18) | R$ 3.500,00 |
@@ -42,8 +42,8 @@ a regra: o código não tem nenhum cliente fixo.
 | `lixo.cliente_g2g3_parte_g2` | `xodoSplitG2` (07:18) | 52,67642024016139% (só informativo, DA-16) |
 | `lixo.clientes` | `clientes` (07:21-26) | % e ajuste de ADM de cada cliente G1/G2 |
 
-Os pesos vêm da pesagem de 10 dias do "Estudo Base" e são frações exatas (1980/10100…). No sistema novo, cada peso é um
-percentual com até 15 casas; como a soma deles nunca dá exatamente 100%, eles são normalizados pela soma (DA-55). A diferença para a fração fica perto de 10⁻¹⁷ e não move centavo.
+Os pesos vêm da pesagem de 10 dias do "Estudo Base". O sistema guarda a **pesagem em kg** e calcula cada peso como a
+**fração exata** kg ÷ total da pesagem (DA-55), como o SIGA (1980/10100…): sem arredondamento nem ajuste.
 
 ## 3. Passo a passo (`lixoCalc`)
 Toda a conta é exata (racional); só os valores finais viram centavos (seção 5).
@@ -53,6 +53,7 @@ Toda a conta é exata (racional); só os valores finais viram centavos (seção 
 3. **Pool ADM** = caminhão + pragas + taxa adm. + CADRI (07:54).
 4. **Total a ratear** = lixo + pool ADM (07:55).
 5. **Pesos usados** (07:56):
+   - peso de cada grupo = pesagem do grupo ÷ total da pesagem (DA-55);
    - bloco G1/G2: `pg` = peso G1/G2 + ajuste G1/G2;
    - cliente dividido: `px` = peso + ajuste;
    - cliente do contrato: `ps` = peso (sem ajuste);
@@ -148,16 +149,18 @@ com **337,37**, onde o SIGA mostra 337,38: diferença de 0,0063, dentro da toler
 
 ## 6. Controles
 No SIGA são só avisos na tela (07:136-139). No sistema novo, os quatro primeiros **recusam o cálculo** (não grava; sem
-cálculo, a trava do fechamento da DA-54 impede fechar). Os dois últimos são AVISOS.
+cálculo, a trava do fechamento da DA-54 impede fechar), assim como o total negativo de um cliente (DA-56). Os demais são
+AVISOS.
 
 | Controle | Regra | No sistema novo |
 |---|---|---|
 | Soma dos % | Σ % dos clientes G1/G2 + % do cliente dividido = 100 | recusa |
 | Ajustes de ADM | Σ ajustes de ADM = 0 | recusa |
-| Pesos | pg + px + ps + pv = 100% (base + ajustes), com folga de 0,001 p.p.; dentro dela, os pesos são normalizados pela soma, com AVISO se a diferença passar do arredondamento (DA-55) | recusa (no SIGA aparece só como "cobrado ≠ total") |
+| Pesos | os ajustes de peso (G1/G2 e cliente dividido) somam zero, para os pesos usados somarem 100%; pesagem total maior que zero (DA-55) | recusa (no SIGA aparece só como "cobrado ≠ total") |
 | Cobrado = total | Σ dos pagadores = total a ratear (exato) | recusa (consequência dos três de cima; fica como garantia) |
 | Contrato acima do calculado | o cliente do contrato calculado abaixo do contrato: desconto dos demais (DA-15) | AVISO |
-| Peso usado ou total de cliente negativo | ajuste maior que o peso; ajuste de ADM negativo num cliente com 0% (DA-56, aberta) | AVISO |
+| Total de cliente negativo | ex.: ajuste de peso maior que a pesagem; ajuste de ADM negativo num cliente com 0%; desconto do contrato (DA-56) | recusa, dizendo o cliente e o ajuste que causou |
+| Peso usado negativo | ajuste de peso maior que a pesagem do grupo | AVISO (e, se deixar algum total negativo, a recusa acima) |
 
 Também recusa: lixo, caminhão, pragas ou CADRI negativos; cliente dividido ou cliente do contrato que também esteja na
 distribuição do bloco G1/G2; parâmetro que falte no mês.
@@ -176,5 +179,5 @@ distribuição do bloco G1/G2; parâmetro que falte no mês.
 | DA-15 | decidida | abaixo do contrato, desconto dos demais, com AVISO (passo 11) |
 | DA-16 | aberta (proposta: parâmetro informativo) | divisão G2/G3 do cliente dividido (passo 13) |
 | DA-18 | aberta (propostas: reproduzir a e d; b e c na E6) | CADRI fora da taxa adm.; ajuste sobre o AB14; rótulos; cliente com 0% |
-| DA-55 | proposta adotada | pesos normalizados pela soma, folga de 0,001 p.p., AVISO |
-| DA-56 | aberta | peso usado ou total de cliente negativo: hoje AVISO |
+| DA-55 | decidida | pesagem em kg; pesos como fração exata kg ÷ total |
+| DA-56 | decidida | total negativo de cliente recusa o cálculo; crédito só como ajuste em R$ com justificativa |

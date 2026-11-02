@@ -7,6 +7,7 @@ import { createMonthEntriesService } from '../shared/month-entries.js';
 import { minutesOf } from './calculation.js';
 
 const MAX_ROWS = 500;
+const CONFIRMAR_ACIMA_DE_MINUTOS = 72 * 60; // DA-17: queda de mais de 72 h exige confirmação
 // Segundos zerados (":00") são aceitos e descartados: alguns navegadores de celular os mandam no datetime-local (revisão da
 // E5, B9).
 const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::00(?:\.0+)?)?$/;
@@ -47,10 +48,20 @@ function parseOcorrencias(input, month, newId) {
       });
     }
 
+    // DA-17 (Bruno, 02/11/2026): acima de 72 h, a duração precisa de confirmação explícita no lançamento (além do AVISO de 24 h).
+    const long = minutesOf(retorno) - minutesOf(queda) > CONFIRMAR_ACIMA_DE_MINUTOS;
+    if (long && raw?.duracaoConfirmada !== true) {
+      throw new ValidationError(
+        'duration-unconfirmed',
+        `Ocorrência ${index + 1}: a queda durou mais de 72 horas. Confira as datas e marque "Confirmo a duração".`,
+        { field: at(index, 'duracaoConfirmada') },
+      );
+    }
+
     const obs = text(raw?.obs);
     if (obs.length > 200)
       throw new ValidationError('invalid-text', `Ocorrência ${index + 1}: observação com até 200 caracteres.`, { field: at(index, 'obs') });
-    return { id: newId(), queda, retorno, obs: obs || null };
+    return { id: newId(), queda, retorno, obs: obs || null, duracaoConfirmada: long };
   });
 }
 
@@ -62,7 +73,10 @@ export function createGeradorEntriesService({ newId = randomUUID, ...deps }) {
     rows.length === 0
       ? null
       : Object.fromEntries(
-          rows.map((r, i) => [`Ocorrência ${i + 1}`, `${shown(r.queda)} → ${shown(r.retorno)}${r.obs ? ` (${r.obs})` : ''}`]),
+          rows.map((r, i) => [
+            `Ocorrência ${i + 1}`,
+            `${shown(r.queda)} → ${shown(r.retorno)}${r.duracaoConfirmada ? ' (duração confirmada)' : ''}${r.obs ? ` (${r.obs})` : ''}`,
+          ]),
         );
   return createMonthEntriesService({
     ...deps,

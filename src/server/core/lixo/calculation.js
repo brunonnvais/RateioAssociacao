@@ -5,13 +5,13 @@
 import { ValidationError } from '../shared/errors.js';
 import { largestRemainder, largestRemainderTo } from '../money/largest-remainder.js';
 import { byClientOrder } from '../shared/calculation-record.js';
-import { ONE, ZERO, add, compare, div, fromCents, fromDecimal, isZero, mul, neg, ratio, sub, sum } from '../money/rational.js';
+import { ONE, ZERO, add, compare, div, fromCents, fromDecimal, isZero, mul, neg, ratio, sub, sum, toFixed } from '../money/rational.js';
+import { formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
 
 const HUNDRED = ratio(100n);
-const PESO_TOLERANCIA = ratio(1n, 100_000n); // 0,001 p.p. (DA-55; revisão da E5, M1)
-const PESO_ARREDONDAMENTO = ratio(1n, 10n ** 12n); // abaixo disso, só o arredondamento das 15 casas: sem aviso
 const pct = (text) => div(fromDecimal(text ?? '0'), HUNDRED); // percentual guardado em % ("13.5") → fração
 const amount = (text) => fromDecimal(text ?? '0');
+const pp = (rational) => formatarNumeroPtBr(toFixed(rational, 4).replace(/\.?0+$/, ''));
 
 /** Papéis de quem paga (regras, seção 1). */
 export const PAPEIS = Object.freeze({ G1G2: 'G1G2', DIVIDIDO: 'DIVIDIDO', CONTRATO: 'CONTRATO' });
@@ -19,8 +19,8 @@ const COLUNAS = Object.freeze(['lixo', 'via', 'adm', 'contrato']); // (A), (B), 
 
 /**
  * @param {{ entries: { lixoG12: string, lixoG3: string, cadri: string },
- *           params: { admPct: string, caminhao: string, pragas: string, pesoG12: string, pesoDividido: string,
- *                     pesoContrato: string, pesoVia: string, ajustePesoG12: string, ajustePesoDividido: string,
+ *           params: { admPct: string, caminhao: string, pragas: string, pesagemG12: string, pesagemDividido: string,
+ *                     pesagemContrato: string, pesagemVia: string, ajustePesoG12: string, ajustePesoDividido: string,
  *                     divididoPctG12: string, divididoParteG2: string, contratoValor: string, contratoParteG12: string,
  *                     clienteDividido: string, clienteContrato: string },
  *           clientes: Array<{ clienteId: string, pct: string, ajusteAdm: string }>,
@@ -57,24 +57,19 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
   const somaAjustesAdm = sum(clientes.map((c) => fromDecimal(c.ajusteAdm ?? '0')));
   if (!isZero(somaAjustesAdm)) erros.push('A soma dos ajustes de ADM dos clientes G1/G2 não dá zero.');
 
-  // 5. Pesos usados (07:56): G1/G2 e o cliente dividido com ajuste; o do contrato e a Via sem ajuste. DA-55: no SIGA os pesos
-  // são frações exatas (1980/10100…, dízimas), que um percentual digitado não representa; eles são normalizados pela soma, e
-  // uma soma a mais de 0,001 p.p. de 100% é erro de digitação (recusa); entre o arredondamento e a folga, normaliza com AVISO.
-  const raw = {
-    g12: add(pct(params.pesoG12), pct(params.ajustePesoG12)),
-    dividido: add(pct(params.pesoDividido), pct(params.ajustePesoDividido)),
-    contrato: pct(params.pesoContrato),
-    via: pct(params.pesoVia),
-  };
-  const somaPesos = sum(Object.values(raw));
-  const folga = sub(somaPesos, ONE);
-  if (compare(folga, PESO_TOLERANCIA) > 0 || compare(folga, neg(PESO_TOLERANCIA)) < 0 || isZero(somaPesos)) {
-    erros.push('Os pesos do lixo (com os ajustes) não somam 100%.');
-  }
-
-  const normalizado = compare(folga, PESO_ARREDONDAMENTO) > 0 || compare(folga, neg(PESO_ARREDONDAMENTO)) < 0;
-  const norm = (value) => (isZero(somaPesos) ? ZERO : div(value, somaPesos));
-  const [pg, px, ps, pv] = [norm(raw.g12), norm(raw.dividido), norm(raw.contrato), norm(raw.via)];
+  // 5. Pesos usados (07:56). DA-55 (Bruno, 02/11/2026): a pesagem em kg do Estudo Base; o peso de cada grupo é a fração exata
+  // kg ÷ total (como 1980/10100 no SIGA). G1/G2 e o cliente dividido somam o ajuste em p.p.; o do contrato e a Via, não.
+  const kg = [params.pesagemG12, params.pesagemDividido, params.pesagemContrato, params.pesagemVia].map(amount);
+  const totalKg = sum(kg);
+  const fraction = (value) => (isZero(totalKg) ? ZERO : div(value, totalKg));
+  if (isZero(totalKg)) erros.push('A pesagem do lixo é zero.');
+  const ajustesPeso = add(pct(params.ajustePesoG12), pct(params.ajustePesoDividido));
+  if (!isZero(ajustesPeso))
+    erros.push('Os ajustes de peso do bloco G1/G2 e do cliente dividido precisam somar zero (os pesos somam 100%).');
+  const pg = add(fraction(kg[0]), pct(params.ajustePesoG12));
+  const px = add(fraction(kg[1]), pct(params.ajustePesoDividido));
+  const ps = fraction(kg[2]);
+  const pv = fraction(kg[3]);
   const s3 = sum([pg, px, ps]);
   if (isZero(s3)) erros.push('Os pesos do bloco G1/G2, do cliente dividido e do cliente do contrato são todos zero.');
   if (erros.length > 0) throw new ValidationError('calculation-blocked', `O cálculo não fecha: ${erros.join(' ')}`, { erros });
@@ -147,6 +142,30 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
     });
   }
 
+  // DA-56 (Bruno, 02/11/2026): total negativo de um cliente RECUSA o cálculo, dizendo o cliente e o ajuste que causou. Crédito,
+  // se um dia for necessário, entra como ajuste em R$ com justificativa (fora do pool). O nome do cliente vem do serviço: a
+  // mensagem leva a marca «cliente:id».
+  const negativeTotals = payers
+    .filter((payer) => compare(exactOf(payer), ZERO) < 0)
+    .map((payer) => {
+      const causes = [];
+      if (payer.fatiaAdm && compare(payer.fatiaAdm, ZERO) < 0) causes.push(`do ajuste de ADM (${pp(payer.ajusteAdm)} p.p.)`);
+      if (payer.papel === PAPEIS.G1G2 && compare(pg, ZERO) < 0) {
+        causes.push(`do ajuste de peso do bloco G1/G2 (${pp(fromDecimal(params.ajustePesoG12))} p.p., maior que a pesagem)`);
+      }
+
+      if (payer.papel === PAPEIS.DIVIDIDO && compare(px, ZERO) < 0) {
+        causes.push(`do ajuste de peso do cliente dividido (${pp(fromDecimal(params.ajustePesoDividido))} p.p., maior que a pesagem)`);
+      }
+
+      if (compare(payer.colunas.contrato, ZERO) < 0) causes.push('do desconto do contrato fixo (DA-15)');
+      const value = formatarNumeroPtBr(toFixed(exactOf(payer), 2), { casas: 2 });
+      return `O total do mês de «cliente:${payer.clienteId}» ficaria negativo (R$ ${value}), por causa ${causes.join(' e ') || 'dos ajustes do mês'}.`;
+    });
+  if (negativeTotals.length > 0) {
+    throw new ValidationError('calculation-blocked', `O cálculo não fecha: ${negativeTotals.join(' ')}`, { erros: negativeTotals });
+  }
+
   // Centavos (regras, seção 5): um pool com o total de cada pagador; as colunas de cada um fecham no total dele.
   // DA-52/53: desempate (e ordem das linhas) pelo código do cliente.
   const compareClients = byClientOrder(ordemClientes);
@@ -188,14 +207,6 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
   }
 
   const avisos = [];
-  if (normalizado) {
-    avisos.push({
-      codigo: 'pesos-normalizados',
-      nivel: 'AVISO',
-      texto:
-        'Os pesos do lixo não somam exatamente 100%: foram normalizados pela soma (DA-55). Confira se foram digitados com todas as casas.',
-    });
-  }
 
   // Revisão da E5 (M2; DA-56, aberta): peso usado negativo ou total negativo de um cliente saem como AVISO (o SIGA não avisa).
   if ([pg, px, ps, pv].some((p) => compare(p, ZERO) < 0)) {
@@ -215,10 +226,6 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
     const line = lines.get(id);
     return { ...line, exato: sum(line.componentes.map((c) => c.exato)), centavos: line.componentes.reduce((t, c) => t + c.centavos, 0n) };
   });
-  for (const line of linhas.filter((l) => l.papel && compare(l.exato, ZERO) < 0)) {
-    avisos.push({ codigo: 'total-negativo', nivel: 'AVISO', clienteId: line.clienteId, texto: 'total do mês negativo (crédito) (DA-56).' });
-  }
-
   const totalCobrado = sum(linhas.map((l) => l.exato));
   return {
     lixo,
