@@ -101,7 +101,7 @@ test('DA47-TC-003 mês reaberto pelo fluxo justificado → a mesma mudança pass
 });
 
 test('DA47-TC-004 pedido aceito e, antes da aprovação, o mês fecha → a aprovação é recusada (409)', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { update } = await seedClient(env);
   const requestId = await env.submit(() => update({ fiscal: [{ emiteNf: true, pctImposto: '16', inicio: '2026-01' }] }));
   await close(env, '2026-09', 'LIXO');
@@ -168,7 +168,7 @@ test('DA48-TC-001 cancelar a vigência futura pela fila: nada é apagado, a ante
 });
 
 test('DA48-TC-002 vigência usada em mês FECHADO é imutável (409); fechar o mês depois do pedido derruba a aprovação', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { first, future } = await seedValues(env);
   await close(env, '2026-09', 'LIXO');
   const { vigencias } = await env.parameters.get(env.as('operador'), 'lixo.adm_pct');
@@ -183,7 +183,7 @@ test('DA48-TC-002 vigência usada em mês FECHADO é imutável (409); fechar o m
 });
 
 test('DA48-TC-003 tabela de divisão: cancelar a futura devolve a anterior no período; rateio de outro tipo fechado não impede', async () => {
-  const env = await createE1World();
+  const env = await createE1World({ travaDoFechamento: false });
   const { ids } = await env.seedClients(2);
   const operador = env.as('operador');
   const table = (a, b, inicio) =>

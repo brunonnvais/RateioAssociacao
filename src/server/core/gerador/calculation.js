@@ -29,8 +29,9 @@ export const hoursOf = (ocorrencia) => ratio(BigInt(minutesOf(ocorrencia.retorno
  *           ajustes: Array<{ id: string, clienteId: string, tipo: string, valorCentavos: string|null }>,
  *           ordemClientes?: string[] }} input
  */
-export function calculateGerador({ params, ocorrencias, clientes, ajustes = [], ordemClientes }) {
-  const erros = [];
+export function calculateGerador({ params, ocorrencias, clientes, ajustes = [], ordemClientes, faltando }) {
+  const erros = (faltando ?? []).map((label) => `Falta o parâmetro "${label}" vigente no mês.`);
+  if (erros.length > 0) throw new ValidationError('calculation-blocked', `O cálculo não fecha: ${erros.join(' ')}`, { erros });
   const kwHora = fromDecimal(params.kwHora);
   if (isZero(kwHora)) erros.push('A geração do gerador (kW/h) é zero.');
   const somaPct = sum(clientes.map((c) => fromDecimal(c.pct)));
@@ -92,14 +93,12 @@ export function calculateGerador({ params, ocorrencias, clientes, ajustes = [], 
   // 4. Ajustes em R$ da competência (DA-42) fora do pool, como no G1+G2.
   for (const a of ajustes.filter((item) => item.tipo === 'VALOR' && item.valorCentavos !== null)) {
     if (!lines.has(a.clienteId)) lines.set(a.clienteId, { clienteId: a.clienteId, pct: ZERO, litros: ZERO, kw: ZERO, componentes: [] });
-    lines
-      .get(a.clienteId)
-      .componentes.push({
-        clienteId: a.clienteId,
-        componente: `ajuste:${a.id}`,
-        exato: fromCents(a.valorCentavos),
-        centavos: BigInt(a.valorCentavos),
-      });
+    lines.get(a.clienteId).componentes.push({
+      clienteId: a.clienteId,
+      componente: `ajuste:${a.id}`,
+      exato: fromCents(a.valorCentavos),
+      centavos: BigInt(a.valorCentavos),
+    });
   }
 
   const linhas = [...lines.keys()].sort(compareClients).map((id) => {

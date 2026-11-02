@@ -634,3 +634,37 @@ model AblParticipante {
   @@index([lancamentoId])
   @@map("abl_participantes")
 }
+
+/// E5 — cabeçalho do mês do gerador: versão otimista e a observação do mês (DA-17: ocorrências em gerador_ocorrencias).
+model GeradorMes {
+  mes        String  @id @db.Char(7)
+  observacao String? @db.Text
+  version    Int
+
+  @@map("gerador_meses")
+}
+
+/// E5 — queda e retorno do gerador com data e hora local "AAAA-MM-DDTHH:MM" (DA-17); entra no mês pela data da queda.
+model GeradorOcorrencia {
+  id      String  @id @db.VarChar(36)
+  mes     String  @db.Char(7)
+  ordem   Int
+  queda   String  @db.Char(16)
+  retorno String  @db.Char(16)
+  obs     String? @db.VarChar(200)
+
+  @@index([mes])
+  @@map("gerador_ocorrencias")
+}
+
+/// E5 — entradas do mês do lixo (docs/regras/lixo.md, seção 2): lixo G1/G2, lixo G3 e CADRI em texto canônico; observação.
+model LixoMes {
+  mes        String  @id @db.Char(7)
+  lixoG12    String? @map("lixo_g12") @db.VarChar(40)
+  lixoG3     String? @map("lixo_g3") @db.VarChar(40)
+  cadri      String? @db.VarChar(40)
+  observacao String? @db.Text
+  version    Int
+
+  @@map("lixo_meses")
+}

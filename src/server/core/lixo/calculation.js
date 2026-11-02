@@ -26,7 +26,9 @@ const COLUNAS = Object.freeze(['lixo', 'via', 'adm', 'contrato']); // (A), (B), 
  *           ajustes?: Array<{ id: string, clienteId: string, tipo: string, valorCentavos: string|null }>,
  *           ordemClientes?: string[] }} input
  */
-export function calculateLixo({ entries, params, clientes, ajustes = [], ordemClientes }) {
+export function calculateLixo({ entries, params, clientes, ajustes = [], ordemClientes, faltando }) {
+  const missing = (faltando ?? []).map((label) => `Falta o parâmetro "${label}" vigente no mês.`);
+  if (missing.length > 0) throw new ValidationError('calculation-blocked', `O cálculo não fecha: ${missing.join(' ')}`, { erros: missing });
   // Controles (regras, seção 6): no SIGA só avisam (07:136-139); aqui recusam.
   const erros = [];
   const divided = params.clienteDividido;

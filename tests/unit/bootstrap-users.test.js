@@ -128,7 +128,11 @@ test('BOOT-TC-005 QA da E0: o histórico do perfil ADMIN começa com o cadastro 
   const history = createProfileHistoryService({ audit: env.auditStore, store: env.access, authorizer, currentLoginOf: async () => null });
   const admin = (await env.access.listProfiles()).find((profile) => profile.code === 'ADMIN');
   const viewer = { userId: (await env.credentials.findByLogin('pessoa1@empresa.example')).userId };
-  const { itens, total } = await history.history(viewer, admin.id);
+  // Paginado (20 por página): com as permissões da E5 o ADMIN passa de 20 itens e o cadastro (o mais antigo) vai para o fim.
+  const first = await history.history(viewer, admin.id);
+  const { total } = first;
+  const itens = [...first.itens];
+  for (let page = 2; itens.length < total; page += 1) itens.push(...(await history.history(viewer, admin.id, page)).itens);
   const grantsOfAdmin = INITIAL_GRANTS.filter((grant) => grant.profile === 'ADMIN').length;
   assert.equal(total, 1 + grantsOfAdmin);
   const operations = itens.map((item) => item.operacao);

@@ -24,6 +24,11 @@ import { createG1G2EntriesService } from '../../src/server/core/g1g2/entries-ser
 import { createG1G2CalcService } from '../../src/server/core/g1g2/calc-service.js';
 import { createMemoryAblStore } from '../../src/server/adapters/memory/memory-abl-stores.js';
 import { createAblLancamentosService } from '../../src/server/core/abl/lancamentos-service.js';
+import { createMemoryGeradorEntriesStore, createMemoryLixoEntriesStore } from '../../src/server/adapters/memory/memory-e5-stores.js';
+import { createGeradorEntriesService } from '../../src/server/core/gerador/entries-service.js';
+import { createGeradorCalcService } from '../../src/server/core/gerador/calc-service.js';
+import { createLixoEntriesService } from '../../src/server/core/lixo/entries-service.js';
+import { createLixoCalcService } from '../../src/server/core/lixo/calc-service.js';
 
 /**
  * travaDoFechamento: false só nos testes sobre OUTRA proteção do mês fechado (cadastro, entradas, vigências), que fecham
@@ -131,6 +136,33 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   });
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   if (travaDoFechamento) competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
+  // E5: gerador e lixo.
+  const geradorEntriesStore = world.track(createMemoryGeradorEntriesStore());
+  const geradorEntries = createGeradorEntriesService({ ...deps, store: geradorEntriesStore, competences, newId: sequentialIds('oc') });
+  const geradorCalc = createGeradorCalcService({
+    ...deps,
+    store: g3CalcStore,
+    entries: geradorEntries,
+    parameters,
+    competences,
+    clients: registryStore,
+    newId: sequentialIds('ger'),
+  });
+  competences.registerCloseHook('GERADOR', (month, actor) => geradorCalc.snapshotOnClose(month, actor));
+  if (travaDoFechamento) competences.registerCloseGuard('GERADOR', (month) => geradorCalc.closeCheck(month));
+  const lixoEntriesStore = world.track(createMemoryLixoEntriesStore());
+  const lixoEntries = createLixoEntriesService({ ...deps, store: lixoEntriesStore, competences });
+  const lixoCalc = createLixoCalcService({
+    ...deps,
+    store: g3CalcStore,
+    entries: lixoEntries,
+    parameters,
+    competences,
+    clients: registryStore,
+    newId: sequentialIds('lixo'),
+  });
+  competences.registerCloseHook('LIXO', (month, actor) => lixoCalc.snapshotOnClose(month, actor));
+  if (travaDoFechamento) competences.registerCloseGuard('LIXO', (month) => lixoCalc.closeCheck(month));
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {
@@ -196,6 +228,10 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     ablSetup,
     ablStore,
     abl,
+    geradorEntries,
+    geradorCalc,
+    lixoEntries,
+    lixoCalc,
     submit,
     approve,
     passThrough,

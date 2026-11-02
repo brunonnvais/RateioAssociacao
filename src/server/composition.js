@@ -42,6 +42,12 @@ import { createAblRoutes } from './http/abl-routes.js';
 import { createPrismaG3CalcStore, createPrismaG3EntriesStore, createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
 import { createG3CalcService } from './core/g3/calc-service.js';
 import { createG3EntriesService } from './core/g3/entries-service.js';
+import { createPrismaGeradorEntriesStore, createPrismaLixoEntriesStore } from './adapters/prisma/prisma-e5-stores.js';
+import { createGeradorEntriesService } from './core/gerador/entries-service.js';
+import { createGeradorCalcService } from './core/gerador/calc-service.js';
+import { createLixoEntriesService } from './core/lixo/entries-service.js';
+import { createLixoCalcService } from './core/lixo/calc-service.js';
+import { createE5Routes } from './http/e5-routes.js';
 
 /**
  * @param {{ prisma: object, logger: object,
@@ -158,6 +164,29 @@ export function composeApp({ prisma, logger, config }) {
   });
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
+  // E5: gerador e lixo — entradas do mês e cálculo sem fila (parâmetros pela fila, E1), trava e foto no fechamento.
+  const geradorEntries = createGeradorEntriesService({ store: createPrismaGeradorEntriesStore(context), competences, ...e1 });
+  const geradorCalc = createGeradorCalcService({
+    store: g3CalcStore,
+    entries: geradorEntries,
+    parameters,
+    competences,
+    clients: registryStore,
+    ...e1,
+  });
+  competences.registerCloseHook('GERADOR', (month, actor) => geradorCalc.snapshotOnClose(month, actor));
+  competences.registerCloseGuard('GERADOR', (month) => geradorCalc.closeCheck(month));
+  const lixoEntries = createLixoEntriesService({ store: createPrismaLixoEntriesStore(context), competences, ...e1 });
+  const lixoCalc = createLixoCalcService({
+    store: g3CalcStore,
+    entries: lixoEntries,
+    parameters,
+    competences,
+    clients: registryStore,
+    ...e1,
+  });
+  competences.registerCloseHook('LIXO', (month, actor) => lixoCalc.snapshotOnClose(month, actor));
+  competences.registerCloseGuard('LIXO', (month) => lixoCalc.closeCheck(month));
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -190,6 +219,7 @@ export function composeApp({ prisma, logger, config }) {
       createG3Routes({ g3Setup, g3Entries, g3Calc, clients: registryStore, authorizer }),
       createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
       createAblRoutes({ ablSetup, abl, clients: registryStore, authorizer }),
+      createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoCalc, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({
