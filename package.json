@@ -42,11 +42,14 @@
     "@prisma/client": "6.19.1",
     "express": "5.2.1",
     "jsonwebtoken": "9.0.3",
-    "prisma": "6.19.1"
+    "pdfkit": "0.20.2",
+    "prisma": "6.19.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "overrides": {
     "deepmerge-ts": "8.0.2",
-    "effect": "3.22.2"
+    "effect": "3.22.2",
+    "tslib": "2.8.1"
   },
   "allowScripts": {
     "prisma@6.19.1": true,
