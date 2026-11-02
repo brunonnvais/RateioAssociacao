@@ -1,0 +1,59 @@
+{
+  "origem": "tests/oraculo/fixtures/lixo.json (2026-08), gerado por scripts/aceite/gerar-fixtures-gerador-lixo.mjs — não editar à mão.",
+  "mes": "2026-08",
+  "clientes": ["CLI-28", "CLI-27", "CLI-26", "CLI-30", "CLI-31", "CLI-07", "CLI-29", "CLI-32"],
+  "parametros": {
+    "lixo.adm_pct": "13.5",
+    "lixo.caminhao": "5250",
+    "lixo.pragas": "907.85",
+    "lixo.peso_g12": "19.603960396039604",
+    "lixo.peso_cliente_g2g3": "36.831683168316829",
+    "lixo.peso_cliente_contrato": "17.029702970297031",
+    "lixo.peso_via": "26.534653465346537",
+    "lixo.ajuste_peso_g12": "10",
+    "lixo.ajuste_peso_cliente_g2g3": "-10",
+    "lixo.cliente_g2g3_pct_g12": "5",
+    "lixo.cliente_g2g3_parte_g2": "52.67642024016139",
+    "lixo.contrato_valor": "3500",
+    "lixo.contrato_parte_g12": "50"
+  },
+  "clienteDividido": "CLI-29",
+  "clienteContrato": "CLI-32",
+  "distribuicao": [
+    {
+      "cliente": "CLI-28",
+      "percentual": "3",
+      "ajusteAdm": "0"
+    },
+    {
+      "cliente": "CLI-27",
+      "percentual": "12",
+      "ajusteAdm": "10"
+    },
+    {
+      "cliente": "CLI-26",
+      "percentual": "8",
+      "ajusteAdm": "10"
+    },
+    {
+      "cliente": "CLI-30",
+      "percentual": "49",
+      "ajusteAdm": "-45"
+    },
+    {
+      "cliente": "CLI-31",
+      "percentual": "23",
+      "ajusteAdm": "25"
+    },
+    {
+      "cliente": "CLI-07",
+      "percentual": "0",
+      "ajusteAdm": "0"
+    }
+  ],
+  "entradas": {
+    "lixoG12": "3405.12",
+    "lixoG3": "12504.52",
+    "cadri": "0"
+  }
+}

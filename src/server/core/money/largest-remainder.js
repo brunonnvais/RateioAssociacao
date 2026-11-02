@@ -35,3 +35,35 @@ export function largestRemainder(parts) {
 
   return { total, cents };
 }
+
+/**
+ * Maior resto para um total JÁ DADO (ex.: o total do cliente que saiu do pool geral, e as colunas dele precisam somar
+ * exatamente isso). Os centavos que faltam vão para as maiores frações; os que sobram saem das menores. Desempate pela ordem
+ * recebida.
+ * @param {bigint} target total em centavos
+ * @param {{ key: string, exact: { n: bigint, d: bigint } }[]} parts
+ * @returns {Map<string, bigint>}
+ */
+export function largestRemainderTo(target, parts) {
+  const rows = parts.map((part, index) => {
+    const scaled = mul(part.exact, HUNDRED);
+    const base = floor(scaled);
+    return { key: part.key, index, base, remainder: sub(scaled, ratio(base)) };
+  });
+  const cents = new Map(rows.map((row) => [row.key, row.base]));
+  if (rows.length === 0) return cents;
+  let missing = target - rows.reduce((acc, row) => acc + row.base, 0n);
+  const up = [...rows].sort((a, b) => compare(b.remainder, a.remainder) || a.index - b.index);
+  const down = [...up].reverse();
+  for (let i = 0; missing > 0n; i += 1, missing -= 1n) {
+    const row = up[i % up.length];
+    cents.set(row.key, cents.get(row.key) + 1n);
+  }
+
+  for (let i = 0; missing < 0n; i += 1, missing += 1n) {
+    const row = down[i % down.length];
+    cents.set(row.key, cents.get(row.key) - 1n);
+  }
+
+  return cents;
+}

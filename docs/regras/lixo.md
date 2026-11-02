@@ -43,7 +43,7 @@ a regra: o código não tem nenhum cliente fixo.
 | `lixo.clientes` | `clientes` (07:21-26) | % e ajuste de ADM de cada cliente G1/G2 |
 
 Os pesos vêm da pesagem de 10 dias do "Estudo Base" e são frações exatas (1980/10100…). No sistema novo, cada peso é um
-percentual com até 15 casas; a diferença para a fração fica abaixo de 10⁻¹³ e não move centavo.
+percentual com até 15 casas; como a soma deles nunca dá exatamente 100%, eles são normalizados pela soma (DA-55). A diferença para a fração fica perto de 10⁻¹⁷ e não move centavo.
 
 ## 3. Passo a passo (`lixoCalc`)
 Toda a conta é exata (racional); só os valores finais viram centavos (seção 5).
@@ -154,7 +154,7 @@ cálculo, a trava do fechamento da DA-54 impede fechar). O último é um AVISO.
 |---|---|---|
 | Soma dos % | Σ % dos clientes G1/G2 + % do cliente dividido = 100 | recusa |
 | Ajustes de ADM | Σ ajustes de ADM = 0 | recusa |
-| Pesos | pg + px + ps + pv = 100% (base + ajustes) | recusa (no SIGA aparece só como "cobrado ≠ total") |
+| Pesos | pg + px + ps + pv = 100% (base + ajustes), com folga de 0,01 p.p.; dentro dela, os pesos são normalizados pela soma (DA-55) | recusa (no SIGA aparece só como "cobrado ≠ total") |
 | Cobrado = total | Σ dos pagadores = total a ratear (exato) | recusa (consequência dos três de cima; fica como garantia) |
 | Contrato acima do calculado | o cliente do contrato calculado abaixo do contrato: desconto dos demais (DA-15) | AVISO |
 

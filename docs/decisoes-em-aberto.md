@@ -509,6 +509,17 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
     entradas (no ABL: os lançamentos, o valor deles, o total cobrado e a diferença).
 - **Implementação:** cada rateio registra a trava (`registerCloseGuard`), chamada ao pedir e de novo ao aprovar.
 
+### DA-55 — Pesos do lixo que não somam exatamente 100%
+- **Situação:** PROPOSTA ADOTADA na E5. **Decide:** Bruno.
+- **Contexto:** no SIGA os pesos do lixo são frações exatas da pesagem (1980/10100, 3720/10100…, 07:16), dízimas periódicas
+  em percentual. Guardados como percentual (até 15 casas), eles nunca somam exatamente 100%; digitados com 4 casas, como a
+  tela do SIGA mostra, somam 100,0001%. Uma conferência exata "pesos = 100%" recusaria os valores reais.
+- **Proposta adotada:** os quatro pesos (com os ajustes) são **normalizados pela soma** antes do cálculo; soma a mais de
+  **0,01 p.p.** de 100% é erro de digitação e recusa o cálculo (`docs/regras/lixo.md`, seções 2 e 6). Com 15 casas, a
+  diferença para o SIGA fica perto de 10⁻¹⁷ e não move centavo (aceite de ago/2026).
+- **Alternativa:** guardar a pesagem em kg (1980, 3720, 1720, 2680), como o "Estudo Base", e calcular as frações exatas;
+  muda o tipo de quatro parâmetros do catálogo.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
