@@ -112,7 +112,7 @@ test.describe('ADMIN administra perfis', () => {
     await page.reload();
     await page.getByRole('link', { name: 'Abrir o perfil' }).click();
     await expect(page.locator('.pf-details')).toContainText('Criado na aplicação');
-    await expect(page.locator('.pf-matrix input[type="checkbox"]')).toHaveCount(36); // o catálogo: 9 ações da E0 + 15 da E1 + 4 da E2 + 4 da E3 + 4 da E4
+    await expect(page.locator('.pf-matrix input[type="checkbox"]')).toHaveCount(40); // o catálogo: 9 ações da E0 + 15 da E1 + 4 da E2 + 4 da E3 + 4 da E4 + 4 da E5
     await expect(page.locator('.pf-matrix input:checked')).toHaveCount(0);
     await expect(page.locator('.pf-history-item').first()).toContainText('Cadastro');
     await expect(page.locator('.pf-history-item').first()).toContainText('admin2.ficticio');
