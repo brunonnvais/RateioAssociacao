@@ -148,15 +148,16 @@ com **337,37**, onde o SIGA mostra 337,38: diferença de 0,0063, dentro da toler
 
 ## 6. Controles
 No SIGA são só avisos na tela (07:136-139). No sistema novo, os quatro primeiros **recusam o cálculo** (não grava; sem
-cálculo, a trava do fechamento da DA-54 impede fechar). O último é um AVISO.
+cálculo, a trava do fechamento da DA-54 impede fechar). Os dois últimos são AVISOS.
 
 | Controle | Regra | No sistema novo |
 |---|---|---|
 | Soma dos % | Σ % dos clientes G1/G2 + % do cliente dividido = 100 | recusa |
 | Ajustes de ADM | Σ ajustes de ADM = 0 | recusa |
-| Pesos | pg + px + ps + pv = 100% (base + ajustes), com folga de 0,01 p.p.; dentro dela, os pesos são normalizados pela soma (DA-55) | recusa (no SIGA aparece só como "cobrado ≠ total") |
+| Pesos | pg + px + ps + pv = 100% (base + ajustes), com folga de 0,001 p.p.; dentro dela, os pesos são normalizados pela soma, com AVISO se a diferença passar do arredondamento (DA-55) | recusa (no SIGA aparece só como "cobrado ≠ total") |
 | Cobrado = total | Σ dos pagadores = total a ratear (exato) | recusa (consequência dos três de cima; fica como garantia) |
 | Contrato acima do calculado | o cliente do contrato calculado abaixo do contrato: desconto dos demais (DA-15) | AVISO |
+| Peso usado ou total de cliente negativo | ajuste maior que o peso; ajuste de ADM negativo num cliente com 0% (DA-56, aberta) | AVISO |
 
 Também recusa: lixo, caminhão, pragas ou CADRI negativos; cliente dividido ou cliente do contrato que também esteja na
 distribuição do bloco G1/G2; parâmetro que falte no mês.
@@ -175,3 +176,5 @@ distribuição do bloco G1/G2; parâmetro que falte no mês.
 | DA-15 | decidida | abaixo do contrato, desconto dos demais, com AVISO (passo 11) |
 | DA-16 | aberta (proposta: parâmetro informativo) | divisão G2/G3 do cliente dividido (passo 13) |
 | DA-18 | aberta (propostas: reproduzir a e d; b e c na E6) | CADRI fora da taxa adm.; ajuste sobre o AB14; rótulos; cliente com 0% |
+| DA-55 | proposta adotada | pesos normalizados pela soma, folga de 0,001 p.p., AVISO |
+| DA-56 | aberta | peso usado ou total de cliente negativo: hoje AVISO |

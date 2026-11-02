@@ -22,6 +22,11 @@ function parseValores(input) {
 
     const parsed = lerNumeroPtBr(input[key], { tipo: 'reais', negativo: false });
     if (!parsed.ok) throw new ValidationError('invalid-value', `${label}: ${parsed.erro}`, { field: key });
+    // A coluna guarda até 40 caracteres: um valor com mais de 15 dígitos inteiros é erro de digitação (revisão da E5, B3).
+    if (parsed.valor.split('.')[0].length > 15) {
+      throw new ValidationError('invalid-value', `${label}: valor grande demais.`, { field: key });
+    }
+
     out[key] = parsed.valor;
   }
 

@@ -105,6 +105,11 @@ test('E5-IT-001 lixo ponta a ponta: fixture de ago/2026 pela API → R$ 25.046,6
   }));
   await approve(await send('POST', '/api/parametros/lixo.clientes/vigencias', 'operador', { itens, ...vig }));
   const screen = await (await get(`/api/lixo/meses/${MONTH}/entradas`, 'operador')).json();
+  // Permissão no servidor: sem sessão 401; quem só consulta não grava nem calcula (403).
+  assert.equal((await fetch(`${base}/api/lixo/meses/${MONTH}/entradas`)).status, 401);
+  assert.equal((await send('PUT', `/api/lixo/meses/${MONTH}/entradas/valores`, 'financeiro', { lixoG12: '1,00', versao: 0 })).status, 403);
+  assert.equal((await send('POST', `/api/lixo/meses/${MONTH}/calculo`, 'diretoria')).status, 403);
+  assert.equal((await get(`/api/lixo/meses/${MONTH}/entradas`, 'diretoria')).status, 200);
   const put = (body, versao) => send('PUT', `/api/lixo/meses/${MONTH}/entradas/valores`, 'operador', { ...body, versao });
   const ambiguous = await put({ lixoG12: '1.234' }, screen.versao);
   assert.deepEqual([ambiguous.status, (await ambiguous.json()).campo], [400, 'lixoG12']);

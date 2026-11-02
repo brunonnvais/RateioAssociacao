@@ -7,7 +7,9 @@ import { createMonthEntriesService } from '../shared/month-entries.js';
 import { minutesOf } from './calculation.js';
 
 const MAX_ROWS = 500;
-const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
+// Segundos zerados (":00") são aceitos e descartados: alguns navegadores de celular os mandam no datetime-local (revisão da
+// E5, B9).
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::00(?:\.0+)?)?$/;
 const at = (index, campo) => `itens.${index}.${campo}`;
 const text = (raw) => (typeof raw === 'string' ? raw.normalize('NFC').trim() : '');
 const shown = (value) => `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)} ${value.slice(11)}`;
@@ -19,7 +21,7 @@ function dateTime(raw, field, label) {
   const [year, month, day] = match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [];
   const real = match && new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day && month >= 1 && month <= 12;
   if (!real) throw new ValidationError('invalid-date', `${label}: informe data e hora (dd/mm/aaaa hh:mm).`, { field });
-  return value;
+  return value.slice(0, 16);
 }
 
 function parseOcorrencias(input, month, newId) {

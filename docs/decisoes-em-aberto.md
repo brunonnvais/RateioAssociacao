@@ -192,7 +192,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o código. A diferença vira desconto dos demais, documentado em `regras/lixo.md`.
 - **O que o SIGA faz:** quando o calculado fica abaixo do contrato, o Swift paga os 3.500 assim mesmo. A diferença vira **desconto** para G1/G2 e Xodó (07:67, 07:81). Não há piso.
 - **Pergunta:** o contrato vale nos dois sentidos?
-- **Proposta:** reproduzir, com um sinal INFO quando acontecer.
+- **Proposta:** reproduzir, com um sinal INFO quando acontecer. Na E5, o cálculo mostra um AVISO; o nível no painel de
+  conferência é da E6.
 
 ### DA-16 — Divisão G2/G3 do Xodó
 - **Situação:** ABERTA. **Decide:** gestor da área.
@@ -208,7 +209,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Proposta:**
   - Queda e retorno com data e hora.
   - Entra na competência pela data da queda.
-  - Duração ≥ 24 h permitida, com sinal ALERTA.
+  - Duração ≥ 24 h permitida, com sinal ALERTA (na E5, AVISO no cálculo; o nível no painel de conferência é da E6).
   - Para os dados existentes, o resultado é idêntico.
 
 ### DA-18 — Detalhes do lixo
@@ -514,11 +515,26 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Contexto:** no SIGA os pesos do lixo são frações exatas da pesagem (1980/10100, 3720/10100…, 07:16), dízimas periódicas
   em percentual. Guardados como percentual (até 15 casas), eles nunca somam exatamente 100%; digitados com 4 casas, como a
   tela do SIGA mostra, somam 100,0001%. Uma conferência exata "pesos = 100%" recusaria os valores reais.
-- **Proposta adotada:** os quatro pesos (com os ajustes) são **normalizados pela soma** antes do cálculo; soma a mais de
-  **0,01 p.p.** de 100% é erro de digitação e recusa o cálculo (`docs/regras/lixo.md`, seções 2 e 6). Com 15 casas, a
-  diferença para o SIGA fica perto de 10⁻¹⁷ e não move centavo (aceite de ago/2026).
+- **Proposta adotada:** os quatro pesos (com os ajustes) são **normalizados pela soma** antes do cálculo, com **AVISO** sempre
+  que a soma não for 100% além do arredondamento das 15 casas; soma a mais de **0,001 p.p.** de 100% é erro de digitação e
+  recusa o cálculo (`docs/regras/lixo.md`, seções 2 e 6). A folga era 0,01 p.p. e foi apertada na revisão da E5 (M1): com
+  ela, um peso digitado errado (19,6140 em vez de 19,6040) passava em silêncio e movia até R$ 1,56.
+- **Efeito no valor:** com os pesos de 15 casas, a diferença para o SIGA fica perto de 10⁻¹⁷ e não move centavo (aceite de
+  ago/2026); com 4 casas, como a tela do SIGA mostra, fica abaixo de R$ 0,01 (com AVISO). Pesos com menos casas que somam
+  100% (ex.: 19,60 / 36,83 / 17,03 / 26,54) não são normalizados: são outros pesos, e o resultado se afasta do SIGA.
 - **Alternativa:** guardar a pesagem em kg (1980, 3720, 1720, 2680), como o "Estudo Base", e calcular as frações exatas;
   muda o tipo de quatro parâmetros do catálogo.
+
+### DA-56 — Lixo: peso usado ou total de cliente negativo
+- **Situação:** ABERTA. **Decide:** Bruno. Origem: achado M2 da revisão independente da E5.
+- **Contexto:** o SIGA aceita, em silêncio, resultados absurdos:
+  - um ajuste de peso maior que o peso (ex.: peso G1/G2 5% com ajuste −10 p.p.) deixa o peso usado negativo, e os clientes
+    G1/G2 ficam com crédito (total negativo) enquanto o cliente dividido paga a mais;
+  - um ajuste de ADM negativo num cliente com 0% deixa o total dele negativo.
+  O catálogo aceita ajuste de peso de −100 a 100 p.p., sem relação com o peso base.
+- **O que a E5 faz:** reproduz o SIGA e mostra **AVISO** ("peso negativo", "total do mês negativo"); não recusa.
+- **Opções:** (1) recusar o cálculo quando um peso usado ou a fatia de ADM de um cliente ficar negativo; (2) manter o AVISO
+  (como está); (3) recusar só o peso negativo e avisar o total negativo.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

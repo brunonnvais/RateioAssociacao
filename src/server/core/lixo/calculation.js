@@ -8,7 +8,8 @@ import { byClientOrder } from '../shared/calculation-record.js';
 import { ONE, ZERO, add, compare, div, fromCents, fromDecimal, isZero, mul, neg, ratio, sub, sum } from '../money/rational.js';
 
 const HUNDRED = ratio(100n);
-const PESO_TOLERANCIA = ratio(1n, 10_000n); // 0,01 p.p. (DA-55)
+const PESO_TOLERANCIA = ratio(1n, 100_000n); // 0,001 p.p. (DA-55; revisão da E5, M1)
+const PESO_ARREDONDAMENTO = ratio(1n, 10n ** 12n); // abaixo disso, só o arredondamento das 15 casas: sem aviso
 const pct = (text) => div(fromDecimal(text ?? '0'), HUNDRED); // percentual guardado em % ("13.5") → fração
 const amount = (text) => fromDecimal(text ?? '0');
 
@@ -34,6 +35,17 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
   const divided = params.clienteDividido;
   const contract = params.clienteContrato;
   if (divided && divided === contract) erros.push('O cliente dividido G2/G3 e o cliente do contrato fixo são o mesmo cliente.');
+  // Revisão da E5 (B4): o cálculo puro também recusa valor negativo (a entrada e o catálogo já recusam).
+  const negativos = [
+    ['lixo G1/G2', entries.lixoG12],
+    ['lixo G3', entries.lixoG3],
+    ['CADRI', entries.cadri],
+    ['caminhão', params.caminhao],
+    ['pragas', params.pragas],
+    ['taxa adm.', params.admPct],
+    ['valor do contrato', params.contratoValor],
+  ].filter(([, value]) => compare(fromDecimal(value ?? '0'), ZERO) < 0);
+  for (const [label] of negativos) erros.push(`Valor negativo: ${label}.`);
   for (const id of [divided, contract]) {
     if (id && clientes.some((c) => c.clienteId === id))
       erros.push('O cliente dividido G2/G3 ou o do contrato fixo também está no bloco G1/G2.');
@@ -47,7 +59,7 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
 
   // 5. Pesos usados (07:56): G1/G2 e o cliente dividido com ajuste; o do contrato e a Via sem ajuste. DA-55: no SIGA os pesos
   // são frações exatas (1980/10100…, dízimas), que um percentual digitado não representa; eles são normalizados pela soma, e
-  // uma soma a mais de 0,01 p.p. de 100% é erro de digitação (recusa).
+  // uma soma a mais de 0,001 p.p. de 100% é erro de digitação (recusa); entre o arredondamento e a folga, normaliza com AVISO.
   const raw = {
     g12: add(pct(params.pesoG12), pct(params.ajustePesoG12)),
     dividido: add(pct(params.pesoDividido), pct(params.ajustePesoDividido)),
@@ -60,6 +72,7 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
     erros.push('Os pesos do lixo (com os ajustes) não somam 100%.');
   }
 
+  const normalizado = compare(folga, PESO_ARREDONDAMENTO) > 0 || compare(folga, neg(PESO_ARREDONDAMENTO)) < 0;
   const norm = (value) => (isZero(somaPesos) ? ZERO : div(value, somaPesos));
   const [pg, px, ps, pv] = [norm(raw.g12), norm(raw.dividido), norm(raw.contrato), norm(raw.via)];
   const s3 = sum([pg, px, ps]);
@@ -175,6 +188,20 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
   }
 
   const avisos = [];
+  if (normalizado) {
+    avisos.push({
+      codigo: 'pesos-normalizados',
+      nivel: 'AVISO',
+      texto:
+        'Os pesos do lixo não somam exatamente 100%: foram normalizados pela soma (DA-55). Confira se foram digitados com todas as casas.',
+    });
+  }
+
+  // Revisão da E5 (M2; DA-56, aberta): peso usado negativo ou total negativo de um cliente saem como AVISO (o SIGA não avisa).
+  if ([pg, px, ps, pv].some((p) => compare(p, ZERO) < 0)) {
+    avisos.push({ codigo: 'peso-negativo', nivel: 'AVISO', texto: 'Um peso do lixo, com o ajuste, ficou negativo (DA-56).' });
+  }
+
   if (compare(excedente, ZERO) < 0) {
     avisos.push({
       codigo: 'contrato-acima-do-calculado',
@@ -188,6 +215,10 @@ export function calculateLixo({ entries, params, clientes, ajustes = [], ordemCl
     const line = lines.get(id);
     return { ...line, exato: sum(line.componentes.map((c) => c.exato)), centavos: line.componentes.reduce((t, c) => t + c.centavos, 0n) };
   });
+  for (const line of linhas.filter((l) => l.papel && compare(l.exato, ZERO) < 0)) {
+    avisos.push({ codigo: 'total-negativo', nivel: 'AVISO', clienteId: line.clienteId, texto: 'total do mês negativo (crédito) (DA-56).' });
+  }
+
   const totalCobrado = sum(linhas.map((l) => l.exato));
   return {
     lixo,

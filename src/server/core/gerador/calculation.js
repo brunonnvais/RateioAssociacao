@@ -10,6 +10,7 @@ import { ZERO, add, compare, div, fromCents, fromDecimal, isZero, mul, ratio, su
 const HUNDRED = ratio(100n);
 const MINUTES_PER_DAY = 24 * 60;
 const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+const shown = (value) => `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)} ${value.slice(11)}`;
 
 /** Minutos desde 1970 de um horário local "AAAA-MM-DDTHH:MM" (só aritmética de calendário: nada de relógio nem fuso). */
 export function minutesOf(text) {
@@ -51,7 +52,7 @@ export function calculateGerador({ params, ocorrencias, clientes, ajustes = [], 
   const linhasOcorrencias = ocorrencias.map((o) => {
     const horas = hoursOf(o);
     if (compare(horas, ratio(BigInt(MINUTES_PER_DAY), 60n)) >= 0) {
-      avisos.push({ codigo: 'queda-24h', nivel: 'AVISO', texto: `Ocorrência de ${o.queda.replace('T', ' ')} durou 24 horas ou mais.` });
+      avisos.push({ codigo: 'queda-24h', nivel: 'AVISO', texto: `Ocorrência de ${shown(o.queda)} durou 24 horas ou mais.` });
     }
 
     return {
@@ -64,6 +65,18 @@ export function calculateGerador({ params, ocorrencias, clientes, ajustes = [], 
       valor: mul(mul(horas, kwHora), valorKw),
     };
   });
+  // Revisão da E5 (B2): ocorrências sobrepostas (ex.: lançadas duas vezes) contam as duas, como no SIGA; AVISO para conferir.
+  const byFall = [...ocorrencias].sort((a, b) => minutesOf(a.queda) - minutesOf(b.queda));
+  for (let i = 1; i < byFall.length; i += 1) {
+    if (minutesOf(byFall[i].queda) < minutesOf(byFall[i - 1].retorno)) {
+      avisos.push({
+        codigo: 'ocorrencias-sobrepostas',
+        nivel: 'AVISO',
+        texto: `A ocorrência de ${shown(byFall[i].queda)} começa antes do retorno da anterior: confira se não está repetida.`,
+      });
+    }
+  }
+
   const total = sum(linhasOcorrencias.map((l) => l.valor));
   const totalLitros = sum(linhasOcorrencias.map((l) => l.litros));
   const totalKw = sum(linhasOcorrencias.map((l) => l.kw));
