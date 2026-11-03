@@ -36,6 +36,7 @@ import { createLixoCalcService } from '../../src/server/core/lixo/calc-service.j
 import { createEmissionService, emissionExecutor } from '../../src/server/core/emissions/emission-service.js';
 import { createDocumentBuilders } from '../../src/server/core/documents/builders.js';
 import { renderDocumentPdf } from '../../src/server/adapters/pdf/document-pdf.js';
+import { loadDocumentLogo } from '../../src/server/adapters/pdf/document-logo.js';
 import { renderWorkbook } from '../../src/server/adapters/xlsx/workbook.js';
 import { createSpreadsheetBuilders } from '../../src/server/core/spreadsheets/builders.js';
 import { cryptoShuffle } from '../../src/server/adapters/crypto-shuffle.js';
@@ -149,6 +150,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     parameters,
     competences,
     newId: sequentialIds('lanc'),
+    pendingByLock: (lockKey) => env.approvalStore.findPendingByLock(lockKey),
   });
   approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
@@ -209,6 +211,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   if (travaDoFechamento && !conference) competences.registerConference(conference6);
   const documentStore = world.track(createMemoryDocumentStore());
   // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
+  const documentLogo = loadDocumentLogo();
   const emissions = createEmissionService({
     ...deps,
     newId: sequentialIds('doc'),
@@ -217,7 +220,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     competences,
     clients: registryStore,
     builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
-    render: renderDocumentPdf,
+    render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo }),
     shuffle: cryptoShuffle,
     spreadsheets: createSpreadsheetBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, abl }),
     renderSpreadsheet: renderWorkbook,

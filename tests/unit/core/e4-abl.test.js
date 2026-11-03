@@ -196,3 +196,63 @@ test('Ressalva da E4: grupo inativo recusado também pela API (e fora da lista d
   const input = await lancamento();
   await env.submit(() => env.abl.update(operador, created.id, { ...input, descricao: 'Revisto', justificativa: 'Conferência' }, 1, 'c'));
 });
+
+test('DA-57 alteração do ABL: quem pediu não aprova; só com o ABL do mês aberto (recusada com o mês fechado, no pedido e na aprovação)', async () => {
+  const env = await createE1World({ travaDoFechamento: false });
+  const operador = env.as('operador');
+  const { lancamento } = await loadAblFixture(env);
+  const created = await env.abl.create(operador, await lancamento(), 'c');
+  const change = { ...(await lancamento()), descricao: 'Revisto', justificativa: 'Conferência' };
+
+  // Quem gerou o pedido não aprova (K06): a regra vem antes da permissão, por isso a mensagem é a dela.
+  const first = await env.submit(() => env.abl.update(operador, created.id, change, 1, 'c'));
+  await assert.rejects(
+    env.approve(first, 'operador'),
+    (error) => error.code === 'access-denied' && /Quem gerou o pedido/.test(error.message),
+  );
+
+  // Pedido pendente e o mês fechado no meio: a aprovação é recusada e o lançamento não muda.
+  await env.closeMonth('2026-09', 'ABL');
+  await assert.rejects(env.approve(first), code('closed'));
+  const [still] = (await env.abl.list(operador, '2026-09')).lancamentos;
+  assert.equal(still.versao, 1);
+  assert.notEqual(still.descricao, 'Revisto');
+
+  // Com o mês fechado, nem o pedido entra.
+  await assert.rejects(env.abl.update(operador, created.id, change, 1, 'c'), code('closed'));
+});
+
+test('Aprovação da E6: só um modelo do comunicado ativo por vez; um segundo, só inativo', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  await loadAblFixture(env); // já cadastra o "Comunicado padrão", ativo desde 2026-09
+  const vig = { inicio: '2026-10', justificativa: 'Novo texto' };
+  await assert.rejects(
+    env.ablSetup.save(operador, 'modelos', { nome: 'Outro comunicado', texto: 'Cliente: {{cliente}}', ordem: 2, ...vig }, {}, 'c'),
+    (error) => error.code === 'one-active-model' && /Comunicado padrão/.test(error.message),
+  );
+  await env.passThrough(() =>
+    env.ablSetup.save(
+      operador,
+      'modelos',
+      { nome: 'Outro comunicado', texto: 'Cliente: {{cliente}}', ordem: 2, ativo: false, ...vig },
+      {},
+      'c',
+    ),
+  );
+});
+
+test('Revisão da E6 (B6): alteração do ABL pendente é ERRO no painel e impede pedir o fechamento; decidida, fecha', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const { lancamento } = await loadAblFixture(env);
+  const created = await env.abl.create(operador, await lancamento(), 'c');
+  const input = await lancamento();
+  const id = await env.submit(() => env.abl.update(operador, created.id, { ...input, descricao: 'Revisto', justificativa: 'x' }, 1, 'c'));
+  const signals = await env.abl.conferenceSignals('2026-09');
+  assert.ok(signals.some((s) => s.codigo === 'alteracao-pendente' && s.nivel === 'ERRO'));
+  await env.competences.sendToReview(operador, '2026-09', 'ABL', 'c');
+  await assert.rejects(env.competences.requestClose(operador, '2026-09', 'ABL', 'c'), code('conference-errors'));
+  await env.approve(id);
+  await env.passThrough(() => env.competences.requestClose(operador, '2026-09', 'ABL', 'c'));
+});

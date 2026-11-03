@@ -49,6 +49,7 @@ export function createAblLancamentosService({
   authorizer,
   audit,
   gate,
+  pendingByLock = async () => null,
   transaction = (work) => work(),
   newId = randomUUID,
   clock = () => new Date(),
@@ -536,7 +537,7 @@ export function createAblLancamentosService({
       if (divergentes.length > 0) {
         throw new StateConflictError(
           'calculation-outdated',
-          `O cadastro do ABL de ${monthLabel(month)} mudou depois destes lançamentos: ${divergentes.join(', ')}. Exclua e lance de novo antes de fechar.`,
+          `O cadastro do ABL de ${monthLabel(month)} mudou depois destes lançamentos: ${divergentes.join(', ')}. Altere esses lançamentos (pela fila) antes de fechar.`,
         );
       }
 
@@ -593,6 +594,15 @@ export function createAblLancamentosService({
             codigo: 'lancamento-desatualizado',
             nivel: 'ERRO',
             texto: `${lanc.numero}: o cadastro do mês mudou depois do lançamento.`,
+          });
+        }
+
+        // Revisão da E6 (B6): alteração pela fila ainda pendente — fechar agora deixaria o pedido sem como ser aprovado (DA-57).
+        if (await pendingByLock(`abl-lancamento:${lanc.id}`)) {
+          out.push({
+            codigo: 'alteracao-pendente',
+            nivel: 'ERRO',
+            texto: `${lanc.numero}: há uma alteração aguardando aprovação. Aprove ou recuse o pedido antes de fechar.`,
           });
         }
       }

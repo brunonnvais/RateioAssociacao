@@ -105,3 +105,23 @@ test('E6-EMI-003 reemissão: nova versão do mesmo número, com motivo, pela fil
     'o mapa das letras é só interno (DA-26)',
   );
 });
+
+test('Revisão da E6 (M2): emitido, o mês reaberto e recalculado com outra entrada deixa os documentos vigentes como desatualizados', async () => {
+  const { env, operador } = await world();
+  await env.closeMonth(MONTH, 'G1G2');
+  await env.approve(await env.submit(() => env.emissions.requestEmission(operador, MONTH, 'G1G2', 'c')));
+  let listed = await env.emissions.list(env.as('financeiro'), MONTH);
+  assert.ok(listed.documentos.every((d) => d.desatualizado === false));
+
+  await env.passThrough(() => env.competences.requestReopen(operador, MONTH, 'G1G2', 'Conferência', 'c'));
+  const [first] = (await env.g3CalcStore.latestCalc(MONTH, 'G1G2')).resultado.linhas;
+  await env.competences.addAdjustment(
+    operador,
+    { mes: MONTH, rateio: 'G1G2', cliente: first.clienteId, tipo: 'VALOR', valor: '10,00', justificativa: 'Ajuste fictício' },
+    'c',
+  );
+  await env.g1g2Calc.calculate(operador, MONTH, 'c');
+  await env.closeMonth(MONTH, 'G1G2');
+  listed = await env.emissions.list(env.as('financeiro'), MONTH);
+  assert.ok(listed.documentos.length > 0 && listed.documentos.every((d) => d.desatualizado === true));
+});

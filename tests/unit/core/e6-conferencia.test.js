@@ -12,15 +12,15 @@ const card = async (env, month, rateio, who = 'financeiro') =>
   (await env.conference.get(env.as(who), month)).rateios.find((r) => r.rateio === rateio);
 const codes = (c) => c.sinais.map((s) => `${s.nivel}:${s.codigo}`);
 
-test('E6-CONF-001 lixo: cliente com 0% é INFO (não participa), sem ERRO; Σ % ≠ 100 vira ERRO e bloqueia o pedido de fechamento', async () => {
+test('E6-CONF-001 lixo: cliente com 0% é ALERTA (amarelo, como o SIGA), sem ERRO; Σ % ≠ 100 vira ERRO e bloqueia o pedido de fechamento', async () => {
   const env = await createE1World();
   const operador = env.as('operador');
   const { clientId } = await loadLixoFixture(env, fixtureLixo('2026-08'));
   const ok = await card(env, '2026-08', 'LIXO');
-  assert.ok(codes(ok).includes('INFO:sem-participacao'), codes(ok).join(' '));
+  assert.ok(codes(ok).includes('ALERTA:sem-participacao'), codes(ok).join(' '));
   assert.ok(codes(ok).includes('INFO:sem-mes-anterior'));
   assert.ok(!ok.sinais.some((s) => s.nivel === 'ERRO'));
-  assert.notEqual(ok.luz, 'vermelho');
+  assert.equal(ok.luz, 'amarelo', 'ALERTA não bloqueia o fechamento (só ERRO bloqueia)');
 
   // Bloco G1/G2 com 96% + 5% do cliente dividido: o controle recusa o cálculo → ERRO no painel e no fechamento.
   const fx = fixtureLixo('2026-08');

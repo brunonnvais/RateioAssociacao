@@ -27,7 +27,7 @@ const levelOf = (aviso) => NIVEL_DO_AVISO[aviso.codigo] ?? (aviso.nivel === 'INF
  *                                       shareOf?(input: object, clientId: string): object|null,
  *                                       signals?(month: string): Promise<object[]> }> }} deps
  *   sameAsPrevious: seção das entradas → rótulo (ex.: { custos: 'Custos' }); shareOf: a participação contratada do cliente
- *   (0% numa divisão não é "total zero" de erro: o cliente não participa no mês).
+ *   (0% numa divisão não é "total zero" de erro: é ALERTA, valor zero no mês, sem bloquear o fechamento).
  */
 export function createConferenceService({ authorizer, competences, clients, parameters, calcStore, rateios }) {
   const name = async (id) => (await clients.getClient(id))?.shortName ?? '(cliente removido)';
@@ -60,7 +60,8 @@ export function createConferenceService({ authorizer, competences, clients, para
         if (line.centavos > 0n) continue;
         const share = config.shareOf?.(input, line.clienteId);
         if (line.centavos === 0n && share && share.n === 0n) {
-          out.push({ codigo: 'sem-participacao', nivel: NIVEIS.INFO, texto: `${await name(line.clienteId)} não participa no mês (0%).` });
+          // Bruno, aprovação da E6: ALERTA (amarelo), como o SIGA fazia com "cliente com valor zero"; não bloqueia o fechamento.
+          out.push({ codigo: 'sem-participacao', nivel: NIVEIS.ALERTA, texto: `${await name(line.clienteId)} com 0% no mês: valor zero.` });
         } else {
           out.push({
             codigo: 'total-nao-positivo',

@@ -43,8 +43,9 @@ export function lixoDocument({ month, calc, snapshot, clienteId, clientName, adj
           return [0, 1, 2].map((index) => split.get(String(index)));
         })();
   } else {
-    cents = [component('lixo'), component('via')].map((c) => BigInt(c.centavos));
-    cents.push(BigInt(component('adm').centavos) + BigInt(component('contrato').centavos));
+    // Revisão da E6 (A1): quem só tem ajuste em R$ no mês (fora do bloco, papel nulo) não tem as colunas da regra: zero.
+    const centsOf = (name) => BigInt(component(name)?.centavos ?? 0);
+    cents = [centsOf('lixo'), centsOf('via'), centsOf('adm') + centsOf('contrato')];
   }
 
   // Ajuste manual não mostrado: somado em (C), como o SIGA soma os ocultos na energia; o mostrado tem linha própria.

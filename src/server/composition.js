@@ -52,6 +52,7 @@ import { createE6Routes } from './http/e6-routes.js';
 import { createEmissionService, emissionExecutor } from './core/emissions/emission-service.js';
 import { createDocumentBuilders } from './core/documents/builders.js';
 import { renderDocumentPdf } from './adapters/pdf/document-pdf.js';
+import { loadDocumentLogo } from './adapters/pdf/document-logo.js';
 import { renderWorkbook } from './adapters/xlsx/workbook.js';
 import { createSpreadsheetBuilders } from './core/spreadsheets/builders.js';
 import { cryptoShuffle } from './adapters/crypto-shuffle.js';
@@ -65,7 +66,7 @@ import { calculateLixo } from './core/lixo/calculation.js';
 
 /**
  * @param {{ prisma: object, logger: object,
- *           config: { environment: string, version?: string|null, trustProxy: string,
+ *           config: { environment: string, version?: string|null, trustProxy: string, documentLogo?: string|null,
  *                     auth: { jwtSecret: string, sessionMinutes: number, maxSessionHours: number, publicOrigin: string|null } } }} deps
  */
 export function composeApp({ prisma, logger, config }) {
@@ -174,6 +175,7 @@ export function composeApp({ prisma, logger, config }) {
     clients: registryStore,
     parameters,
     competences,
+    pendingByLock: (lockKey) => approvalStore.findPendingByLock(lockKey), // DA-57: alteração pendente bloqueia o fechamento
     ...e1,
   });
   approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
@@ -229,6 +231,7 @@ export function composeApp({ prisma, logger, config }) {
   });
   competences.registerConference(conference);
   // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
+  const documentLogo = loadDocumentLogo(config.documentLogo); // o do SIGA por enquanto; trocável (RA_LOGO_DOCUMENTOS)
   const emissions = createEmissionService({
     ...e1,
     store: createPrismaDocumentStore(context),
@@ -236,7 +239,7 @@ export function composeApp({ prisma, logger, config }) {
     competences,
     clients: registryStore,
     builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
-    render: renderDocumentPdf,
+    render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo }),
     shuffle: cryptoShuffle,
     spreadsheets: createSpreadsheetBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, abl }),
     renderSpreadsheet: renderWorkbook,

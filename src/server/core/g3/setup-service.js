@@ -248,6 +248,16 @@ export function createSetupService({
         throw new ValidationError('invalid-text', 'Informe o texto do modelo (até 4.000 caracteres).', { field: 'texto' });
       }
 
+      // Bruno, aprovação da E6: só um modelo do comunicado ativo por vez (antes valia o primeiro pela ordem).
+      const otherActive = base.ativo && others.find((row) => row.ativo);
+      if (otherActive) {
+        throw new ValidationError(
+          'one-active-model',
+          `"${otherActive.nome}" já é o modelo ativo no período: só um modelo do comunicado ativo por vez. Inative o outro antes.`,
+          { field: 'ativo' },
+        );
+      }
+
       return { ...base, texto };
     }
 
@@ -494,7 +504,11 @@ export function createSetupService({
             ? other.clienteId === previous.clienteId && other.grupoId === previous.grupoId
             : fold(other.nome) === fold(previous.nome),
         );
-        const sameRole = previous.ativo && previous.papel && others.find((other) => other.ativo && other.papel === previous.papel);
+        const sameRole =
+          previous.ativo &&
+          (kind === 'modelo'
+            ? others.find((other) => other.ativo)
+            : previous.papel && others.find((other) => other.ativo && other.papel === previous.papel));
         if (sameName || sameRole) {
           throw new StateConflictError(
             sameName ? 'duplicate-name' : 'duplicate-role',

@@ -11,7 +11,9 @@ import { loadAblFixture } from '../../helpers/abl-fixture.js';
 import { fixtureAceite } from '../../aceite/montar-g3.js';
 import { fixtureGerador, fixtureLixo } from '../../aceite/montar-gerador-lixo.js';
 import { pdfPages, pdfText } from '../../helpers/pdf-text.js';
+import { fileURLToPath } from 'node:url';
 import { renderDocumentPdf } from '../../../src/server/adapters/pdf/document-pdf.js';
+import { loadDocumentLogo } from '../../../src/server/adapters/pdf/document-logo.js';
 import { createDocumentBuilders } from '../../../src/server/core/documents/builders.js';
 import { reais } from '../../../src/server/core/documents/document-model.js';
 
@@ -144,4 +146,36 @@ test('E6-DOC-004 ABL: orçamento por participante; sem os dados do emissor, a em
   assert.ok(texts.get('CLI-23').includes('Total com imposto'));
   assert.ok(texts.get('CLI-23').includes('Associação Fictícia de Teste'));
   assert.equal(nf.model.valorRotulo, 'Total com imposto');
+});
+
+test('E6-DOC-005 logo no cabeçalho (aprovação da E6): o arquivo padrão entra como imagem e o documento segue em uma página; arquivo que não é imagem para a subida', async () => {
+  const env = await createE1World();
+  await loadGeradorFixture(env, fixtureGerador('2026-08'));
+  await env.geradorCalc.calculate(env.as('operador'), '2026-08', 'c');
+  const { documents } = await documentsOf(env, '2026-08', 'GERADOR');
+  const pdf = await renderDocumentPdf(documents[0].model, { numero: 'RA-2026-000778', compress: false, logo: loadDocumentLogo() });
+  assert.match(pdf.toString('latin1'), /\/Subtype \/Image/);
+  assert.equal(pdfPages(pdf), 1);
+  assert.throws(() => loadDocumentLogo(fileURLToPath(import.meta.url)), /PNG ou JPEG/);
+});
+
+test('Revisão da E6 (A1): cliente só com ajuste em R$ no lixo (fora do bloco) tem documento com o ajuste; a tela lista os rateios', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  await loadLixoFixture(env, fixtureLixo('2026-08'));
+  const { ids } = await env.seedClients(1, { group: 'GX' });
+  await env.competences.addAdjustment(
+    operador,
+    { mes: '2026-08', rateio: 'LIXO', cliente: ids[0], tipo: 'VALOR', valor: '150,25', justificativa: 'Cobrança avulsa fictícia' },
+    'c',
+  );
+  await env.lixoCalc.calculate(operador, '2026-08', 'c');
+  const { documents } = await documentsOf(env, '2026-08', 'LIXO');
+  const only = documents.find((d) => d.clienteId === ids[0]);
+  assert.equal(only.model.valor, 'R$ 150,25');
+  const pdf = await renderDocumentPdf(only.model, { numero: 'RA-2026-000779', compress: false });
+  assert.equal(pdfPages(pdf), 1);
+  const lixo = (await env.emissions.list(env.as('financeiro'), '2026-08')).rateios.find((r) => r.rateio === 'LIXO');
+  assert.equal(lixo.emitivel, true);
+  assert.ok(lixo.previas.some((p) => p.id === ids[0]));
 });

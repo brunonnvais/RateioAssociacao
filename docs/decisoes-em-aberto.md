@@ -534,17 +534,55 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   contrato); o serviço troca o id pelo nome curto. Peso usado negativo que não chegue a deixar total negativo continua AVISO.
 
 ### DA-57 — Quem aprova a alteração do lançamento ABL
-- **Situação:** EM ABERTO (proposta implementada na E6, aguardando o Bruno).
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na revisão da E6): o mesmo aprovador do fechamento.
 - **Contexto:** a DA-53 decidiu que a alteração do lançamento ABL vai **pela fila, com justificativa**, mas não disse quem
   aprova. O plano da E4 dizia que lançar, alterar e excluir iam sem fila ("a revisão é o fechamento, aprovado"); vale a
   decisão mais nova (DA-53) para a alteração, e lançar e excluir continuam sem fila.
 - **Proposta implementada:** a etapa de aprovação é a mesma do **fechamento/reabertura do mês** (`competencia`, módulo
   `approvals-competence`, o gestor da DA-41), por ser quem já revisa os lançamentos do ABL ao fechar. Sem caixa nova no
   catálogo de permissões.
-- **Alternativas:** caixa própria ("Aprovar alteração de lançamento ABL") ou a de cadastro (`approvals-registry`).
-- **Ressalvas conhecidas:** um pedido de alteração pendente não impede pedir o fechamento; aprovado depois do fechamento, ele é
-  recusado (o mês não aceita escrita) e precisa ser refeito com o mês reaberto. Grupo que ficou inativo depois do lançamento
-  continua aceito na alteração desse lançamento, mas não aparece na lista da tela.
+- **Decisão:** aceita a proposta. Garantias pedidas, com teste (DA-57 em `tests/unit/core/e4-abl.test.js`): quem pediu a
+  alteração não aprova (K06), e a alteração só é aceita com o ABL do mês **não fechado** — recusada no pedido com o mês fechado
+  e recusada na aprovação se o mês fechou depois do pedido (o lançamento não muda). "Em conferência" conta como aberto, como
+  para lançar (mesma porta `assertWritable`).
+- **Revisão independente da E6:** alteração pendente agora é **ERRO** no painel do ABL e impede pedir o fechamento (B6);
+  na tela de alteração, o grupo do lançamento que ficou inativo continua na lista, marcado (M3).
+
+### DA-58 — Um só modelo do comunicado ativo
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na revisão da E6). Origem: ressalva da E4.
+- **Decisão:** só **um modelo do comunicado ativo por vez**. Antes, com mais de um vigente, valia o primeiro pela ordem.
+- **Implementação:** gravar um modelo ativo com outro ativo no período é recusado (`one-active-model`, "inative o outro
+  antes"); um segundo modelo pode ser cadastrado **inativo**. Cancelar uma vigência que faria um modelo antigo voltar a valer
+  junto com o ativo também é recusado.
+
+### DA-59 — Cliente com 0% no painel de conferência
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na revisão da E6).
+- **Decisão:** cliente com 0% numa divisão (gerador, lixo) é **ALERTA** (amarelo), como o SIGA fazia com "cliente com valor
+  zero". **Não bloqueia** o fechamento (só ERRO bloqueia). O cliente com 0% continua sem documento (DA-18c).
+
+### DA-60 — Logo do cabeçalho dos PDFs
+- **Situação:** DECIDIDA PROVISORIAMENTE (Bruno, 02/11/2026); o Bruno confirma com o Tadeu qual logo vale para a Associação.
+- **Decisão:** por enquanto, o logo do SIGA (`logo-vsa-anhanguera.png`) no cabeçalho dos PDFs ao cliente, **trocável**.
+- **Implementação:** arquivo `src/server/assets/logo-documentos.png` (trocar o arquivo troca o logo) ou outro PNG/JPEG
+  apontado por `RA_LOGO_DOCUMENTOS` no `.env`; lido na subida (arquivo que não é imagem impede a subida, com a causa).
+
+### DA-61 — Dados do emissor do orçamento ABL (pendência de negócio)
+- **Situação:** EM ABERTO — pendência de negócio: o Bruno pede os dados ao Tadeu.
+- **Contexto:** o orçamento ABL ao cliente mostra razão social, endereço e contato do emissor (parâmetros `emissor.*`, com
+  vigência). Sem eles, a prévia e a emissão do ABL dizem o que falta.
+- **Até lá:** em desenvolvimento, valores **fictícios** a partir de 01/2027 (para o QA). Em homologação, os reais, lançados pela
+  tela Parâmetros **antes de fechar** o ABL do mês (a DA-47 não deixa a vigência começar num mês fechado).
+
+### DA-62 — Demonstrativos emitidos e o mês reaberto
+- **Situação:** EM ABERTO (achado M2 da revisão independente da E6; precisa do Bruno).
+- **Contexto:** emitidos os demonstrativos, o mês pode ser reaberto, recalculado (com cliente novo, ou sem um cliente) e fechado
+  de novo. Os emitidos continuam VIGENTES com os valores antigos; "Pedir a emissão" é recusado ("já emitidos") e a reemissão é
+  por documento já emitido — um cliente novo não teria como receber o dele.
+- **O que a E6 já faz:** o documento vigente de um cálculo que não é mais o último aparece como **"Desatualizado"** na tela
+  (e na API), para conferir e reemitir.
+- **Opções:** (a) reabrir depois de emitido exige reemitir o lote inteiro (todos viram v2, os de quem saiu ficam
+  "substituídos" sem nova versão); (b) permitir "emitir os que faltam" e reemitir só os que mudaram; (c) bloquear a reabertura
+  de mês com documentos emitidos (só com aprovação e motivo, como hoje, mas avisando).
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

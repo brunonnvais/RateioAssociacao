@@ -23,11 +23,15 @@ const sanitized = (value) =>
 
 /**
  * @param {import('../../core/documents/document-model.js').DocumentModel} model
- * @param {{ numero?: string|null, versao?: number, preview?: boolean, compress?: boolean, emitidoEm?: Date }} options
- *   preview: marca "PRÉVIA — sem valor de emissão" e não mostra número; compress: false nos testes (texto legível).
+ * @param {{ numero?: string|null, versao?: number, preview?: boolean, compress?: boolean, emitidoEm?: Date, logo?: Buffer|null }} options
+ *   preview: marca "PRÉVIA — sem valor de emissão" e não mostra número; compress: false nos testes (texto legível);
+ *   logo: PNG ou JPEG do cabeçalho (adapters/pdf/document-logo.js), ou null.
  * @returns {Promise<Buffer>}
  */
-export function renderDocumentPdf(rawModel, { numero = null, versao = 1, preview = false, compress = true, emitidoEm = new Date() } = {}) {
+export function renderDocumentPdf(
+  rawModel,
+  { numero = null, versao = 1, preview = false, compress = true, emitidoEm = new Date(), logo = null } = {},
+) {
   const model = sanitized(rawModel);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
@@ -43,18 +47,22 @@ export function renderDocumentPdf(rawModel, { numero = null, versao = 1, preview
     const inner = PAGE.width - PAGE.margin * 2;
     const issue = preview ? 'PRÉVIA — sem valor de emissão' : `Nº emissão ${numero}${versao > 1 ? `/v${versao}` : ''}`;
 
-    // Faixa de título.
+    // Faixa de título; com logo, ele vai numa placa branca à esquerda (a faixa é escura) e o título encolhe para caber numa linha.
     doc.rect(0, 0, PAGE.width, 78).fill(COLORS.band);
     doc.polygon([PAGE.width - 90, 0], [PAGE.width, 0], [PAGE.width, 78]).fill(COLORS.accent);
-    doc
-      .fillColor('#FFFFFF')
-      .font('Helvetica-Bold')
-      .fontSize(15)
-      .text(model.titulo, PAGE.margin, 22, { width: inner - 120 });
-    doc
-      .font('Helvetica')
-      .fontSize(9)
-      .text(model.subtitulo, PAGE.margin, 44, { width: inner - 120 });
+    let titleX = PAGE.margin;
+    if (logo) {
+      doc.roundedRect(PAGE.margin - 10, 11, 140, 56, 4).fill('#FFFFFF');
+      doc.image(logo, PAGE.margin - 2, 15, { fit: [124, 48], align: 'center', valign: 'center' });
+      titleX = PAGE.margin + 142;
+    }
+
+    const titleWidth = inner - 120 - (titleX - PAGE.margin);
+    let titleSize = 15;
+    doc.font('Helvetica-Bold');
+    while (titleSize > 10 && doc.fontSize(titleSize).widthOfString(model.titulo) > titleWidth) titleSize -= 0.5;
+    doc.fillColor('#FFFFFF').fontSize(titleSize).text(model.titulo, titleX, 22, { width: titleWidth, lineBreak: false, ellipsis: true });
+    doc.font('Helvetica').fontSize(9).text(model.subtitulo, titleX, 44, { width: titleWidth });
     doc
       .font('Helvetica-Bold')
       .fontSize(13)
@@ -163,17 +171,29 @@ export function renderDocumentPdf(rawModel, { numero = null, versao = 1, preview
         .fontSize(Math.min(10, size + 1.5))
         .text(section.titulo.toUpperCase(), left, cursor, { width, lineBreak: false });
       cursor += 15;
+      // Largura das colunas de número pelo texto mais largo de cada uma (em negrito, o pior caso); a descrição (a primeira) fica
+      // com o resto, nunca menos de 30% — o texto dela, se longo, termina em reticências. Só se os números não couberem nem
+      // assim é que eles encolhem, na mesma proporção.
       const columns = section.colunas?.length ?? section.linhas[0]?.length ?? 1;
-      const first = columns > 2 ? width * 0.34 : width * 0.68;
-      const rest = columns > 1 ? (width - first) / (columns - 1) : 0;
+      const allRows = [...(section.colunas ? [section.colunas] : []), ...section.linhas, ...(section.total ? [section.total] : [])];
+      doc.font('Helvetica-Bold').fontSize(size);
+      const numbers = Array.from(
+        { length: columns - 1 },
+        (_, index) => Math.max(...allRows.map((cells) => doc.widthOfString(String(cells[index + 1] ?? '')))) + 6,
+      );
+      const numbersWidth = numbers.reduce((t, w) => t + w, 0);
+      const room = width - (columns > 1 ? width * 0.3 : 0);
+      const scale = numbersWidth > room ? room / numbersWidth : 1;
+      const widths = [width - numbersWidth * scale, ...numbers.map((w) => w * scale)];
+      const offsets = widths.map((_, index) => widths.slice(0, index).reduce((t, w) => t + w, 0));
       const row = (cells, bold = false, color = COLORS.text) => {
         doc
           .font(bold ? 'Helvetica-Bold' : 'Helvetica')
           .fontSize(size)
           .fillColor(color);
         cells.forEach((cell, index) => {
-          const x = index === 0 ? left : left + first + (index - 1) * rest;
-          const cellWidth = index === 0 ? first - 4 : rest;
+          const x = left + offsets[index];
+          const cellWidth = index === 0 ? widths[0] - 4 : widths[index];
           doc.text(String(cell ?? ''), x, cursor, {
             width: cellWidth,
             height: rowHeight,

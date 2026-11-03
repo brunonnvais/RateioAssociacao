@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
 import { NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
-import { isMonth, monthLabel } from '../shared/vigencia.js';
+import { isMonth, monthInSaoPaulo, monthLabel } from '../shared/vigencia.js';
 import { RATEIOS } from '../shared/rateios.js';
 
 const MODULE = 'demonstrativos';
@@ -118,9 +118,14 @@ export function createEmissionService({
       if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
       const docs = await store.list({ mes: month });
       const out = [];
+      const latest = new Map();
       for (const doc of docs) {
+        // Revisão da E6 (M2; DA-62): documento vigente de um cálculo que não é mais o último (o mês foi reaberto e recalculado)
+        // aparece como DESATUALIZADO; o que fazer com ele é decisão em aberto.
+        if (doc.calculoId && !latest.has(doc.rateio)) latest.set(doc.rateio, (await calcStore.latestCalc(month, doc.rateio))?.id ?? null);
+        const desatualizado = doc.situacao === 'VIGENTE' && Boolean(doc.calculoId) && doc.calculoId !== latest.get(doc.rateio);
         // DA-26: o mapa das letras é só do registro interno; a lista não o devolve.
-        out.push({ ...doc, mapaLetras: undefined, cliente: await clientLabel(doc.clienteId) });
+        out.push({ ...doc, mapaLetras: undefined, cliente: await clientLabel(doc.clienteId), desatualizado });
       }
 
       // Por rateio: se dá para emitir agora e quais documentos sairiam (para as prévias); o motivo, quando não dá.
@@ -133,8 +138,11 @@ export function createEmissionService({
             previas.push({ id: d.key, cliente: d.lancamentoId ? `${d.model.cliente} (${d.model.etiqueta})` : d.model.cliente });
           rateios.push({ rateio, rotulo: RATEIOS[rateio], emitivel: true, motivo: null, previas });
         } catch (error) {
-          if (!(error instanceof StateConflictError)) throw error;
-          rateios.push({ rateio, rotulo: RATEIOS[rateio], emitivel: false, motivo: error.message, previas: [] });
+          // Revisão da E6 (A1): uma falha inesperada num rateio não derruba a tela dos outros; a prévia e a emissão desse rateio
+          // continuam dando o erro (500, registrado no log do servidor): ninguém emite às cegas.
+          const motivo =
+            error instanceof StateConflictError ? error.message : 'Não foi possível montar os documentos deste rateio: avise a TI.';
+          rateios.push({ rateio, rotulo: RATEIOS[rateio], emitivel: false, motivo, previas: [] });
         }
       }
 
@@ -216,7 +224,7 @@ export function createEmissionService({
             throw new StateConflictError('already-emitted', 'Os documentos deste mês já foram emitidos.');
           }
 
-          const year = clock().getFullYear();
+          const year = Number(monthInSaoPaulo(clock()).slice(0, 4)); // revisão da E6 (B4): o ano de São Paulo, não o do servidor
           let sequence = await store.lastSequence(year);
           const numbers = [];
           for (const document of now) {

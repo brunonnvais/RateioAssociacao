@@ -169,7 +169,12 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
     const txAdm = input(`${ids}-txadm`, existing?.txAdm ?? options.txAdmPadrao, { inputmode: 'decimal' });
     const justificativa = existing ? input(`${ids}-justificativa`, '', { maxlength: '500' }) : null;
     const marked = new Set((existing?.grupos ?? []).map((g) => g.id));
-    const groupBoxes = options.grupos.map((g) =>
+    // Revisão da E6 (M3): na alteração, o grupo do lançamento que ficou inativo continua na lista (marcado), senão os
+    // participantes dele sumiriam do pedido sem a pessoa tirar.
+    const inactiveOwn = (existing?.grupos ?? [])
+      .filter((g) => !options.grupos.some((o) => o.id === g.id))
+      .map((g) => ({ id: g.id, codigo: `${g.codigo} (inativo)` }));
+    const groupBoxes = [...options.grupos, ...inactiveOwn].map((g) =>
       el('div', { class: 'pf-picker-option' }, [
         el('input', { id: `${ids}-grupo-${g.id}`, type: 'checkbox', value: g.id, ...(marked.has(g.id) ? { checked: '' } : {}) }),
         el('label', { for: `${ids}-grupo-${g.id}` }, [g.codigo]),

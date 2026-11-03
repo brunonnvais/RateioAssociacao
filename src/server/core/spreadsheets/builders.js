@@ -165,9 +165,10 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
       }
 
       const lastClient = sheet.linhas.length;
+      const usedPct = r.linhas.reduce((t, line) => (line.pct ? add(t, exact(line.pct)) : t), ZERO);
       const sumRow = sheet.add([
         'TOTAL',
-        formula(`SUM(${at(1, firstClient)}:${at(1, lastClient)})`, num(exact(r.somaPct)), FORMAT.pct),
+        formula(`SUM(${at(1, firstClient)}:${at(1, lastClient)})`, num(usedPct), FORMAT.pct),
         null,
         null,
         null,
@@ -179,7 +180,9 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
       ]);
       sheet.add([]);
       sheet.add([CHECK_LABEL('custo total'), formula(`${at(9, sumRow)}-${at(1, costRow)}`, num(chargedMinus(r, r.custoTotal)))]);
-      sheet.add(['Soma do CM % (DA-01: pode passar de 100%)', formula(at(1, sumRow), num(exact(r.somaPct)), FORMAT.pct)]);
+      // Revisão da E6 (B5): no modo NORMALIZADO o CM % usado soma 100%; a soma dos % oficiais fica numa célula própria.
+      sheet.add(['Soma do CM % oficial (DA-01: pode passar de 100%)', formula('', num(exact(r.somaPct)), FORMAT.pct)]);
+      if (r.normalizado) sheet.add(['Modo NORMALIZADO: o CM % usado é o oficial ÷ a soma dos oficiais']);
       return { nome: `Rateio-Financeiro-Energia-G3-${month}`, abas: [sheet] };
     },
 
@@ -360,7 +363,7 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
     async ABL({ month }) {
       const sheet = createSheet('Relatório de Conferência', [30, 14, 22, 14, 16, 16, 8, 12, 16]);
       title(sheet, 'Rateio por área (ABL) — lançamentos do mês', month);
-      let grand = 0;
+      let grand = 0n; // centavos exatos; vira número só na célula
       const subtotals = [];
       for (const lanc of await abl.documentData(month)) {
         sheet.add([
@@ -394,7 +397,7 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
         }
 
         const last = sheet.linhas.length;
-        const total = lanc.participantes.reduce((t, p) => t + Number(BigInt(p.valorFinalCentavos)), 0) / 100;
+        const total = lanc.participantes.reduce((t, p) => t + BigInt(p.valorFinalCentavos), 0n);
         grand += total;
         subtotals.push(
           sheet.add([
@@ -402,8 +405,8 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
             null,
             null,
             null,
-            formula(`SUM(${at(4, first)}:${at(4, last)})`, Number(BigInt(lanc.valorTotalCentavos)) / 100),
-            formula(`SUM(${at(5, first)}:${at(5, last)})`, total),
+            formula(`SUM(${at(4, first)}:${at(4, last)})`, cents(lanc.valorTotalCentavos)),
+            formula(`SUM(${at(5, first)}:${at(5, last)})`, cents(total)),
           ]),
         );
         sheet.add([]);
@@ -415,7 +418,7 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
         null,
         null,
         null,
-        formula(subtotals.length ? subtotals.map((row) => at(5, row)).join('+') : '0', grand),
+        formula(subtotals.length ? subtotals.map((row) => at(5, row)).join('+') : '0', cents(grand)),
       ]);
       return { nome: `Relatorio-Conferencia-Rateio-ABL-${month}`, abas: [sheet] };
     },

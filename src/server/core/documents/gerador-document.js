@@ -3,7 +3,7 @@
 // cadastro (com vigência), não da posição. Puro.
 import { brl, exact, fileSlug, identificationOf, numberText, pctText, reais, shortMonth } from './document-model.js';
 import { lettered } from './participation.js';
-import { add, div, fromDecimal, mul, ratio, ZERO } from '../money/rational.js';
+import { add, div, fromDecimal, isZero, mul, ratio, ZERO } from '../money/rational.js';
 
 const MAX_OCORRENCIAS = 14; // como o SIGA: depois disso, "+N"
 const shown = (value) => `${value.slice(8, 10)}/${value.slice(5, 7)} ${value.slice(11)}`;
@@ -36,8 +36,9 @@ export function geradorDocument({ month, calc, snapshot, clienteId, clientName, 
   const { participacao, letras } = lettered({
     clienteId,
     clientName,
+    // Revisão da E6 (A1): só quem tem parte na divisão; o cliente só com ajuste em R$ (0%) não vira letra com 0,00%.
     participants: r.linhas
-      .filter((l) => BigInt(l.centavos) > 0n)
+      .filter((l) => BigInt(l.centavos) > 0n && !isZero(exact(l.pct)))
       .map((l) => ({ clienteId: l.clienteId, pct: pctText(div(exact(l.pct), ratio(100n))) })),
     shuffle,
   });

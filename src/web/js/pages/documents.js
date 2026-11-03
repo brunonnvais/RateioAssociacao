@@ -86,6 +86,13 @@ export function documentsPage(month, { navigate, takeFlash }) {
                 el('p', { class: 'pf-muted' }, [
                   `${d.situacao === 'VIGENTE' ? 'Vigente' : 'Substituído'} · emitido em ${when(d.emitidoEm)}${d.aprovadoPor ? ` · aprovado por ${d.aprovadoPor}` : ''}`,
                 ]),
+                ...(d.desatualizado
+                  ? [
+                      el('p', { class: 'pf-d10', role: 'note' }, [
+                        'Desatualizado: o mês foi reaberto e recalculado depois desta emissão. Confira e reemita, se for o caso.',
+                      ]),
+                    ]
+                  : []),
                 ...(d.motivo ? [el('p', { class: 'pf-muted' }, [`Motivo da reemissão: ${d.motivo}`])] : []),
                 el('p', { class: 'pf-muted' }, [`SHA-256: ${d.sha256}`]),
                 el('p', {}, [
