@@ -37,7 +37,7 @@ import { createG1G2EntriesService } from './core/g1g2/entries-service.js';
 import { createG1G2CalcService } from './core/g1g2/calc-service.js';
 import { createG1G2Routes } from './http/g1g2-routes.js';
 import { createPrismaAblStore } from './adapters/prisma/prisma-abl-stores.js';
-import { createAblLancamentosService } from './core/abl/lancamentos-service.js';
+import { ablLancamentoExecutor, createAblLancamentosService } from './core/abl/lancamentos-service.js';
 import { createAblRoutes } from './http/abl-routes.js';
 import { createPrismaG3CalcStore, createPrismaG3EntriesStore, createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
 import { createG3CalcService } from './core/g3/calc-service.js';
@@ -48,10 +48,25 @@ import { createGeradorCalcService } from './core/gerador/calc-service.js';
 import { createLixoEntriesService } from './core/lixo/entries-service.js';
 import { createLixoCalcService } from './core/lixo/calc-service.js';
 import { createE5Routes } from './http/e5-routes.js';
+import { createE6Routes } from './http/e6-routes.js';
+import { createEmissionService, emissionExecutor } from './core/emissions/emission-service.js';
+import { createDocumentBuilders } from './core/documents/builders.js';
+import { renderDocumentPdf } from './adapters/pdf/document-pdf.js';
+import { loadDocumentLogo } from './adapters/pdf/document-logo.js';
+import { renderWorkbook } from './adapters/xlsx/workbook.js';
+import { createSpreadsheetBuilders } from './core/spreadsheets/builders.js';
+import { cryptoShuffle } from './adapters/crypto-shuffle.js';
+import { createPrismaDocumentStore } from './adapters/prisma/prisma-e5-stores.js';
+
+import { createConferenceService, shareFromList } from './core/conference/conference-service.js';
+import { calculateG3 } from './core/g3/calculation.js';
+import { calculateG1G2 } from './core/g1g2/calculation.js';
+import { calculateGerador } from './core/gerador/calculation.js';
+import { calculateLixo } from './core/lixo/calculation.js';
 
 /**
  * @param {{ prisma: object, logger: object,
- *           config: { environment: string, version?: string|null, trustProxy: string,
+ *           config: { environment: string, version?: string|null, trustProxy: string, documentLogo?: string|null,
  *                     auth: { jwtSecret: string, sessionMinutes: number, maxSessionHours: number, publicOrigin: string|null } } }} deps
  */
 export function composeApp({ prisma, logger, config }) {
@@ -160,7 +175,15 @@ export function composeApp({ prisma, logger, config }) {
     clients: registryStore,
     parameters,
     competences,
+    pendingByLock: (lockKey) => approvalStore.findPendingByLock(lockKey), // DA-57: alteração pendente bloqueia o fechamento
     ...e1,
+  });
+  approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
+  // QA da E6 (parte 2): ajustes — o kWh de exibição só vale no G1+G2 (DA-22); no gerador, só os clientes da divisão do mês.
+  competences.registerAdjustmentPolicy('G1G2', { tipos: ['VALOR', 'KWH_EXIBICAO'] });
+  competences.registerAdjustmentPolicy('GERADOR', {
+    tipos: ['VALOR'],
+    clientsOf: async (month) => ((await parameters.distributionAt('gerador.clientes', month)) ?? []).map((item) => item.clienteId),
   });
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
@@ -187,6 +210,47 @@ export function composeApp({ prisma, logger, config }) {
   });
   competences.registerCloseHook('LIXO', (month, actor) => lixoCalc.snapshotOnClose(month, actor));
   competences.registerCloseGuard('LIXO', (month) => lixoCalc.closeCheck(month));
+  // E6: painel de conferência — o cálculo do mês refeito ao vivo; ERRO bloqueia o pedido e a aprovação do fechamento.
+  const conference = createConferenceService({
+    authorizer: authorizer,
+    competences,
+    clients: registryStore,
+    parameters,
+    calcStore: g3CalcStore,
+    rateios: {
+      G3: {
+        gather: g3Calc.gather,
+        calculate: calculateG3,
+        entriesAt: g3Entries.entriesAt,
+        sameAsPrevious: { espelho: 'Espelho da fatura ENEL', custos: 'Custos', consumos: 'Consumos (kWh)' },
+      },
+      G1G2: {
+        gather: g1g2Calc.gather,
+        calculate: calculateG1G2,
+        entriesAt: g1g2Entries.entriesAt,
+        sameAsPrevious: { custos: 'Custos', consumos: 'Consumos (kWh)' },
+      },
+      ABL: { signals: (month) => abl.conferenceSignals(month) },
+      GERADOR: { gather: geradorCalc.gather, calculate: calculateGerador, shareOf: (input, id) => shareFromList(input.clientes, id) },
+      LIXO: { gather: lixoCalc.gather, calculate: calculateLixo, shareOf: (input, id) => shareFromList(input.clientes, id) },
+    },
+  });
+  competences.registerConference(conference);
+  // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
+  const documentLogo = loadDocumentLogo(config.documentLogo); // o do SIGA por enquanto; trocável (RA_LOGO_DOCUMENTOS)
+  const emissions = createEmissionService({
+    ...e1,
+    store: createPrismaDocumentStore(context),
+    calcStore: g3CalcStore,
+    competences,
+    clients: registryStore,
+    builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
+    render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo }),
+    shuffle: cryptoShuffle,
+    spreadsheets: createSpreadsheetBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, abl }),
+    renderSpreadsheet: renderWorkbook,
+  });
+  approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));
   const clientHistory = createFlatHistoryService({
     audit: auditReader,
     authorizer,
@@ -220,6 +284,7 @@ export function composeApp({ prisma, logger, config }) {
       createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
       createAblRoutes({ ablSetup, abl, clients: registryStore, authorizer }),
       createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoCalc, authorizer }),
+      createE6Routes({ conference, emissions, authorizer }),
     ],
     auth: {
       service: createAuthenticationService({

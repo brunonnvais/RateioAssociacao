@@ -109,6 +109,12 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
     extras: [{ key: 'ajusteAdm', label: 'Ajuste de ADM (p.p.)', tipo: 'percentual', min: '-100', max: '100' }],
     origem: '07:21-26',
   }),
+  // ------------------------------------------------------------------ Emissor do orçamento do ABL (18:1069-1165; E6)
+  // No SIGA, fixos no código; aqui entram pela tela, com vigência (zero constante de negócio no código).
+  value('emissor.razao_social', 'ABL', 'Emissor do orçamento: razão social', 'texto', { origem: '18:1085 (E6)' }),
+  value('emissor.endereco', 'ABL', 'Emissor do orçamento: endereço', 'texto', { origem: '18:1086 (E6)' }),
+  value('emissor.contato', 'ABL', 'Emissor do orçamento: telefone e e-mail de contato', 'texto', { origem: '18:1087 (E6)' }),
+  value('emissor.cnpj', 'ABL', 'Emissor do orçamento: CNPJ', 'texto', { origem: 'QA da E6, parte 2 (Bruno, 02/11/2026)' }),
   // ------------------------------------------------------------------ Conferência (04-sinaleiros-conferencia.js)
   value('conferencia.variacao_max', 'TODOS', 'Variação máxima por cliente antes do alerta', 'percentual', {
     min: '0',

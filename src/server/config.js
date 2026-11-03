@@ -55,7 +55,9 @@ export function loadConfig(env = process.env) {
   const trustProxy = env.RA_TRUST_PROXY || 'loopback';
 
   const auth = Object.freeze({ jwtSecret, sessionMinutes: 30, maxSessionHours: 10, publicOrigin });
-  return Object.freeze({ environment, port, bindHost, database, auth, trustProxy, version });
+  // Opcional: outro logo para o cabeçalho dos PDFs (padrão: src/server/assets/logo-documentos.png).
+  const documentLogo = env.RA_LOGO_DOCUMENTOS || null;
+  return Object.freeze({ environment, port, bindHost, database, auth, trustProxy, version, documentLogo });
 }
 
 function parseOrigin(value) {

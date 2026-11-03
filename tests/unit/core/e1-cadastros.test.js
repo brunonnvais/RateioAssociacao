@@ -329,13 +329,24 @@ test('E1-TC-033 ajustes: centavos exatos, justificativa, zero recusado, exclusã
   await assert.rejects(env.competences.addAdjustment(operador, { ...base, valor: '1.234' }, 'c'), code('invalid-value'));
   await assert.rejects(env.competences.addAdjustment(env.as('diretoria'), { ...base, valor: '10' }, 'c'), AccessDeniedError);
   const { id } = await env.competences.addAdjustment(operador, { ...base, valor: '1.234,56' }, 'c');
-  await env.competences.addAdjustment(operador, { ...base, tipo: 'KWH_EXIBICAO', valor: '12,5' }, 'c');
+  // QA da E6 (parte 2): kWh de exibição só no G1+G2 (DA-22); no G3 é recusado.
+  await assert.rejects(
+    env.competences.addAdjustment(operador, { ...base, tipo: 'KWH_EXIBICAO', valor: '12,5' }, 'c'),
+    code('invalid-type'),
+  );
+  await env.competences.addAdjustment(operador, { ...base, rateio: 'G1G2', tipo: 'KWH_EXIBICAO', valor: '12,5' }, 'c');
   let detail = await env.competences.get(operador, '2026-09');
   const g3 = detail.competence.rateios.find((r) => r.rateio === 'G3');
   assert.deepEqual(
     g3.ajustes.map((a) => a.valorTexto),
-    ['R$ 1.234,56', '12,5 kWh'],
+    ['R$ 1.234,56'],
   );
+  const g1g2 = detail.competence.rateios.find((r) => r.rateio === 'G1G2');
+  assert.deepEqual(
+    g1g2.ajustes.map((a) => a.valorTexto),
+    ['12,5 kWh'],
+  );
+  assert.deepEqual([g3.opcoesAjuste.tipos, g1g2.opcoesAjuste.tipos], [['VALOR'], ['VALOR', 'KWH_EXIBICAO']]);
   assert.equal(g3.ajustes[0].valorCentavos, '123456');
   await assert.rejects(env.competences.removeAdjustment(operador, id, '', 'c'), ValidationError);
   await env.competences.removeAdjustment(operador, id, 'Lançado em duplicidade', 'c');

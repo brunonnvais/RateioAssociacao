@@ -98,7 +98,7 @@ test('cadastros do G3 pela tela: linha do espelho, categoria e relógio vão par
   await approver.decide(await sentForApproval(page));
 
   await page.goto('/g3/cadastros');
-  await expect(lines.getByText('5. Consumo ponta TUSD')).toBeVisible();
+  await expect(lines.getByText(/^\d+\. Consumo ponta TUSD$/)).toBeVisible(); // o número é a posição na lista (QA da E6, parte 2)
   await expect(costs.getByText('Entra em A', { exact: true }).first()).toBeVisible();
   await expect(meters.getByText(`Destino: ${clientName}`).first()).toBeVisible();
   // DA-49: cada item mostra a vigência e o histórico; a vigência ainda não usada em mês fechado pode ser cancelada.
@@ -111,7 +111,7 @@ test('cadastros do G3 pela tela: linha do espelho, categoria e relógio vão par
   const { linhas } = await page.evaluate(async () => (await fetch('/api/g3/cadastros')).json());
   const start = linhas.find((l) => l.nome === 'Consumo ponta TUSD').inicio;
   const next = new Date(Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5)), 1)).toISOString().slice(0, 7);
-  const card = lines.locator('li.pf-list-card', { hasText: '5. Consumo ponta TUSD' });
+  const card = lines.locator('li.pf-list-card', { hasText: /^\d+\. Consumo ponta TUSD/ });
   await card.getByRole('button', { name: 'Editar Consumo ponta TUSD' }).click();
   await card.getByLabel('Ordem na lista').fill('1');
   await card.getByLabel('Vale a partir de (mês)').fill(next);

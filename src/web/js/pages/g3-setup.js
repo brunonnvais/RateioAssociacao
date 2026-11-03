@@ -250,7 +250,11 @@ const PAGES = Object.freeze({
         type: 'modelos',
         title: 'Modelo do comunicado',
         newLabel: 'Novo modelo',
-        hint: 'O comunicado de cada cliente sai deste texto, com os campos trocados pelos valores do lançamento.',
+        // QA da E4, item 1: os campos numéricos vêm sem unidade; a unidade fica no texto do modelo.
+        hint:
+          'O comunicado de cada cliente sai deste texto, com os campos trocados pelos valores do lançamento. Os números vêm ' +
+          'SEM unidade: escreva no texto o "%" depois de {{participacao}} (vem 12,50), o "R$" antes de {{valor}} (vem ' +
+          '1.176,47) e o "m²" depois de {{area}} (vem 1.000,00). Ex.: "Participação: {{participacao}}% · Valor: R$ {{valor}}".',
         describe: (row) => [row.texto.length > 140 ? `${row.texto.slice(0, 140)}…` : row.texto],
         changes: [
           ['nome', 'nome'],
@@ -418,9 +422,11 @@ function setupPage(page, { navigate, takeFlash }) {
         const { status: result, body: reply } = await requestJson(method, path, values);
         answer(result, reply, inputs);
       };
-      const card = (item) => {
+      // QA da E6 (parte 2): o número é a posição na lista (já ordenada pela ordem e pelo nome); a "ordem" gravada só ordena e
+      // pode repetir (as áreas nascem com 1), o que numerava 1, 1, 2, 4.
+      const card = (item, index) => {
         const node = el('li', { class: `pf-card pf-list-card${item.ativo ? '' : ' pf-list-card--removed'}` }, [
-          el('p', { class: 'pf-list-card-title' }, [`${item.ordem}. ${item.nome}`, ...(item.ativo ? [] : [' (inativo)'])]),
+          el('p', { class: 'pf-list-card-title' }, [`${index + 1}. ${item.nome}`, ...(item.ativo ? [] : [' (inativo)'])]),
           ...section.describe(item, data.opcoes).map((line) => el('p', { class: 'pf-muted' }, [line])),
           el('p', { class: 'pf-muted' }, [`Vigência: ${periodText(item.inicio, item.fim)}`]),
           history(section, item, data.opcoes),
@@ -458,7 +464,11 @@ function setupPage(page, { navigate, takeFlash }) {
         el('p', { class: 'pf-muted' }, [section.hint]),
         items.length === 0
           ? el('p', { class: 'pf-muted' }, ['Nenhum item cadastrado.'])
-          : el('ul', { class: 'pf-list-cards' }, items.map(card)),
+          : el(
+              'ul',
+              { class: 'pf-list-cards' },
+              items.map((item, index) => card(item, index)),
+            ),
       ];
       if (data.podeEditar) {
         const { form } = itemForm({

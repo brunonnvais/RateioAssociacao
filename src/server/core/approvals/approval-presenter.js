@@ -15,7 +15,13 @@ export const OPERATION_LABELS = Object.freeze({
 
 const EMPTY = '—';
 
-export const operationLabelOf = (request) => OPERATION_LABELS[request.operation] ?? 'Alteração';
+/** QA da E6: o pedido dos demonstrativos é emissão (ou reemissão), não cadastro. */
+export const operationLabelOf = (request) =>
+  request.module === 'demonstrativos'
+    ? request.operation === 'create'
+      ? 'Emissão'
+      : 'Reemissão'
+    : (OPERATION_LABELS[request.operation] ?? 'Alteração');
 
 const permissionLabel = (key) => {
   const [module, action] = key.split('|');

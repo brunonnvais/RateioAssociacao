@@ -223,7 +223,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - **(d) Ajuste de ADM sobre AB14:** é aplicado sobre o ADM dos 95% (AB14), e não sobre o pool inteiro (07:71-72).
 - **Proposta:**
   - (a) e (d): reproduzir.
-  - (b): rótulos novos, "Coleta (parcela da Via)" e "Caminhão", para validar com o gestor.
+  - (b): rótulos novos, "Coleta (parcela da Via)" e "Caminhão", para validar com o gestor. Continua na **DA-63** (QA da E6).
   - (c): manter o cliente no cadastro, sem demonstrativo quando o total for zero.
 
 ## ABL
@@ -532,6 +532,84 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   pool).
 - **Implementação:** `calculateLixo` recusa e aponta a causa (ajuste de ADM, ajuste de peso maior que a pesagem, desconto do
   contrato); o serviço troca o id pelo nome curto. Peso usado negativo que não chegue a deixar total negativo continua AVISO.
+
+### DA-57 — Quem aprova a alteração do lançamento ABL
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na revisão da E6): o mesmo aprovador do fechamento.
+- **Contexto:** a DA-53 decidiu que a alteração do lançamento ABL vai **pela fila, com justificativa**, mas não disse quem
+  aprova. O plano da E4 dizia que lançar, alterar e excluir iam sem fila ("a revisão é o fechamento, aprovado"); vale a
+  decisão mais nova (DA-53) para a alteração, e lançar e excluir continuam sem fila.
+- **Proposta implementada:** a etapa de aprovação é a mesma do **fechamento/reabertura do mês** (`competencia`, módulo
+  `approvals-competence`, o gestor da DA-41), por ser quem já revisa os lançamentos do ABL ao fechar. Sem caixa nova no
+  catálogo de permissões.
+- **Decisão:** aceita a proposta. Garantias pedidas, com teste (DA-57 em `tests/unit/core/e4-abl.test.js`): quem pediu a
+  alteração não aprova (K06), e a alteração só é aceita com o ABL do mês **não fechado** — recusada no pedido com o mês fechado
+  e recusada na aprovação se o mês fechou depois do pedido (o lançamento não muda). "Em conferência" conta como aberto, como
+  para lançar (mesma porta `assertWritable`).
+- **Revisão independente da E6:** alteração pendente agora é **ERRO** no painel do ABL e impede pedir o fechamento (B6);
+  na tela de alteração, o grupo do lançamento que ficou inativo continua na lista, marcado (M3).
+
+### DA-58 — Um só modelo do comunicado ativo
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na revisão da E6). Origem: ressalva da E4.
+- **Decisão:** só **um modelo do comunicado ativo por vez**. Antes, com mais de um vigente, valia o primeiro pela ordem.
+- **Implementação:** gravar um modelo ativo com outro ativo no período é recusado (`one-active-model`, "inative o outro
+  antes"); um segundo modelo pode ser cadastrado **inativo**. Cancelar uma vigência que faria um modelo antigo voltar a valer
+  junto com o ativo também é recusado.
+
+### DA-59 — Cliente com 0% no painel de conferência
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, na revisão da E6).
+- **Decisão:** cliente com 0% numa divisão (gerador, lixo) é **ALERTA** (amarelo), como o SIGA fazia com "cliente com valor
+  zero". **Não bloqueia** o fechamento (só ERRO bloqueia). O cliente com 0% continua sem documento (DA-18c).
+
+### DA-60 — Logo do cabeçalho dos PDFs
+- **Situação:** DECIDIDA PROVISORIAMENTE (Bruno, 02/11/2026); o Bruno confirma com o Tadeu qual logo vale para a Associação.
+- **Decisão:** por enquanto, o logo do SIGA (`logo-vsa-anhanguera.png`) no cabeçalho dos PDFs ao cliente, **trocável**.
+- **Implementação:** arquivo `src/server/assets/logo-documentos.png` (trocar o arquivo troca o logo) ou outro PNG/JPEG
+  apontado por `RA_LOGO_DOCUMENTOS` no `.env`; lido na subida (arquivo que não é imagem impede a subida, com a causa).
+
+### DA-61 — Dados do emissor do orçamento ABL (pendência de negócio)
+- **Situação:** EM ABERTO — pendência de negócio: o Bruno pede os dados ao Tadeu.
+- **Contexto:** o orçamento ABL ao cliente mostra razão social, **CNPJ** (QA da E6, parte 2), endereço e contato do emissor
+  (parâmetros `emissor.razao_social`, `emissor.cnpj`, `emissor.endereco` e `emissor.contato`, com vigência). Sem eles, a prévia e a emissão do ABL dizem o que falta.
+- **Até lá:** em desenvolvimento, valores **fictícios** a partir de 01/2027 (para o QA). Em homologação, os reais, lançados pela
+  tela Parâmetros **antes de fechar** o ABL do mês (a DA-47 não deixa a vigência começar num mês fechado).
+
+### DA-62 — Demonstrativos emitidos e o mês reaberto
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, no QA da E6, parte 2). Origem: achado M2 da revisão independente da E6.
+- **Contexto:** emitidos os demonstrativos, o mês pode ser reaberto, recalculado (com cliente novo, ou sem um cliente) e fechado
+  de novo; antes, os emitidos ficavam VIGENTES com os valores antigos e "Pedir a emissão" era recusado.
+- **Decisão:** ao fechar de novo um mês reaberto que já tinha documentos emitidos, o **pedido de emissão passa a valer como
+  reemissão**:
+  - cada documento vigente cujo **valor mudou** vira "Substituído" e sai a **v2 com o mesmo número**;
+  - os documentos **sem mudança continuam vigentes** e não ficam marcados;
+  - um **cliente novo** recebe um **número novo**;
+  - tudo passa pela **aprovação**, como hoje (quem pede não aprova).
+- **Implementação:** cada documento guarda o valor emitido (`demonstrativos.valor_centavos`, migration
+  `20261103120000_e6_valor_demonstrativo`, que só acrescenta a coluna; DA-50). O pedido compara cada documento de agora com o
+  vigente do mesmo cliente (no ABL, lançamento e cliente) e mostra ao gestor o que é reemitido, o que é novo e quantos ficam.
+  A tela marca "Desatualizado" só o documento cujo valor mudou. Os emitidos antes da coluna, sem valor gravado, comparam pelo
+  cálculo. Teste: "DA-62 mês reaberto e fechado de novo…".
+- **Pergunta ao negócio (em aberto):** e o **cliente que saiu** do mês? Reaberto, recalculado sem ele e fechado de novo, o
+  documento dele continua **VIGENTE** e aparece como **"Desatualizado"** (a emissão do mês reaberto não o toca). Opções:
+  (a) deixar como está (vigente e marcado, para alguém conferir); (b) marcá-lo como **"Cancelado"** (nova situação, com o motivo
+  "o cliente saiu do rateio no mês reaberto") na mesma aprovação da reemissão; (c) emitir uma v2 com valor zero. Até a
+  resposta, fica (a).
+
+### DA-63 — PDF do lixo: rótulos e o ajuste do contrato
+- **Situação:** EM ABERTO — decisão do negócio (QA da E6, parte 1). Continua a DA-18 (b).
+- **Pontos:**
+  - **Rótulos:** na "sua parte", a linha "Coleta (parcela da Via)" é a parcela da Via. Mas o caminhão entra no pool ADM
+    (linha "Custos ADM e preservação" da sua parte), e nos custos do mês aparece como "Caminhão (coleta)". Quem lê pode achar que
+    o caminhão está na linha "Coleta" da sua parte.
+    O SIGA usa "Serviço de coleta" nos dois lugares (07:281-285).
+  - **Ajuste do contrato embutido em ADM:** para os demais clientes, o ajuste do contrato fixo (desconto ou excedente, DA-15)
+    é somado na linha (C) ADM, sem linha própria, como o SIGA faz (07:260).
+  - **Cliente do contrato (achado anterior):** as três linhas do documento dele são proporcionais ao valor do contrato
+    (R$ 3.500,00), como a visão do cliente do SIGA (`lixoVisaoCliente`), e não os valores calculados de (A), (B) e (C).
+    O total confere; a composição é uma proporção.
+- **Hoje (E6):** reproduz o SIGA com os rótulos da proposta da DA-18 (b). Nada muda até a decisão.
+- **Opções:** (a) manter; (b) linha própria "Ajuste do contrato fixo" para os demais clientes; (c) renomear "Coleta (parcela
+  da Via)" para "Parcela da Via" e mostrar o caminhão como "Coleta (caminhão)" dentro de ADM; (d) para o cliente do contrato, uma
+  linha só, "Valor do contrato fixo".
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

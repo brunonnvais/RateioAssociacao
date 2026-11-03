@@ -23,12 +23,29 @@ import { createMemoryG1G2EntriesStore } from '../../src/server/adapters/memory/m
 import { createG1G2EntriesService } from '../../src/server/core/g1g2/entries-service.js';
 import { createG1G2CalcService } from '../../src/server/core/g1g2/calc-service.js';
 import { createMemoryAblStore } from '../../src/server/adapters/memory/memory-abl-stores.js';
-import { createAblLancamentosService } from '../../src/server/core/abl/lancamentos-service.js';
-import { createMemoryGeradorEntriesStore, createMemoryLixoEntriesStore } from '../../src/server/adapters/memory/memory-e5-stores.js';
+import { ablLancamentoExecutor, createAblLancamentosService } from '../../src/server/core/abl/lancamentos-service.js';
+import {
+  createMemoryDocumentStore,
+  createMemoryGeradorEntriesStore,
+  createMemoryLixoEntriesStore,
+} from '../../src/server/adapters/memory/memory-e5-stores.js';
 import { createGeradorEntriesService } from '../../src/server/core/gerador/entries-service.js';
 import { createGeradorCalcService } from '../../src/server/core/gerador/calc-service.js';
 import { createLixoEntriesService } from '../../src/server/core/lixo/entries-service.js';
 import { createLixoCalcService } from '../../src/server/core/lixo/calc-service.js';
+import { createEmissionService, emissionExecutor } from '../../src/server/core/emissions/emission-service.js';
+import { createDocumentBuilders } from '../../src/server/core/documents/builders.js';
+import { renderDocumentPdf } from '../../src/server/adapters/pdf/document-pdf.js';
+import { loadDocumentLogo } from '../../src/server/adapters/pdf/document-logo.js';
+import { renderWorkbook } from '../../src/server/adapters/xlsx/workbook.js';
+import { createSpreadsheetBuilders } from '../../src/server/core/spreadsheets/builders.js';
+import { cryptoShuffle } from '../../src/server/adapters/crypto-shuffle.js';
+
+import { createConferenceService, shareFromList } from '../../src/server/core/conference/conference-service.js';
+import { calculateG3 } from '../../src/server/core/g3/calculation.js';
+import { calculateG1G2 } from '../../src/server/core/g1g2/calculation.js';
+import { calculateGerador } from '../../src/server/core/gerador/calculation.js';
+import { calculateLixo } from '../../src/server/core/lixo/calculation.js';
 
 /**
  * travaDoFechamento: false só nos testes sobre OUTRA proteção do mês fechado (cadastro, entradas, vigências), que fecham
@@ -133,6 +150,14 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     parameters,
     competences,
     newId: sequentialIds('lanc'),
+    pendingByLock: (lockKey) => env.approvalStore.findPendingByLock(lockKey),
+  });
+  approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
+  // QA da E6 (parte 2): ajustes — o kWh de exibição só vale no G1+G2 (DA-22); no gerador, só os clientes da divisão do mês.
+  competences.registerAdjustmentPolicy('G1G2', { tipos: ['VALOR', 'KWH_EXIBICAO'] });
+  competences.registerAdjustmentPolicy('GERADOR', {
+    tipos: ['VALOR'],
+    clientsOf: async (month) => ((await parameters.distributionAt('gerador.clientes', month)) ?? []).map((item) => item.clienteId),
   });
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   if (travaDoFechamento) competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
@@ -163,6 +188,50 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   });
   competences.registerCloseHook('LIXO', (month, actor) => lixoCalc.snapshotOnClose(month, actor));
   if (travaDoFechamento) competences.registerCloseGuard('LIXO', (month) => lixoCalc.closeCheck(month));
+  // E6: painel de conferência — o cálculo do mês refeito ao vivo; ERRO bloqueia o pedido e a aprovação do fechamento.
+  const conference6 = createConferenceService({
+    authorizer: world.authorizer,
+    competences,
+    clients: registryStore,
+    parameters,
+    calcStore: g3CalcStore,
+    rateios: {
+      G3: {
+        gather: g3Calc.gather,
+        calculate: calculateG3,
+        entriesAt: g3Entries.entriesAt,
+        sameAsPrevious: { espelho: 'Espelho da fatura ENEL', custos: 'Custos', consumos: 'Consumos (kWh)' },
+      },
+      G1G2: {
+        gather: g1g2Calc.gather,
+        calculate: calculateG1G2,
+        entriesAt: g1g2Entries.entriesAt,
+        sameAsPrevious: { custos: 'Custos', consumos: 'Consumos (kWh)' },
+      },
+      ABL: { signals: (month) => abl.conferenceSignals(month) },
+      GERADOR: { gather: geradorCalc.gather, calculate: calculateGerador, shareOf: (input, id) => shareFromList(input.clientes, id) },
+      LIXO: { gather: lixoCalc.gather, calculate: calculateLixo, shareOf: (input, id) => shareFromList(input.clientes, id) },
+    },
+  });
+  // O painel real só com a trava ligada e sem painel falso do teste (os testes antigos fecham meses sem dados).
+  if (travaDoFechamento && !conference) competences.registerConference(conference6);
+  const documentStore = world.track(createMemoryDocumentStore());
+  // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
+  const documentLogo = loadDocumentLogo();
+  const emissions = createEmissionService({
+    ...deps,
+    newId: sequentialIds('doc'),
+    store: documentStore,
+    calcStore: g3CalcStore,
+    competences,
+    clients: registryStore,
+    builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
+    render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo }),
+    shuffle: cryptoShuffle,
+    spreadsheets: createSpreadsheetBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, abl }),
+    renderSpreadsheet: renderWorkbook,
+  });
+  approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));
 
   /** Envia para a fila e devolve o id do pedido. */
   async function submit(work) {
@@ -232,6 +301,9 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     geradorCalc,
     lixoEntries,
     lixoCalc,
+    conference: conference6,
+    emissions,
+    documentStore,
     submit,
     approve,
     passThrough,

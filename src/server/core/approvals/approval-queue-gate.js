@@ -16,7 +16,7 @@ export function createApprovalQueueGate({ approvals }) {
         return { approvalRef: request.approval.requestId, approvedBy: request.approval.approvedBy ?? null };
       }
 
-      throw new PendingApprovalError(await approvals.submit(request));
+      throw new PendingApprovalError(await approvals.submit(request), request.proposal?.pendingMessage);
     },
   });
 }

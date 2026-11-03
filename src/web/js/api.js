@@ -1,5 +1,8 @@
 // Chamadas à API do próprio servidor (mesma origem). A sessão vai no cookie HttpOnly: o JavaScript nunca vê o token.
 
+/** Evento para o app reler quem está logado (uma chamada recebeu 403). */
+export const SESSION_CHECK_EVENT = 'ra:conferir-sessao';
+
 /**
  * b5: a sessão acabou (401: inativado, senha trocada em outro lugar, expirou) ou a senha precisa ser trocada (403
  * "troca-de-senha": provisória ou 90 dias, inclusive no meio do uso). Recarrega: o app relê a sessão e leva ao login ou
@@ -13,6 +16,9 @@ export function handleSessionSignal(path, status, body) {
     return true;
   }
 
+  // QA da E6 (item 5): 403 pode ser outra pessoa na sessão (o cookie é um só): o app relê /api/usuarios/me e redesenha o
+  // menu (app.js). A tela que chamou continua mostrando a recusa.
+  if (status === 403) window.dispatchEvent(new CustomEvent(SESSION_CHECK_EVENT));
   return false;
 }
 

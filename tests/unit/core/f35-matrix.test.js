@@ -34,20 +34,21 @@ const DIRETORIA_E1 = Object.freeze(
     'abl',
     'gerador',
     'lixo',
+    'demonstrativos',
   ].map((module) => Object.freeze({ module, action: 'view' })),
 );
 const marked = (detail) =>
   detail.matrix.flatMap((entry) => entry.actions.filter((a) => a.granted).map((a) => `${entry.module}:${a.action}`));
 
-test('F35-TC-030 a matriz vem do catálogo do código: 40 caixas (só ações usadas: 9 da E0 + 15 da E1 + 4 da E2 + 4 da E3 + 4 da E4 + 4 da E5); "aprovar" só nas aprovações; "excluir" não aparece', () => {
+test('F35-TC-030 a matriz vem do catálogo do código: 43 caixas (só ações usadas: 9 da E0 + 15 da E1 + 4 da E2 + 4 da E3 + 4 da E4 + 4 da E5 + 3 da E6); "aprovar" só nas aprovações; "excluir" não aparece', () => {
   assert.equal(
     PERMISSION_MATRIX.reduce((total, entry) => total + entry.actions.length, 0),
-    40,
+    43,
   );
   assert.ok(PERMISSION_MATRIX.every((entry) => !entry.actions.includes('delete')));
   assert.deepEqual(
     PERMISSION_MATRIX.filter((entry) => entry.actions.includes('approve')).map((entry) => entry.module),
-    ['approvals-access', 'approvals-registry', 'approvals-parameters', 'approvals-competence'],
+    ['approvals-access', 'approvals-registry', 'approvals-parameters', 'approvals-competence', 'approvals-emission'],
   );
   assert.deepEqual(PERMISSION_MATRIX.find((entry) => entry.module === 'users').actions, ['view', 'create', 'edit']);
   // Só os contatos de clientes (dado pessoal) são sensíveis, com o aviso da tela de perfis.
@@ -76,11 +77,12 @@ test('F35-TC-031 detalhe: matriz marcada do perfil; ADMIN oficial não pode ser 
     'abl:view',
     'gerador:view',
     'lixo:view',
+    'demonstrativos:view',
   ]);
   assert.deepEqual([diretoria.official, diretoria.canDeactivate, diretoria.canEdit], [true, true, true]);
   const adminProfile = await service(world).getProfile(admin, world.profileIds.get('ADMIN'));
   assert.equal(adminProfile.canDeactivate, false);
-  assert.equal(marked(adminProfile).length, 20); // 9 da E0 + consulta de clientes, parâmetros, competências e dos rateios (G3, G1+G2, ABL, gerador, lixo)
+  assert.equal(marked(adminProfile).length, 21); // 9 da E0 + consulta de clientes, parâmetros, competências, dos rateios e dos demonstrativos
   assert.ok(
     marked(await service(world).getProfile(admin, world.profileIds.get('OPERADOR'))).every(
       (key) => !key.startsWith('access-') && !key.startsWith('users'),

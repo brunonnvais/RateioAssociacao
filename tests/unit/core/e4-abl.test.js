@@ -124,18 +124,16 @@ test('ABL-TC-004 exceção e NF exigem justificativa; recusas do cálculo; alter
   );
   let [l] = (await env.abl.list(operador, '2026-09')).lancamentos;
   assert.equal(l.participantes.find((p) => p.clienteId === cli01).valorFinal, '5.000,00');
-  assert.deepEqual(
-    await env.abl.update(
-      operador,
-      created.id,
-      await lancamento({ 'CLI-01': { valorNegociado: '5.000,00', justificativaExcecao: 'Acordo com o cliente' } }),
-      1,
-      'c',
-    ),
-    { unchanged: true },
-  );
+  const same = await lancamento({ 'CLI-01': { valorNegociado: '5.000,00', justificativaExcecao: 'Acordo com o cliente' } });
+  assert.deepEqual(await env.abl.update(operador, created.id, { ...same, justificativa: 'Conferência' }, 1, 'c'), { unchanged: true });
   await assert.rejects(env.abl.update(operador, created.id, await lancamento(), 9, 'c'), code('concurrency-conflict'));
-  await env.abl.update(operador, created.id, { ...(await lancamento()), descricao: 'Esgotamento (revisado)' }, 1, 'c');
+  // DA-53: a alteração exige justificativa e vai pela fila; até a aprovação, nada muda no lançamento.
+  const revised = { ...(await lancamento()), descricao: 'Esgotamento (revisado)' };
+  await assert.rejects(env.abl.update(operador, created.id, revised, 1, 'c'), code('invalid-text'));
+  const requestId = await env.submit(() => env.abl.update(operador, created.id, { ...revised, justificativa: 'Valor revisto' }, 1, 'c'));
+  assert.equal((await env.abl.list(operador, '2026-09')).lancamentos[0].descricao, l.descricao);
+  await assert.rejects(env.approve(requestId, 'operador'), code('access-denied'));
+  await env.approve(requestId);
   [l] = (await env.abl.list(operador, '2026-09')).lancamentos;
   assert.deepEqual(
     [l.descricao, l.versao, l.participantes.find((p) => p.clienteId === cli01).valorNegociado],
@@ -175,9 +173,89 @@ test('ABL-TC-005 mês fechado: lançar é recusado (409); a foto guarda os lanç
     ),
   );
   await env.passThrough(() => env.competences.requestReopen(operador, '2026-09', 'ABL', 'Conferência', 'c'));
-  assert.deepEqual(await env.abl.update(operador, created.id, await lancamento(), 1, 'c'), { unchanged: true });
+  assert.deepEqual(await env.abl.update(operador, created.id, { ...(await lancamento()), justificativa: 'Conferência' }, 1, 'c'), {
+    unchanged: true,
+  });
 });
 
 test('ABL-TC-006 a fixture do ABL não tem nome real (só CLI-xx, vacância e "Outros")', () => {
   assert.ok(ablFixture().clientes.every((c) => /^CLI-\d+$|^Vacância|^Outros$/.test(c)));
+});
+
+test('Ressalva da E4: grupo inativo recusado também pela API (e fora da lista da tela); na alteração, o grupo já lançado vale', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const { lancamento } = await loadAblFixture(env);
+  const created = await env.abl.create(operador, await lancamento(), 'c');
+  const [groupId] = (await lancamento()).grupos;
+  const group = await env.registryStore.getGroup(groupId);
+  await env.passThrough(() => env.registry.updateGroup(operador, groupId, { ativo: false }, group.version, 'c'));
+  await assert.rejects(env.abl.create(operador, await lancamento(), 'c'), code('inactive-group'));
+  const { grupos } = await env.abl.prepare(operador, '2026-09', []);
+  assert.ok(!grupos.some((g) => g.id === groupId), 'o grupo inativo não aparece para marcar');
+  const input = await lancamento();
+  await env.submit(() => env.abl.update(operador, created.id, { ...input, descricao: 'Revisto', justificativa: 'Conferência' }, 1, 'c'));
+});
+
+test('DA-57 alteração do ABL: quem pediu não aprova; só com o ABL do mês aberto (recusada com o mês fechado, no pedido e na aprovação)', async () => {
+  const env = await createE1World({ travaDoFechamento: false });
+  const operador = env.as('operador');
+  const { lancamento } = await loadAblFixture(env);
+  const created = await env.abl.create(operador, await lancamento(), 'c');
+  const change = { ...(await lancamento()), descricao: 'Revisto', justificativa: 'Conferência' };
+
+  // Quem gerou o pedido não aprova (K06): a regra vem antes da permissão, por isso a mensagem é a dela.
+  const first = await env.submit(() => env.abl.update(operador, created.id, change, 1, 'c'));
+  await assert.rejects(
+    env.approve(first, 'operador'),
+    (error) => error.code === 'access-denied' && /Quem gerou o pedido/.test(error.message),
+  );
+
+  // Pedido pendente e o mês fechado no meio: a aprovação é recusada e o lançamento não muda.
+  await env.closeMonth('2026-09', 'ABL');
+  await assert.rejects(env.approve(first), code('closed'));
+  const [still] = (await env.abl.list(operador, '2026-09')).lancamentos;
+  assert.equal(still.versao, 1);
+  assert.notEqual(still.descricao, 'Revisto');
+
+  // Com o mês fechado, nem o pedido entra.
+  await assert.rejects(env.abl.update(operador, created.id, change, 1, 'c'), code('closed'));
+});
+
+test('Aprovação da E6: só um modelo do comunicado ativo por vez; um segundo, só inativo', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  await loadAblFixture(env); // já cadastra o "Comunicado padrão", ativo desde 2026-09
+  const vig = { inicio: '2026-10', justificativa: 'Novo texto' };
+  await assert.rejects(
+    env.ablSetup.save(operador, 'modelos', { nome: 'Outro comunicado', texto: 'Cliente: {{cliente}}', ordem: 2, ...vig }, {}, 'c'),
+    (error) => error.code === 'one-active-model' && /Comunicado padrão/.test(error.message),
+  );
+  await env.passThrough(() =>
+    env.ablSetup.save(
+      operador,
+      'modelos',
+      { nome: 'Outro comunicado', texto: 'Cliente: {{cliente}}', ordem: 2, ativo: false, ...vig },
+      {},
+      'c',
+    ),
+  );
+});
+
+test('Revisão da E6 (B6): alteração do ABL pendente é ERRO no painel e impede pedir o fechamento; decidida, fecha', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const { lancamento } = await loadAblFixture(env);
+  const created = await env.abl.create(operador, await lancamento(), 'c');
+  const input = await lancamento();
+  const id = await env.submit(() => env.abl.update(operador, created.id, { ...input, descricao: 'Revisto', justificativa: 'x' }, 1, 'c'));
+  const signals = await env.abl.conferenceSignals('2026-09');
+  assert.ok(signals.some((s) => s.codigo === 'alteracao-pendente' && s.nivel === 'ERRO'));
+  await env.competences.sendToReview(operador, '2026-09', 'ABL', 'c');
+  await assert.rejects(
+    env.competences.requestClose(operador, '2026-09', 'ABL', 'c'),
+    (error) => error.code === 'conference-errors' && error.message.endsWith('antes de fechar.') && !error.message.includes('..'),
+  );
+  await env.approve(id);
+  await env.passThrough(() => env.competences.requestClose(operador, '2026-09', 'ABL', 'c'));
 });

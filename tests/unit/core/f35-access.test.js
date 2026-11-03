@@ -306,7 +306,8 @@ test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acess
   assert.deepEqual(byFeature('E3'), ['g1g2-setup', 'g1g2']);
   assert.deepEqual(byFeature('E4'), ['abl-setup', 'abl']);
   assert.deepEqual(byFeature('E5'), ['gerador', 'lixo']);
-  assert.equal(Object.keys(MODULES).length, 20, 'nenhum módulo sem entrega');
+  assert.deepEqual(byFeature('E6'), ['demonstrativos', 'approvals-emission']);
+  assert.equal(Object.keys(MODULES).length, 22, 'nenhum módulo sem entrega');
 
   assert.deepEqual(SEGREGATION_RULES, []);
   assert.equal(SELF_GRANT_FORBIDDEN.size, 0);
@@ -341,6 +342,7 @@ test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN m
     'abl:view',
     'gerador:view',
     'lixo:view',
+    'demonstrativos:view',
   ];
   const adminPermissions = [
     'access-profiles:view',
@@ -388,11 +390,20 @@ test('F35-TC-020 permissões iniciais (DA-33, DA-41 e DA-45, propostas): ADMIN m
       'gerador:edit',
       'lixo:view',
       'lixo:edit',
+      'demonstrativos:view',
+      'demonstrativos:edit',
     ].sort(),
   );
   assert.deepEqual(
     await sorted('aprovador'),
-    [...consult, 'adjustments:view', 'approvals-registry:approve', 'approvals-parameters:approve', 'approvals-competence:approve'].sort(),
+    [
+      ...consult,
+      'adjustments:view',
+      'approvals-registry:approve',
+      'approvals-parameters:approve',
+      'approvals-competence:approve',
+      'approvals-emission:approve',
+    ].sort(),
   );
   // DA-45: o FINANCEIRO também exporta (CSV de clientes) e vê os contatos para o comunicado.
   assert.deepEqual(await sorted('financeiro'), [...consult, 'adjustments:view', 'clients:export', 'client-contacts:view'].sort());

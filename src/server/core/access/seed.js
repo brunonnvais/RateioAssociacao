@@ -80,6 +80,10 @@ export const INITIAL_GRANTS = Object.freeze([
   ...grants('APROVADOR', 'approvals-registry', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-parameters', ['approve'], 'DA-41 (proposta)'),
   ...grants('APROVADOR', 'approvals-competence', ['approve'], 'DA-41 (proposta)'),
+  // E6 (plano da E6, seção 2): Facilities pede a emissão; o gestor aprova; todos consultam e baixam (FINANCEIRO exporta).
+  ...grants('OPERADOR', 'demonstrativos', ['view', 'edit'], 'E6 §2'),
+  ...['APROVADOR', 'FINANCEIRO', 'DIRETORIA', 'ADMIN'].flatMap((profile) => grants(profile, 'demonstrativos', ['view'], 'E6 §2 (DA-45)')),
+  ...grants('APROVADOR', 'approvals-emission', ['approve'], 'E6 §2 (DA-34: dupla aprovação para emitir)'),
 ]);
 
 /** Autor da trilha para o que a semente grava (não é uma pessoa; o histórico mostra o texto de context.actorLogin). */

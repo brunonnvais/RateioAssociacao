@@ -62,6 +62,12 @@ export const MODULES = Object.freeze({
   // E5: gerador e lixo — entradas e cálculo do mês (sem fila; a revisão é o fechamento). Os parâmetros são da E1 (pela fila).
   gerador: Object.freeze({ label: 'Gerador G3 do mês (ocorrências e cálculo)', feature: 'E5', actions: Object.freeze(['view', 'edit']) }),
   lixo: Object.freeze({ label: 'Lixo orgânico do mês (valores e cálculo)', feature: 'E5', actions: Object.freeze(['view', 'edit']) }),
+  // E6: demonstrativos — prévia, documentos emitidos e baixar (ver); pedir a emissão e a reemissão (editar; pela fila).
+  demonstrativos: Object.freeze({
+    label: 'Demonstrativos (prévia, emissão e documentos)',
+    feature: 'E6',
+    actions: Object.freeze(['view', 'edit']),
+  }),
   // DA-41: o gestor (APROVADOR) decide cadastro, parâmetros e o fechamento/reabertura do mês.
   'approvals-registry': Object.freeze({
     label: 'Aprovações de cadastro (clientes e grupos)',
@@ -72,6 +78,11 @@ export const MODULES = Object.freeze({
   'approvals-competence': Object.freeze({
     label: 'Aprovações de fechamento e reabertura do mês',
     feature: 'E1',
+    actions: Object.freeze(['approve']),
+  }),
+  'approvals-emission': Object.freeze({
+    label: 'Aprovações de emissão de demonstrativos',
+    feature: 'E6',
     actions: Object.freeze(['approve']),
   }),
 });

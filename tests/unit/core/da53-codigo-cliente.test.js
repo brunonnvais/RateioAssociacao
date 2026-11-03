@@ -177,6 +177,8 @@ test('DA53-TC-004 ABL: renomear e relançar no mês reaberto não move nenhum ce
   await env.passThrough(() => env.competences.requestReopen(operador, MONTH, 'ABL', 'Conferência', 'c'));
   assert.equal((await env.abl.list(operador, MONTH)).lancamentos[0].atual, true);
   // Força o recálculo (descrição nova) e confere centavo a centavo.
-  await env.abl.update(operador, created.id, { ...input, descricao: 'Empate (relançado)' }, 1, 'c');
+  await env.passThrough(() =>
+    env.abl.update(operador, created.id, { ...input, descricao: 'Empate (relançado)', justificativa: 'Recálculo' }, 1, 'c'),
+  );
   assert.deepEqual(await cents(), before);
 });

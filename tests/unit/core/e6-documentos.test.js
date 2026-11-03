@@ -1,0 +1,194 @@
+// E6 — documentos ao cliente do G3, do gerador, do lixo e do ABL (docs/planos/e6-saidas-conferencia.md, seção 3): o texto do PDF
+// (gerado sem compressão) traz o valor do cálculo e NUNCA o nome de outro cliente do mês; letras sorteadas a cada documento com
+// o mapa só interno (DA-26); relógios de outros clientes agrupados (DA-03); o cliente do contrato do lixo com as linhas
+// proporcionais ao contrato; o orçamento do ABL com os dados do emissor por parâmetro. Fixtures de aceite (CLI-xx).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createE1World } from '../../helpers/e1-world.js';
+import { loadG3Fixture } from '../../helpers/g3-fixture.js';
+import { loadGeradorFixture, loadLixoFixture } from '../../helpers/e5-fixture.js';
+import { loadAblFixture } from '../../helpers/abl-fixture.js';
+import { fixtureAceite } from '../../aceite/montar-g3.js';
+import { fixtureGerador, fixtureLixo } from '../../aceite/montar-gerador-lixo.js';
+import { pdfPages, pdfText } from '../../helpers/pdf-text.js';
+import { fileURLToPath } from 'node:url';
+import { renderDocumentPdf } from '../../../src/server/adapters/pdf/document-pdf.js';
+import { loadDocumentLogo } from '../../../src/server/adapters/pdf/document-logo.js';
+import { createDocumentBuilders } from '../../../src/server/core/documents/builders.js';
+import { reais } from '../../../src/server/core/documents/document-model.js';
+
+const builders = (env) =>
+  createDocumentBuilders({
+    clients: env.registryStore,
+    setups: { G1G2: env.g1g2Setup },
+    competences: env.competences,
+    parameters: env.parameters,
+    abl: env.abl,
+  });
+const reverse = (ids) => [...ids].reverse(); // sorteio determinístico, só no teste
+
+/** Fecha o rateio do mês e monta os documentos com os mesmos montadores da emissão. */
+async function documentsOf(env, month, rateio) {
+  await env.closeMonth(month, rateio);
+  const calc = await env.g3CalcStore.latestCalc(month, rateio);
+  const snapshot = await env.g3CalcStore.latestSnapshot(month, rateio);
+  return { calc, snapshot, documents: await builders(env)[rateio]({ month, calc, snapshot, shuffle: reverse }) };
+}
+
+/** Texto do PDF de cada documento, conferindo que nenhum outro cliente do mês aparece pelo nome. */
+async function textsWithoutOthers(env, documents, names) {
+  const out = new Map();
+  for (const document of documents) {
+    const pdf = await renderDocumentPdf(document.model, { numero: 'RA-2026-000777', compress: false });
+    assert.equal(pdfPages(pdf), 1, `${document.model.cliente}: uma página A4`);
+    const text = pdfText(pdf);
+    const own = (await env.registryStore.getClient(document.clienteId)).shortName;
+    for (const other of names.filter((n) => n !== own)) {
+      assert.ok(!new RegExp(`(^|[^A-Za-z0-9-])${other}([^0-9]|$)`, 'm').test(text), `${own}: o PDF cita ${other}`);
+    }
+
+    out.set(own, text);
+  }
+
+  return out;
+}
+
+test('E6-DOC-001 G3: valor do cálculo; relógios de outros clientes agrupados (DA-03); o próprio relógio pelo nome; nenhum outro cliente', async () => {
+  const env = await createE1World();
+  await loadG3Fixture(env, fixtureAceite('2026-09'));
+  await env.g3Calc.calculate(env.as('operador'), '2026-09', 'c');
+  const { calc, snapshot, documents } = await documentsOf(env, '2026-09', 'G3');
+  const texts = await textsWithoutOthers(
+    env,
+    documents,
+    snapshot.entradas.cadastroClientes.map((c) => c.nome),
+  );
+  for (const document of documents) {
+    const line = calc.resultado.linhas.find((l) => l.clienteId === document.clienteId);
+    const own = (await env.registryStore.getClient(document.clienteId)).shortName;
+    assert.ok(texts.get(own).includes(`Valor total do mês\n${reais(line.centavos)}`), own);
+  }
+
+  assert.ok(texts.get('CLI-04').includes('Seu relógio interno (Relógio 3 — CLI-04)'));
+  assert.ok(texts.get('CLI-01').includes('(-) Relógios internos de outros clientes'), 'o − vira - (a fonte padrão do PDF não tem o sinal)');
+});
+
+test('E6-DOC-002 gerador: letras sorteadas a cada documento, mapa só interno; o próprio cliente "(você)"; nenhum outro cliente', async () => {
+  const env = await createE1World();
+  await loadGeradorFixture(env, fixtureGerador('2026-08'));
+  await env.geradorCalc.calculate(env.as('operador'), '2026-08', 'c');
+  const { snapshot, documents } = await documentsOf(env, '2026-08', 'GERADOR');
+  const texts = await textsWithoutOthers(
+    env,
+    documents,
+    snapshot.entradas.cadastroClientes.map((c) => c.nome),
+  );
+  const doc = documents.find((d) => d.model.cliente === 'CLI-26');
+  assert.deepEqual(Object.keys(doc.letras), ['A', 'B', 'C']);
+  assert.ok(!Object.values(doc.letras).includes(doc.clienteId), 'o próprio cliente não recebe letra');
+  assert.ok(texts.get('CLI-26').includes('CLI-26 (você)'));
+  assert.deepEqual(
+    doc.model.participacao.map((p) => p.nome),
+    ['CLI-26', 'A', 'B', 'C'],
+  );
+});
+
+test('E6-DOC-003 lixo: cliente do contrato com as três linhas proporcionais fechando em R$ 3.500,00; cliente com 0% sem documento (DA-18c)', async () => {
+  const env = await createE1World();
+  await loadLixoFixture(env, fixtureLixo('2026-08'));
+  await env.lixoCalc.calculate(env.as('operador'), '2026-08', 'c');
+  const { snapshot, documents } = await documentsOf(env, '2026-08', 'LIXO');
+  await textsWithoutOthers(
+    env,
+    documents,
+    snapshot.entradas.cadastroClientes.map((c) => c.nome),
+  );
+  assert.ok(!documents.some((d) => d.model.cliente === 'CLI-07'), 'CLI-07 (0%) não tem documento');
+  const contract = documents.find((d) => d.model.cliente === 'CLI-32');
+  const [part] = contract.model.secoes;
+  const cents = part.linhas.map(([, value]) => BigInt(value.replace(/\D/g, '')));
+  assert.equal(
+    cents.reduce((a, b) => a + b, 0n),
+    350000n,
+  );
+  assert.equal(part.total[1], 'R$ 3.500,00');
+});
+
+test('E6-DOC-004 ABL: orçamento por participante; sem os dados do emissor, a emissão diz o que falta; nenhum outro cliente', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const { lancamento } = await loadAblFixture(env);
+  await env.abl.create(operador, await lancamento(), 'c');
+  await assert.rejects(
+    builders(env).ABL({ month: '2026-09' }),
+    (error) => error.code === 'missing-parameter' && /razão social/.test(error.message),
+  );
+  const vig = { inicio: '2026-09', justificativa: 'Dados do emissor' };
+  for (const [chave, valor] of [
+    ['emissor.razao_social', 'Associação Fictícia de Teste'],
+    ['emissor.endereco', 'Rua de Teste, 100'],
+    ['emissor.contato', '(11) 0000-0000'],
+    ['emissor.cnpj', '00.000.000/0001-00'],
+  ]) {
+    await env.passThrough(() => env.parameters.proposeValue(operador, { chave, valor, ...vig }, 'c'));
+  }
+
+  // Os dados do emissor entram antes de fechar: vigência não começa em mês fechado (DA-47), nem para texto de apresentação.
+  await env.closeMonth('2026-09', 'ABL');
+  const documents = await builders(env).ABL({ month: '2026-09' });
+  const snapshot = await env.g3CalcStore.latestSnapshot('2026-09', 'ABL');
+  const texts = await textsWithoutOthers(
+    env,
+    documents,
+    snapshot.entradas.cadastroClientes.map((c) => c.nome),
+  );
+  assert.ok(documents.every((d) => d.key === `${d.lancamentoId}_${d.clienteId}` && d.model.etiqueta === 'OPS-2026-0001'));
+  const nf = documents.find((d) => d.model.cliente === 'CLI-23');
+  assert.ok(texts.get('CLI-23').includes('Total com imposto'));
+  assert.ok(texts.get('CLI-23').includes('Associação Fictícia de Teste'));
+  assert.ok(texts.get('CLI-23').includes('00.000.000/0001-00'), 'o CNPJ do emissor no orçamento (QA da E6, parte 2)');
+  assert.equal(nf.model.valorRotulo, 'Total com imposto');
+});
+
+test('E6-DOC-005 logo no cabeçalho (aprovação da E6): o arquivo padrão entra como imagem e o documento segue em uma página; arquivo que não é imagem para a subida', async () => {
+  const env = await createE1World();
+  await loadGeradorFixture(env, fixtureGerador('2026-08'));
+  await env.geradorCalc.calculate(env.as('operador'), '2026-08', 'c');
+  const { documents } = await documentsOf(env, '2026-08', 'GERADOR');
+  const pdf = await renderDocumentPdf(documents[0].model, { numero: 'RA-2026-000778', compress: false, logo: loadDocumentLogo() });
+  assert.match(pdf.toString('latin1'), /\/Subtype \/Image/);
+  assert.equal(pdfPages(pdf), 1);
+  assert.throws(() => loadDocumentLogo(fileURLToPath(import.meta.url)), /PNG ou JPEG/);
+});
+
+test('Revisão da E6 (A1): cliente só com ajuste em R$ no lixo (fora do bloco) tem documento com o ajuste; a tela lista os rateios', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  await loadLixoFixture(env, fixtureLixo('2026-08'));
+  const { ids } = await env.seedClients(1, { group: 'GX' });
+  await env.competences.addAdjustment(
+    operador,
+    { mes: '2026-08', rateio: 'LIXO', cliente: ids[0], tipo: 'VALOR', valor: '150,25', justificativa: 'Cobrança avulsa fictícia' },
+    'c',
+  );
+  await env.lixoCalc.calculate(operador, '2026-08', 'c');
+  const { documents } = await documentsOf(env, '2026-08', 'LIXO');
+  const only = documents.find((d) => d.clienteId === ids[0]);
+  assert.equal(only.model.valor, 'R$ 150,25');
+  const pdf = await renderDocumentPdf(only.model, { numero: 'RA-2026-000779', compress: false });
+  assert.equal(pdfPages(pdf), 1);
+  const lixo = (await env.emissions.list(env.as('financeiro'), '2026-08')).rateios.find((r) => r.rateio === 'LIXO');
+  assert.equal(lixo.emitivel, true);
+  assert.ok(lixo.previas.some((p) => p.id === ids[0]));
+});
+
+test('QA da E6 (parte 1): o rodapé da prévia diz "prévia do cálculo atual"; o do emitido, "a partir do cálculo do mês fechado"', async () => {
+  const env = await createE1World();
+  await loadGeradorFixture(env, fixtureGerador('2026-08'));
+  await env.geradorCalc.calculate(env.as('operador'), '2026-08', 'c');
+  const { documents } = await documentsOf(env, '2026-08', 'GERADOR');
+  const preview = pdfText(await renderDocumentPdf(documents[0].model, { preview: true, compress: false }));
+  const emitted = pdfText(await renderDocumentPdf(documents[0].model, { numero: 'RA-2026-000780', compress: false }));
+  assert.ok(preview.includes('Prévia do cálculo atual') && !preview.includes('mês fechado'));
+  assert.ok(emitted.includes('a partir do cálculo do mês fechado'));
+});

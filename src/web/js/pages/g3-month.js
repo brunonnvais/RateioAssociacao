@@ -111,6 +111,30 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
       manutencaoDesignada: input('pf-g3-manutencaoDesignada', data.campos.manutencaoDesignada),
     };
     if (!editable) fields.cmFonte.setAttribute('disabled', '');
+    /** DA-51: "Copiar do mês anterior" só PREENCHE a manutenção designada para conferência; gravar continua com a pessoa. */
+    function copyPrevious() {
+      const [year, number] = month.split('-').map(Number);
+      const previous = number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, '0')}`;
+      const label = `${previous.slice(5)}/${previous.slice(0, 4)}`;
+      const note = el('p', { class: 'pf-muted', role: 'status' });
+      const button = el('button', { type: 'button', class: 'pf-button pf-button--small' }, ['Copiar do mês anterior']);
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        const { status: result, body: reply } = await requestJson('GET', `/api/g3/meses/${encodeURIComponent(previous)}/entradas`);
+        button.disabled = false;
+        const value = result === 200 ? reply?.campos?.manutencaoDesignada : null;
+        if (!value) {
+          note.textContent = `Sem manutenção designada em ${label}: nada copiado.`;
+          return;
+        }
+
+        fields.manutencaoDesignada.value = value;
+        note.textContent = `Copiado de ${label} (R$ ${value}): confira e grave (nada foi gravado ainda).`;
+        fields.manutencaoDesignada.focus();
+      });
+      return el('div', { class: 'pf-field' }, [button, note]);
+    }
+
     const monthSection = section({
       key: 'mes',
       saveLabel: 'Gravar campos do mês',
@@ -125,6 +149,7 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
         fieldOf(fields.baseAj9, 'Base AJ9 do modo regra (kWh)', 'Digitada (DA-09).'),
         fieldOf(fields.vucKwh, 'kWh das tomadas de carro elétrico (VUC)', 'Vazio = usa o custo da categoria VUC.'),
         fieldOf(fields.manutencaoDesignada, 'Manutenção designada (R$)', 'Cobrada só do cliente designado (DA-06).'),
+        ...(editable ? [copyPrevious()] : []),
       ],
       read: () => Object.fromEntries(Object.entries(fields).map(([key, control]) => [key, control.value])),
       controlOf: (campo) => fields[campo] ?? null,

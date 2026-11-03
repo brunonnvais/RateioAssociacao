@@ -65,8 +65,9 @@ export class ChangeNotApprovedError extends DomainError {
  * details: { requestId } — número do pedido, para acompanhar em "Aprovações".
  */
 export class PendingApprovalError extends DomainError {
-  constructor(requestId) {
-    super('pending-approval', 'Alteração enviada para aprovação. O cadastro só muda depois de aprovada.', { requestId });
+  /** @param {string} requestId @param {string} [message] texto próprio do caso de uso (ex.: a reemissão, QA da E6) */
+  constructor(requestId, message = 'Alteração enviada para aprovação. O cadastro só muda depois de aprovada.') {
+    super('pending-approval', message, { requestId });
   }
 }
 
