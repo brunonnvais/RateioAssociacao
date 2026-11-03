@@ -42,3 +42,7 @@ export function fileSlug(text) {
     .replace(/^-|-$/g, '')
     .toUpperCase();
 }
+
+/** Linha do rodapé do documento emitido; na prévia, o desenhista troca pela de RODAPE_PREVIA (QA da E6, parte 1). */
+export const RODAPE_EMITIDO = 'Documento gerado pelo sistema Rateio da Associação a partir do cálculo do mês fechado.';
+export const RODAPE_PREVIA = 'Prévia do cálculo atual, gerada pelo sistema Rateio da Associação: sem valor de emissão.';

@@ -179,7 +179,25 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
         formula(`SUM(${at(9, firstClient)}:${at(9, lastClient)})`, cents(r.totalCobradoCentavos)),
       ]);
       sheet.add([]);
-      sheet.add([CHECK_LABEL('custo total'), formula(`${at(9, sumRow)}-${at(1, costRow)}`, num(chargedMinus(r, r.custoTotal)))]);
+      // QA da E6 (parte 1): a conferência em duas linhas — o excedente do CM % (DA-01: a soma dos CM % passa de 100%, e a base
+      // C − manutenção 85% de um cliente) e o resto, que são os ajustes manuais e o arredondamento (perto de zero sem ajuste).
+      const consumption = r.linhas.reduce(
+        (t, line) =>
+          add(
+            t,
+            componentSum(line, (c) => c.componente === 'consumo'),
+          ),
+        ZERO,
+      );
+      const excess = sub(consumption, exact(r.C));
+      const excessRow = sheet.add([
+        'Excedente do CM % (DA-01): consumo cobrado − [C]',
+        formula(`SUM(${at(3, firstClient)}:${at(3, lastClient)})-${at(1, cRow)}`, num(excess)),
+      ]);
+      sheet.add([
+        'Ajustes manuais + arredondamento: cobrado − custo total − excedente',
+        formula(`${at(9, sumRow)}-${at(1, costRow)}-${at(1, excessRow)}`, num(sub(chargedMinus(r, r.custoTotal), excess))),
+      ]);
       // Revisão da E6 (B5): no modo NORMALIZADO o CM % usado soma 100%; a soma dos % oficiais fica numa célula própria.
       sheet.add(['Soma do CM % oficial (DA-01: pode passar de 100%)', formula('', num(exact(r.somaPct)), FORMAT.pct)]);
       if (r.normalizado) sheet.add(['Modo NORMALIZADO: o CM % usado é o oficial ÷ a soma dos oficiais']);

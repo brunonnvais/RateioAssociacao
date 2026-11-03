@@ -223,7 +223,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - **(d) Ajuste de ADM sobre AB14:** é aplicado sobre o ADM dos 95% (AB14), e não sobre o pool inteiro (07:71-72).
 - **Proposta:**
   - (a) e (d): reproduzir.
-  - (b): rótulos novos, "Coleta (parcela da Via)" e "Caminhão", para validar com o gestor.
+  - (b): rótulos novos, "Coleta (parcela da Via)" e "Caminhão", para validar com o gestor. Continua na **DA-63** (QA da E6).
   - (c): manter o cliente no cadastro, sem demonstrativo quando o total for zero.
 
 ## ABL
@@ -583,6 +583,23 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Opções:** (a) reabrir depois de emitido exige reemitir o lote inteiro (todos viram v2, os de quem saiu ficam
   "substituídos" sem nova versão); (b) permitir "emitir os que faltam" e reemitir só os que mudaram; (c) bloquear a reabertura
   de mês com documentos emitidos (só com aprovação e motivo, como hoje, mas avisando).
+
+### DA-63 — PDF do lixo: rótulos e o ajuste do contrato
+- **Situação:** EM ABERTO — decisão do negócio (QA da E6, parte 1). Continua a DA-18 (b).
+- **Pontos:**
+  - **Rótulos:** na "sua parte", a linha "Coleta (parcela da Via)" é a parcela da Via. Mas o caminhão entra no pool ADM
+    (linha "Custos ADM e preservação" da sua parte), e nos custos do mês aparece como "Caminhão (coleta)". Quem lê pode achar que
+    o caminhão está na linha "Coleta" da sua parte.
+    O SIGA usa "Serviço de coleta" nos dois lugares (07:281-285).
+  - **Ajuste do contrato embutido em ADM:** para os demais clientes, o ajuste do contrato fixo (desconto ou excedente, DA-15)
+    é somado na linha (C) ADM, sem linha própria, como o SIGA faz (07:260).
+  - **Cliente do contrato (achado anterior):** as três linhas do documento dele são proporcionais ao valor do contrato
+    (R$ 3.500,00), como a visão do cliente do SIGA (`lixoVisaoCliente`), e não os valores calculados de (A), (B) e (C).
+    O total confere; a composição é uma proporção.
+- **Hoje (E6):** reproduz o SIGA com os rótulos da proposta da DA-18 (b). Nada muda até a decisão.
+- **Opções:** (a) manter; (b) linha própria "Ajuste do contrato fixo" para os demais clientes; (c) renomear "Coleta (parcela
+  da Via)" para "Parcela da Via" e mostrar o caminhão como "Coleta (caminhão)" dentro de ADM; (d) para o cliente do contrato, uma
+  linha só, "Valor do contrato fixo".
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

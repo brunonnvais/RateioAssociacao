@@ -179,3 +179,14 @@ test('Revisão da E6 (A1): cliente só com ajuste em R$ no lixo (fora do bloco) 
   assert.equal(lixo.emitivel, true);
   assert.ok(lixo.previas.some((p) => p.id === ids[0]));
 });
+
+test('QA da E6 (parte 1): o rodapé da prévia diz "prévia do cálculo atual"; o do emitido, "a partir do cálculo do mês fechado"', async () => {
+  const env = await createE1World();
+  await loadGeradorFixture(env, fixtureGerador('2026-08'));
+  await env.geradorCalc.calculate(env.as('operador'), '2026-08', 'c');
+  const { documents } = await documentsOf(env, '2026-08', 'GERADOR');
+  const preview = pdfText(await renderDocumentPdf(documents[0].model, { preview: true, compress: false }));
+  const emitted = pdfText(await renderDocumentPdf(documents[0].model, { numero: 'RA-2026-000780', compress: false }));
+  assert.ok(preview.includes('Prévia do cálculo atual') && !preview.includes('mês fechado'));
+  assert.ok(emitted.includes('a partir do cálculo do mês fechado'));
+});

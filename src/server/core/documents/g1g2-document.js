@@ -1,6 +1,6 @@
 // Demonstrativo da Energia G1+G2 por cliente (16:240-480): valor do rateio, % do consumo, kWh (o de exibição, DA-22), os
 // custos do mês por categoria com o texto para o cliente e o total do grupo (DA-24). Não cita outros clientes. Puro.
-import { reais, exact, fileSlug, identificationOf, numberText, pctText, shortMonth } from './document-model.js';
+import { reais, exact, fileSlug, identificationOf, numberText, pctText, shortMonth, RODAPE_EMITIDO } from './document-model.js';
 import { fromDecimal } from '../money/rational.js';
 
 /**
@@ -48,10 +48,7 @@ export function g1g2Document({ month, calc, snapshot, clienteId, clientName, cat
         total: ['Total geral do rateio', reais(r.totalCustosCentavos)],
       },
     ],
-    rodape: [
-      'Valores calculados pela participação de cada cliente no consumo total do grupo G1+G2.',
-      'Documento gerado pelo sistema Rateio da Associação a partir do cálculo do mês fechado.',
-    ],
+    rodape: ['Valores calculados pela participação de cada cliente no consumo total do grupo G1+G2.', RODAPE_EMITIDO],
     arquivo: `DEMONSTRATIVO-ENERGIA-G1G2_${fileSlug(clientName)}_${fileSlug(shortMonth(month))}`,
   };
 }

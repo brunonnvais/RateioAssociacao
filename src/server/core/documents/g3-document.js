@@ -2,7 +2,7 @@
 // câmara (SEM 1-5), numa página A4. Correções do plano: os relógios internos de OUTROS clientes saem agrupados numa linha (DA-03,
 // parâmetro g3.relogios_outros_clientes_no_pdf; os rótulos do SIGA traziam o nome de outros inquilinos), o resumo da
 // manutenção vale para o cliente do parâmetro, não por nome (DA-12), e a UC vem do cadastro (não da posição). Puro.
-import { brl, exact, fileSlug, identificationOf, numberText, pctText, reais, shortMonth } from './document-model.js';
+import { brl, exact, fileSlug, identificationOf, numberText, pctText, reais, shortMonth, RODAPE_EMITIDO } from './document-model.js';
 import { add, div, fromDecimal, isZero, ZERO } from '../money/rational.js';
 
 const dec = (text) => (text === null || text === undefined ? ZERO : fromDecimal(text));
@@ -109,10 +109,7 @@ export function g3Document({ month, calc, snapshot, clienteId, clientName, adjus
         ],
       },
     ],
-    rodape: [
-      'Valores calculados pela participação de cada cliente no consumo das câmaras e da área de apoio do G3.',
-      'Documento gerado pelo sistema Rateio da Associação a partir do cálculo do mês fechado.',
-    ],
+    rodape: ['Valores calculados pela participação de cada cliente no consumo das câmaras e da área de apoio do G3.', RODAPE_EMITIDO],
     arquivo: `DEMONSTRATIVO-ENERGIA-G3_${fileSlug(clientName)}_${fileSlug(shortMonth(month))}`,
   };
 }

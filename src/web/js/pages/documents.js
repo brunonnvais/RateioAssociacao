@@ -9,6 +9,7 @@ import { requestJson } from '../api.js';
 
 const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
 const SENT = 'Enviado para aprovação. Os documentos são gerados e numerados quando o gestor aprovar.';
+const SENT_REISSUE = 'Enviado para aprovação. O documento só é reemitido depois de aprovado.';
 const when = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 
 /** @param {string} month AAAA-MM @param {{ navigate: Function, takeFlash: () => string|null }} context */
@@ -21,11 +22,11 @@ export function documentsPage(month, { navigate, takeFlash }) {
   const api = (path) => `/api/demonstrativos/${encodeURIComponent(month)}${path}`;
 
   /** 202 leva ao pedido na fila; outro código mostra a mensagem do servidor. */
-  async function send(path, payload) {
+  async function send(path, payload, notice = SENT) {
     status.clear();
     const { status: code, body: answer } = await requestJson('POST', path, payload);
     if (code === 202) {
-      navigate(`/aprovacoes/${encodeURIComponent(answer.aprovacao)}`, { notice: SENT });
+      navigate(`/aprovacoes/${encodeURIComponent(answer.aprovacao)}`, { notice });
       return null;
     }
 
@@ -108,7 +109,8 @@ export function documentsPage(month, { navigate, takeFlash }) {
                   text: 'Gera uma nova versão do mesmo número; a atual fica como substituída. Vai para aprovação do gestor.',
                   label: 'Motivo da reemissão',
                   confirmLabel: 'Enviar para aprovação',
-                  onConfirm: (motivo) => send(`/api/demonstrativos/arquivos/${encodeURIComponent(d.id)}/reemissao`, { motivo }),
+                  onConfirm: (motivo) =>
+                    send(`/api/demonstrativos/arquivos/${encodeURIComponent(d.id)}/reemissao`, { motivo }, SENT_REISSUE),
                 });
                 item.append(el('div', { class: 'pf-form-actions' }, [reissue.button, reissue.dialog]));
               }

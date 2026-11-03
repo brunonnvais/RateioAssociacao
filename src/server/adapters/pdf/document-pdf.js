@@ -2,6 +2,7 @@
 // cliente com a identificação, nº de emissão, caixa do valor com o %, caixinhas, seções em tabela, participação e rodapé.
 // Recebe o modelo pronto do núcleo (core/documents) e só desenha. Fontes padrão do PDF (Helvetica): nada de arquivo de fonte.
 import PDFDocument from 'pdfkit';
+import { RODAPE_EMITIDO, RODAPE_PREVIA } from '../../core/documents/document-model.js';
 
 const PAGE = Object.freeze({ width: 595.28, height: 841.89, margin: 40 });
 const COLORS = Object.freeze({ band: '#0F1B2D', accent: '#F28C28', box: '#EAF4FF', line: '#3A5578', text: '#111111', muted: '#555555' });
@@ -260,7 +261,8 @@ export function renderDocumentPdf(
       .stroke(COLORS.line);
     doc.fillColor(COLORS.muted).font('Helvetica').fontSize(7.5);
     let footerY = footerTop;
-    for (const text of model.rodape) {
+    for (const line of model.rodape) {
+      const text = preview && line === RODAPE_EMITIDO ? RODAPE_PREVIA : line; // a prévia não diz "mês fechado"
       doc.text(text, PAGE.margin, footerY, { width: inner, lineBreak: false });
       footerY += 10;
     }

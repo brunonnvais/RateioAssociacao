@@ -114,3 +114,25 @@ test('E6-CONF-003 gerador, ABL e o mês: AVISO do cálculo vira ALERTA; ABL sem 
     ['G3', 'G1G2', 'ABL', 'GERADOR', 'LIXO'],
   );
 });
+
+test('QA da E6 (parte 1): rateio FECHADO mostra "Fechado" e confere pela foto; o cálculo de hoje dá no máximo um ALERTA, nunca ERRO', async () => {
+  const env = await createE1World();
+  await loadG1G2Fixture(env, fixtureG1G2('2026-09'));
+  await env.g1g2Calc.calculate(env.as('operador'), '2026-09', 'c');
+  await env.closeMonth('2026-09', 'G1G2');
+  const closed = await card(env, '2026-09', 'G1G2');
+  assert.equal(closed.fechado, true);
+  assert.equal(closed.luz, 'verde');
+  assert.ok(codes(closed).includes('INFO:fechado'), codes(closed).join(' '));
+
+  // Algo muda por fora depois do fechamento (aqui, os consumos somem do armazenamento): o cálculo ao vivo seria recusado.
+  await env.g1g2EntriesStore.replaceSection('consumos', '2026-09', []);
+  const changed = await card(env, '2026-09', 'G1G2');
+  assert.equal(changed.fechado, true);
+  assert.ok(!changed.sinais.some((s) => s.nivel === 'ERRO'), codes(changed).join(' '));
+  assert.deepEqual(
+    changed.sinais.filter((s) => s.nivel === 'ALERTA').map((s) => s.codigo),
+    ['mudou-depois-do-fechamento'],
+  );
+  assert.equal(changed.luz, 'amarelo');
+});

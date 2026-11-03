@@ -129,6 +129,37 @@ export function createConferenceService({ authorizer, competences, clients, para
     return out;
   }
 
+  /**
+   * QA da E6 (parte 1): rateio FECHADO não se reconfere com os parâmetros de hoje — vale a foto do fechamento. O cálculo ao vivo
+   * entra só como, no máximo, UM alerta (o parâmetro ou o cadastro mudou depois); nunca como erro.
+   */
+  async function closedSignals(month, rateio) {
+    const snapshot = await calcStore.latestSnapshot(month, rateio);
+    const out = [];
+    if (!snapshot) {
+      out.push({ codigo: 'fechado-sem-foto', nivel: NIVEIS.ALERTA, texto: 'Fechado, mas sem a foto do fechamento.' });
+    } else {
+      const when = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(snapshot.criadoEm));
+      const version = snapshot.calculoVersao ? ` (cálculo versão ${snapshot.calculoVersao})` : '';
+      out.push({ codigo: 'fechado', nivel: NIVEIS.INFO, texto: `Fechado em ${when}: conferido pela foto do fechamento${version}.` });
+      if (rateio !== 'ABL' && !snapshot.calculoConfere) {
+        out.push({ codigo: 'foto-nao-confere', nivel: NIVEIS.ALERTA, texto: 'A foto do fechamento não confere com o cálculo gravado.' });
+      }
+    }
+
+    const live = await signalsOf(month, rateio).catch(() => []);
+    const firstError = live.find((s) => s.nivel === NIVEIS.ERRO);
+    if (firstError && !out.some((s) => s.nivel === NIVEIS.ALERTA)) {
+      out.push({
+        codigo: 'mudou-depois-do-fechamento',
+        nivel: NIVEIS.ALERTA,
+        texto: `Com os parâmetros e cadastros de hoje o cálculo não fecharia (${firstError.texto}). O mês fechado vale pela foto; para mudar, reabra.`,
+      });
+    }
+
+    return out;
+  }
+
   const sorted = (signals) => [...signals].sort((a, b) => ORDER[a.nivel] - ORDER[b.nivel]);
   const lightOf = (signals) =>
     signals.some((s) => s.nivel === NIVEIS.ERRO) ? 'vermelho' : signals.some((s) => s.nivel === NIVEIS.ALERTA) ? 'amarelo' : 'verde';
@@ -145,15 +176,16 @@ export function createConferenceService({ authorizer, competences, clients, para
       if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
       const out = [];
       for (const rateio of Object.keys(rateios)) {
+        const fechado = (await competences.stateOf(month, rateio)) === 'FECHADO';
         let signals;
         try {
-          signals = sorted(await signalsOf(month, rateio));
+          signals = sorted(fechado ? await closedSignals(month, rateio) : await signalsOf(month, rateio));
         } catch (error) {
           if (error?.code !== 'not-found') throw error;
           signals = [{ codigo: 'sem-competencia', nivel: NIVEIS.INFO, texto: 'O mês não está aberto na competência.' }];
         }
 
-        out.push({ rateio, rotulo: RATEIOS[rateio], luz: lightOf(signals), sinais: signals });
+        out.push({ rateio, rotulo: RATEIOS[rateio], luz: lightOf(signals), fechado, sinais: signals });
       }
 
       return { mes: month, rateios: out };

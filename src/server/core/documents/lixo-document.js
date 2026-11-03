@@ -2,7 +2,7 @@
 // com o ajuste do contrato fixo embutido (o SIGA não anuncia o ajuste, 07:260); para o cliente do contrato, as três linhas são
 // proporcionais ao valor do contrato (lixoVisaoCliente) —, os custos do mês e a participação com letras SORTEADAS (DA-26). Os
 // rótulos são os da DA-18b, para validar com o gestor. Cliente com total zero não tem documento (DA-18c). Puro.
-import { brl, exact, fileSlug, identificationOf, pctText, reais, shortMonth } from './document-model.js';
+import { brl, exact, fileSlug, identificationOf, pctText, reais, shortMonth, RODAPE_EMITIDO } from './document-model.js';
 import { lettered } from './participation.js';
 import { largestRemainderTo } from '../money/largest-remainder.js';
 import { add, div, fromCents, fromDecimal, isZero, mul, ZERO } from '../money/rational.js';
@@ -91,10 +91,7 @@ export function lixoDocument({ month, calc, snapshot, clienteId, clientName, adj
         },
       ],
       participacao,
-      rodape: [
-        'Valores calculados pela participação de cada cliente no total de custos do período.',
-        'Documento gerado pelo sistema Rateio da Associação a partir do cálculo do mês fechado.',
-      ],
+      rodape: ['Valores calculados pela participação de cada cliente no total de custos do período.', RODAPE_EMITIDO],
       arquivo: `EXTRATO-LIXO-ORGANICO_${fileSlug(clientName)}_${fileSlug(shortMonth(month))}`,
     },
     letras,

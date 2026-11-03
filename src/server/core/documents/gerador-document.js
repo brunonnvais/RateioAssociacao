@@ -1,7 +1,7 @@
 // Extrato do gerador por cliente (07:525-709): a sua parte (kW e litros), o total da usina, o que estamos cobrando (diesel,
 // manutenção e depreciação por kW), as quedas do mês e a participação com letras SORTEADAS a cada documento (DA-26). A CV vem do
 // cadastro (com vigência), não da posição. Puro.
-import { brl, exact, fileSlug, identificationOf, numberText, pctText, reais, shortMonth } from './document-model.js';
+import { brl, exact, fileSlug, identificationOf, numberText, pctText, reais, shortMonth, RODAPE_EMITIDO } from './document-model.js';
 import { lettered } from './participation.js';
 import { add, div, fromDecimal, isZero, mul, ratio, ZERO } from '../money/rational.js';
 
@@ -88,7 +88,7 @@ export function geradorDocument({ month, calc, snapshot, clienteId, clientName, 
       participacao,
       rodape: [
         `Valor do kW: R$ ${numberText(exact(r.valorKw), 4)} (diesel + manutenção + depreciação). Cada cliente paga a sua participação.`,
-        'Documento gerado pelo sistema Rateio da Associação a partir do cálculo do mês fechado.',
+        RODAPE_EMITIDO,
       ],
       arquivo: `EXTRATO-GERADOR_${fileSlug(clientName)}_${fileSlug(shortMonth(month))}`,
     },

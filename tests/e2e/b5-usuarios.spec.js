@@ -216,6 +216,36 @@ test('4. inativar o usuário: vira pedido; o admin2 aprova; a sessão da pessoa 
   }
 });
 
+test('QA da E6 (parte 1): FINANCEIRO e DIRETORIA não veem "Usuários" nem "Perfis de acesso" no menu (a API responde 403)', async ({
+  page,
+}) => {
+  for (const login of ['financeiro.ficticio', 'diretoria.ficticio']) {
+    await page.context().clearCookies();
+    await signIn(page, login);
+    await expect(page).toHaveURL(/\/$/);
+    const nav = page.getByRole('navigation');
+    await expect(nav.getByRole('link', { name: 'Competências', exact: true })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Usuários', exact: true })).toBeHidden();
+    await expect(nav.getByRole('link', { name: 'Perfis de acesso', exact: true })).toBeHidden();
+    const statuses = await page.evaluate(async () => [(await fetch('/api/usuarios')).status, (await fetch('/api/perfis')).status]);
+    expect(statuses, login).toEqual([403, 403]);
+  }
+});
+
+test('QA da E6 (parte 1): outra aba que entrou com outra pessoa — ao voltar, o menu é o da pessoa logada agora', async ({ page }) => {
+  await signIn(page, 'admin.ficticio');
+  const nav = page.getByRole('navigation');
+  await expect(nav.getByRole('link', { name: 'Usuários', exact: true })).toBeVisible();
+  const other = await page.context().newPage(); // mesma sessão do navegador: o cookie é um só
+  await other.request.post('/api/logout', { headers: { origin: new URL(page.url()).origin } });
+  await signIn(other, 'financeiro.ficticio');
+  await expect(other).toHaveURL(/\/$/);
+  await other.close();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(nav.getByRole('link', { name: 'Usuários', exact: true })).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'Perfis de acesso', exact: true })).toBeHidden();
+});
+
 test('5. quem não administra usuários: sem menu, tela negada e API 403', async ({ page }) => {
   await signIn(page, 'operador.ficticio');
   await expect(page).toHaveURL(/\/$/);

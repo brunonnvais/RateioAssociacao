@@ -37,7 +37,7 @@ const pages = {
     createStatusRegion({ notice: context.takeFlash() }).node,
     el('p', {}, ['Rateios do Centro Logístico VSA Anhanguera (Grupo Serbom).']),
     el('p', { class: 'pf-muted' }, [
-      'Energia G3, Energia G1+G2 e rateio por área (ABL): cadastros com vigência, entradas e cálculo do mês, a partir de Competências. Gerador, lixo orgânico, demonstrativos em PDF e Excel entram nas próximas entregas.',
+      'Energia G3, Energia G1+G2, rateio por área (ABL), gerador e lixo orgânico: cadastros com vigência, entradas e cálculo do mês, painel de conferência e demonstrativos em PDF e Excel, a partir de Competências.',
     ]),
   ],
   profiles: (_route, context) => profilesPage(context),
@@ -249,6 +249,24 @@ document.addEventListener('click', (event) => {
 });
 
 window.addEventListener('popstate', () => sessionChecked && render());
+
+// QA da E6 (parte 1): o cookie da sessão é um só para todas as abas — entrar com outra pessoa numa aba deixava o menu da
+// pessoa anterior nas outras. Ao voltar para a aba, relê quem está logado: outra pessoa (ou ninguém) redesenha a tela;
+// a mesma pessoa só atualiza o menu (as permissões podem ter mudado). A API continua decidindo (403) a cada ação.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !sessionChecked || !currentUser) return;
+  let fresh;
+  try {
+    fresh = await fetchCurrentUser();
+  } catch {
+    return; // sem resposta do servidor: fica como está
+  }
+
+  const changed = fresh?.login !== currentUser?.login;
+  currentUser = fresh;
+  if (changed) render();
+  else renderUser();
+});
 
 /**
  * Verifica a sessão no servidor e mostra a tela pedida (ou o login).

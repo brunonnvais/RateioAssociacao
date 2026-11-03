@@ -10,6 +10,7 @@ import { fixtureG1G2 } from '../../aceite/montar-g1g2.js';
 import { pdfText } from '../../helpers/pdf-text.js';
 import { renderDocumentPdf } from '../../../src/server/adapters/pdf/document-pdf.js';
 import { reais } from '../../../src/server/core/documents/document-model.js';
+import { operationLabelOf } from '../../../src/server/core/approvals/approval-presenter.js';
 
 const MONTH = '2026-09';
 const code = (expected) => (error) => error.code === expected;
@@ -124,4 +125,20 @@ test('Revisão da E6 (M2): emitido, o mês reaberto e recalculado com outra entr
   await env.closeMonth(MONTH, 'G1G2');
   listed = await env.emissions.list(env.as('financeiro'), MONTH);
   assert.ok(listed.documentos.length > 0 && listed.documentos.every((d) => d.desatualizado === true));
+});
+
+test('QA da E6 (parte 1): na fila, a operação é "Emissão"/"Reemissão"; a reemissão mostra Situação Vigente → Substituído e a mensagem é a do documento', async () => {
+  const { env, operador } = await world();
+  await env.closeMonth(MONTH, 'G1G2');
+  const emission = await env.emissions.requestEmission(operador, MONTH, 'G1G2', 'c').catch((error) => error);
+  assert.match(emission.message, /Os documentos só são gerados e numerados depois de aprovada/);
+  assert.equal(operationLabelOf(await env.approvalStore.get(emission.details.requestId)), 'Emissão');
+  await env.approve(emission.details.requestId);
+
+  const [doc] = await env.documentStore.list({ mes: MONTH, rateio: 'G1G2' });
+  const reissue = await env.emissions.requestReissue(operador, doc.id, 'Segunda via corrigida', 'c').catch((error) => error);
+  assert.equal(reissue.message, 'Reemissão enviada para aprovação. O documento só é reemitido depois de aprovado.');
+  const request = await env.approvalStore.get(reissue.details.requestId);
+  assert.equal(operationLabelOf(request), 'Reemissão');
+  assert.deepEqual([request.payload.before.Situação, request.payload.after.Situação], ['Vigente', 'Substituído']);
 });

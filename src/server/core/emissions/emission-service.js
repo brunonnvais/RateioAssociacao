@@ -214,6 +214,7 @@ export function createEmissionService({
             before: null,
             after,
             routing: ROUTING,
+            pendingMessage: 'Emissão enviada para aprovação. Os documentos só são gerados e numerados depois de aprovada.',
             replay: { action: 'requestEmission', args: { month, rateio } },
           },
         },
@@ -259,6 +260,7 @@ export function createEmissionService({
         Cliente: await clientLabel(current.clienteId),
         'Nova versão': `v${current.versao + 1}`,
         Motivo: text,
+        Situação: 'Substituído', // QA da E6: a versão atual passa a substituída
       };
       return write(
         identity,
@@ -275,6 +277,7 @@ export function createEmissionService({
             before: { Documento: label, Situação: 'Vigente' },
             after,
             routing: ROUTING,
+            pendingMessage: 'Reemissão enviada para aprovação. O documento só é reemitido depois de aprovado.',
             replay: { action: 'requestReissue', args: { id, reason: text } },
           },
         },
