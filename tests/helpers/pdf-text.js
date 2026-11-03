@@ -27,3 +27,6 @@ export function pdfTextRuns(pdf) {
 
 /** Todo o texto do PDF numa string (as operações separadas por quebra de linha). */
 export const pdfText = (pdf) => pdfTextRuns(pdf).join('\n');
+
+/** Quantas páginas o PDF tem (os objetos de página; o documento ao cliente tem sempre uma). */
+export const pdfPages = (pdf) => (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;

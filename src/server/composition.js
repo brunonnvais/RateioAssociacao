@@ -232,7 +232,7 @@ export function composeApp({ prisma, logger, config }) {
     calcStore: g3CalcStore,
     competences,
     clients: registryStore,
-    builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences }),
+    builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
     render: renderDocumentPdf,
     shuffle: cryptoShuffle,
   });

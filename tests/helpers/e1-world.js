@@ -213,7 +213,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     calcStore: g3CalcStore,
     competences,
     clients: registryStore,
-    builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences }),
+    builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
     render: renderDocumentPdf,
     shuffle: cryptoShuffle,
   });

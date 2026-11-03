@@ -517,6 +517,32 @@ export function createAblLancamentosService({
       };
     },
 
+    /** Para os orçamentos (E6): os lançamentos ativos do mês com o resultado gravado de cada participante (sem identidade). */
+    async documentData(month) {
+      const groups = await groupsById();
+      const out = [];
+      for (const lanc of (await store.listByMonth(month)).filter((l) => l.situacao === ATIVO)) {
+        const result = JSON.parse(lanc.resultado);
+        out.push({
+          id: lanc.id,
+          numero: lanc.numero,
+          descricao: lanc.descricao,
+          data: lanc.data,
+          participantes: lanc.participantes.map((p) => ({
+            clienteId: p.clienteId,
+            grupo: groups.get(p.grupoId)?.code ?? '',
+            area: p.area,
+            pctFixo: p.pctFixo,
+            emiteNf: p.emiteNf,
+            valorFinalCentavos: p.valorFinalCentavos,
+            participacao: result.linhas.find((l) => l.clienteId === p.clienteId)?.participacao ?? null,
+          })),
+        });
+      }
+
+      return out;
+    },
+
     /** Painel de conferência (E6): lançamento que não confere com o cadastro do mês é ERRO; mês sem lançamento, INFO. */
     async conferenceSignals(month) {
       const lancamentos = (await store.listByMonth(month)).filter((l) => l.situacao === ATIVO);

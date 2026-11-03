@@ -124,7 +124,8 @@ export function createEmissionService({
         try {
           const { documents } = await documentsOf(month, rateio);
           const previas = [];
-          for (const d of documents) previas.push({ id: d.lancamentoId ?? d.clienteId, cliente: d.model.cliente });
+          for (const d of documents)
+            previas.push({ id: d.key, cliente: d.lancamentoId ? `${d.model.cliente} (${d.model.etiqueta})` : d.model.cliente });
           rateios.push({ rateio, rotulo: RATEIOS[rateio], emitivel: true, motivo: null, previas });
         } catch (error) {
           if (!(error instanceof StateConflictError)) throw error;
@@ -140,10 +141,10 @@ export function createEmissionService({
     },
 
     /** Prévia de um documento do mês fechado: sem número, com a marca "PRÉVIA" (não consome número nem grava). */
-    async preview(identity, month, rateio, clienteId) {
+    async preview(identity, month, rateio, key) {
       await authorizer.ensure(identity, MODULE, 'view');
       const { documents } = await documentsOf(month, rateio);
-      const document = documents.find((d) => d.clienteId === clienteId || d.lancamentoId === clienteId);
+      const document = documents.find((d) => d.key === key);
       if (!document) throw new NotFoundError();
       return {
         nomeArquivo: `PREVIA_${document.model.arquivo}.pdf`,
@@ -168,7 +169,7 @@ export function createEmissionService({
       if (already)
         throw new StateConflictError('already-emitted', 'Os documentos deste mês já foram emitidos: use a reemissão, com motivo.');
       const names = [];
-      for (const d of documents) names.push(d.lancamentoId ? `${d.model.cliente} (${d.model.referencia})` : await clientLabel(d.clienteId));
+      for (const d of documents) names.push(d.lancamentoId ? `${d.model.cliente} (${d.model.etiqueta})` : await clientLabel(d.clienteId));
       const after = {
         Competência: monthLabel(month),
         Rateio: RATEIOS[rateio],
@@ -258,9 +259,7 @@ export function createEmissionService({
           const latest = await store.get(id);
           if (latest?.situacao !== 'VIGENTE') throw new StateConflictError('superseded', 'Este documento já foi substituído.');
           const { context, documents } = await documentsOf(latest.mes, latest.rateio);
-          const document = documents.find((d) =>
-            latest.lancamentoId ? d.lancamentoId === latest.lancamentoId : d.clienteId === latest.clienteId,
-          );
+          const document = documents.find((d) => d.clienteId === latest.clienteId && (d.lancamentoId ?? null) === latest.lancamentoId);
           if (!document) throw new StateConflictError('not-emittable', 'O cliente não tem mais documento neste mês.');
           await store.markSubstituted(id);
           const doc = await emit(identity, approval, context, document, {

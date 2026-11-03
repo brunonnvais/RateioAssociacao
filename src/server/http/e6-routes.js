@@ -9,6 +9,7 @@
 import { createRouter, readBody, sendJson } from './route-helpers.js';
 
 const ID = '([A-Za-z0-9-]{1,64})';
+const KEY = '([A-Za-z0-9_-]{1,130})'; // o cliente; no ABL, lançamento_cliente
 const MONTH = '(\\d{4}-(?:0[1-9]|1[0-2]))';
 const RATEIO = '(G3|G1G2|ABL|GERADOR|LIXO)';
 const re = (pattern) => new RegExp(`^${pattern}$`);
@@ -81,7 +82,7 @@ export function createE6Routes({ conference, emissions, authorizer }) {
     [
       ['GET', re(`/api/competencias/${MONTH}/conferencia`), ['competences', 'view'], panel],
       ['GET', re(`/api/demonstrativos/${MONTH}`), ['demonstrativos', 'view'], list],
-      ['GET', re(`/api/demonstrativos/${MONTH}/${RATEIO}/previa/${ID}`), ['demonstrativos', 'view'], preview],
+      ['GET', re(`/api/demonstrativos/${MONTH}/${RATEIO}/previa/${KEY}`), ['demonstrativos', 'view'], preview],
       ['POST', re(`/api/demonstrativos/${MONTH}/${RATEIO}/emissao`), ['demonstrativos', 'edit'], emit],
       ['GET', re(`/api/demonstrativos/arquivos/${ID}`), ['demonstrativos', 'view'], download],
       ['POST', re(`/api/demonstrativos/arquivos/${ID}/reemissao`), ['demonstrativos', 'edit'], reissue],
