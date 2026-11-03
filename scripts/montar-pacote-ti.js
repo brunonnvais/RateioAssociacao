@@ -72,6 +72,12 @@ try {
     'Coloque aqui o certificado HTTPS da empresa para o endereço do sistema: cert.pem (certificado) e key.pem (chave).\r\n' +
       'Sem eles, o sistema gera um certificado autoassinado (o navegador mostra um aviso).\r\n',
   );
+  mkdirSync(join(out, 'logo'));
+  writeFileSync(
+    join(out, 'logo', 'LEIA-ME.txt'),
+    'Opcional (DA-60): o logo dos documentos ao cliente. Copie aqui o arquivo (PNG ou JPEG) e escreva o nome dele em\r\n' +
+      'RA_LOGO_ARQUIVO no .env; depois, "docker compose up -d". Sem isso, vale o logo que vem no sistema.\r\n',
+  );
   mkdirSync(join(out, 'primeiro-acesso'));
   writeFileSync(
     join(out, 'primeiro-acesso', 'LEIA-ME.txt'),

@@ -47,8 +47,11 @@ services:
       RA_DB_NAME: ra_homolog
       RA_DB_USER: ra_app
       RA_LOG_LEVEL: info
+      # Logo dos documentos (DA-60): vazio = o que vem na imagem; com RA_LOGO_ARQUIVO no .env, o arquivo da pasta "logo".
+      RA_LOGO_DOCUMENTOS: ${RA_LOGO_ARQUIVO:+/logo/${RA_LOGO_ARQUIVO}}
     volumes:
       - segredos:/segredos:ro
+      - ./logo:/logo:ro
     depends_on:
       mysql:
         condition: service_healthy

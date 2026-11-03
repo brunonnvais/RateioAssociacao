@@ -456,6 +456,12 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
     preenchida**: aplica as migrations anteriores, carrega dados, aplica a nova e confere que nada se perdeu.
 - **Desde já:** as migrations novas da E2 em diante já são escritas preservando os dados (ex.: as semanas das câmaras entram
   com ALTER TABLE ... ADD COLUMN e valor padrão). O teste de migração sobre base preenchida entra no portão da E7.
+- **Implementado na E7 (bloco 1):** `tests/integration/migracao-base-preenchida.test.js`, no `npm run ci`.
+  - Uma base de referência com todas as migrations é preenchida pela API com todos os rateios (`tests/helpers/popular-base.js`).
+  - Para cada migration, da E4 em diante, um banco novo no estado anterior recebe esses dados e a migration é aplicada.
+  - Nenhuma linha nem valor das colunas antigas pode mudar, nem tabela ou coluna sumir.
+  - O teste lê a pasta `prisma/migrations`: **uma migration nova entra no teste sozinha**, sem código a mais.
+  - Provado que pega perda de dado: uma migration de prova que mudava o nome de um cliente fez o teste falhar.
 
 ### DA-51 — Copiar do mês anterior (leituras e manutenção designada)
 - **Situação:** DECIDIDA (Bruno, 30/10/2026, na aprovação da E2).

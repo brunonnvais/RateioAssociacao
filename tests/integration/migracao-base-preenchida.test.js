@@ -1,0 +1,183 @@
+// DA-50 — migration preserva dados: a partir da E7, toda migration tem teste sobre base preenchida. Genérico (vale sozinho
+// para as migrations novas): uma base de REFERÊNCIA com todas as migrations, preenchida pela API com todos os rateios
+// (popular-base.js); para cada migration M (da E4 em diante), um banco novo no estado ANTERIOR a M recebe os dados da
+// referência (só as tabelas e colunas que existiam), M e as seguintes são aplicadas, e nenhuma linha nem valor das colunas
+// antigas pode mudar. Bancos descartáveis ra_test_* (trava de banco).
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import mysql from 'mysql2/promise';
+import { createTestDatabase } from '../helpers/test-database.js';
+import { createPrismaContext, databaseUrl } from '../../src/server/adapters/prisma/prisma-context.js';
+import { createPrismaAccessStore } from '../../src/server/adapters/prisma/prisma-access-store.js';
+import { createPrismaCredentialStore } from '../../src/server/adapters/prisma/prisma-credential-store.js';
+import { assertDatabaseMatchesEnvironment } from '../../src/server/db-guard.js';
+import { composeApp } from '../../src/server/composition.js';
+import { createLogger } from '../../src/server/logger.js';
+import { seedFictitiousUsers } from '../../scripts/lib/fictitious-users.js';
+import { approveSent, loginCookie } from '../helpers/approval-http.js';
+import { populateAllRateios } from '../helpers/popular-base.js';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const prismaCli = join(root, 'node_modules', 'prisma', 'build', 'index.js');
+const MIGRATIONS = readdirSync(join(root, 'prisma', 'migrations'))
+  .filter((name) => /^\d{14}_/.test(name))
+  .sort();
+const FIRST_TESTED = '20261030180000_da53_codigo_cliente'; // da E4 em diante (as anteriores não tinham dado real a guardar)
+
+let reference;
+let credentials;
+
+before(async () => {
+  reference = await createTestDatabase();
+  credentials = {
+    host: process.env.RA_DB_HOST ?? '127.0.0.1',
+    port: Number(process.env.RA_DB_PORT ?? 3320),
+    user: process.env.RA_TEST_DB_USER,
+    password: process.env.RA_TEST_DB_PASSWORD,
+  };
+  const password = `Senha-${randomBytes(12).toString('base64url')}`;
+  const context = createPrismaContext(reference.prisma);
+  await seedFictitiousUsers({
+    access: createPrismaAccessStore(context),
+    credentials: createPrismaCredentialStore(context),
+    password,
+    newId: randomUUID,
+  });
+  const app = composeApp({
+    prisma: reference.prisma,
+    logger: createLogger({ sink: () => {} }),
+    config: {
+      environment: 'production',
+      trustProxy: 'loopback',
+      auth: { jwtSecret: randomBytes(32).toString('hex'), sessionMinutes: 30, maxSessionHours: 10, publicOrigin: null },
+    },
+  });
+  const server = createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const sessions = new Map();
+  const cookieOf = async (who) => {
+    if (!sessions.has(who)) sessions.set(who, await loginCookie(base, `${who}.ficticio`, password));
+    return sessions.get(who);
+  };
+  try {
+    await populateAllRateios({
+      get: async (path, who) => fetch(`${base}${path}`, { headers: { cookie: await cookieOf(who) } }),
+      send: async (method, path, who, body = {}) =>
+        fetch(`${base}${path}`, {
+          method,
+          headers: { 'content-type': 'application/json', origin: base, cookie: await cookieOf(who) },
+          body: JSON.stringify(body),
+        }),
+      approve: async (sent) => approveSent(base, sent, [await cookieOf('aprovador')]),
+    });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+after(async () => {
+  await reference?.drop();
+});
+
+/** Aplica as migrations listadas (prisma migrate deploy numa cópia da pasta só com elas). */
+function migrate(database, names) {
+  const dir = mkdtempSync(join(tmpdir(), 'ra-migracoes-'));
+  try {
+    cpSync(join(root, 'prisma', 'schema.prisma'), join(dir, 'schema.prisma'));
+    cpSync(join(root, 'prisma', 'migrations', 'migration_lock.toml'), join(dir, 'migrations', 'migration_lock.toml'));
+    for (const name of names) cpSync(join(root, 'prisma', 'migrations', name), join(dir, 'migrations', name), { recursive: true });
+    execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy', '--schema', join(dir, 'schema.prisma')], {
+      cwd: root,
+      env: { ...process.env, DATABASE_URL: databaseUrl({ ...credentials, name: database }) },
+      stdio: 'pipe',
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const columnsOf = async (sql, schema) => {
+  const [rows] = await sql.query(
+    `SELECT TABLE_NAME AS t, COLUMN_NAME AS c, EXTRA AS extra FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = ? AND TABLE_NAME <> '_prisma_migrations' ORDER BY TABLE_NAME, ORDINAL_POSITION`,
+    [schema],
+  );
+  const out = new Map();
+  for (const { t, c, extra } of rows) {
+    if (/GENERATED/i.test(extra)) continue;
+    if (!out.has(t)) out.set(t, []);
+    out.get(t).push(c);
+  }
+
+  return out;
+};
+
+/** Contagem e resumo (SHA-256) das linhas de cada tabela, só nas colunas dadas, em ordem estável. */
+async function fingerprint(sql, schema, tables) {
+  const out = {};
+  for (const [table, cols] of tables) {
+    const list = cols.map((c) => `\`${c}\``).join(', ');
+    const [rows] = await sql.query(`SELECT ${list} FROM \`${schema}\`.\`${table}\` ORDER BY ${list}`);
+    const text = JSON.stringify(rows, (_key, value) =>
+      Buffer.isBuffer(value) ? createHash('sha256').update(value).digest('hex') : typeof value === 'bigint' ? String(value) : value,
+    );
+    out[table] = { linhas: rows.length, resumo: createHash('sha256').update(text).digest('hex') };
+  }
+
+  return out;
+}
+
+for (const name of MIGRATIONS.slice(MIGRATIONS.indexOf(FIRST_TESTED))) {
+  test(`DA-50 migration ${name}: aplicada sobre base preenchida, nenhuma linha nem valor antigo muda`, async () => {
+    const index = MIGRATIONS.indexOf(name);
+    const target = `ra_test_${randomBytes(6).toString('hex')}`;
+    assertDatabaseMatchesEnvironment('test', target);
+    const sql = await mysql.createConnection(credentials);
+    try {
+      await sql.query(`CREATE DATABASE \`${target}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin`);
+      migrate(target, MIGRATIONS.slice(0, index));
+
+      // Os dados da referência no estado anterior: só as tabelas e colunas que existiam antes de M.
+      const before = await columnsOf(sql, target);
+      const refColumns = await columnsOf(sql, reference.name);
+      const copied = new Map();
+      await sql.query('SET FOREIGN_KEY_CHECKS = 0');
+      for (const [table, cols] of before) {
+        const common = cols.filter((c) => refColumns.get(table)?.includes(c));
+        if (common.length === 0) continue;
+        const list = common.map((c) => `\`${c}\``).join(', ');
+        await sql.query(`INSERT INTO \`${target}\`.\`${table}\` (${list}) SELECT ${list} FROM \`${reference.name}\`.\`${table}\``);
+        copied.set(table, common);
+      }
+
+      await sql.query('SET FOREIGN_KEY_CHECKS = 1');
+      assert.ok(copied.size > 10, 'a base anterior recebeu os dados de várias tabelas');
+      const was = await fingerprint(sql, target, copied);
+      assert.ok(
+        Object.values(was).reduce((total, t) => total + t.linhas, 0) > 100,
+        'a base anterior tem dados de verdade (mais de 100 linhas)',
+      );
+
+      migrate(target, MIGRATIONS); // M e as seguintes
+
+      const after = await columnsOf(sql, target);
+      for (const [table, cols] of copied) {
+        assert.ok(after.has(table), `a tabela ${table} sumiu depois de ${name}`);
+        for (const c of cols) assert.ok(after.get(table).includes(c), `a coluna ${table}.${c} sumiu depois de ${name}`);
+      }
+
+      assert.deepEqual(await fingerprint(sql, target, copied), was, `dados mudaram ao aplicar ${name}`);
+    } finally {
+      await sql.query(`DROP DATABASE IF EXISTS \`${target}\``);
+      await sql.end();
+    }
+  });
+}
