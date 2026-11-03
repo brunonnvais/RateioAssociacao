@@ -181,7 +181,9 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
   await row26.getByLabel('Valor negociado (R$)').fill('');
   await edit.getByRole('button', { name: 'Enviar a alteração para aprovação' }).click();
   await expect(page.locator('.pf-flash')).toContainText(`Alteração de ${lanc.numero} enviada para aprovação`);
-  const requestId = /pedido ([A-Za-z0-9-]+)\)/.exec(await page.locator('.pf-flash').textContent())[1];
+  // QA da E6 (parte 2): um link "Ver o pedido", sem o código no texto.
+  const requestId = (await page.locator('.pf-flash').getByRole('link', { name: 'Ver o pedido' }).getAttribute('href')).split('/').pop();
+  await expect(page.locator('.pf-flash')).not.toContainText(requestId);
   const stillOld = await getJson(page, `/api/abl/meses/${month}/lancamentos`);
   expect(stillOld.lancamentos.find((l) => l.id === lanc.id).descricao).toBe('Esgotamento E2E');
   await approver.decide(requestId);

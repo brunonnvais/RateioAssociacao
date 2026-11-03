@@ -128,6 +128,7 @@ test('E6-DOC-004 ABL: orçamento por participante; sem os dados do emissor, a em
     ['emissor.razao_social', 'Associação Fictícia de Teste'],
     ['emissor.endereco', 'Rua de Teste, 100'],
     ['emissor.contato', '(11) 0000-0000'],
+    ['emissor.cnpj', '00.000.000/0001-00'],
   ]) {
     await env.passThrough(() => env.parameters.proposeValue(operador, { chave, valor, ...vig }, 'c'));
   }
@@ -145,6 +146,7 @@ test('E6-DOC-004 ABL: orçamento por participante; sem os dados do emissor, a em
   const nf = documents.find((d) => d.model.cliente === 'CLI-23');
   assert.ok(texts.get('CLI-23').includes('Total com imposto'));
   assert.ok(texts.get('CLI-23').includes('Associação Fictícia de Teste'));
+  assert.ok(texts.get('CLI-23').includes('00.000.000/0001-00'), 'o CNPJ do emissor no orçamento (QA da E6, parte 2)');
   assert.equal(nf.model.valorRotulo, 'Total com imposto');
 });
 

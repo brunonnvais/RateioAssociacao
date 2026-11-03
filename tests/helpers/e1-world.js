@@ -153,6 +153,12 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     pendingByLock: (lockKey) => env.approvalStore.findPendingByLock(lockKey),
   });
   approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
+  // QA da E6 (parte 2): ajustes — o kWh de exibição só vale no G1+G2 (DA-22); no gerador, só os clientes da divisão do mês.
+  competences.registerAdjustmentPolicy('G1G2', { tipos: ['VALOR', 'KWH_EXIBICAO'] });
+  competences.registerAdjustmentPolicy('GERADOR', {
+    tipos: ['VALOR'],
+    clientsOf: async (month) => ((await parameters.distributionAt('gerador.clientes', month)) ?? []).map((item) => item.clienteId),
+  });
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   if (travaDoFechamento) competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
   // E5: gerador e lixo.

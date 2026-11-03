@@ -4,11 +4,14 @@
 import { el } from '../dom.js';
 import { stateView } from './state.js';
 
-/** @param {{ notice?: string|null }} [options] notice: aviso trazido da tela anterior (consumido uma vez) */
+/**
+ * @param {{ notice?: string|Array<string|Node>|null }} [options] notice: aviso trazido da tela anterior (consumido uma vez);
+ *   texto ou partes (ex.: texto e o link "ver o pedido")
+ */
 export function createStatusRegion({ notice = null } = {}) {
   const node = el('div', { class: 'pf-form-summary', tabindex: '-1' });
   if (notice) {
-    node.append(el('div', { class: 'pf-flash', role: 'status' }, [notice]));
+    node.append(el('div', { class: 'pf-flash', role: 'status' }, Array.isArray(notice) ? notice : [notice]));
   }
 
   function showError(message, actions = []) {

@@ -6,7 +6,7 @@ import { fromDecimal } from '../money/rational.js';
 
 /**
  * @param {{ month: string, lancamento: object, participante: object, clientName: string,
- *           emissor: { razaoSocial: string, endereco: string, contato: string } }} input
+ *           emissor: { razaoSocial: string, cnpj: string, endereco: string, contato: string } }} input
  */
 export function ablDocument({ month, lancamento, participante: p, clientName, emissor }) {
   const share = p.participacao ? pctText(exact(p.participacao)) : '—';
@@ -43,6 +43,7 @@ export function ablDocument({ month, lancamento, participante: p, clientName, em
         titulo: 'Emissor',
         linhas: [
           ['Razão social', emissor.razaoSocial],
+          ['CNPJ', emissor.cnpj],
           ['Endereço', emissor.endereco],
           ['Contato', emissor.contato],
         ],

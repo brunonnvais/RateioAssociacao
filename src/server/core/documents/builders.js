@@ -11,7 +11,12 @@ import { geradorDocument } from './gerador-document.js';
 import { lixoDocument } from './lixo-document.js';
 import { ablDocument } from './abl-document.js';
 
-const EMISSOR_KEYS = Object.freeze({ razaoSocial: 'emissor.razao_social', endereco: 'emissor.endereco', contato: 'emissor.contato' });
+const EMISSOR_KEYS = Object.freeze({
+  razaoSocial: 'emissor.razao_social',
+  cnpj: 'emissor.cnpj', // QA da E6 (parte 2)
+  endereco: 'emissor.endereco',
+  contato: 'emissor.contato',
+});
 
 /**
  * @param {{ clients: { getClient(id: string): Promise<object|null> },
@@ -32,7 +37,8 @@ export function createDocumentBuilders({ clients, setups, competences, parameter
     for (const line of positive(calc)) {
       const built = await build(line.clienteId, await name(line.clienteId));
       const { model, letras } = built.model ? built : { model: built, letras: undefined };
-      out.push({ key: line.clienteId, clienteId: line.clienteId, model, letras });
+      // centavos: o valor do documento (DA-62: a emissão do mês reaberto compara com o emitido).
+      out.push({ key: line.clienteId, clienteId: line.clienteId, centavos: String(line.centavos), model, letras });
     }
 
     return out;
@@ -92,6 +98,7 @@ export function createDocumentBuilders({ clients, setups, competences, parameter
             key: `${lancamento.id}_${participante.clienteId}`,
             clienteId: participante.clienteId,
             lancamentoId: lancamento.id,
+            centavos: String(participante.valorFinalCentavos),
             model: ablDocument({ month, lancamento, participante, clientName: await name(participante.clienteId), emissor }),
           });
         }

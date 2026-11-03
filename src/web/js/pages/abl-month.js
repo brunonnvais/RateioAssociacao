@@ -348,7 +348,13 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
       }
 
       if (result === 202) {
-        navigate(path, { notice: `Alteração de ${existing.numero} enviada para aprovação (pedido ${reply.aprovacao}).` });
+        // QA da E6 (parte 2): um link para o pedido, em vez do código dele.
+        navigate(path, {
+          notice: [
+            `Alteração de ${existing.numero} enviada para aprovação. `,
+            el('a', { href: `/aprovacoes/${encodeURIComponent(reply.aprovacao)}`, 'data-link': '' }, ['Ver o pedido']),
+          ],
+        });
         return;
       }
 

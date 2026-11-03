@@ -252,7 +252,10 @@ test('Revisão da E6 (B6): alteração do ABL pendente é ERRO no painel e imped
   const signals = await env.abl.conferenceSignals('2026-09');
   assert.ok(signals.some((s) => s.codigo === 'alteracao-pendente' && s.nivel === 'ERRO'));
   await env.competences.sendToReview(operador, '2026-09', 'ABL', 'c');
-  await assert.rejects(env.competences.requestClose(operador, '2026-09', 'ABL', 'c'), code('conference-errors'));
+  await assert.rejects(
+    env.competences.requestClose(operador, '2026-09', 'ABL', 'c'),
+    (error) => error.code === 'conference-errors' && error.message.endsWith('antes de fechar.') && !error.message.includes('..'),
+  );
   await env.approve(id);
   await env.passThrough(() => env.competences.requestClose(operador, '2026-09', 'ABL', 'c'));
 });

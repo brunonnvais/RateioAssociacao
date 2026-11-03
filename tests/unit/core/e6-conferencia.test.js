@@ -136,3 +136,48 @@ test('QA da E6 (parte 1): rateio FECHADO mostra "Fechado" e confere pela foto; o
   );
   assert.equal(changed.luz, 'amarelo');
 });
+
+test('QA da E6 (parte 2): gerador sem queda no mês — nada a cobrar é INFO, sem ERRO de total zero, e o mês fecha', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  await loadGeradorFixture(env, { ...fixtureGerador('2026-08'), ocorrencias: [] });
+  await env.geradorCalc.calculate(operador, '2026-08', 'c');
+  const empty = await card(env, '2026-08', 'GERADOR');
+  assert.ok(codes(empty).includes('INFO:sem-ocorrencias'), codes(empty).join(' '));
+  assert.ok(!empty.sinais.some((s) => s.nivel === 'ERRO'), codes(empty).join(' '));
+  await env.closeMonth('2026-08', 'GERADOR');
+  assert.equal(await env.competences.stateOf('2026-08', 'GERADOR'), 'FECHADO');
+});
+
+test('QA da E6 (parte 2): rateio fechado SEM cálculo (versão antiga, antes da DA-54) diz isso no painel, como ALERTA', async () => {
+  const env = await createE1World({ travaDoFechamento: false }); // como antes da trava: fecha sem calcular
+  await loadG1G2Fixture(env, fixtureG1G2('2026-09'));
+  await env.closeMonth('2026-09', 'G1G2');
+  const closed = await card(env, '2026-09', 'G1G2');
+  assert.equal(closed.fechado, true);
+  const signal = closed.sinais.find((s) => s.codigo === 'fechado-sem-calculo');
+  assert.equal(signal?.nivel, 'ALERTA', codes(closed).join(' '));
+  assert.match(signal.texto, /versão antiga, anterior à trava do fechamento/);
+  assert.ok(!codes(closed).includes('ALERTA:foto-nao-confere'));
+});
+
+test('QA da E6 (parte 2): ajuste do gerador — só "Valor (R$)" e só para os clientes da divisão do mês', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const { clientId } = await loadGeradorFixture(env, fixtureGerador('2026-08'));
+  const { ids } = await env.seedClients(1, { group: 'GX' }); // cliente fora do rateio
+  const base = { mes: '2026-08', rateio: 'GERADOR', tipo: 'VALOR', valor: '10,00', justificativa: 'Fictício' };
+  const detail = await env.competences.get(operador, '2026-08');
+  const gerador = detail.competence.rateios.find((r) => r.rateio === 'GERADOR');
+  assert.deepEqual(gerador.opcoesAjuste.tipos, ['VALOR']);
+  assert.ok(gerador.opcoesAjuste.clientes.includes(clientId('CLI-26')) && !gerador.opcoesAjuste.clientes.includes(ids[0]));
+  await assert.rejects(
+    env.competences.addAdjustment(operador, { ...base, cliente: ids[0] }, 'c'),
+    (error) => error.code === 'client-not-in-rateio',
+  );
+  await assert.rejects(
+    env.competences.addAdjustment(operador, { ...base, cliente: clientId('CLI-26'), tipo: 'KWH_EXIBICAO', valor: '5' }, 'c'),
+    (error) => error.code === 'invalid-type',
+  );
+  await env.competences.addAdjustment(operador, { ...base, cliente: clientId('CLI-26') }, 'c');
+});

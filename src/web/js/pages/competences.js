@@ -243,8 +243,10 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
 
   function adjustmentForm(data, entry, clients) {
     const prefix = `pf-ajuste-${entry.rateio}`;
-    const cliente = select(`${prefix}-cliente`, clients, '', 'Escolha o cliente');
-    const tipo = select(`${prefix}-tipo`, data.tiposAjuste, 'VALOR');
+    // QA da E6 (parte 2): só os clientes do rateio no mês (quando o servidor diz quais) e os tipos que o rateio usa.
+    const allowed = entry.clientesAjuste ? new Set(entry.clientesAjuste) : null;
+    const cliente = select(`${prefix}-cliente`, allowed ? clients.filter((c) => allowed.has(c.valor)) : clients, '', 'Escolha o cliente');
+    const tipo = select(`${prefix}-tipo`, entry.tiposAjuste, 'VALOR');
     const valor = el('input', { id: `${prefix}-valor`, type: 'text', inputmode: 'decimal' });
     const justificativa = el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '3' });
     const mostrar = el('input', { type: 'checkbox', id: `${prefix}-mostrar`, checked: '' });
@@ -255,7 +257,11 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
       field(tipo, 'Tipo'),
       el('div', { class: 'pf-field' }, [
         el('label', { for: valor.id }, ['Valor']),
-        el('p', { class: 'pf-field-hint' }, ['Em R$ (negativo para crédito) ou em kWh. Ex.: -150,25']),
+        el('p', { class: 'pf-field-hint' }, [
+          entry.tiposAjuste.length > 1
+            ? 'Em R$ (negativo para crédito) ou em kWh. Ex.: -150,25'
+            : 'Em R$ (negativo para crédito). Ex.: -150,25',
+        ]),
         valor,
         errorOf(valor),
       ]),

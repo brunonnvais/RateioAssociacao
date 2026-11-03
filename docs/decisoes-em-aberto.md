@@ -568,21 +568,31 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 
 ### DA-61 — Dados do emissor do orçamento ABL (pendência de negócio)
 - **Situação:** EM ABERTO — pendência de negócio: o Bruno pede os dados ao Tadeu.
-- **Contexto:** o orçamento ABL ao cliente mostra razão social, endereço e contato do emissor (parâmetros `emissor.*`, com
-  vigência). Sem eles, a prévia e a emissão do ABL dizem o que falta.
+- **Contexto:** o orçamento ABL ao cliente mostra razão social, **CNPJ** (QA da E6, parte 2), endereço e contato do emissor
+  (parâmetros `emissor.razao_social`, `emissor.cnpj`, `emissor.endereco` e `emissor.contato`, com vigência). Sem eles, a prévia e a emissão do ABL dizem o que falta.
 - **Até lá:** em desenvolvimento, valores **fictícios** a partir de 01/2027 (para o QA). Em homologação, os reais, lançados pela
   tela Parâmetros **antes de fechar** o ABL do mês (a DA-47 não deixa a vigência começar num mês fechado).
 
 ### DA-62 — Demonstrativos emitidos e o mês reaberto
-- **Situação:** EM ABERTO (achado M2 da revisão independente da E6; precisa do Bruno).
+- **Situação:** DECIDIDA (Bruno, 02/11/2026, no QA da E6, parte 2). Origem: achado M2 da revisão independente da E6.
 - **Contexto:** emitidos os demonstrativos, o mês pode ser reaberto, recalculado (com cliente novo, ou sem um cliente) e fechado
-  de novo. Os emitidos continuam VIGENTES com os valores antigos; "Pedir a emissão" é recusado ("já emitidos") e a reemissão é
-  por documento já emitido — um cliente novo não teria como receber o dele.
-- **O que a E6 já faz:** o documento vigente de um cálculo que não é mais o último aparece como **"Desatualizado"** na tela
-  (e na API), para conferir e reemitir.
-- **Opções:** (a) reabrir depois de emitido exige reemitir o lote inteiro (todos viram v2, os de quem saiu ficam
-  "substituídos" sem nova versão); (b) permitir "emitir os que faltam" e reemitir só os que mudaram; (c) bloquear a reabertura
-  de mês com documentos emitidos (só com aprovação e motivo, como hoje, mas avisando).
+  de novo; antes, os emitidos ficavam VIGENTES com os valores antigos e "Pedir a emissão" era recusado.
+- **Decisão:** ao fechar de novo um mês reaberto que já tinha documentos emitidos, o **pedido de emissão passa a valer como
+  reemissão**:
+  - cada documento vigente cujo **valor mudou** vira "Substituído" e sai a **v2 com o mesmo número**;
+  - os documentos **sem mudança continuam vigentes** e não ficam marcados;
+  - um **cliente novo** recebe um **número novo**;
+  - tudo passa pela **aprovação**, como hoje (quem pede não aprova).
+- **Implementação:** cada documento guarda o valor emitido (`demonstrativos.valor_centavos`, migration
+  `20261103120000_e6_valor_demonstrativo`, que só acrescenta a coluna; DA-50). O pedido compara cada documento de agora com o
+  vigente do mesmo cliente (no ABL, lançamento e cliente) e mostra ao gestor o que é reemitido, o que é novo e quantos ficam.
+  A tela marca "Desatualizado" só o documento cujo valor mudou. Os emitidos antes da coluna, sem valor gravado, comparam pelo
+  cálculo. Teste: "DA-62 mês reaberto e fechado de novo…".
+- **Pergunta ao negócio (em aberto):** e o **cliente que saiu** do mês? Reaberto, recalculado sem ele e fechado de novo, o
+  documento dele continua **VIGENTE** e aparece como **"Desatualizado"** (a emissão do mês reaberto não o toca). Opções:
+  (a) deixar como está (vigente e marcado, para alguém conferir); (b) marcá-lo como **"Cancelado"** (nova situação, com o motivo
+  "o cliente saiu do rateio no mês reaberto") na mesma aprovação da reemissão; (c) emitir uma v2 com valor zero. Até a
+  resposta, fica (a).
 
 ### DA-63 — PDF do lixo: rótulos e o ajuste do contrato
 - **Situação:** EM ABERTO — decisão do negócio (QA da E6, parte 1). Continua a DA-18 (b).

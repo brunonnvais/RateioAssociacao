@@ -179,6 +179,12 @@ export function composeApp({ prisma, logger, config }) {
     ...e1,
   });
   approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
+  // QA da E6 (parte 2): ajustes — o kWh de exibição só vale no G1+G2 (DA-22); no gerador, só os clientes da divisão do mês.
+  competences.registerAdjustmentPolicy('G1G2', { tipos: ['VALOR', 'KWH_EXIBICAO'] });
+  competences.registerAdjustmentPolicy('GERADOR', {
+    tipos: ['VALOR'],
+    clientsOf: async (month) => ((await parameters.distributionAt('gerador.clientes', month)) ?? []).map((item) => item.clienteId),
+  });
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
   // E5: gerador e lixo — entradas do mês e cálculo sem fila (parâmetros pela fila, E1), trava e foto no fechamento.

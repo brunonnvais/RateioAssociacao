@@ -63,6 +63,13 @@ export function createCompetencesService({
   let conferencePanel = conference; // E6: o painel registra-se depois (registerConference), como os ganchos do fechamento
   const closeHooks = new Map();
   const closeGuards = new Map(); // rateio → trava do fechamento (QA da E4, defeito 1): 409 ou o resumo para o gestor
+  // QA da E6 (parte 2): por rateio, os tipos de ajuste que o cálculo usa (o kWh de exibição é só do G1+G2, DA-22) e, quando
+  // houver, os clientes que participam no mês (o gerador: a divisão vigente). Sem registro: só "Valor (R$)", qualquer cliente.
+  const adjustmentPolicies = new Map();
+  async function adjustmentOptions(month, rateio) {
+    const policy = adjustmentPolicies.get(rateio);
+    return { tipos: policy?.tipos ?? ['VALOR'], clientes: policy?.clientsOf ? await policy.clientsOf(month) : null };
+  }
 
   /** Gravação direta com trilha (transições que não precisam de segunda pessoa; ajustes com a exceção DA-42 marcada). */
   const direct = (identity, { entityType, entityId, operation, before, after, correlationId, context = {} }, persist) =>
@@ -164,7 +171,7 @@ export function createCompetencesService({
         const adjustments = seesAdjustments ? await store.listAdjustments(entry.id) : null;
         const views = [];
         for (const adjustment of adjustments ?? []) views.push(await adjustmentView(adjustment));
-        rateios.push({ ...entry, ajustes: adjustments ? views : null });
+        rateios.push({ ...entry, ajustes: adjustments ? views : null, opcoesAjuste: await adjustmentOptions(month, entry.rateio) });
       }
 
       return {
@@ -275,9 +282,15 @@ export function createCompetencesService({
       const assertConference = async () => {
         const errors = await conferencePanel.errorsOf(month, rateio);
         if (errors.length > 0) {
-          throw new ValidationError('conference-errors', `O painel de conferência tem erro: ${errors.join(' · ')}.${refuseAfterQueue}`, {
-            field: 'conferencia',
-          });
+          // QA da E6 (parte 2): o ponto final só quando a última mensagem não termina com ele ("antes de fechar..").
+          const listed = errors.join(' · ');
+          throw new ValidationError(
+            'conference-errors',
+            `O painel de conferência tem erro: ${listed}${/[.!?]$/.test(listed) ? '' : '.'}${refuseAfterQueue}`,
+            {
+              field: 'conferencia',
+            },
+          );
         }
       };
       await assertConference();
@@ -414,6 +427,11 @@ export function createCompetencesService({
       closeHooks.set(rateio, hook);
     },
 
+    /** Composição: os tipos de ajuste do rateio e os clientes que podem receber ajuste no mês (clientsOf → ids). */
+    registerAdjustmentPolicy(rateio, policy) {
+      adjustmentPolicies.set(rateio, policy);
+    },
+
     /** Composição: a trava do fechamento do rateio — lança 409 ou devolve o resumo que o gestor vê no pedido. */
     registerCloseGuard(rateio, guard) {
       closeGuards.set(rateio, guard);
@@ -448,6 +466,16 @@ export function createCompetencesService({
       if (!client) throw new ValidationError('invalid-client', 'Escolha o cliente do ajuste.', { field: 'cliente' });
       if (!Object.hasOwn(ADJUSTMENT_TYPES, input?.tipo))
         throw new ValidationError('invalid-type', 'Escolha o tipo do ajuste.', { field: 'tipo' });
+      const options = await adjustmentOptions(month, rateio);
+      if (!options.tipos.includes(input.tipo)) {
+        throw new ValidationError('invalid-type', `${rateioLabel(rateio)}: este tipo de ajuste não vale para o rateio.`, { field: 'tipo' });
+      }
+
+      if (options.clientes && !options.clientes.includes(client.id)) {
+        throw new ValidationError('client-not-in-rateio', `${client.shortName} não participa do ${rateioLabel(rateio)} neste mês.`, {
+          field: 'cliente',
+        });
+      }
       let valorCentavos = null;
       let kwh = null;
       if (input.tipo === 'VALOR') {

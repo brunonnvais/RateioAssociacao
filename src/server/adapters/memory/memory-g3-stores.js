@@ -55,8 +55,12 @@ export function createMemoryG3CalcStore() {
   const calcs = new Map();
   const lines = new Map();
   const snapshots = new Map();
+  // Empate na ordem (ex.: duas fotos no mesmo instante, com o relógio fixo dos testes): vale a gravada por último.
   const latest = (map, mes, rateio, order) =>
-    [...map.values()].filter((item) => item.mes === mes && item.rateio === rateio).sort(order)[0] ?? null;
+    [...map.values()]
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => item.mes === mes && item.rateio === rateio)
+      .sort((a, b) => order(a.item, b.item) || b.index - a.index)[0]?.item ?? null;
   return Object.freeze({
     ...transactional([calcs, lines, snapshots]),
     async latestCalc(mes, rateio) {

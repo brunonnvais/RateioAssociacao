@@ -259,9 +259,11 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       rotulo: monthLabel(competence.mes),
       podeEditar: canEdit,
       podeAjustar: canAdjust,
-      tiposAjuste: Object.entries(ADJUSTMENT_TYPES).map(([valor, rotulo]) => ({ valor, rotulo })),
       rateios: competence.rateios.map((entry) => ({
         ...rateioBody(entry),
+        // QA da E6 (parte 2): tipos de ajuste e clientes (null = todos) que valem para o rateio no mês.
+        tiposAjuste: entry.opcoesAjuste.tipos.map((valor) => ({ valor, rotulo: ADJUSTMENT_TYPES[valor] })),
+        clientesAjuste: entry.opcoesAjuste.clientes,
         ajustes:
           entry.ajustes?.map((a) => ({
             id: a.id,

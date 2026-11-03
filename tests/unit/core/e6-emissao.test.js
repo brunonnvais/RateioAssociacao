@@ -107,24 +107,64 @@ test('E6-EMI-003 reemissão: nova versão do mesmo número, com motivo, pela fil
   );
 });
 
-test('Revisão da E6 (M2): emitido, o mês reaberto e recalculado com outra entrada deixa os documentos vigentes como desatualizados', async () => {
+test('DA-62 mês reaberto e fechado de novo: emitir vale como reemissão — valor mudou → v2 do mesmo número; sem mudança fica; cliente novo → número novo', async () => {
   const { env, operador } = await world();
   await env.closeMonth(MONTH, 'G1G2');
   await env.approve(await env.submit(() => env.emissions.requestEmission(operador, MONTH, 'G1G2', 'c')));
+  const before = await env.documentStore.list({ mes: MONTH, rateio: 'G1G2' });
+  assert.ok(before.every((d) => d.situacao === 'VIGENTE' && d.versao === 1 && d.valorCentavos));
   let listed = await env.emissions.list(env.as('financeiro'), MONTH);
   assert.ok(listed.documentos.every((d) => d.desatualizado === false));
 
+  // Reaberto: um cliente com +R$ 10,00 (valor muda) e um cliente que não tinha documento (só com ajuste: é novo).
   await env.passThrough(() => env.competences.requestReopen(operador, MONTH, 'G1G2', 'Conferência', 'c'));
   const [first] = (await env.g3CalcStore.latestCalc(MONTH, 'G1G2')).resultado.linhas;
-  await env.competences.addAdjustment(
-    operador,
-    { mes: MONTH, rateio: 'G1G2', cliente: first.clienteId, tipo: 'VALOR', valor: '10,00', justificativa: 'Ajuste fictício' },
-    'c',
-  );
+  const { ids } = await env.seedClients(1, { group: 'GX' });
+  const adjustment = { mes: MONTH, rateio: 'G1G2', tipo: 'VALOR', justificativa: 'Fictício' };
+  await env.competences.addAdjustment(operador, { ...adjustment, cliente: first.clienteId, valor: '10,00' }, 'c');
+  await env.competences.addAdjustment(operador, { ...adjustment, cliente: ids[0], valor: '50,00' }, 'c');
   await env.g1g2Calc.calculate(operador, MONTH, 'c');
   await env.closeMonth(MONTH, 'G1G2');
+
+  // A tela marca só o que mudou; os outros continuam vigentes e sem marca.
   listed = await env.emissions.list(env.as('financeiro'), MONTH);
-  assert.ok(listed.documentos.length > 0 && listed.documentos.every((d) => d.desatualizado === true));
+  const changedDoc = before.find((d) => d.clienteId === first.clienteId);
+  assert.deepEqual(
+    listed.documentos.filter((d) => d.desatualizado).map((d) => d.id),
+    [changedDoc.id],
+  );
+
+  // O pedido de emissão vira a reemissão do que mudou, pela fila (quem pede não aprova).
+  const requestId = await env.submit(() => env.emissions.requestEmission(operador, MONTH, 'G1G2', 'c'));
+  const request = await env.approvalStore.get(requestId);
+  assert.equal(request.payload.after['Reemissão (valor mudou)'], `${changedDoc.numero} → v2`);
+  assert.equal(request.payload.after['Sem mudança (continuam vigentes)'], String(before.length - 1));
+  assert.ok(request.payload.after['Clientes novos (número novo)']);
+  await assert.rejects(env.approve(requestId, 'operador'));
+  await env.approve(requestId);
+
+  const after = await env.documentStore.list({ mes: MONTH, rateio: 'G1G2' });
+  const ofClient = (id) => after.filter((d) => d.clienteId === id).sort((x, y) => x.versao - y.versao);
+  const [v1, v2] = ofClient(first.clienteId);
+  assert.deepEqual([v1.situacao, v2.situacao, v2.numero, v2.versao, v2.substituiId], ['SUBSTITUIDO', 'VIGENTE', v1.numero, 2, v1.id]);
+  assert.match(v2.motivo, /DA-62/);
+  assert.equal(BigInt(v2.valorCentavos) - BigInt(v1.valorCentavos), 1000n);
+  for (const doc of before.filter((d) => d.clienteId !== first.clienteId)) {
+    assert.deepEqual(
+      ofClient(doc.clienteId).map((d) => [d.versao, d.situacao]),
+      [[1, 'VIGENTE']],
+      'sem mudança: continua vigente',
+    );
+  }
+
+  const [novo] = ofClient(ids[0]);
+  assert.equal(novo.numero, `RA-2026-${String(before.length + 1).padStart(6, '0')}`);
+  assert.equal(novo.valorCentavos, '5000');
+  listed = await env.emissions.list(env.as('financeiro'), MONTH);
+  assert.ok(listed.documentos.every((d) => d.desatualizado === false));
+
+  // Nada mais mudou: emitir de novo é recusado.
+  await assert.rejects(env.emissions.requestEmission(operador, MONTH, 'G1G2', 'c'), code('already-emitted'));
 });
 
 test('QA da E6 (parte 1): na fila, a operação é "Emissão"/"Reemissão"; a reemissão mostra Situação Vigente → Substituído e a mensagem é a do documento', async () => {

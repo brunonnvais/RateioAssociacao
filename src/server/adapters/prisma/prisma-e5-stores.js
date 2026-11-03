@@ -71,6 +71,7 @@ const LIST_FIELDS = Object.freeze({
   clienteId: true,
   lancamentoId: true,
   calculoId: true,
+  valorCentavos: true,
   nomeArquivo: true,
   formato: true,
   sha256: true,
@@ -83,14 +84,27 @@ const LIST_FIELDS = Object.freeze({
   aprovadoPor: true,
   substituiId: true,
 });
+// DA-62: o valor emitido (centavos) volta como texto, como os demais centavos do sistema; null nos documentos antigos.
 const toDoc = (row) =>
-  row && { ...row, emitidoEm: row.emitidoEm.toISOString(), ...(row.conteudo ? { conteudo: Buffer.from(row.conteudo) } : {}) };
+  row && {
+    ...row,
+    valorCentavos: row.valorCentavos === null || row.valorCentavos === undefined ? null : row.valorCentavos.toString(),
+    emitidoEm: row.emitidoEm.toISOString(),
+    ...(row.conteudo ? { conteudo: Buffer.from(row.conteudo) } : {}),
+  };
 
 /** E6: documentos emitidos (tabela demonstrativos). A lista não traz o conteúdo. */
 export function createPrismaDocumentStore({ db }) {
   return Object.freeze({
     async insert(doc) {
-      await db().demonstrativo.create({ data: { ...doc, emitidoEm: new Date(doc.emitidoEm), conteudo: Buffer.from(doc.conteudo) } });
+      await db().demonstrativo.create({
+        data: {
+          ...doc,
+          valorCentavos: doc.valorCentavos === null || doc.valorCentavos === undefined ? null : BigInt(doc.valorCentavos),
+          emitidoEm: new Date(doc.emitidoEm),
+          conteudo: Buffer.from(doc.conteudo),
+        },
+      });
     },
     async get(id) {
       return toDoc(await db().demonstrativo.findUnique({ where: { id } }));

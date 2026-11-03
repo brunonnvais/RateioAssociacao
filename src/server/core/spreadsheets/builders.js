@@ -2,7 +2,7 @@
 // todos os nomes (uso interno), as entradas, o cálculo com FÓRMULAS VIVAS onde o SIGA tem (tarifa, kWh × tarifa, total × %,
 // somas, taxa adm., checagem de 100%) e, ao lado, o valor cobrado pelo sistema (centavos) e a diferença, para conferir. Monta
 // só o modelo (abas, linhas, células); o adapter escreve com o SheetJS. Puro (os dados vêm dos serviços).
-import { add, div, fromDecimal, mul, ratio, sub, ZERO } from '../money/rational.js';
+import { add, div, fromDecimal, isZero, mul, ratio, sub, ZERO } from '../money/rational.js';
 import { monthLabel } from '../shared/vigencia.js';
 import { exact } from '../documents/document-model.js';
 import { at, cents, createSheet, FORMAT, formula, num } from './sheet.js';
@@ -179,8 +179,10 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
         formula(`SUM(${at(9, firstClient)}:${at(9, lastClient)})`, cents(r.totalCobradoCentavos)),
       ]);
       sheet.add([]);
-      // QA da E6 (parte 1): a conferência em duas linhas — o excedente do CM % (DA-01: a soma dos CM % passa de 100%, e a base
-      // C − manutenção 85% de um cliente) e o resto, que são os ajustes manuais e o arredondamento (perto de zero sem ajuste).
+      // QA da E6 (partes 1 e 2): a conferência em três linhas, com a BASE DE CADA LINHA (o cliente do parâmetro usa C −
+      // manutenção 85%). "Consumo a 100%" = o que as bases pagariam com o CM % somando 100% = Σ consumo ÷ Σ CM % usado.
+      //   excedente do CM % (DA-01) = Σ consumo − consumo a 100%;  base C − manutenção = consumo a 100% − [C];
+      //   ajustes manuais + arredondamento = o resto (cobrado − custo total − as duas acima).
       const consumption = r.linhas.reduce(
         (t, line) =>
           add(
@@ -189,14 +191,25 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
           ),
         ZERO,
       );
-      const excess = sub(consumption, exact(r.C));
+      const at100 = isZero(usedPct) ? ZERO : div(consumption, usedPct);
+      const consumptionSum = `SUM(${at(3, firstClient)}:${at(3, lastClient)})`;
+      const pctSum = `SUM(${at(1, firstClient)}:${at(1, lastClient)})`;
+      const excess = sub(consumption, at100);
+      const baseEffect = sub(at100, exact(r.C));
       const excessRow = sheet.add([
-        'Excedente do CM % (DA-01): consumo cobrado − [C]',
-        formula(`SUM(${at(3, firstClient)}:${at(3, lastClient)})-${at(1, cRow)}`, num(excess)),
+        'Excedente do CM % (DA-01): consumo cobrado − consumo a 100% (base de cada linha)',
+        formula(isZero(usedPct) ? '0' : `${consumptionSum}-${consumptionSum}/${pctSum}`, num(excess)),
+      ]);
+      const baseEffectRow = sheet.add([
+        'Base C − manutenção do cliente do parâmetro: consumo a 100% − [C]',
+        formula(isZero(usedPct) ? `0-${at(1, cRow)}` : `${consumptionSum}/${pctSum}-${at(1, cRow)}`, num(baseEffect)),
       ]);
       sheet.add([
-        'Ajustes manuais + arredondamento: cobrado − custo total − excedente',
-        formula(`${at(9, sumRow)}-${at(1, costRow)}-${at(1, excessRow)}`, num(sub(chargedMinus(r, r.custoTotal), excess))),
+        'Ajustes manuais + arredondamento: cobrado − custo total − as duas linhas acima',
+        formula(
+          `${at(9, sumRow)}-${at(1, costRow)}-${at(1, excessRow)}-${at(1, baseEffectRow)}`,
+          num(sub(sub(chargedMinus(r, r.custoTotal), excess), baseEffect)),
+        ),
       ]);
       // Revisão da E6 (B5): no modo NORMALIZADO o CM % usado soma 100%; a soma dos % oficiais fica numa célula própria.
       sheet.add(['Soma do CM % oficial (DA-01: pode passar de 100%)', formula('', num(exact(r.somaPct)), FORMAT.pct)]);

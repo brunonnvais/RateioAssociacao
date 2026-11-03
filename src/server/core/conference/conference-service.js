@@ -56,8 +56,11 @@ export function createConferenceService({ authorizer, competences, clients, para
         out.push({ codigo: aviso.codigo, nivel: levelOf(aviso), texto: `${prefix}${aviso.texto}` });
       }
 
+      // QA da E6 (parte 2): mês sem nada a cobrar (o gerador sem queda: aviso INFO "sem-ocorrencias") não é erro — os
+      // clientes ficam com zero e o mês fecha. Com ocorrências, o cliente zerado segue as regras abaixo (DA-59).
+      const nothingToCharge = result.avisos.some((aviso) => aviso.codigo === 'sem-ocorrencias');
       for (const line of result.linhas) {
-        if (line.centavos > 0n) continue;
+        if (line.centavos > 0n || (nothingToCharge && line.centavos === 0n)) continue;
         const share = config.shareOf?.(input, line.clienteId);
         if (line.centavos === 0n && share && share.n === 0n) {
           // Bruno, aprovação da E6: ALERTA (amarelo), como o SIGA fazia com "cliente com valor zero"; não bloqueia o fechamento.
@@ -142,7 +145,15 @@ export function createConferenceService({ authorizer, competences, clients, para
       const when = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(snapshot.criadoEm));
       const version = snapshot.calculoVersao ? ` (cálculo versão ${snapshot.calculoVersao})` : '';
       out.push({ codigo: 'fechado', nivel: NIVEIS.INFO, texto: `Fechado em ${when}: conferido pela foto do fechamento${version}.` });
-      if (rateio !== 'ABL' && !snapshot.calculoConfere) {
+      if (rateio !== 'ABL' && !snapshot.calculoId) {
+        // QA da E6 (parte 2): fechamento de versão antiga, de antes da trava do fechamento (DA-54, 30/10/2026), sem cálculo.
+        out.push({
+          codigo: 'fechado-sem-calculo',
+          nivel: NIVEIS.ALERTA,
+          texto:
+            'Fechado sem cálculo gravado (fechamento de versão antiga, anterior à trava do fechamento, DA-54): não há cálculo para conferir com a foto. Para emitir os documentos, reabra, calcule e feche de novo.',
+        });
+      } else if (rateio !== 'ABL' && !snapshot.calculoConfere) {
         out.push({ codigo: 'foto-nao-confere', nivel: NIVEIS.ALERTA, texto: 'A foto do fechamento não confere com o cálculo gravado.' });
       }
     }
