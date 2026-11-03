@@ -250,7 +250,11 @@ const PAGES = Object.freeze({
         type: 'modelos',
         title: 'Modelo do comunicado',
         newLabel: 'Novo modelo',
-        hint: 'O comunicado de cada cliente sai deste texto, com os campos trocados pelos valores do lançamento.',
+        // QA da E4, item 1: os campos numéricos vêm sem unidade; a unidade fica no texto do modelo.
+        hint:
+          'O comunicado de cada cliente sai deste texto, com os campos trocados pelos valores do lançamento. Os números vêm ' +
+          'SEM unidade: escreva no texto o "%" depois de {{participacao}} (vem 12,50), o "R$" antes de {{valor}} (vem ' +
+          '1.176,47) e o "m²" depois de {{area}} (vem 1.000,00). Ex.: "Participação: {{participacao}}% · Valor: R$ {{valor}}".',
         describe: (row) => [row.texto.length > 140 ? `${row.texto.slice(0, 140)}…` : row.texto],
         changes: [
           ['nome', 'nome'],

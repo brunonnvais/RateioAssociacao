@@ -124,18 +124,16 @@ test('ABL-TC-004 exceção e NF exigem justificativa; recusas do cálculo; alter
   );
   let [l] = (await env.abl.list(operador, '2026-09')).lancamentos;
   assert.equal(l.participantes.find((p) => p.clienteId === cli01).valorFinal, '5.000,00');
-  assert.deepEqual(
-    await env.abl.update(
-      operador,
-      created.id,
-      await lancamento({ 'CLI-01': { valorNegociado: '5.000,00', justificativaExcecao: 'Acordo com o cliente' } }),
-      1,
-      'c',
-    ),
-    { unchanged: true },
-  );
+  const same = await lancamento({ 'CLI-01': { valorNegociado: '5.000,00', justificativaExcecao: 'Acordo com o cliente' } });
+  assert.deepEqual(await env.abl.update(operador, created.id, { ...same, justificativa: 'Conferência' }, 1, 'c'), { unchanged: true });
   await assert.rejects(env.abl.update(operador, created.id, await lancamento(), 9, 'c'), code('concurrency-conflict'));
-  await env.abl.update(operador, created.id, { ...(await lancamento()), descricao: 'Esgotamento (revisado)' }, 1, 'c');
+  // DA-53: a alteração exige justificativa e vai pela fila; até a aprovação, nada muda no lançamento.
+  const revised = { ...(await lancamento()), descricao: 'Esgotamento (revisado)' };
+  await assert.rejects(env.abl.update(operador, created.id, revised, 1, 'c'), code('invalid-text'));
+  const requestId = await env.submit(() => env.abl.update(operador, created.id, { ...revised, justificativa: 'Valor revisto' }, 1, 'c'));
+  assert.equal((await env.abl.list(operador, '2026-09')).lancamentos[0].descricao, l.descricao);
+  await assert.rejects(env.approve(requestId, 'operador'), code('access-denied'));
+  await env.approve(requestId);
   [l] = (await env.abl.list(operador, '2026-09')).lancamentos;
   assert.deepEqual(
     [l.descricao, l.versao, l.participantes.find((p) => p.clienteId === cli01).valorNegociado],
@@ -175,9 +173,26 @@ test('ABL-TC-005 mês fechado: lançar é recusado (409); a foto guarda os lanç
     ),
   );
   await env.passThrough(() => env.competences.requestReopen(operador, '2026-09', 'ABL', 'Conferência', 'c'));
-  assert.deepEqual(await env.abl.update(operador, created.id, await lancamento(), 1, 'c'), { unchanged: true });
+  assert.deepEqual(await env.abl.update(operador, created.id, { ...(await lancamento()), justificativa: 'Conferência' }, 1, 'c'), {
+    unchanged: true,
+  });
 });
 
 test('ABL-TC-006 a fixture do ABL não tem nome real (só CLI-xx, vacância e "Outros")', () => {
   assert.ok(ablFixture().clientes.every((c) => /^CLI-\d+$|^Vacância|^Outros$/.test(c)));
+});
+
+test('Ressalva da E4: grupo inativo recusado também pela API (e fora da lista da tela); na alteração, o grupo já lançado vale', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const { lancamento } = await loadAblFixture(env);
+  const created = await env.abl.create(operador, await lancamento(), 'c');
+  const [groupId] = (await lancamento()).grupos;
+  const group = await env.registryStore.getGroup(groupId);
+  await env.passThrough(() => env.registry.updateGroup(operador, groupId, { ativo: false }, group.version, 'c'));
+  await assert.rejects(env.abl.create(operador, await lancamento(), 'c'), code('inactive-group'));
+  const { grupos } = await env.abl.prepare(operador, '2026-09', []);
+  assert.ok(!grupos.some((g) => g.id === groupId), 'o grupo inativo não aparece para marcar');
+  const input = await lancamento();
+  await env.submit(() => env.abl.update(operador, created.id, { ...input, descricao: 'Revisto', justificativa: 'Conferência' }, 1, 'c'));
 });

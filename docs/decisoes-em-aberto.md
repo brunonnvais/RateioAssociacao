@@ -533,6 +533,19 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Implementação:** `calculateLixo` recusa e aponta a causa (ajuste de ADM, ajuste de peso maior que a pesagem, desconto do
   contrato); o serviço troca o id pelo nome curto. Peso usado negativo que não chegue a deixar total negativo continua AVISO.
 
+### DA-57 — Quem aprova a alteração do lançamento ABL
+- **Situação:** EM ABERTO (proposta implementada na E6, aguardando o Bruno).
+- **Contexto:** a DA-53 decidiu que a alteração do lançamento ABL vai **pela fila, com justificativa**, mas não disse quem
+  aprova. O plano da E4 dizia que lançar, alterar e excluir iam sem fila ("a revisão é o fechamento, aprovado"); vale a
+  decisão mais nova (DA-53) para a alteração, e lançar e excluir continuam sem fila.
+- **Proposta implementada:** a etapa de aprovação é a mesma do **fechamento/reabertura do mês** (`competencia`, módulo
+  `approvals-competence`, o gestor da DA-41), por ser quem já revisa os lançamentos do ABL ao fechar. Sem caixa nova no
+  catálogo de permissões.
+- **Alternativas:** caixa própria ("Aprovar alteração de lançamento ABL") ou a de cadastro (`approvals-registry`).
+- **Ressalvas conhecidas:** um pedido de alteração pendente não impede pedir o fechamento; aprovado depois do fechamento, ele é
+  recusado (o mês não aceita escrita) e precisa ser refeito com o mês reaberto. Grupo que ficou inativo depois do lançamento
+  continua aceito na alteração desse lançamento, mas não aparece na lista da tela.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

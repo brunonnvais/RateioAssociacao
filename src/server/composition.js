@@ -37,7 +37,7 @@ import { createG1G2EntriesService } from './core/g1g2/entries-service.js';
 import { createG1G2CalcService } from './core/g1g2/calc-service.js';
 import { createG1G2Routes } from './http/g1g2-routes.js';
 import { createPrismaAblStore } from './adapters/prisma/prisma-abl-stores.js';
-import { createAblLancamentosService } from './core/abl/lancamentos-service.js';
+import { ablLancamentoExecutor, createAblLancamentosService } from './core/abl/lancamentos-service.js';
 import { createAblRoutes } from './http/abl-routes.js';
 import { createPrismaG3CalcStore, createPrismaG3EntriesStore, createPrismaG3SetupStore } from './adapters/prisma/prisma-g3-stores.js';
 import { createG3CalcService } from './core/g3/calc-service.js';
@@ -52,6 +52,8 @@ import { createE6Routes } from './http/e6-routes.js';
 import { createEmissionService, emissionExecutor } from './core/emissions/emission-service.js';
 import { createDocumentBuilders } from './core/documents/builders.js';
 import { renderDocumentPdf } from './adapters/pdf/document-pdf.js';
+import { renderWorkbook } from './adapters/xlsx/workbook.js';
+import { createSpreadsheetBuilders } from './core/spreadsheets/builders.js';
 import { cryptoShuffle } from './adapters/crypto-shuffle.js';
 import { createPrismaDocumentStore } from './adapters/prisma/prisma-e5-stores.js';
 
@@ -174,6 +176,7 @@ export function composeApp({ prisma, logger, config }) {
     competences,
     ...e1,
   });
+  approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
   // E5: gerador e lixo — entradas do mês e cálculo sem fila (parâmetros pela fila, E1), trava e foto no fechamento.
@@ -235,6 +238,8 @@ export function composeApp({ prisma, logger, config }) {
     builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
     render: renderDocumentPdf,
     shuffle: cryptoShuffle,
+    spreadsheets: createSpreadsheetBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, abl }),
+    renderSpreadsheet: renderWorkbook,
   });
   approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));
   const clientHistory = createFlatHistoryService({

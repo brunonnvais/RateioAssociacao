@@ -4,6 +4,7 @@
 //   Demonstrativos  GET  /api/demonstrativos/:mes (os documentos emitidos do mês)
 //                   GET  /api/demonstrativos/:mes/:rateio/previa/:id (PDF de prévia, sem número; id = cliente ou lançamento)
 //                   POST /api/demonstrativos/:mes/:rateio/emissao (pedido na fila)
+//                   GET  /api/demonstrativos/:mes/:rateio/excel (o Excel interno do rateio, gerado na hora)
 //                   GET  /api/demonstrativos/arquivos/:id (o arquivo emitido, exatamente como guardado)
 //                   POST /api/demonstrativos/arquivos/:id/reemissao (pedido na fila, com motivo)
 import { createRouter, readBody, sendJson } from './route-helpers.js';
@@ -63,6 +64,10 @@ export function createE6Routes({ conference, emissions, authorizer }) {
     sendFile(response, await emissions.preview(identity, month, rateio, id));
   }
 
+  async function spreadsheet(_request, response, identity, month, rateio) {
+    sendFile(response, await emissions.spreadsheet(identity, month, rateio));
+  }
+
   async function emit(_request, response, identity, month, rateio) {
     await emissions.requestEmission(identity, month, rateio, response.locals.correlationId);
     sendJson(response, 200, {});
@@ -83,6 +88,7 @@ export function createE6Routes({ conference, emissions, authorizer }) {
       ['GET', re(`/api/competencias/${MONTH}/conferencia`), ['competences', 'view'], panel],
       ['GET', re(`/api/demonstrativos/${MONTH}`), ['demonstrativos', 'view'], list],
       ['GET', re(`/api/demonstrativos/${MONTH}/${RATEIO}/previa/${KEY}`), ['demonstrativos', 'view'], preview],
+      ['GET', re(`/api/demonstrativos/${MONTH}/${RATEIO}/excel`), ['demonstrativos', 'view'], spreadsheet],
       ['POST', re(`/api/demonstrativos/${MONTH}/${RATEIO}/emissao`), ['demonstrativos', 'edit'], emit],
       ['GET', re(`/api/demonstrativos/arquivos/${ID}`), ['demonstrativos', 'view'], download],
       ['POST', re(`/api/demonstrativos/arquivos/${ID}/reemissao`), ['demonstrativos', 'edit'], reissue],

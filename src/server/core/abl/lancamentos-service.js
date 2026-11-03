@@ -4,6 +4,7 @@
 // de áreas que vale no mês, no grupo de origem escolhido (DA-21); NF e imposto vêm do cadastro fiscal do cliente (DA-47) e
 // podem ser mudados no lançamento com justificativa (como o SIGA, 18:654). O resultado é gravado com versão e hash.
 import { randomUUID } from 'node:crypto';
+import { applyChange } from '../shared/apply-change.js';
 import { ConcurrencyError, NotFoundError, StateConflictError, ValidationError } from '../shared/errors.js';
 import { covers, isMonth, monthLabel } from '../shared/vigencia.js';
 import { clientOrder, clientRegistryAt, hashOf, inputHash, reaisText, serialize } from '../shared/calculation-record.js';
@@ -14,6 +15,8 @@ import { calculateAbl } from './calculation.js';
 const MODULE = 'abl';
 const RATEIO = 'ABL';
 const ATIVO = 'ATIVO';
+// DA-53: a alteração do lançamento é decidida por quem aprova o fechamento do mês (a revisão do ABL é o fechamento, plano da E4).
+const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'competencia' })] });
 const DATE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const reais = (cents) => formatarNumeroPtBr(toFixed(fromCents(BigInt(cents)), 2), { casas: 2 });
 
@@ -45,6 +48,7 @@ export function createAblLancamentosService({
   competences,
   authorizer,
   audit,
+  gate,
   transaction = (work) => work(),
   newId = randomUUID,
   clock = () => new Date(),
@@ -102,6 +106,15 @@ export function createAblLancamentosService({
     const grupos = Array.isArray(input?.grupos) ? [...new Set(input.grupos)] : [];
     if (grupos.length === 0 || grupos.some((id) => !groups.has(id))) {
       throw new ValidationError('invalid-group', 'Marque ao menos um grupo de referência.', { field: 'grupos' });
+    }
+
+    // Ressalva da E4: grupo inativo também é recusado pela API (a tela só lista os ativos). Na alteração, o grupo que o
+    // lançamento já tinha continua valendo.
+    const inactive = grupos.filter((id) => !groups.get(id).active && !existing?.grupos.includes(id));
+    if (inactive.length > 0) {
+      throw new ValidationError('inactive-group', `Grupo inativo: ${inactive.map((id) => groups.get(id).code).join(', ')}.`, {
+        field: 'grupos',
+      });
     }
 
     const pool = await candidates(month, grupos);
@@ -332,7 +345,7 @@ export function createAblLancamentosService({
       return {
         month,
         txAdmPadrao: await parameters.valueAt('abl.tx_adm_padrao', month),
-        grupos: [...groups.values()].map((g) => ({ id: g.id, codigo: g.code, nome: g.name })),
+        grupos: [...groups.values()].filter((g) => g.active).map((g) => ({ id: g.id, codigo: g.code, nome: g.name })),
         candidatos: rows.sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR')),
       };
     },
@@ -407,12 +420,21 @@ export function createAblLancamentosService({
       }
     },
 
-    /** Altera um lançamento ativo (mesmo número e mês), com a versão lida; recalcula. */
-    async update(identity, id, input, version, correlationId) {
+    /**
+     * Altera um lançamento ativo (mesmo número e mês), com a versão lida e justificativa; recalcula. DA-53 (Bruno, aprovação da
+     * E4): a alteração vai PELA FILA (quem pede não aprova), para não precisar excluir e relançar; gravar e excluir seguem sem
+     * fila (plano da E4). Aprovado, roda de novo: o mês ainda aberto, a mesma versão e o cálculo refeito com o cadastro de então.
+     */
+    async update(identity, id, input, version, correlationId, { approval } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
       const current = await requireActive(id);
       if (current.versao !== version) throw new ConcurrencyError();
       await competences.assertWritable(current.mes, RATEIO);
+      const justificativa = textOf(input?.justificativa, {
+        field: 'justificativa',
+        label: 'Informe a justificativa da alteração',
+        max: 500,
+      });
       const parsed = await normalize(input, current);
       const next = {
         ...current,
@@ -429,21 +451,33 @@ export function createAblLancamentosService({
       const before = await auditView(current, current.participantes);
       const after = await auditView(next, participantes);
       if (JSON.stringify(before) === JSON.stringify(after)) return { unchanged: true };
-      return transaction(async () => {
-        await competences.assertWritable(current.mes, RATEIO);
-        await store.update(next, participantes, version);
-        await audit.record({
+      const justified = { ...after, Justificativa: justificativa };
+      return applyChange(
+        { gate, audit, transaction },
+        {
           actorUserId: identity.userId,
+          actorLogin: identity.login,
+          module: MODULE,
           operation: 'update',
           entityType: 'abl-lancamento',
           entityId: id,
-          before,
-          after,
           correlationId,
-          context: { actorLogin: identity.login },
-        });
-        return { id, versao: next.versao };
-      });
+          approval,
+          proposal: {
+            label: `Alterar o lançamento ${current.numero} (ABL de ${monthLabel(current.mes)})`,
+            lockKey: `abl-lancamento:${id}`,
+            before,
+            after: justified,
+            routing: ROUTING,
+            replay: { action: 'update', args: { id, input, version } },
+          },
+        },
+        async () => {
+          await competences.assertWritable(current.mes, RATEIO);
+          await store.update(next, participantes, version);
+          return { before, after: justified, result: { id, versao: next.versao } };
+        },
+      );
     },
 
     /** Excluir = marcar com motivo (nada se apaga; o número nunca é reaproveitado). */
@@ -528,12 +562,16 @@ export function createAblLancamentosService({
           numero: lanc.numero,
           descricao: lanc.descricao,
           data: lanc.data,
+          valorTotalCentavos: lanc.valorTotalCentavos,
           participantes: lanc.participantes.map((p) => ({
             clienteId: p.clienteId,
             grupo: groups.get(p.grupoId)?.code ?? '',
             area: p.area,
             pctFixo: p.pctFixo,
             emiteNf: p.emiteNf,
+            pctImposto: p.pctImposto,
+            valorBaseCentavos: p.valorBaseCentavos,
+            valorNegociadoCentavos: p.valorNegociadoCentavos,
             valorFinalCentavos: p.valorFinalCentavos,
             participacao: result.linhas.find((l) => l.clienteId === p.clienteId)?.participacao ?? null,
           })),
@@ -631,3 +669,11 @@ export function createAblLancamentosService({
   });
   return service;
 }
+
+/** Executor da fila (DA-53): a alteração aprovada roda de novo com o pedido, como quem pediu. */
+export const ablLancamentoExecutor = (service) => (request, approval) => {
+  const identity = { userId: request.requestedBy, login: request.requestedByLogin };
+  const { action, args } = request.replay;
+  if (action === 'update') return service.update(identity, args.id, args.input, args.version, request.correlationId, { approval });
+  throw new TypeError(`Ação desconhecida na fila: ${action}`);
+};

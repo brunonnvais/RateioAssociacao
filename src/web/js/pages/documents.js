@@ -46,6 +46,9 @@ export function documentsPage(month, { navigate, takeFlash }) {
         children.push(el('p', { class: 'pf-muted' }, [entry.motivo]));
       } else {
         children.push(
+          el('p', {}, [
+            el('a', { href: api(`/${entry.rateio}/excel`), download: '' }, ['Baixar o Excel interno (todos os clientes, uso interno)']),
+          ]),
           el('h3', {}, ['Prévias (sem número)']),
           el(
             'ul',

@@ -161,6 +161,33 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
   await expect(card.getByLabel('Comunicado — CLI-26')).toHaveValue(`Cliente: CLI-26 · Valor: R$ 1.176,47 · ${lanc.numero}`);
   await screenshot(page, '02-abl-do-mes', lanc.numero);
 
+  // Alterar pela fila, com justificativa (DA-53); o erro leva o foco ao campo — inclusive à justificativa do cliente com erro
+  // (QA da E4, item 2).
+  expected.get(page).push(`/api/abl/lancamentos/${lanc.id}`); // as duas recusas (400) de propósito
+  await card.locator('summary', { hasText: 'Alterar lançamento' }).click();
+  const edit = card.locator('form');
+  await expect(edit.getByLabel('Descrição do serviço')).toHaveValue('Esgotamento E2E');
+  await expect(edit.getByRole('group', { name: 'CLI-26' }).getByLabel('Participa')).toBeChecked();
+  await edit.getByLabel('Descrição do serviço').fill('Esgotamento E2E (revisado)');
+  await edit.getByRole('button', { name: 'Enviar a alteração para aprovação' }).click();
+  await expect(edit.getByLabel('Justificativa da alteração')).toBeFocused();
+  await edit.getByLabel('Justificativa da alteração').fill('Descrição corrigida');
+  const row26 = edit.getByRole('group', { name: 'CLI-26' });
+  await row26.locator('summary', { hasText: 'Exceção de pagamento' }).click();
+  await row26.getByLabel('Valor negociado (R$)').fill('1.000,00');
+  await row26.locator('summary', { hasText: 'Exceção de pagamento' }).click(); // fecha: o erro reabre a linha
+  await edit.getByRole('button', { name: 'Enviar a alteração para aprovação' }).click();
+  await expect(row26.getByLabel('Justificativa da exceção')).toBeFocused();
+  await row26.getByLabel('Valor negociado (R$)').fill('');
+  await edit.getByRole('button', { name: 'Enviar a alteração para aprovação' }).click();
+  await expect(page.locator('.pf-flash')).toContainText(`Alteração de ${lanc.numero} enviada para aprovação`);
+  const requestId = /pedido ([A-Za-z0-9-]+)\)/.exec(await page.locator('.pf-flash').textContent())[1];
+  const stillOld = await getJson(page, `/api/abl/meses/${month}/lancamentos`);
+  expect(stillOld.lancamentos.find((l) => l.id === lanc.id).descricao).toBe('Esgotamento E2E');
+  await approver.decide(requestId);
+  await page.reload();
+  await expect(page.getByRole('listitem').filter({ hasText: `${lanc.numero} — Esgotamento E2E (revisado)` })).toBeVisible();
+
   // Excluir com motivo.
   await card.getByRole('button', { name: 'Excluir lançamento' }).click();
   await page.getByRole('dialog').getByLabel('Motivo').fill('Teste de exclusão');

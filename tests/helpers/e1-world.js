@@ -23,7 +23,7 @@ import { createMemoryG1G2EntriesStore } from '../../src/server/adapters/memory/m
 import { createG1G2EntriesService } from '../../src/server/core/g1g2/entries-service.js';
 import { createG1G2CalcService } from '../../src/server/core/g1g2/calc-service.js';
 import { createMemoryAblStore } from '../../src/server/adapters/memory/memory-abl-stores.js';
-import { createAblLancamentosService } from '../../src/server/core/abl/lancamentos-service.js';
+import { ablLancamentoExecutor, createAblLancamentosService } from '../../src/server/core/abl/lancamentos-service.js';
 import {
   createMemoryDocumentStore,
   createMemoryGeradorEntriesStore,
@@ -36,6 +36,8 @@ import { createLixoCalcService } from '../../src/server/core/lixo/calc-service.j
 import { createEmissionService, emissionExecutor } from '../../src/server/core/emissions/emission-service.js';
 import { createDocumentBuilders } from '../../src/server/core/documents/builders.js';
 import { renderDocumentPdf } from '../../src/server/adapters/pdf/document-pdf.js';
+import { renderWorkbook } from '../../src/server/adapters/xlsx/workbook.js';
+import { createSpreadsheetBuilders } from '../../src/server/core/spreadsheets/builders.js';
 import { cryptoShuffle } from '../../src/server/adapters/crypto-shuffle.js';
 
 import { createConferenceService, shareFromList } from '../../src/server/core/conference/conference-service.js';
@@ -148,6 +150,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     competences,
     newId: sequentialIds('lanc'),
   });
+  approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
   competences.registerCloseHook('ABL', (month, actor) => abl.snapshotOnClose(month, actor));
   if (travaDoFechamento) competences.registerCloseGuard('ABL', (month, options) => abl.closeCheck(month, options));
   // E5: gerador e lixo.
@@ -216,6 +219,8 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
     render: renderDocumentPdf,
     shuffle: cryptoShuffle,
+    spreadsheets: createSpreadsheetBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, abl }),
+    renderSpreadsheet: renderWorkbook,
   });
   approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));
 

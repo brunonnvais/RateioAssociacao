@@ -20,8 +20,11 @@ const numberOf = (year, sequence) => `RA-${year}-${String(sequence).padStart(6, 
  *           builders: Record<string, (ctx: object) => Promise<Array<{ clienteId: string|null, lancamentoId?: string,
  *                                                                              model: object, letras?: object }>>>,
  *           render: (model: object, options: object) => Promise<Buffer>,
- *           shuffle: (items: string[]) => string[] }} deps
- *   builders: por rateio, os documentos do mês (o modelo de cada um); shuffle: o sorteio das letras (crypto na composição).
+ *           shuffle: (items: string[]) => string[],
+ *           spreadsheets?: Record<string, (ctx: object) => Promise<{ nome: string, abas: object[] }>>,
+ *           renderSpreadsheet?: (model: object) => Buffer }} deps
+ *   builders: por rateio, os documentos do mês (o modelo de cada um); shuffle: o sorteio das letras (crypto na composição);
+ *   spreadsheets: por rateio, o modelo do Excel interno (renderSpreadsheet escreve o arquivo).
  */
 export function createEmissionService({
   store,
@@ -37,6 +40,8 @@ export function createEmissionService({
   builders,
   render,
   shuffle,
+  spreadsheets = {},
+  renderSpreadsheet = null,
 }) {
   const write = (identity, change, persist) =>
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
@@ -150,6 +155,16 @@ export function createEmissionService({
         nomeArquivo: `PREVIA_${document.model.arquivo}.pdf`,
         conteudo: await render(document.model, { preview: true, emitidoEm: clock() }),
       };
+    },
+
+    /** Excel interno do rateio (seção 4): todos os nomes, fórmulas vivas e o cobrado pelo sistema ao lado. Do mês fechado e
+     *  gerado na hora (não consome número nem grava; é de uso interno, nunca vai ao cliente). */
+    async spreadsheet(identity, month, rateio) {
+      await authorizer.ensure(identity, MODULE, 'view');
+      const context = await emittable(month, rateio);
+      if (!Object.hasOwn(spreadsheets, rateio) || !renderSpreadsheet) throw new NotFoundError();
+      const model = await spreadsheets[rateio](context);
+      return { nomeArquivo: `RELATORIO-INTERNO_${model.nome}.xlsx`, formato: 'xlsx', conteudo: renderSpreadsheet(model) };
     },
 
     /** O arquivo guardado, exatamente como emitido (mesmo hash). */

@@ -164,6 +164,17 @@ test('E6-IT-001 emissão do G1+G2 pela API: prévia sem número; pedido na fila;
   assert.equal(g1g2.emitivel, true, g1g2.motivo);
   assert.ok(g1g2.previas.length > 1);
 
+  const excel = await get(`/api/demonstrativos/${month}/G1G2/excel`, 'financeiro');
+  assert.equal(excel.status, 200);
+  assert.equal(excel.headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  assert.match(excel.headers.get('content-disposition'), /RELATORIO-INTERNO_Rateio-Energia-G1G2-\d{4}-\d{2}\.xlsx/);
+  assert.equal(
+    Buffer.from(await excel.arrayBuffer())
+      .subarray(0, 2)
+      .toString('latin1'),
+    'PK',
+  ); // zip do .xlsx
+
   const preview = await get(`/api/demonstrativos/${month}/G1G2/previa/${g1g2.previas[0].id}`, 'financeiro');
   assert.equal(preview.status, 200);
   assert.equal(preview.headers.get('content-type'), 'application/pdf');

@@ -3,7 +3,7 @@
 //   Cadastros    GET /api/abl/cadastros · POST /api/abl/cadastros/:tipo (areas|modelos) · PUT /api/abl/cadastros/:tipo/:id
 //                POST /api/abl/cadastros/:tipo/vigencias/:id/cancelamento (tudo pela fila, com vigência)
 //   Lançamentos  GET /api/abl/meses/:mes/lancamentos · GET /api/abl/meses/:mes/candidatos?grupos=id,id
-//                POST /api/abl/lancamentos · PUT /api/abl/lancamentos/:id · POST /api/abl/lancamentos/:id/exclusao (sem fila)
+//                POST /api/abl/lancamentos · PUT /api/abl/lancamentos/:id (pela fila, DA-53) · POST /api/abl/lancamentos/:id/exclusao (sem fila)
 import { ValidationError } from '../core/shared/errors.js';
 import { formatarNumeroPtBr } from '../../shared/numero-ptbr.js';
 import { createRouter, readBody, sendJson } from './route-helpers.js';
@@ -175,7 +175,7 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
   }
 
   async function updateLanc(request, response, identity, id) {
-    const body = await readBody(request, response, [...LANC_FIELDS, 'versao']);
+    const body = await readBody(request, response, [...LANC_FIELDS, 'justificativa', 'versao']);
     const version = readVersion(body, 'inteiro');
     const input = Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'versao'));
     const result = await abl.update(identity, id, input, version, response.locals.correlationId);
