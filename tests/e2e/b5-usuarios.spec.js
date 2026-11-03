@@ -246,6 +246,44 @@ test('QA da E6 (parte 1): outra aba que entrou com outra pessoa — ao voltar, o
   await expect(nav.getByRole('link', { name: 'Perfis de acesso', exact: true })).toBeHidden();
 });
 
+test('QA da E6 (item 5, passos do Bruno): na mesma aba, logins e logouts pela API e o financeiro por último; recarregada, o menu é o do financeiro', async ({
+  page,
+}) => {
+  const password = process.env.RA_E2E_PASSWORD;
+  const api = (path, body) =>
+    page.evaluate(
+      async ({ url, payload }) =>
+        (
+          await fetch(url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: payload ? JSON.stringify(payload) : undefined,
+          })
+        ).status,
+      { url: path, payload: body },
+    );
+  // A aba começa com o ADMIN logado pela tela (o menu dele carregado), como no QA.
+  await signIn(page, 'admin.ficticio');
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Usuários', exact: true })).toBeVisible();
+  for (const login of ['admin.ficticio', 'aprovador.ficticio', 'diretoria.ficticio']) {
+    expect(await api('/api/logout')).toBe(204);
+    expect(await api('/api/login', { login, password })).toBe(204);
+  }
+
+  expect(await api('/api/logout')).toBe(204);
+  expect(await api('/api/login', { login: 'financeiro.ficticio', password })).toBe(204);
+  await page.evaluate(() => {
+    window.location.href = '/demonstrativos/2026-12'; // navegação completa: a página recarrega
+  });
+  await page.waitForURL(/\/demonstrativos\/2026-12$/);
+  const nav = page.getByRole('navigation');
+  await expect(nav.getByRole('link', { name: 'Competências', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Usuários', exact: true })).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'Perfis de acesso', exact: true })).toBeHidden();
+  const me = await page.evaluate(async () => (await fetch('/api/usuarios/me')).json());
+  expect(me.login).toBe('financeiro.ficticio');
+});
+
 test('5. quem não administra usuários: sem menu, tela negada e API 403', async ({ page }) => {
   await signIn(page, 'operador.ficticio');
   await expect(page).toHaveURL(/\/$/);
