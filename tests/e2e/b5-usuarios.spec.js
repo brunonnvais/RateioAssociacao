@@ -284,6 +284,32 @@ test('QA da E6 (item 5, passos do Bruno): na mesma aba, logins e logouts pela AP
   expect(me.login).toBe('financeiro.ficticio');
 });
 
+test('QA da E6 (item 5, sem recarga): carregada como ADMIN, a sessão trocada pela API e a navegação pelo menu — os itens do ADMIN somem', async ({
+  page,
+}) => {
+  const password = process.env.RA_E2E_PASSWORD;
+  await signIn(page, 'admin.ficticio');
+  const nav = page.getByRole('navigation');
+  await expect(nav.getByRole('link', { name: 'Usuários', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Perfis de acesso', exact: true })).toBeVisible();
+  const statuses = await page.evaluate(async (pw) => {
+    const post = async (url, body) =>
+      (
+        await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: body ? JSON.stringify(body) : undefined,
+        })
+      ).status;
+    return [await post('/api/logout'), await post('/api/login', { login: 'operador.ficticio', password: pw })];
+  }, password);
+  expect(statuses).toEqual([204, 204]);
+  await nav.getByRole('link', { name: 'Parâmetros', exact: true }).click(); // navegação interna (SPA), sem recarga
+  await expect(page).toHaveURL(/\/parametros$/);
+  await expect(nav.getByRole('link', { name: 'Usuários', exact: true })).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'Perfis de acesso', exact: true })).toBeHidden();
+});
+
 test('5. quem não administra usuários: sem menu, tela negada e API 403', async ({ page }) => {
   await signIn(page, 'operador.ficticio');
   await expect(page).toHaveURL(/\/$/);

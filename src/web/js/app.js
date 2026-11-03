@@ -5,7 +5,7 @@ import { el } from './dom.js';
 import { stateView } from './components/state.js';
 import { createStatusRegion } from './components/form-status.js';
 import { documentTitle, LOGIN_PATH, resolveRoute } from './routes.js';
-import { fetchCurrentUser, logout } from './api.js';
+import { fetchCurrentUser, logout, SESSION_CHECK_EVENT } from './api.js';
 import { loginPage } from './pages/login.js';
 import { profilesPage, profileDetailPage, profileFormPage } from './pages/profiles.js';
 import { approvalDetailPage, approvalsPage } from './pages/approvals.js';
@@ -232,6 +232,7 @@ function navigate(href, { replace = false, focus = true, closeMenu = true } = {}
 
   if (closeMenu) setMenuOpen(false);
   render();
+  refreshSession(); // em segundo plano: se a sessão mudou por fora, o menu acompanha (QA da E6, item 5)
   if (focus && document.body.dataset.layout === 'app') {
     main.focus();
   }
@@ -248,25 +249,39 @@ document.addEventListener('click', (event) => {
   navigate(link.getAttribute('href'));
 });
 
-window.addEventListener('popstate', () => sessionChecked && render());
-
-// QA da E6 (parte 1): o cookie da sessão é um só para todas as abas — entrar com outra pessoa numa aba deixava o menu da
-// pessoa anterior nas outras. Ao voltar para a aba, relê quem está logado: outra pessoa (ou ninguém) redesenha a tela;
-// a mesma pessoa só atualiza o menu (as permissões podem ter mudado). A API continua decidindo (403) a cada ação.
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !sessionChecked || !currentUser) return;
-  let fresh;
-  try {
-    fresh = await fetchCurrentUser();
-  } catch {
-    return; // sem resposta do servidor: fica como está
-  }
-
-  const changed = fresh?.login !== currentUser?.login;
-  currentUser = fresh;
-  if (changed) render();
-  else renderUser();
+window.addEventListener('popstate', () => {
+  if (!sessionChecked) return;
+  render();
+  refreshSession(); // voltar e avançar também são navegação interna
 });
+
+// QA da E6 (item 5): o cookie da sessão é um só — entrar com outra pessoa (em outra aba, ou pela API) deixava o menu da
+// pessoa anterior na tela. O app relê quem está logado ao voltar para a aba, a cada navegação interna e quando uma chamada
+// recebe 403: outra pessoa (ou ninguém) redesenha a tela; a mesma pessoa só atualiza o menu (as permissões podem ter
+// mudado). Uma leitura por vez. A API continua decidindo (403) a cada ação.
+let sessionRefresh = null;
+function refreshSession() {
+  if (!sessionChecked || !currentUser) return Promise.resolve();
+  sessionRefresh ??= (async () => {
+    try {
+      const fresh = await fetchCurrentUser();
+      const changed = fresh?.login !== currentUser?.login;
+      currentUser = fresh;
+      if (changed) render();
+      else renderUser();
+    } catch {
+      // sem resposta do servidor: fica como está
+    } finally {
+      sessionRefresh = null;
+    }
+  })();
+  return sessionRefresh;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshSession();
+});
+window.addEventListener(SESSION_CHECK_EVENT, () => refreshSession());
 
 /**
  * Verifica a sessão no servidor e mostra a tela pedida (ou o login).
