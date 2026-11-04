@@ -3,8 +3,8 @@
 **Pergunta:** algum dos 41 problemas do relatório de auditoria do SIGA v39.30 (`docs/referencia/Relatorio_Auditoria_SIGA_v39.30.pdf`,
 28/10/2026, fora do Git) se repete no sistema de Rateio da Associação?
 
-**Resposta:** 38 estão evitados, 34 deles com teste. Um não se aplica e dois estão em aberto, com DA: A12 (segundo mantenedor)
-e B06 (funções longas). O M05 está evitado, mas a regra de apagar dado pessoal depende da DA-66. O resumo está no fim.
+**Resposta:** 37 estão evitados, 34 deles com teste. Um não se aplica e três estão em aberto, com DA: A12 (segundo
+mantenedor), M05 (o sistema ainda não apaga dado pessoal) e B06 (funções longas). O resumo está no fim.
 
 Data: 04/11/2026, sobre a branch `feature/e7-homologacao`. Os códigos (C, A, M, B), os títulos e as gravidades são os do
 relatório; o item da Trilha está entre parênteses. Os caminhos citados com "15:", "18:" etc. no relatório são do código do SIGA
@@ -57,7 +57,7 @@ falhar.
 | M02 | Chaves dinâmicas sem filtrar `__proto__` (Médio, B04) | O corpo só aceita a lista de campos da rota: `__proto__`, `constructor` e campo a mais são recusados | SIGA-AUD-006 | evitado (com teste) |
 | M03 | Sem Content-Security-Policy (Médio, B07) | CSP só da própria origem, sem script inline nem `eval`, sem moldura | `src/server/http/app.js`; `tests/unit/http.test.js` ("cabeçalhos de segurança") | evitado (com teste) |
 | M04 | Letras fixas nos extratos de Lixo e Gerador permitem reidentificar clientes (Médio, C03) | Letras sorteadas a cada documento; o mapa letra → cliente fica só no registro interno (DA-26) | `tests/unit/core/e6-documentos.test.js` E6-DOC-002. A confirmação do gestor é o N7 | evitado (com teste) |
-| M05 | Exclusão "permanente" de um usuário declarada e não aplicada (Médio, C02) | Não há seed com dado pessoal para carregar o que foi excluído (A06). Mas o sistema novo não apaga dado pessoal: a regra de quanto tempo guardar e o que apagar ainda não existe | DA-66 (LGPD); `docs/auditoria/e7.md` C01 e C04 | evitado (por desenho, sem teste). A regra de apagar é a DA-66 |
+| M05 | Exclusão "permanente" de um usuário declarada e não aplicada (Médio, C02) | Não há seed com dado pessoal para carregar o que foi excluído (A06). Mas o sistema novo não apaga dado pessoal: a regra de quanto tempo guardar e o que apagar ainda não existe | DA-66 (LGPD); `docs/auditoria/e7.md` C01 e C04 | em aberto (DA-66) |
 | M06 | Valores em float sem arredondamento por etapa; PDF não fecha por R$ 0,01 (Médio, F01) | Racional exato no cálculo, centavos no fim, maior resto: a soma dos clientes fecha exatamente | `tests/unit/core/e1-money.test.js` MONEY-TC-001 a 004; aceites em `tests/aceite/` | evitado (com teste) |
 | M07 | Regras, percentuais e nomes de clientes chumbados no código (Médio, F03) | Cliente por ID e código; fatores, percentuais, taxas e clientes de papel especial são parâmetros com vigência, aprovados pela fila | `prisma/schema.prisma` (parâmetros e vigências); `tests/unit/core/e1-cadastros.test.js`; `docs/auditoria/e7.md` F03. Nenhum teste procura constantes no núcleo | evitado (por desenho, sem teste) |
 | M08 | Duas metodologias de R$ no G3; o Excel antigo conta o restaurante duas vezes (Médio, F02) | Um só cálculo por rateio; o Excel interno é montado do mesmo resultado, e o cobrado de cada cliente é o centavo do cálculo | `tests/unit/core/e6-excel.test.js` E6-XLS-001 a 004 | evitado (com teste) |
@@ -87,10 +87,10 @@ falhar.
 | Situação | Quantos | Quais |
 |---|---|---|
 | evitado (com teste) | 34 | C01–C06; A01, A03, A04, A05, A07–A11; M01–M04, M06, M08–M15; B01–B05, B08 |
-| evitado (por desenho, sem teste) | 4 | A06, M05, M07, B07 |
+| evitado (por desenho, sem teste) | 3 | A06, M07, B07 |
 | não se aplica | 1 | A02 (o sistema não lê planilhas) |
-| em aberto | 2 | A12 (DA-67, com DA-37/N2), B06 (DA-68) |
+| em aberto | 3 | A12 (DA-67, com DA-37/N2), M05 (DA-66), B06 (DA-68) |
 | **Total** | **41** | 6 Críticos, 12 Altos, 15 Médios e 8 Baixos, como no relatório |
 
-**Os 6 Críticos estão evitados, todos com teste.** Os dois em aberto são um Alto de organização (A12) e um Baixo de código
-(B06). O M05 depende da regra de guarda de dados pessoais (DA-66).
+**Os 6 Críticos estão evitados, todos com teste.** Os três em aberto são um Alto de organização (A12), um Médio de LGPD (M05,
+que depende da regra de guarda de dados pessoais) e um Baixo de código (B06).
