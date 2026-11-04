@@ -9,6 +9,8 @@ pacote (`npm run guias:docx`). Responsável pelo sistema: **Bruno Novais** (TI).
 > 2. **Nenhuma senha** ou chave vai para e-mail, chat, print, documento ou chamado. O sistema gera as dele no próprio servidor.
 > 3. **Só a porta 8543** (HTTPS) fica aberta na rede interna. Banco e aplicação ficam fechados dentro do Docker.
 > 4. **Nunca** rode `docker compose down -v`: o `-v` **apaga o banco**. Para parar, use `docker compose stop`.
+> 5. **O banco da homologação não vira o de produção.** A produção sobe num banco **novo**, com o cadastro real conferido, e o
+>    primeiro mês aberto lá é o **primeiro mês real de uso** (DA-65, a definir com o negócio).
 
 ## 0. O que o TI entrega antes da instalação
 

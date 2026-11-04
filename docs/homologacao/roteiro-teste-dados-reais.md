@@ -12,6 +12,8 @@ operador.
 > 3. **Nomes reais nunca entram no repositório**. Ficam só no cadastro dentro da homologação. A ficha de resultado preenchida
 >    (seção 5) fica com o Bruno, fora do Git.
 > 4. Toda mudança de cadastro e de parâmetro vai pela **fila de aprovação**: quem pede não aprova.
+> 5. **O banco da homologação não vira o de produção.** A produção sobe num banco **novo**, com o cadastro real conferido, e o
+>    primeiro mês aberto lá é o **primeiro mês real de uso** (DA-65, a definir com o negócio).
 
 ## 1. Pré-requisitos do negócio
 
@@ -31,6 +33,7 @@ Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. Quando chegar a
 | N10 | **DA-62**: o documento do cliente que saiu do mês (fica vigente e "Desatualizado"?) | Negócio | aguardando | T7 (reabertura e reemissão) |
 | N11 | **DA-23** (manutenção 15% G1/G2) e **DA-24** (totais do grupo no PDF do G1+G2), com a Facilities | Facilities | aguardando | T9 (G1+G2) |
 | N12 | **DA-64**: o sistema **substitui** o SIGA ou **convive** com ele por um tempo (e se importa o histórico) | Tadeu | aguardando | O início do uso real; a ordem dos meses (seção 3) |
+| N13 | **DA-65**: qual é o **primeiro mês de uso em produção**? | Tadeu / negócio | aguardando | **A subida da produção** (não a homologação nem este teste) |
 
 ## 2. Preparação (cadastro real)
 
@@ -60,9 +63,14 @@ Feita pela tela, por um OPERADOR, com a aprovação de um APROVADOR. O guia do o
 
 ## 3. O mês de referência: set/2026
 
-> **Aviso: os meses abrem em ordem.** A homologação abre o primeiro mês e, depois, só o seguinte ao último aberto. Se
-> **ago/2026** for testado, ele precisa ser aberto **antes** de set/2026. Decidir antes do T1: só set/2026, ou ago e set
-> (com as planilhas de ago, N3). Começar por set/2026 impede voltar para ago depois.
+> **A ordem dos meses** (decisão do Bruno, 04/11/2026). Os meses abrem em ordem: o primeiro mês e, depois, só o seguinte ao
+> último aberto.
+>
+> - **Se as planilhas de ago/2026 chegarem antes do teste:** abrir **ago/2026 e depois set/2026**. Assim também se testa a
+>   comparação com o mês anterior no painel (mês igual ao anterior, variação acima do parâmetro).
+> - **Se só chegar set/2026:** começar por **set/2026**. Se ago/2026 vier depois, ele é testado **num ambiente separado**,
+>   montado com `npm run pacote:testar -- --manter --porta 8643` **no servidor de homologação** (a 8543 já é da homologação) (o dado real não sai de lá), com o
+>   cadastro conferido de novo nesse ambiente.
 
 | Passo | O que fazer | Esperado |
 |---|---|---|

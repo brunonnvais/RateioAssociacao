@@ -626,6 +626,15 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   não está no plano e precisa dos layouts das planilhas (DA-28).
 - **Bloqueia:** o início do uso real e a ordem dos meses no teste com dados reais (`docs/homologacao/roteiro-teste-dados-reais.md`).
 
+### DA-65 — Primeiro mês de uso em produção
+- **Situação:** EM ABERTO (Bruno, 04/11/2026). **Decide:** Tadeu / negócio.
+- **Regra já decidida (Bruno, 04/11/2026):** o banco da homologação **não vira** o de produção. A produção sobe num banco
+  **novo**, com o cadastro real conferido, e o primeiro mês aberto lá é o primeiro mês real de uso.
+- **Pergunta:** qual é o **primeiro mês de uso em produção**? (Os meses abrem em ordem: o primeiro mês aberto define desde
+  quando o sistema guarda a foto do fechamento e emite os documentos.)
+- **Bloqueia:** a subida da produção. Não bloqueia a homologação nem o teste com dados reais (pré-requisito N13 em
+  `docs/homologacao/roteiro-teste-dados-reais.md`). Ligada à DA-64 (substituir o SIGA ou conviver).
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

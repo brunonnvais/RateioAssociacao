@@ -4,7 +4,7 @@
 // (ra-pacote-teste, volumes vazios) (4), pega a chave da cópia sem mostrá-la (5), faz a cópia e a restauração (6), cria os dois
 // primeiros administradores e entra (7), troca o logo (8). Com --atualizar-de <pasta de um pacote mais antigo>, instala o
 // antigo primeiro e ATUALIZA para o novo como no passo 9, conferindo que os dados ficam. No fim apaga só o que criou.
-// Uso: npm run pacote:testar [-- --atualizar-de dist/Rateio-homologacao-anterior] [--manter]
+// Uso: npm run pacote:testar [-- --atualizar-de dist/Rateio-homologacao-anterior] [--manter] [--porta 8643]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,11 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pacote = join(root, 'dist', 'Rateio-homologacao');
 const PROJECT = 'ra-pacote-teste';
-const PORT = 8543; // a do pacote (o compose publica 8543); o teste para se ela estiver ocupada
+// A do pacote (8543); --porta usa outra, para um ambiente separado no servidor onde a homologação já ocupa a 8543 (roteiro de
+// teste com dados reais, seção 3). O teste para se a porta estiver ocupada.
+const portArg = process.argv.indexOf('--porta');
+const PORT = portArg > 0 ? Number(process.argv[portArg + 1]) : 8543;
+if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) throw new Error('Use --porta com um número de 1024 a 65535.');
 const BASE = `https://localhost:${PORT}`;
 const keep = process.argv.includes('--manter');
 const fromArg = process.argv.indexOf('--atualizar-de');
@@ -55,6 +59,12 @@ const count = (table) =>
       `mysql -uroot -p"$(cat /segredos/mysql_root_password)" -N -e "SELECT COUNT(*) FROM ra_homolog.${table}" 2>/dev/null`,
     ]).trim(),
   );
+
+/** Na cópia do pacote, a porta publicada passa a ser a do teste (o container continua na 8543). */
+function publishPort() {
+  const file = join(dir, 'docker-compose.homolog.yml');
+  writeFileSync(file, readFileSync(file, 'utf8').replace("'8543:8543'", `'${PORT}:8543'`));
+}
 
 /** GET/POST no HTTPS do pacote (certificado autoassinado no teste: sem conferir a cadeia). */
 function call(method, path, { body, cookie } = {}) {
@@ -161,6 +171,7 @@ try {
   const first = older ?? pacote;
   step(`Instalação${older ? ' da versão ANTERIOR (para atualizar depois)' : ''}: ${first}`);
   cpSync(first, dir, { recursive: true });
+  publishPort();
   mkdirSync(copias);
   checkAndLoad(dir);
   const env = readFileSync(join(dir, '.env.homolog.exemplo'), 'utf8')
@@ -207,6 +218,7 @@ try {
     backupAndRestore('passo 9.1 (cópia antes de atualizar)');
     checkAndLoad(pacote);
     copyFileSync(join(pacote, 'docker-compose.homolog.yml'), join(dir, 'docker-compose.homolog.yml'));
+    publishPort();
     for (const folder of ['backup', 'mysql-init']) {
       rmSync(join(dir, folder), { recursive: true, force: true });
       cpSync(join(pacote, folder), join(dir, folder), { recursive: true });
