@@ -98,7 +98,32 @@ export function g1g2MonthPage(month, { navigate, takeFlash }) {
       return details;
     };
 
-    const costs = data.custos.map((row, index) => ({ row, control: input(`pf-g1g2-custo-${index}`, row.valor) }));
+    const costs = data.custos.map((row, index) => ({
+      row,
+      control: input(`pf-g1g2-custo-${index}`, row.valor),
+      // DA-23: a manutenção G1/G2 tem o % (já com o padrão) e a justificativa quando o % é outro.
+      pct: row.manutencao ? input(`pf-g1g2-custo-${index}-pct`, row.pctManutencao || data.manutencaoPctPadrao) : null,
+      reason: row.manutencao
+        ? el(
+            'textarea',
+            {
+              id: `pf-g1g2-custo-${index}-justificativa`,
+              maxlength: '500',
+              rows: '2',
+              ...(editable ? {} : { disabled: '' }),
+            },
+            [row.justificativaManutencao],
+          )
+        : null,
+    }));
+    const costNodes = ({ row, control, pct, reason }) =>
+      row.manutencao
+        ? [
+            fieldOf(control, `${row.nome}: valor total do serviço (R$)`),
+            fieldOf(pct, `Manutenção G1/G2 (%) — de 0 a ${data.manutencaoPctMaximo || '?'}%`),
+            fieldOf(reason, `Justificativa (obrigatória se o % for diferente de ${data.manutencaoPctPadrao || '?'}%)`),
+          ]
+        : [fieldOf(control, `${row.nome} (R$)`)];
     const costSection = section({
       key: 'custos',
       heading: 'Custos do mês',
@@ -106,10 +131,19 @@ export function g1g2MonthPage(month, { navigate, takeFlash }) {
       hint: 'Todas as categorias que valem no mês somam no total. Linha em branco não é gravada.',
       open: true,
       nodes: costs.length
-        ? costs.map(({ row, control }) => fieldOf(control, `${row.nome} (R$)`))
+        ? costs.flatMap(costNodes)
         : [el('p', { class: 'pf-muted' }, ['Nenhuma categoria vale neste mês (veja "Cadastros do G1+G2").'])],
-      read: () => costs.map(({ row, control }) => ({ categoria: row.categoria, valor: control.value })),
-      controlOf: (campo) => costs[Number(/^itens\.(\d+)\.valor$/.exec(campo)?.[1] ?? -1)]?.control ?? null,
+      read: () =>
+        costs.map(({ row, control, pct, reason }) => ({
+          categoria: row.categoria,
+          valor: control.value,
+          ...(row.manutencao ? { pctManutencao: pct.value, justificativaManutencao: reason.value } : {}),
+        })),
+      controlOf: (campo) => {
+        const [, index, name] = /^itens\.(\d+)\.(valor|pctManutencao|justificativaManutencao)$/.exec(campo) ?? [];
+        const cost = costs[Number(index ?? -1)];
+        return (name === 'pctManutencao' ? cost?.pct : name === 'justificativaManutencao' ? cost?.reason : cost?.control) ?? null;
+      },
     });
 
     let consumptionNodes;

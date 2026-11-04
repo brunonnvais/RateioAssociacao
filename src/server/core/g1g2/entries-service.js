@@ -5,6 +5,8 @@
 import { ConcurrencyError, NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
+import { MANUTENCAO_G1G2 } from './calculation.js';
+import { compare, fromDecimal } from '../money/rational.js';
 
 const MODULE = 'g1g2';
 const RATEIO = 'G1G2';
@@ -25,14 +27,67 @@ function number(raw, { tipo, negativo = false, field, label }) {
  * @param {{ store: object, setup: { setupAt(month: string): Promise<{ categorias: object[] }> },
  *           clients: { getClient(id: string): Promise<object|null> },
  *           competences: { assertWritable(month: string, rateio: string): Promise<object> },
+ *           parameters: { valueAt(key: string, month: string): Promise<string|null> },
  *           authorizer: object, audit: object, transaction?: Function }} deps
  */
-export function createG1G2EntriesService({ store, setup, clients, competences, authorizer, audit, transaction = (work) => work() }) {
+export function createG1G2EntriesService({
+  store,
+  setup,
+  clients,
+  competences,
+  parameters,
+  authorizer,
+  audit,
+  transaction = (work) => work(),
+}) {
   const assertMonth = (month) => {
     if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
   };
 
-  async function parse(section, input, monthSetup) {
+  /**
+   * DA-23 (Tadeu, 04/11/2026): na categoria da manutenção G1/G2, o valor é o TOTAL do serviço e o % do G1/G2 vem preenchido com
+   * o padrão; vale de 0 ao máximo (parâmetros com vigência) e, diferente do padrão, pede justificativa.
+   */
+  async function maintenanceOf(raw, index, category, month) {
+    const [padrao, maximo] = [
+      await parameters.valueAt('g1g2.manutencao_pct_padrao', month),
+      await parameters.valueAt('g1g2.manutencao_pct_maximo', month),
+    ];
+    if (padrao === null || maximo === null) {
+      throw new ValidationError(
+        'missing-parameter',
+        `Faltam os parâmetros da manutenção G1/G2 vigentes em ${monthLabel(month)} (% padrão e % máximo).`,
+        { field: at(index, 'pctManutencao') },
+      );
+    }
+
+    const pct = blank(raw?.pctManutencao)
+      ? padrao
+      : number(raw.pctManutencao, { tipo: 'percentual', field: at(index, 'pctManutencao'), label: `${category.nome} (% do G1/G2)` });
+    if (compare(fromDecimal(pct), fromDecimal(maximo)) > 0) {
+      throw new ValidationError('pct-above-max', `${category.nome}: o % do G1/G2 vai de 0 a ${formatarNumeroPtBr(maximo)}%.`, {
+        field: at(index, 'pctManutencao'),
+      });
+    }
+
+    if (compare(fromDecimal(pct), fromDecimal(padrao)) === 0) return { pctManutencao: pct };
+    const justificativa = typeof raw?.justificativaManutencao === 'string' ? raw.justificativaManutencao.normalize('NFC').trim() : '';
+    if (justificativa === '') {
+      throw new ValidationError('justification-required', `${category.nome}: justifique o % diferente de ${formatarNumeroPtBr(padrao)}%.`, {
+        field: at(index, 'justificativaManutencao'),
+      });
+    }
+
+    if (justificativa.length > 500) {
+      throw new ValidationError('too-long', 'A justificativa pode ter até 500 caracteres.', {
+        field: at(index, 'justificativaManutencao'),
+      });
+    }
+
+    return { pctManutencao: pct, justificativaManutencao: justificativa };
+  }
+
+  async function parse(section, input, monthSetup, month) {
     if (!Array.isArray(input)) throw new ValidationError('invalid-body', 'Envie a lista de linhas da seção.', { field: 'itens' });
     if (input.length > MAX_ROWS) throw new ValidationError('too-many', `No máximo ${MAX_ROWS} linhas por seção.`, { field: 'itens' });
     const rows = [];
@@ -55,6 +110,7 @@ export function createG1G2EntriesService({ store, setup, clients, competences, a
           rows.push({
             categoriaId: category.id,
             valor: number(raw.valor, { tipo: 'reais', negativo: true, field: at(index, 'valor'), label: category.nome }),
+            ...(category.papel === MANUTENCAO_G1G2 ? await maintenanceOf(raw, index, category, month) : {}),
           });
         }
       } else {
@@ -87,7 +143,10 @@ export function createG1G2EntriesService({ store, setup, clients, competences, a
     for (const row of rows) {
       if (section === 'custos') {
         const name = monthSetup.categorias.find((c) => c.id === row.categoriaId)?.nome ?? '(categoria fora do cadastro do mês)';
-        view[name] = `R$ ${formatarNumeroPtBr(row.valor, { casas: 2 })}`;
+        view[name] =
+          row.pctManutencao === undefined || row.pctManutencao === null
+            ? `R$ ${formatarNumeroPtBr(row.valor, { casas: 2 })}`
+            : `R$ ${formatarNumeroPtBr(row.valor, { casas: 2 })} (total do serviço) × ${formatarNumeroPtBr(row.pctManutencao)}% do G1/G2${row.justificativaManutencao ? ` — ${row.justificativaManutencao}` : ''}`;
       } else {
         view[(await clients.getClient(row.clienteId))?.shortName ?? '(cliente removido)'] = `${formatarNumeroPtBr(row.kwh)} kWh`;
       }
@@ -112,7 +171,13 @@ export function createG1G2EntriesService({ store, setup, clients, competences, a
         }
       }
 
-      return { ...entries, setup: await setup.setupAt(month), canEdit: writable };
+      return {
+        ...entries,
+        setup: await setup.setupAt(month),
+        canEdit: writable,
+        manutencaoPctPadrao: await parameters.valueAt('g1g2.manutencao_pct_padrao', month),
+        manutencaoPctMaximo: await parameters.valueAt('g1g2.manutencao_pct_maximo', month),
+      };
     },
 
     /** As entradas do mês para o cálculo e a foto (sem identidade: quem chama já autorizou). */
@@ -138,7 +203,7 @@ export function createG1G2EntriesService({ store, setup, clients, competences, a
 
       await competences.assertWritable(month, RATEIO);
       const monthSetup = await setup.setupAt(month);
-      const parsed = await parse(section, input, monthSetup);
+      const parsed = await parse(section, input, monthSetup, month);
       const current = await service.entriesAt(month);
       if (current.version !== version) throw new ConcurrencyError();
       const before = await auditView(section, current[section], monthSetup);

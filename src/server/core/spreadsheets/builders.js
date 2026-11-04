@@ -6,6 +6,8 @@ import { add, div, fromDecimal, isZero, mul, ratio, sub, ZERO } from '../money/r
 import { monthLabel } from '../shared/vigencia.js';
 import { exact } from '../documents/document-model.js';
 import { at, cents, createSheet, FORMAT, formula, num } from './sheet.js';
+import { costOfRow } from '../g1g2/calculation.js';
+import { formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
 
 const dec = (text) => (text === null || text === undefined ? ZERO : fromDecimal(text));
 const componentSum = (line, predicate) => line.componentes.filter(predicate).reduce((t, c) => add(t, exact(c.exato)), ZERO);
@@ -19,9 +21,11 @@ const CHECK_LABEL = (what) => `CONFERÊNCIA: cobrado − ${what} (= ajustes manu
 /**
  * @param {{ clients: { getClient(id: string): Promise<object|null> },
  *           setups: { G1G2: { setupAt(month: string): Promise<{ categorias: object[] }> } },
- *           abl: { documentData(month: string): Promise<object[]> } }} deps
+ *           abl: { documentData(month: string): Promise<object[]> },
+ *           competences?: { adjustmentsAt(month: string, rateio: string): Promise<object[]> },
+ *           loginOf?: (userId: string) => Promise<string|null> }} deps
  */
-export function createSpreadsheetBuilders({ clients, setups, abl }) {
+export function createSpreadsheetBuilders({ clients, setups, abl, competences = null, loginOf = async () => null }) {
   const name = async (id) => (id ? ((await clients.getClient(id))?.shortName ?? '(cliente removido)') : '—');
   const title = (sheet, text, month) => {
     sheet.add([`${text} — ${monthLabel(month)}`]);
@@ -29,17 +33,57 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
     sheet.add([]);
   };
 
-  return Object.freeze({
+  const when = (iso) =>
+    new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
+
+  /** Aba "Ajustes" (Bruno, 04/11/2026): os ajustes do mês um a um — cliente, valor, justificativa, autor, data e o mês que corrige. */
+  async function adjustmentsSheet(month, rateio) {
+    const sheet = createSheet('Ajustes', [30, 16, 60, 24, 18, 16, 12]);
+    title(sheet, 'Ajustes manuais do mês', month);
+    sheet.add(['Cliente', 'Valor', 'Justificativa', 'Autor', 'Data', 'Corrige o mês', 'No demonstrativo']);
+    const adjustments = competences ? await competences.adjustmentsAt(month, rateio) : [];
+    if (adjustments.length === 0) sheet.add(['Nenhum ajuste neste mês.']);
+    for (const a of adjustments) {
+      sheet.add([
+        await name(a.clienteId),
+        a.tipo === 'VALOR' ? cents(a.valorCentavos) : `${formatarNumeroPtBr(a.kwh)} kWh (exibição)`,
+        a.justificativa,
+        (await loginOf(a.criadoPor)) ?? '—',
+        when(a.criadoEm),
+        a.mesReferencia ? monthLabel(a.mesReferencia) : '—',
+        a.mostrar ? 'Sim' : 'Não',
+      ]);
+    }
+
+    return sheet;
+  }
+
+  const withAdjustments = (builders) =>
+    Object.freeze(
+      Object.fromEntries(
+        Object.entries(builders).map(([rateio, build]) => [
+          rateio,
+          async (context) => {
+            const model = await build(context);
+            return { ...model, abas: [...model.abas, await adjustmentsSheet(context.month, rateio)] };
+          },
+        ]),
+      ),
+    );
+
+  return withAdjustments({
     async G1G2({ month, calc, snapshot }) {
       const r = calc.resultado;
       const sheet = createSheet('Rateio Energia G1+G2', [44, 16, 14, 18, 18, 14, 14]);
       title(sheet, 'Rateio de energia elétrica — G1+G2', month);
       const setup = await setups.G1G2.setupAt(month);
-      const costs = new Map(snapshot.entradas.entries.custos.map((row) => [row.categoriaId, dec(row.valor)]));
+      // DA-23: na manutenção G1/G2, o custo é o total do serviço × o % (o mesmo do cálculo); o detalhe vem embaixo.
+      const rows = new Map(snapshot.entradas.entries.custos.map((row) => [row.categoriaId, row]));
       sheet.add(['CUSTOS DO MÊS', 'Valor']);
       const firstCost = sheet.linhas.length + 1;
-      for (const c of setup.categorias) sheet.add([c.descricaoCliente || c.nome, num(costs.get(c.id) ?? ZERO)]);
+      for (const c of setup.categorias) sheet.add([c.descricaoCliente || c.nome, num(rows.has(c.id) ? costOfRow(rows.get(c.id)) : ZERO)]);
       const lastCost = sheet.linhas.length;
+      const maintenance = [...rows.values()].filter((row) => row.pctManutencao !== undefined && row.pctManutencao !== null);
       const totalRow = sheet.add(['TOTAL DOS CUSTOS', formula(`SUM(${at(1, firstCost)}:${at(1, lastCost)})`, num(exact(r.totalCustos)))]);
       // Clientes começam 5 linhas abaixo do total: kWh total, tarifa, linha em branco e o cabeçalho.
       const firstClient = totalRow + 5;
@@ -80,6 +124,22 @@ export function createSpreadsheetBuilders({ clients, setups, abl }) {
       ]);
       sheet.add([]);
       sheet.add([CHECK_LABEL('total dos custos'), formula(`${at(5, sumRow)}-${at(1, totalRow)}`, num(chargedMinus(r, r.totalCustos)))]);
+      if (maintenance.length > 0) {
+        sheet.add([]);
+        sheet.add(['MANUTENÇÃO G1/G2 (DA-23)', 'Total do serviço', '% do G1/G2', 'Parte do G1/G2', 'Justificativa']);
+        for (const row of maintenance) {
+          const line = sheet.linhas.length + 1;
+          const category = setup.categorias.find((c) => c.id === row.categoriaId);
+          sheet.add([
+            category?.descricaoCliente || category?.nome || '(categoria fora do cadastro do mês)',
+            num(dec(row.valor)),
+            `${formatarNumeroPtBr(row.pctManutencao)}%`,
+            formula(`${at(1, line)}*${row.pctManutencao}/100`, num(costOfRow(row))),
+            row.justificativaManutencao ?? '',
+          ]);
+        }
+      }
+
       return { nome: `Rateio-Energia-G1G2-${month}`, abas: [sheet] };
     },
 

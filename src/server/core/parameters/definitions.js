@@ -52,6 +52,17 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   }),
   table('g3.vestiario', 'G3', 'Divisão do Relógio 6 (vestiário)', 'soma-100', { origem: '15:40' }),
   table('g3.vuc', 'G3', 'Divisão das tomadas de carro elétrico (VUC)', 'soma-100', { origem: '15:40' }),
+  // ------------------------------------------------------------------ Energia G1+G2 (13-energia.js; DA-23, Tadeu 04/11/2026)
+  value('g1g2.manutencao_pct_padrao', 'G1G2', 'Manutenção G1/G2: % padrão do lançamento', 'percentual', {
+    min: '0',
+    max: '100',
+    origem: '13:9 ("15% G1/G2"; DA-23)',
+  }),
+  value('g1g2.manutencao_pct_maximo', 'G1G2', 'Manutenção G1/G2: % máximo do lançamento', 'percentual', {
+    min: '0',
+    max: '100',
+    origem: 'DA-23 (limite de 25%, Tadeu)',
+  }),
   // ------------------------------------------------------------------ Rateio por área (18-rateios.js)
   value('abl.tx_adm_padrao', 'ABL', 'Taxa de administração padrão', 'percentual', { min: '0', max: '99.99', origem: '18:158' }),
   // O % fixo do ABL fica no cadastro de áreas, por cliente E grupo, com vigência (E4, DA-21): não é parâmetro.

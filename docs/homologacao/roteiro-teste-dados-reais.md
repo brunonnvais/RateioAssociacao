@@ -32,10 +32,10 @@ Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. **Resposta do T
 | N5 | **Emissor do orçamento ABL**: razão social, CNPJ, endereço e contato, com o modelo do orçamento (DA-61); **arquivo do logo** (DA-60) | Tadeu | emissor: o Pedro envia até 05/11. Logo: **decidido**, o da VSA (DA-60) | P6; T5 e T12 (o orçamento ABL); o cabeçalho de todos os PDFs (sem o logo, sai o provisório) |
 | N6 | **DA-03**: relógios de outros clientes no PDF do G3 (agrupados × um a um) | Gestor da área | **decidido**: agrupados | T5 (conferência do PDF do G3) |
 | N7 | **DA-26**: letras sorteadas a cada documento | Gestor da área | **decidido**: sorteadas | T5 (PDFs do gerador e do lixo) |
-| N8 | **DA-63**: PDF do lixo (rótulos, ajuste do contrato em ADM, cliente do contrato fixo) | Gestor da área | cliente do contrato: **decidido** (só o valor do contrato, E7.2). Rótulos e ajuste em ADM: aguardando | T11 (PDF do lixo) |
+| N8 | **DA-63**: PDF do lixo (rótulos, ajuste do contrato em ADM, cliente do contrato fixo) | Gestor da área | cliente do contrato: **decidido** (o documento só com o contrato, os ajustes e o total; E7.2). Rótulos e ajuste em ADM: aguardando | T11 (PDF do lixo) |
 | N9 | **Texto do modelo do comunicado** do ABL | Facilities | aguardando: o Pedro envia até 05/11 | P5 (modelo) e T12 (comunicado) |
 | N10 | **DA-62**: o documento do cliente que saiu do mês | Negócio | **não se aplica**: o mês fechado não reabre (DA-69) | — |
-| N11 | **DA-23** (manutenção 15% G1/G2) e **DA-24** (totais do grupo no PDF do G1+G2), com a Facilities | Facilities | DA-23: **decidida a regra** (15% padrão, por tipo de serviço, até 25%); a forma no sistema aguarda o aceite do Bruno. DA-24: aguardando | T9 (G1+G2) |
+| N11 | **DA-23** (manutenção 15% G1/G2) e **DA-24** (totais do grupo no PDF do G1+G2), com a Facilities | Facilities | DA-23: **proposta adotada** (% no lançamento, 15% padrão, até 25%; confirmar com o Pedro em 06/11). DA-24: aguardando | T9 (G1+G2) |
 | N12 | **DA-64**: o sistema **substitui** o SIGA ou **convive** com ele por um tempo (e se importa o histórico) | Tadeu | **decidido**: substitui a partir de jan/2027, sem convivência. Histórico: aguardando | O início do uso real; a ordem dos meses (seção 3) |
 | N13 | **DA-65**: qual é o **primeiro mês de uso em produção**? | Tadeu / negócio | respondido: jan/2027 (a confirmar se é a competência 01/2027) | **A subida da produção** (não a homologação nem este teste) |
 
@@ -48,7 +48,7 @@ Feita pela tela, por um OPERADOR, com a aprovação de um APROVADOR. O guia do o
 | P1 | **Usuários** com os perfis de N1. Os dois administradores do primeiro acesso criam os demais, um aprovando o pedido do outro | Usuários |
 | P2 | **Grupos** (G1, G2, G3, os do ABL) | Grupos |
 | P3 | **Clientes** de N4, cada um com grupo e vigência, NF e % de imposto, códigos (UC/CV) e contato. Os **apelidos** (aliases) dos nomes que mudam entre módulos (DA-30) | Clientes |
-| P4 | **Parâmetros com vigência** desde o primeiro mês do teste: tarifas e fatores do G3, gerador (L/h, kW/h, diesel, manutenção, depreciação, divisão), lixo (taxa adm., caminhão, pragas, pesagem, contrato, clientes de papel especial, divisão), ABL (taxa adm. padrão), conferência (variação máxima) | Parâmetros |
+| P4 | **Parâmetros com vigência** desde o primeiro mês do teste: tarifas e fatores do G3, manutenção do G1/G2 (% padrão 15 e % máximo 25, DA-23), gerador (L/h, kW/h, diesel, manutenção, depreciação, divisão), lixo (taxa adm., caminhão, pragas, pesagem, contrato, clientes de papel especial, divisão), ABL (taxa adm. padrão), conferência (variação máxima) | Parâmetros |
 | P5 | **Cadastros dos rateios**: G3 (categorias de custo, linhas do espelho da fatura, relógios), G1+G2 (categorias), ABL (áreas por cliente e grupo e o **modelo do comunicado**, N9) | Cadastros do G3, do G1+G2 e do ABL |
 | P6 | **Emissor do orçamento** (N5) nos parâmetros `emissor.*`, **antes de fechar** o ABL do mês (a vigência não começa num mês fechado, DA-47). O **logo** pelo TI (roteiro de subida, passo 8) | Parâmetros; TI |
 
@@ -84,7 +84,7 @@ Feita pela tela, por um OPERADOR, com a aprovação de um APROVADOR. O guia do o
 | T3 | Ler o **painel de conferência** | Nenhum ERRO; os ALERTAs e INFOs fazem sentido (mês anterior, variação, CM % acima de 100% com o excedente) |
 | T4 | Enviar para conferência e **pedir o fechamento**; outra pessoa aprova | O rateio fica "Fechado"; a tela do aprovador mostra o resumo; quem pediu não consegue aprovar |
 | T5 | **Emitir** os demonstrativos (pedido e aprovação) e abrir o PDF de **cada** cliente | Cada PDF: uma página, o valor do cálculo, o número RA-2026-NNNNNN, **nenhum nome de outro cliente** (relógios de outros agrupados, N6; letras no gerador e no lixo, N7) |
-| T6 | Baixar o **Excel interno** | Todos os clientes pelo nome; as fórmulas recalculam; a coluna "Cobrado (sistema)" bate com os PDFs; a linha "Ajustes manuais + arredondamento" dá só os ajustes |
+| T6 | Baixar o **Excel interno** | Todos os clientes pelo nome; as fórmulas recalculam; a coluna "Cobrado (sistema)" bate com os PDFs; a linha "Ajustes manuais + arredondamento" dá só os ajustes; a aba **Ajustes** lista cada ajuste (cliente, valor, justificativa, autor, data, "Corrige o mês") |
 | T7 | **Mês fechado é definitivo** (DA-69): confira que o rateio fechado não tem "Pedir reabertura" e recusa lançamento. Abra o mês seguinte e lance um **ajuste** com a justificativa e "Corrige o mês" = o mês fechado; calcule, feche e emita. Num documento emitido, use **Reemitir** com o motivo | O ajuste aparece no PDF do mês seguinte como "Ajuste referente a Set/2026"; a trilha guarda a referência. A reemissão sai como v2 do mesmo número, com o **mesmo valor** |
 | T8 | Entrar com cada perfil (N1) | OPERADOR lança e pede; APROVADOR aprova; FINANCEIRO e DIRETORIA só consultam e baixam; ninguém vê "Usuários" sem permissão |
 
@@ -108,9 +108,9 @@ Condição do PMBOK: os custos de set/2026 são os da planilha (no SIGA, o botã
 
 | Passo | Rateio | Critério |
 |---|---|---|
-| T9 | **G1+G2** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA do mesmo mês, dentro de R$ 0,01; a soma dos clientes igual ao total dos custos (o SIGA passa 1 centavo em set/2026; o sistema fecha exato); DA-23 e DA-24 confirmadas (N11) |
+| T9 | **G1+G2** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA do mesmo mês, dentro de R$ 0,01; a soma dos clientes igual ao total dos custos (o SIGA passa 1 centavo em set/2026; o sistema fecha exato); DA-23 e DA-24 confirmadas (N11). **Manutenção (DA-23):** com o papel "Manutenção G1/G2", lança-se o **total** do serviço (o SIGA tem a parte de 15%): para comparar com o SIGA, lance o total (parte ÷ 15%) e confira que a parte calculada bate |
 | T10 | **Gerador** (depende das planilhas do Pedro) | Valor do kW e cada cliente iguais ao SIGA, dentro de R$ 0,01 |
-| T11 | **Lixo** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA, dentro de R$ 0,01; o cliente do contrato paga o valor do contrato, e o PDF dele mostra a linha "Valor do contrato fixo", sem (A), (B) e (C); um ajuste manual desse cliente sai em linha própria, mesmo desmarcado (DA-63, ponto a confirmar com o Bruno); demais pontos do PDF conforme a DA-63 (N8) |
+| T11 | **Lixo** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA, dentro de R$ 0,01; o cliente do contrato paga o valor do contrato, e o PDF dele mostra só "Valor do contrato fixo", os ajustes dele (em linha própria, mesmo desmarcados) e o total — sem (A), (B), (C), custos do mês, % ou letras (DA-63); demais pontos do PDF conforme a DA-63 (N8) |
 | T12 | **ABL** (depende das planilhas do Pedro) | Cada lançamento igual ao SIGA, dentro de R$ 0,01; o orçamento com os dados do emissor (N5) e o comunicado com o texto da Facilities (N9) |
 
 Para cada um: lançar, calcular, painel (T3), fechar (T4), emitir e conferir os PDFs (T5) e o Excel (T6).

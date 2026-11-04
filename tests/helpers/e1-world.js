@@ -118,7 +118,14 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
   });
   approvals.registerExecutor('g1g2-setup', g3SetupExecutor(g1g2Setup));
   const g1g2EntriesStore = world.track(createMemoryG1G2EntriesStore());
-  const g1g2Entries = createG1G2EntriesService({ ...deps, store: g1g2EntriesStore, setup: g1g2Setup, clients: registryStore, competences });
+  const g1g2Entries = createG1G2EntriesService({
+    ...deps,
+    store: g1g2EntriesStore,
+    setup: g1g2Setup,
+    clients: registryStore,
+    competences,
+    parameters,
+  });
   const g1g2Calc = createG1G2CalcService({
     ...deps,
     store: g3CalcStore,
@@ -126,6 +133,7 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     entries: g1g2Entries,
     competences,
     clients: registryStore,
+    parameters,
     newId: sequentialIds('calc12'),
   });
   competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
@@ -228,7 +236,13 @@ export async function createE1World({ clock = () => new Date('2026-10-15T12:00:0
     builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
     render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo }),
     shuffle: cryptoShuffle,
-    spreadsheets: createSpreadsheetBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, abl }),
+    spreadsheets: createSpreadsheetBuilders({
+      clients: registryStore,
+      setups: { G1G2: g1g2Setup },
+      abl,
+      competences,
+      loginOf: (userId) => env.credentials.findLoginByUserId(userId),
+    }),
     renderSpreadsheet: renderWorkbook,
   });
   approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));

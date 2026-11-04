@@ -285,10 +285,15 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Pergunta ao gestor:** qual % mostrar nesse caso?
 
 ### DA-23 — Manutenção 15% G1/G2
-- **Situação:** DECIDIDA a regra (Tadeu, 04/11/2026, item 14): a manutenção do G1/G2 é **15% por padrão**, ajustável **por tipo
-  de serviço**, com **limite de 25%**. **A forma no sistema está em PROPOSTA** (plano da E7.2, seção 5: campo no lançamento ou
-  parâmetro por tipo, validação de 0 a 25%, justificativa quando ≠ 15%), sem código até o aceite do Bruno. Antes: adotada a
-  proposta "continuar digitado" (Bruno, 30/10/2026). **Decide:** área de energia.
+- **Situação:** PROPOSTA ADOTADA (Bruno, 04/11/2026) — **confirmar com o Pedro em 06/11/2026**. Regra do Tadeu (04/11/2026,
+  item 14): 15% por padrão, ajustável, com limite de 25%. Feita na E7.2 (plano, seção 5):
+  - campo **"Manutenção G1/G2 (%)"** no lançamento da categoria com o papel "Manutenção G1/G2", que recebe o **valor total** do
+    serviço; o % vem com 15% preenchido, vai de 0 a 25% e, diferente de 15%, pede justificativa;
+  - 15% e 25% são parâmetros com vigência (`g1g2.manutencao_pct_padrao`, `g1g2.manutencao_pct_maximo`);
+  - custo do mês = total × %; % diferente do padrão é ALERTA no painel;
+  - **sem catálogo de tipos de serviço** por enquanto; **o G3 continua como está**; vale desde o primeiro mês.
+
+  Antes: adotada a proposta "continuar digitado" (Bruno, 30/10/2026). **Decide:** área de energia.
 - **O que o SIGA faz:** a divisão 15% / 85% só existe no nome das categorias (13:9, 15:15). Os dois valores são digitados.
 - **Pergunta:** derivar os dois do custo total da manutenção, com o % como parâmetro?
 - **Proposta:** continuar digitado, com sinal ALERTA se 15 + 85 não fechar com o total informado.
@@ -633,11 +638,11 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   resposta, fica (a).
 
 ### DA-63 — PDF do lixo: rótulos e o ajuste do contrato
-- **Situação:** DECIDIDO o ponto do cliente do contrato (Tadeu, 04/11/2026, item 11): o PDF dele mostra **só o valor do
-  contrato**, sem as linhas (A), (B), (C) nem o ajuste; o saldo (cálculo − contrato) continua rateado entre os demais, como hoje.
-  Feito na E7.2 (opção (d)). **Ponto a confirmar com o Bruno:** o ajuste manual desse cliente sai em linha própria, mesmo o
-  marcado "não mostrar" (somado, a linha do contrato deixaria de mostrar o valor do contrato); e "Os custos do mês" e a
-  participação continuam no documento. Os rótulos e o ajuste embutido em ADM dos demais continuam EM ABERTO — decisão do negócio (QA da
+- **Situação:** DECIDIDO o ponto do cliente do contrato (Tadeu, 04/11/2026, item 11; detalhes pelo Bruno, 04/11/2026,
+  confirmar com o Pedro em 06/11): o documento dele mostra **só o valor do contrato**, e isso vale para o **documento inteiro**:
+  ficam o contrato, os ajustes manuais dele (sempre em linha própria, mesmo o marcado "não mostrar") e o total; saem (A), (B),
+  (C), o ajuste do contrato, os custos do mês, o % e a participação com letras. O saldo (cálculo − contrato) continua rateado
+  entre os demais, como hoje. Feito na E7.2 (opção (d)). Os rótulos e o ajuste embutido em ADM dos demais continuam EM ABERTO — decisão do negócio (QA da
   E6, parte 1). Continua a DA-18 (b).
 - **Pontos:**
   - **Rótulos:** na "sua parte", a linha "Coleta (parcela da Via)" é a parcela da Via. Mas o caminhão entra no pool ADM

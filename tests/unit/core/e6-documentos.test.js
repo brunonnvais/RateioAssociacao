@@ -93,7 +93,7 @@ test('E6-DOC-002 gerador: letras sorteadas a cada documento, mapa só interno; o
   );
 });
 
-test('E6-DOC-003 lixo: o cliente do contrato vê só o valor do contrato, sem (A), (B), (C) nem o ajuste (DA-63, item 11); cliente com 0% sem documento (DA-18c)', async () => {
+test('E6-DOC-003 lixo: o documento do cliente do contrato tem só o contrato, os ajustes e o total (DA-63); cliente com 0% sem documento (DA-18c)', async () => {
   const env = await createE1World();
   const operador = env.as('operador');
   await loadLixoFixture(env, fixtureLixo('2026-08'));
@@ -127,7 +127,15 @@ test('E6-DOC-003 lixo: o cliente do contrato vê só o valor do contrato, sem (A
     ['Ajuste do mês', 'R$ -20,00'],
   ]);
   assert.equal(part.total[1], 'R$ 3.480,00');
-  assert.doesNotMatch(texts.get('CLI-32'), /Coleta \(parcela da Via\)/);
+  // O documento inteiro (Bruno, 04/11/2026): só a parte dele — sem os custos do mês, sem o % e sem a participação com letras.
+  assert.equal(contract.model.secoes.length, 1);
+  assert.deepEqual(contract.model.participacao, []);
+  assert.equal(contract.letras, undefined);
+  assert.equal(contract.model.percentual, 'Valor do contrato fixo');
+  const text = texts.get('CLI-32');
+  for (const absent of [/Coleta \(parcela da Via\)/, /custos do mês/i, /Caminhão/, /Participação/i, /do total rateado/, /%/]) {
+    assert.doesNotMatch(text, absent);
+  }
   // Os demais continuam com (A), (B) e (C), e o saldo do contrato fica com eles, como no cálculo (que não muda).
   const others = documents.filter((d) => d.model.cliente !== 'CLI-32');
   assert.ok(others.every((d) => d.model.secoes[0].linhas[2][0] === 'Custos ADM e preservação'));

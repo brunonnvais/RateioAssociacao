@@ -28,6 +28,14 @@ export const COST_ROLES = Object.freeze({
   VUC: Object.freeze({ label: 'Tomadas de carro elétrico (VUC), quando não há kWh', inA: false }),
 });
 
+/**
+ * DA-23 (Tadeu, 04/11/2026; proposta adotada pelo Bruno): a categoria do G1+G2 com este papel recebe no lançamento do mês o
+ * valor TOTAL do serviço e o % do G1/G2 (padrão e máximo nos parâmetros g1g2.manutencao_pct_*); o custo do mês é total × %.
+ */
+export const G1G2_COST_ROLES = Object.freeze({
+  MANUTENCAO_G1G2: Object.freeze({ label: 'Manutenção G1/G2 (o lançamento aplica o %, DA-23)', inA: false }),
+});
+
 /** Relógios internos (DA-07): leitura × fator `g3.fator_relogio` ou kWh direto. */
 export const METER_UNITS = Object.freeze({ LEITURA_X_FATOR: 'Leitura × fator', KWH: 'kWh direto' });
 

@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
 import { clientOrder, clientRegistryAt, closeSummary, decimalText, inputHash as hashOf, serialize } from '../shared/calculation-record.js';
-import { calculateG1G2 } from './calculation.js';
+import { MANUTENCAO_G1G2, calculateG1G2 } from './calculation.js';
 
 const MODULE = 'g1g2';
 const RATEIO = 'G1G2';
@@ -17,9 +17,11 @@ const money = (cents) => `R$ ${decimalText({ n: BigInt(cents), d: 100n }, 2)}`;
  *           entries: { entriesAt(month: string): Promise<object> },
  *           competences: { assertWritable(month: string, rateio: string): Promise<object>, adjustmentsAt(month: string, rateio: string): Promise<object[]> },
  *           clients: { getClient(id: string): Promise<object|null> },
+ *           parameters?: { valueAt(key: string, month: string): Promise<string|null> },
  *           authorizer: object, audit: object, transaction?: Function, newId?: () => string, clock?: () => Date }} deps
  */
 export function createG1G2CalcService({
+  parameters = { valueAt: async () => null },
   store,
   setup,
   entries,
@@ -46,9 +48,20 @@ export function createG1G2CalcService({
       valorCentavos,
       kwh,
     }));
+    // DA-23: o papel e o % padrão só entram quando há a categoria da manutenção (o hash dos meses sem ela não muda).
+    const hasMaintenance = monthSetup.categorias.some((c) => c.papel === MANUTENCAO_G1G2);
     return {
       month,
-      setup: { categorias: monthSetup.categorias.map(({ id, vigenciaId, nome, ordem }) => ({ id, vigenciaId, nome, ordem })) },
+      setup: {
+        categorias: monthSetup.categorias.map(({ id, vigenciaId, nome, ordem, papel }) => ({
+          id,
+          vigenciaId,
+          nome,
+          ordem,
+          ...(papel ? { papel } : {}),
+        })),
+      },
+      ...(hasMaintenance ? { params: { manutencaoPctPadrao: await parameters.valueAt('g1g2.manutencao_pct_padrao', month) } } : {}),
       entries: { custos: monthEntries.custos, consumos: monthEntries.consumos },
       ajustes,
       // DA-52 e DA-53: a ordem do código próprio do cliente, para o desempate do maior resto.

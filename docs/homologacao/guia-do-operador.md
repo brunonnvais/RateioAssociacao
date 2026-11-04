@@ -76,7 +76,7 @@ Na competência, abra o rateio:
 | Rateio | Botão | O que lançar (cada parte tem o seu "Gravar") |
 |---|---|---|
 | Energia G3 | **Abrir Energia G3 do mês** | Campos do mês, Espelho da fatura ENEL, Custos do mês, Leituras dos relógios, Consumos e CM % da planilha, Câmaras. A manutenção designada tem o botão **Copiar do mês anterior** (só preenche; você confere e grava) |
-| Energia G1+G2 | **Abrir Energia G1+G2 do mês** | Custos do mês e Consumos (kWh) |
+| Energia G1+G2 | **Abrir Energia G1+G2 do mês** | Custos do mês e Consumos (kWh). Na **manutenção** (categoria com o papel "Manutenção G1/G2"), lance o **valor total do serviço** e confira a **Manutenção G1/G2 (%)**, que já vem com 15%; vai de 0 a 25%, e um % diferente de 15% pede **justificativa** (DA-23) |
 | ABL (área) | **Abrir ABL do mês** | **Novo lançamento**: descrição, data, valor, grupos e participantes. Exceção de pagamento e NF diferente pedem justificativa |
 | Gerador | **Abrir Gerador do mês** | Ocorrências (quedas de energia), com data e hora da queda e do retorno. Mais de 72 horas pede **Confirmo a duração** |
 | Lixo orgânico | **Abrir Lixo orgânico do mês** | Valores do mês (lixo G1/G2, lixo G3, CADRI) |
@@ -114,8 +114,8 @@ No ABL sem nenhum lançamento no mês, o fechamento pede a confirmação "nenhum
 3. Clique em **Pedir a emissão**. Aprovado, cada cliente recebe o seu PDF com número (`RA-2026-000001`, …).
 4. Baixe o PDF de cada cliente na lista "Documentos emitidos". Cada um mostra **só o próprio cliente**: os outros aparecem
    agrupados ou como letras (A, B, C…).
-5. **Baixar o Excel interno**: o rateio inteiro, com todos os clientes e as fórmulas. **É só para uso interno**: não envie a
-   cliente.
+5. **Baixar o Excel interno**: o rateio inteiro, com todos os clientes e as fórmulas, e a aba **Ajustes** (cada ajuste do
+   mês: cliente, valor, justificativa, autor, data e o mês que ele corrige). **É só para uso interno**: não envie a cliente.
 
 ## 7. Ajustes do mês
 
@@ -126,7 +126,7 @@ Na competência, cada rateio aberto tem o quadro de ajuste:
 3. Para desfazer, **Excluir ajuste**, com o motivo. Nada se apaga: o ajuste fica marcado como excluído.
 
 No lixo, o ajuste do **cliente do contrato fixo** aparece sempre no demonstrativo dele, em linha própria, mesmo com "Mostrar
-no demonstrativo" desmarcado: o documento dele mostra o valor do contrato numa linha só (DA-63).
+no demonstrativo" desmarcado: o documento dele mostra só o valor do contrato, os ajustes e o total (DA-63).
 
 ## 8. Corrigir depois de fechado
 

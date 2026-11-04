@@ -14,22 +14,23 @@ import { ConcurrencyError, NotFoundError, StateConflictError, ValidationError } 
 import { covers, isMonth, monthInSaoPaulo, monthLabel, nextMonth, previousMonth } from '../shared/vigencia.js';
 import { PARAMETER_DEFINITIONS } from '../parameters/definitions.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
-import { COST_ROLES, LINE_ROLES, LINE_UNITS, METER_TARGETS, METER_UNITS, SETUP_KINDS } from './setup-catalog.js';
+import { COST_ROLES, G1G2_COST_ROLES, LINE_ROLES, LINE_UNITS, METER_TARGETS, METER_UNITS, SETUP_KINDS } from './setup-catalog.js';
 
 const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'cadastro' })] });
 
 /**
  * Cadastros por rateio: o módulo de permissão, o prefixo da trilha e da fila, os tipos de item e os papéis das categorias
- * (null = sem papéis: toda categoria vigente soma no total).
+ * (null = sem papéis: toda categoria vigente soma no total) e se a categoria tem "entra em A" (só o G3).
  */
 export const RATEIO_SETUP = Object.freeze({
-  G3: Object.freeze({ module: 'g3-setup', prefix: 'g3', short: 'G3', kinds: SETUP_KINDS, roles: COST_ROLES }),
+  G3: Object.freeze({ module: 'g3-setup', prefix: 'g3', short: 'G3', kinds: SETUP_KINDS, roles: COST_ROLES, entraEmA: true }),
   G1G2: Object.freeze({
     module: 'g1g2-setup',
     prefix: 'g1g2',
     short: 'G1+G2',
     kinds: Object.freeze({ categorias: 'categoria' }),
-    roles: null,
+    roles: G1G2_COST_ROLES, // DA-23: só a manutenção G1/G2
+    entraEmA: false,
   }),
   ABL: Object.freeze({
     module: 'abl-setup',
@@ -279,10 +280,14 @@ export function createSetupService({
         throw new ValidationError('too-long', 'A descrição para o cliente pode ter até 80 caracteres.', { field: 'descricaoCliente' });
       }
 
-      if (!config.roles) {
-        // G1+G2: sem papéis nem "entra em A" — toda categoria vigente soma no total do mês (16:13-14).
-        if (input?.papel) throw new ValidationError('invalid-role', 'As categorias deste rateio não têm papel.', { field: 'papel' });
-        return { ...base, rateio: RATEIO, entraEmA: false, papel: null, descricaoCliente };
+      if (!config.entraEmA) {
+        // G1+G2: sem "entra em A" — toda categoria vigente soma no total do mês (16:13-14); o único papel é o da manutenção
+        // G1/G2 (DA-23), que aplica o % no lançamento.
+        const papel = input?.papel || null;
+        if (papel && !config.roles)
+          throw new ValidationError('invalid-role', 'As categorias deste rateio não têm papel.', { field: 'papel' });
+        if (config.roles) uniqueRole(papel, config.roles);
+        return { ...base, rateio: RATEIO, entraEmA: false, papel, descricaoCliente };
       }
 
       const entraEmA = input?.entraEmA === true;
@@ -339,7 +344,7 @@ export function createSetupService({
     if (kind === 'modelo') return { ...common, Texto: item.texto };
     if (kind === 'categoria') {
       const described = { ...common, 'Descrição para o cliente': item.descricaoCliente ?? '—' };
-      if (!config.roles) return described;
+      if (!config.entraEmA) return config.roles && item.papel ? { ...described, Papel: config.roles[item.papel].label } : described;
       return { ...described, 'Entra em A': item.entraEmA ? 'Sim' : 'Não', Papel: item.papel ? COST_ROLES[item.papel].label : '—' };
     }
 

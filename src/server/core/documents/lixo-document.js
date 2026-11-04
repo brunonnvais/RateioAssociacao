@@ -1,7 +1,7 @@
 // Extrato do lixo por cliente (07:267-396): a sua parte em três linhas — (A) destinação final, (B) a parcela da Via e (C) ADM
-// com o ajuste do contrato fixo embutido (o SIGA não anuncia o ajuste, 07:260); para o cliente do contrato, uma linha só, com o
-// valor do contrato (DA-63, item 11 do Tadeu: sem (A), (B), (C) nem o ajuste) —, os custos do mês e a participação com letras
-// SORTEADAS (DA-26). Os rótulos são os da DA-18b. Cliente com total zero não tem documento (DA-18c). Puro.
+// com o ajuste do contrato fixo embutido (o SIGA não anuncia o ajuste, 07:260) —, os custos do mês e a participação com letras
+// SORTEADAS (DA-26). O cliente do contrato vê só o valor do contrato, os ajustes dele e o total (DA-63). Os rótulos são os da
+// DA-18b. Cliente com total zero não tem documento (DA-18c). Puro.
 import { brl, exact, fileSlug, identificationOf, pctText, reais, shortMonth, RODAPE_EMITIDO, adjustmentLabel } from './document-model.js';
 import { lettered } from './participation.js';
 import { add, div, fromDecimal, isZero } from '../money/rational.js';
@@ -54,6 +54,15 @@ export function lixoDocument({ month, calc, snapshot, clienteId, clientName, adj
     shuffle,
   });
   const cadri = fromDecimal(entries.cadri ?? '0');
+  // DA-63 (Bruno, 04/11/2026): para o cliente do contrato, "só o valor do contrato" vale para o documento inteiro — sem os
+  // custos do mês, sem o % e sem a participação com letras. Ficam o contrato, os ajustes e o total.
+  const contract = line.papel === 'CONTRATO';
+  const yourPart = {
+    titulo: 'Sua parte',
+    colunas: ['Descrição', 'Valor'],
+    linhas: parts,
+    total: ['Total do cliente', reais(line.centavos)],
+  };
   return {
     model: {
       titulo: 'Rateio de coleta de lixo orgânico e controle de pragas',
@@ -64,26 +73,30 @@ export function lixoDocument({ month, calc, snapshot, clienteId, clientName, adj
       etiqueta: 'Lixo orgânico',
       valorRotulo: 'Valor total do rateio',
       valor: reais(line.centavos),
-      percentual: `${pctText(div(exact(line.exato), total))} do total rateado`,
+      percentual: contract ? LIXO_ROTULOS.contrato : `${pctText(div(exact(line.exato), total))} do total rateado`,
       caixas: [],
-      secoes: [
-        { titulo: 'Sua parte', colunas: ['Descrição', 'Valor'], linhas: parts, total: ['Total do cliente', reais(line.centavos)] },
-        {
-          titulo: 'O que estamos cobrando (custos do mês)',
-          colunas: ['Item', 'Valor'],
-          linhas: [
-            [LIXO_ROTULOS.lixo, brl(exact(r.lixo))],
-            ['Caminhão (coleta)', brl(fromDecimal(params.caminhao))],
-            [LIXO_ROTULOS.adm, brl(add(fromDecimal(params.pragas), exact(r.admValor)))],
-            ...(isZero(cadri) ? [] : [['Taxa da prefeitura (CADRI)', brl(cadri)]]),
+      secoes: contract
+        ? [yourPart]
+        : [
+            yourPart,
+            {
+              titulo: 'O que estamos cobrando (custos do mês)',
+              colunas: ['Item', 'Valor'],
+              linhas: [
+                [LIXO_ROTULOS.lixo, brl(exact(r.lixo))],
+                ['Caminhão (coleta)', brl(fromDecimal(params.caminhao))],
+                [LIXO_ROTULOS.adm, brl(add(fromDecimal(params.pragas), exact(r.admValor)))],
+                ...(isZero(cadri) ? [] : [['Taxa da prefeitura (CADRI)', brl(cadri)]]),
+              ],
+              total: ['Total geral do rateio', brl(total)],
+            },
           ],
-          total: ['Total geral do rateio', brl(total)],
-        },
-      ],
-      participacao,
-      rodape: ['Valores calculados pela participação de cada cliente no total de custos do período.', RODAPE_EMITIDO],
+      participacao: contract ? [] : participacao,
+      rodape: contract
+        ? [RODAPE_EMITIDO]
+        : ['Valores calculados pela participação de cada cliente no total de custos do período.', RODAPE_EMITIDO],
       arquivo: `EXTRATO-LIXO-ORGANICO_${fileSlug(clientName)}_${fileSlug(shortMonth(month))}`,
     },
-    letras,
+    letras: contract ? undefined : letras,
   };
 }
