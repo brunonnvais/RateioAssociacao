@@ -9,8 +9,9 @@ operador.
 > 1. **Dado real só na homologação**, e só **depois** da cópia de segurança com a restauração testada (roteiro de subida,
 >    passo 6).
 > 2. **Nenhum usuário fictício** e **nenhuma senha de desenvolvimento** na homologação.
-> 3. **Nomes reais nunca entram no repositório**. Ficam só no cadastro dentro da homologação. A ficha de resultado preenchida
->    (seção 5) fica com o Bruno, fora do Git.
+> 3. **O cadastro real nunca entra no repositório**: razão social, CNPJ, contatos, os valores de um mês real e a ficha de
+>    resultado preenchida (seção 5) ficam só na homologação e com o Bruno, fora do Git. Os nomes de cliente do critério do G3
+>    (seção 3) são os do PMBOK, como no plano (documento de regra, que pode citar o nome).
 > 4. Toda mudança de cadastro e de parâmetro vai pela **fila de aprovação**: quem pede não aprova.
 > 5. **O banco da homologação não vira o de produção.** A produção sobe num banco **novo**, com o cadastro real conferido, e o
 >    primeiro mês aberto lá é o **primeiro mês real de uso** (DA-65, a definir com o negócio).
@@ -68,9 +69,10 @@ Feita pela tela, por um OPERADOR, com a aprovação de um APROVADOR. O guia do o
 >
 > - **Se as planilhas de ago/2026 chegarem antes do teste:** abrir **ago/2026 e depois set/2026**. Assim também se testa a
 >   comparação com o mês anterior no painel (mês igual ao anterior, variação acima do parâmetro).
-> - **Se só chegar set/2026:** começar por **set/2026**. Se ago/2026 vier depois, ele é testado **num ambiente separado**,
->   montado com `npm run pacote:testar -- --manter --porta 8643` **no servidor de homologação** (a 8543 já é da homologação) (o dado real não sai de lá), com o
->   cadastro conferido de novo nesse ambiente.
+> - **Se só chegar set/2026:** começar por **set/2026**. Se ago/2026 vier depois, ele é testado **num ambiente separado**:
+>   a **segunda instalação** do pacote no mesmo servidor (roteiro de subida, seção 11). Ela tem banco, porta (8643), cópia de
+>   segurança e administradores reais próprios, e o dado real não sai do servidor. O cadastro é conferido de novo nela (lista
+>   da seção 2).
 
 | Passo | O que fazer | Esperado |
 |---|---|---|

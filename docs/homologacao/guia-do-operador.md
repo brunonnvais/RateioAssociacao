@@ -11,7 +11,8 @@ cadastro ou fecha um mês sozinho: **outra pessoa aprova**.
 
 ## 2. Entrar e trocar a senha
 
-1. Abra o endereço do sistema que o TI passou.
+1. Abra o endereço do sistema que o TI passou, no **Microsoft Edge** ou no **Google Chrome**, atualizados (os testes do sistema
+   usam o Edge). Funciona também no celular, na tela estreita.
 2. Digite o seu **e-mail** e a **senha** e clique em **Acessar**.
 3. No primeiro acesso, o sistema pede para **trocar a senha**. A nova senha precisa ter pelo menos 12 caracteres, com
    maiúscula, minúscula, número e um símbolo.
@@ -23,8 +24,8 @@ cadastro ou fecha um mês sozinho: **outra pessoa aprova**.
 |---|---|
 | **Operador** | Lança as contas e leituras do mês, calcula, pede o fechamento e a emissão dos demonstrativos, pede mudanças de cadastro |
 | **Aprovador** | Aprova (ou recusa) os pedidos: cadastros, valores, fechamento, reabertura, emissão |
-| **Financeiro** | Consulta tudo, baixa os demonstrativos e o Excel |
-| **Diretoria** | Consulta tudo |
+| **Financeiro** | Consulta os rateios e os cadastros, baixa os demonstrativos e o Excel |
+| **Diretoria** | Consulta os rateios, os cadastros e a trilha (quem fez o quê) |
 | **Administrador** | Cuida dos usuários e dos perfis |
 
 O menu mostra só o que o seu perfil pode usar.

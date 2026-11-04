@@ -30,6 +30,17 @@ const MIGRATIONS = readdirSync(join(root, 'prisma', 'migrations'))
   .filter((name) => /^\d{14}_/.test(name))
   .sort();
 const FIRST_TESTED = '20261030180000_da53_codigo_cliente'; // da E4 em diante (as anteriores não tinham dado real a guardar)
+/**
+ * Exceções JUSTIFICADAS (revisão da E7). Uma migration que precise apagar tabela ou coluna (ou trocar o nome) entra aqui com o
+ * motivo, depois de copiar os dados para o lugar novo; uma tabela que a base preenchida não tem como encher, também.
+ */
+const DROP_ALLOWED = new Set([]);
+const EMPTY_ALLOWED = new Set([]);
+
+const triggersOf = async (sql, schema) => {
+  const [rows] = await sql.query('SELECT TRIGGER_NAME AS t FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ? ORDER BY 1', [schema]);
+  return rows.map((row) => row.t);
+};
 
 let reference;
 let credentials;
@@ -159,20 +170,31 @@ for (const name of MIGRATIONS.slice(MIGRATIONS.indexOf(FIRST_TESTED))) {
       }
 
       await sql.query('SET FOREIGN_KEY_CHECKS = 1');
-      assert.ok(copied.size > 10, 'a base anterior recebeu os dados de várias tabelas');
       const was = await fingerprint(sql, target, copied);
-      assert.ok(
-        Object.values(was).reduce((total, t) => total + t.linhas, 0) > 100,
-        'a base anterior tem dados de verdade (mais de 100 linhas)',
-      );
+      // Revisão da E7 (M1): cada tabela copiada tem dados (senão a migration passaria sem testar nada nela), salvo as listadas.
+      const empty = Object.entries(was)
+        .filter(([table, t]) => t.linhas === 0 && !EMPTY_ALLOWED.has(table))
+        .map(([table]) => table);
+      assert.deepEqual(empty, [], `tabelas sem dado na base preenchida (preencha em popular-base.js): ${empty.join(', ')}`);
+      const triggersBefore = await triggersOf(sql, target);
 
       migrate(target, MIGRATIONS); // M e as seguintes
 
+      // Revisão da E7 (A1): nenhuma tabela nem coluna do esquema anterior some (DROP e RENAME são o que a DA-50 proíbe), mesmo
+      // as que a referência não tem (o esquema anterior inteiro, não só o copiado); salvo as exceções justificadas.
       const after = await columnsOf(sql, target);
-      for (const [table, cols] of copied) {
+      for (const [table, cols] of before) {
+        if (DROP_ALLOWED.has(table)) continue;
         assert.ok(after.has(table), `a tabela ${table} sumiu depois de ${name}`);
-        for (const c of cols) assert.ok(after.get(table).includes(c), `a coluna ${table}.${c} sumiu depois de ${name}`);
+        for (const c of cols) {
+          if (DROP_ALLOWED.has(`${table}.${c}`)) continue;
+          assert.ok(after.get(table).includes(c), `a coluna ${table}.${c} sumiu depois de ${name}`);
+        }
       }
+
+      // Os gatilhos que protegem os dados (trilha append-only, código do cliente, chave do perfil) continuam.
+      const triggersAfter = await triggersOf(sql, target);
+      for (const trigger of triggersBefore) assert.ok(triggersAfter.includes(trigger), `o gatilho ${trigger} sumiu depois de ${name}`);
 
       assert.deepEqual(await fingerprint(sql, target, copied), was, `dados mudaram ao aplicar ${name}`);
     } finally {

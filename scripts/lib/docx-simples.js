@@ -80,9 +80,11 @@ function runs(text, bold = false) {
 }
 
 function run(text, { bold = false, code = false } = {}) {
+  // A ordem do esquema (revisão da E7, B6): rFonts, depois b, depois shd.
   const props = [
+    code ? '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>' : '',
     bold ? '<w:b/>' : '',
-    code ? '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:shd w:val="clear" w:color="auto" w:fill="EEF1F5"/>' : '',
+    code ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF1F5"/>' : '',
   ].join('');
   return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
 }
@@ -91,6 +93,12 @@ const paragraph = (content, { style = null, numId = null, level = 0, keepNext = 
   `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${keepNext ? '<w:keepNext/>' : ''}${
     numId ? `<w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="${numId}"/></w:numPr>` : ''
   }</w:pPr>${content}</w:p>`;
+
+/** A grade das colunas, que o esquema pede (revisão da E7, B6): a largura útil da página A4 (twips) dividida pelas colunas. */
+function gridOf(rows) {
+  const columns = Math.max(1, rows[0]?.length ?? 1);
+  return `<w:tblGrid>${`<w:gridCol w:w="${Math.floor(9638 / columns)}"/>`.repeat(columns)}</w:tblGrid>`;
+}
 
 function table(rows) {
   const cells = (row, header) =>
@@ -110,6 +118,7 @@ function table(rows) {
   return (
     `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${border}</w:tblBorders>` +
     `<w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
+    gridOf(rows) +
     `${rows.map((row, index) => cells(row, index === 0)).join('')}</w:tbl>${paragraph('')}`
   );
 }
@@ -127,15 +136,22 @@ const splitRow = (line) =>
  * @returns {{ body: string, title: string, numbering: Array<'bullet'|'decimal'> }}
  */
 function convert(markdown) {
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  // A linha de continuação de uma citação ("> " e um recuo) junta-se à anterior: é o mesmo item, não um parágrafo novo.
+  const lines = [];
+  for (const raw of markdown.replace(/\r\n/g, '\n').split('\n')) {
+    if (/^>\s{2,}\S/.test(raw) && /^>\s?\S/.test(lines.at(-1) ?? '')) lines[lines.length - 1] += ` ${raw.replace(/^>\s+/, '')}`;
+    else lines.push(raw);
+  }
+
   const out = [];
-  const numbering = []; // numId - 1 → tipo (cada lista numerada recomeça em 1)
+  // numId - 1 → { kind, childKind }: cada lista tem a própria definição, com o nível 0 e o nível 1 (o marcador dos itens
+  // recuados) juntos. Uma lista à parte no nível 1 fazia o Word recomeçar a numeração do nível 0 (revisão da E7).
+  const numbering = [];
   let title = '';
   let list = null; // { kind, numId } da lista do nível 0
-  let sub = null; // { kind, numId } dos itens recuados (nível 1): marcador próprio, recomeça a cada item do nível 0
   const listId = (kind) => {
     if (list?.kind === kind) return list.numId;
-    numbering.push(kind);
+    numbering.push({ kind, childKind: null });
     list = { kind, numId: numbering.length };
     return list.numId;
   };
@@ -203,31 +219,23 @@ function convert(markdown) {
         text += ` ${lines[i].trim()}`;
       }
 
-      let numId;
-      if (level === 0) {
-        numId = listId(kind);
-        sub = null;
-      } else {
-        if (sub?.kind !== kind) {
-          numbering.push(kind);
-          sub = { kind, numId: numbering.length };
-        }
-
-        numId = sub.numId;
-      }
+      // Item recuado: na mesma lista do item de cima, no nível 1, com o marcador do primeiro item recuado dela.
+      const numId = level === 0 || !list ? listId(kind) : list.numId;
+      if (level === 1) numbering[numId - 1].childKind ??= kind;
       out.push(paragraph(runs(text), { numId, level }));
       continue;
     }
 
-    // parágrafo: junta as linhas seguidas
-    list = null;
+    // parágrafo: junta as linhas seguidas. Recuado dentro de uma lista, é parte do item (a numeração continua).
+    const inItem = list !== null && /^\s{2,}\S/.test(line);
+    if (!inItem) list = null;
     let text = line.trim();
     while (i + 1 < lines.length && /\S/.test(lines[i + 1]) && !/^(#|>|\s*\||\s*([-*]|\d+\.)\s|\s*```)/.test(lines[i + 1])) {
       i += 1;
       text += ` ${lines[i].trim()}`;
     }
 
-    out.push(paragraph(runs(text)));
+    out.push(paragraph(runs(text), { style: inItem ? 'Recuo' : null }));
   }
 
   return { body: out.join(''), title, numbering };
@@ -245,25 +253,22 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:style w:type="paragraph" w:styleId="Titulo2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:color w:val="1F4E79"/><w:sz w:val="24"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Comando"><w:name w:val="Comando"/><w:basedOn w:val="Normal"/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="EEF1F5"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="19"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="ComandoFim"><w:name w:val="Comando (fim)"/><w:basedOn w:val="Comando"/><w:pPr><w:spacing w:after="160"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Recuo"><w:name w:val="Recuo de lista"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="360"/></w:pPr></w:style>
 <w:style w:type="paragraph" w:styleId="Citacao"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="F28C28"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="FFF4E8"/><w:ind w:left="240"/></w:pPr></w:style>
 <w:style w:type="paragraph" w:styleId="Tabela"><w:name w:val="Tabela"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="40"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
 </w:styles>`;
 
-function numberingXml(kinds) {
+function numberingXml(lists) {
   const level = (ilvl, kind) =>
     `<w:lvl w:ilvl="${ilvl}"><w:start w:val="1"/><w:numFmt w:val="${kind === 'bullet' ? 'bullet' : ilvl === 0 ? 'decimal' : 'lowerLetter'}"/>` +
     `<w:lvlText w:val="${kind === 'bullet' ? (ilvl === 0 ? '•' : '–') : ilvl === 0 ? '%1.' : '%2)'}"/><w:lvlJc w:val="left"/>` +
     `<w:pPr><w:ind w:left="${360 + ilvl * 360}" w:hanging="360"/></w:pPr></w:lvl>`;
-  const abstract = (id, kind) => `<w:abstractNum w:abstractNumId="${id}">${level(0, kind)}${level(1, kind)}</w:abstractNum>`;
-  const nums = kinds
-    .map(
-      (kind, index) =>
-        `<w:num w:numId="${index + 1}"><w:abstractNumId w:val="${kind === 'bullet' ? 0 : 1}"/>` +
-        `<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>` +
-        `<w:lvlOverride w:ilvl="1"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`,
-    )
+  // Uma definição por lista (o nível 1 recomeça sozinho a cada item do nível 0), e cada lista recomeça em 1.
+  const abstracts = lists
+    .map(({ kind, childKind }, index) => `<w:abstractNum w:abstractNumId="${index}">${level(0, kind)}${level(1, childKind ?? kind)}</w:abstractNum>`)
     .join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}>${abstract(0, 'bullet')}${abstract(1, 'decimal')}${nums}</w:numbering>`;
+  const nums = lists.map((_, index) => `<w:num w:numId="${index + 1}"><w:abstractNumId w:val="${index}"/></w:num>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}>${abstracts}${nums}</w:numbering>`;
 }
 
 /**

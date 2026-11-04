@@ -635,6 +635,22 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Bloqueia:** a subida da produção. Não bloqueia a homologação nem o teste com dados reais (pré-requisito N13 em
   `docs/homologacao/roteiro-teste-dados-reais.md`). Ligada à DA-64 (substituir o SIGA ou conviver).
 
+### DA-66 — LGPD: base legal, finalidade e prazo de guarda
+- **Situação:** EM ABERTO (Trilha da E7, item C04). **Decide:** Tadeu, com o jurídico ou o encarregado de dados.
+- **Contexto:** o sistema guarda poucos dados pessoais (inventário em `docs/auditoria/e7.md`, item C01): nome e e-mail de
+  quem usa o sistema, nome e e-mail dos contatos dos clientes, e o login de quem fez cada mudança, na trilha. Nenhum documento
+  diz a **base legal**, a **finalidade** e **por quanto tempo** isso fica guardado. Hoje nada se apaga: a trilha não pode ser
+  apagada, e as cópias de segurança ficam 14 dias.
+- **Perguntas:** qual a base legal (execução de contrato com os clientes? legítimo interesse?); quanto tempo guardar os
+  demonstrativos e a trilha (prazo fiscal?); o que fazer com o contato de um cliente que saiu.
+
+### DA-67 — Segundo mantenedor do sistema
+- **Situação:** EM ABERTO (Trilha da E7, item E05). **Decide:** Bruno / Tadeu.
+- **Contexto:** a documentação para outra pessoa manter o sistema existe: `CLAUDE.md`, `docs/fluxo-de-desenvolvimento.md`,
+  `docs/estado-da-arquitetura.md`, as ADRs, o plano, as decisões e as Trilhas de cada entrega. Mas não há **uma segunda
+  pessoa** que conheça o sistema e saiba subir uma versão.
+- **Pergunta:** quem é o segundo mantenedor (TI) e quando ele acompanha uma atualização de versão na homologação?
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

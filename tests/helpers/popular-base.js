@@ -8,6 +8,7 @@ import { loadG3FixtureHttp } from './g3-fixture-http.js';
 import { fixtureAceite } from '../aceite/montar-g3.js';
 import { fixtureGerador, fixtureLixo } from '../aceite/montar-gerador-lixo.js';
 import { ablFixture } from './abl-fixture.js';
+import { fixtureG1G2 } from '../aceite/montar-g1g2.js';
 
 /**
  * @param {{ send: (method: string, path: string, who: string, body?: object) => Promise<Response>,
@@ -122,11 +123,68 @@ export async function populateAllRateios(api) {
     participantes: abl.lancamento.participantes.map((p) => ({ cliente: ablClient(p.cliente), grupo: groups[p.grupo] })),
   });
 
+  // 3b. G1+G2 de set/2026 (revisão da E7, M1: sem ele, as tabelas do G1+G2 ficavam vazias no teste de migração).
+  const g1g2 = fixtureG1G2(SET);
+  const g1 = await ensureGroup('G1');
+  const g1g2Client = await ensureClients(g1g2.clientes, g1, SET);
+  for (const c of g1g2.cadastro.categorias) {
+    await approve(
+      await send('POST', '/api/g1g2/cadastros/categorias', 'operador', {
+        nome: c.nome,
+        ordem: c.ordem,
+        inicio: SET,
+        justificativa: 'Base preenchida do teste de migração',
+      }),
+    );
+  }
+
+  const g1g2Screen = await json(`/api/g1g2/meses/${SET}/entradas`);
+  const categoryId = (chave) =>
+    g1g2Screen.custos.find((row) => row.nome === g1g2.cadastro.categorias.find((f) => f.chave === chave).nome).categoria;
+  const custos = await ok('PUT', `/api/g1g2/meses/${SET}/entradas/custos`, {
+    itens: g1g2.entradas.custos.map((row) => ({ categoria: categoryId(row.categoria), valor: ptbr(row.valor) })),
+    versao: g1g2Screen.versao,
+  });
+  await ok('PUT', `/api/g1g2/meses/${SET}/entradas/consumos`, {
+    itens: g1g2.entradas.consumos.map((row) => ({ cliente: g1g2Client(row.cliente), kwh: ptbr(row.kwh) })),
+    versao: custos.versao,
+  });
+  await ok('POST', `/api/g1g2/meses/${SET}/calculo`);
+
+  // 3c. Cliente com códigos, apelidos e contatos (fictícios) e casos de borda: um grupo inativo e uma vigência cancelada.
+  const extraGroup = await ensureGroup('E7');
+  await approve(
+    await send('POST', '/api/clientes', 'operador', {
+      nome: 'CLI-90',
+      grupos: [{ grupo: extraGroup, inicio: '2026-01' }],
+      codigos: [{ rateio: 'G3', tipo: 'UC', codigo: 'UC-9090', inicio: '2026-01' }],
+      aliases: [{ origem: 'G3', texto: 'CLIENTE NOVENTA FICTICIO' }],
+    }),
+  );
+  const cli90 = (await json('/api/clientes/opcoes')).itens.find((c) => c.nome === 'CLI-90').id;
+  await approve(
+    await send('PUT', `/api/clientes/${cli90}/contatos`, 'operador', {
+      contatos: [{ nome: 'Contato Fictício', email: 'contato.ficticio@example.com' }],
+    }),
+  );
+  const inactive = await ensureGroup('E7X');
+  const inactiveVersion = (await json('/api/grupos')).itens.find((g) => g.id === inactive).versao;
+  await approve(await send('PUT', `/api/grupos/${inactive}`, 'operador', { ativo: false, versao: inactiveVersion }));
+  await param('conferencia.variacao_max', { valor: '25', inicio: '2026-12', justificativa: 'Vigência que será cancelada' });
+  const vigencias = (await json('/api/parametros/conferencia.variacao_max')).vigencias;
+  const future = vigencias.find((v) => v.inicio === '2026-12');
+  await approve(
+    await send('POST', `/api/parametros/conferencia.variacao_max/vigencias/${future.id}/cancelamento`, 'operador', {
+      justificativa: 'Cancelada no teste de migração',
+    }),
+  );
+
   // 4. Fechamentos pela fila, emissão do G3 (PDFs guardados com hash) e uma reemissão (v2).
   for (const [month, rateio] of [
     [AGO, 'LIXO'],
     [AGO, 'GERADOR'],
     [SET, 'G3'],
+    [SET, 'G1G2'],
     [SET, 'ABL'],
   ]) {
     await ok('POST', `/api/competencias/${month}/${rateio}/conferencia`);

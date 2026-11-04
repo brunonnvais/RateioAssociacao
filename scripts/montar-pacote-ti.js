@@ -102,7 +102,7 @@ try {
     return `${hash}  imagens/${name}`;
   });
   writeFileSync(join(out, 'SHA256SUMS.txt'), `${sums.join('\r\n')}\r\n`);
-  writeFileSync(join(out, 'VERSAO.txt'), `${version}\r\n`);
+  writeFileSync(join(out, 'VERSAO.txt'), `${tag}\r\n`); // o mesmo texto da faixa HOMOLOGAÇÃO (revisão da E7, B2)
   console.log(`Pronto: ${out}`);
 } finally {
   rmSync(work, { recursive: true, force: true });

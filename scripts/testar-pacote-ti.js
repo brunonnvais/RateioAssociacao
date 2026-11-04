@@ -64,6 +64,14 @@ const count = (table) =>
 function publishPort() {
   const file = join(dir, 'docker-compose.homolog.yml');
   writeFileSync(file, readFileSync(file, 'utf8').replace("'8543:8543'", `'${PORT}:8543'`));
+  const env = join(dir, '.env');
+  if (existsSync(env))
+    writeFileSync(
+      env,
+      `${readFileSync(env, 'utf8')
+        .replace(/^RA_PORTA=.*$/m, '')
+        .trimEnd()}\nRA_PORTA=${PORT}\n`,
+    );
 }
 
 /** GET/POST no HTTPS do pacote (certificado autoassinado no teste: sem conferir a cadeia). */
@@ -146,6 +154,14 @@ async function up(version = null) {
   return ambiente;
 }
 
+/** Revisão da E7, M5: no app (versão nova), só a conta do app e a assinatura da sessão; nada da conta de DDL nem do root. */
+function checkAppSecrets() {
+  if (!readFileSync(join(dir, 'docker-compose.homolog.yml'), 'utf8').includes('segredos-app')) return; // pacote antigo
+  const seen = compose(['exec', '-T', 'app', 'ls', '/segredos']).trim().split(/\s+/).sort().join(' ');
+  if (seen !== 'db_password jwt_secret') fail(`O app vê segredos demais: ${seen}`);
+  ok('o app só recebe db_password e jwt_secret (sem a conta de DDL nem o root)');
+}
+
 async function loginAdmin() {
   const sheet = readFileSync(join(dir, 'primeiro-acesso', 'admin-um.txt'), 'utf8');
   const temporary = /Senha provisória[^:]*: (\S+)/.exec(sheet)?.[1];
@@ -176,13 +192,15 @@ try {
   checkAndLoad(dir);
   const env = readFileSync(join(dir, '.env.homolog.exemplo'), 'utf8')
     .replace(/^RA_ENDERECO=.*$/m, `RA_ENDERECO=${BASE}`)
-    .replace(/^RA_BACKUP_PASTA=.*$/m, `RA_BACKUP_PASTA=${copias.replace(/\\/g, '/')}`);
+    .replace(/^RA_BACKUP_PASTA=.*$/m, `RA_BACKUP_PASTA=${copias}`); // como o roteiro manda (ex.: D:\copias\rateio)
   writeFileSync(join(dir, '.env'), env);
+  publishPort();
   ok('passo 3: .env com RA_ENDERECO e RA_BACKUP_PASTA (sem nenhuma senha)');
   const installed = await up();
-  const logs = compose(['logs', 'app']);
-  if (!/migrations? (have been )?successfully applied|No pending migrations/i.test(logs)) fail('As migrações não aparecem no log do app.');
-  ok('passo 4: migrações aplicadas na subida (log do app)');
+  const logs = compose(['logs']);
+  if (!/migrations? (have been )?successfully applied|No pending migrations/i.test(logs)) fail('As migrações não aparecem no log.');
+  ok('passo 4: migrações aplicadas na subida (log)');
+  checkAppSecrets();
   const home = await call('GET', '/');
   if (home.status !== 200 || !home.body.includes('Rateio da Associação')) fail(`Página inicial: ${home.status}`);
   const me = await call('GET', '/api/usuarios/me');
@@ -217,15 +235,14 @@ try {
     ok(`antes: ${users} usuários e ${audit} registros na trilha (versão ${installed.versao})`);
     backupAndRestore('passo 9.1 (cópia antes de atualizar)');
     checkAndLoad(pacote);
-    copyFileSync(join(pacote, 'docker-compose.homolog.yml'), join(dir, 'docker-compose.homolog.yml'));
-    publishPort();
-    for (const folder of ['backup', 'mysql-init']) {
-      rmSync(join(dir, folder), { recursive: true, force: true });
-      cpSync(join(pacote, folder), join(dir, folder), { recursive: true });
+    const keep = new Set(['.env', 'certificado', 'primeiro-acesso', ...(existsSync(join(dir, 'logo')) ? ['logo'] : [])]);
+    for (const name of readdirSync(pacote).filter((n) => !keep.has(n))) {
+      rmSync(join(dir, name), { recursive: true, force: true });
+      cpSync(join(pacote, name), join(dir, name), { recursive: true });
     }
 
-    for (const folder of ['logo']) if (!existsSync(join(dir, folder))) cpSync(join(pacote, folder), join(dir, folder), { recursive: true });
-    ok('passo 9.4: trocados o compose e as pastas backup e mysql-init; mantidos o .env, certificado e primeiro-acesso');
+    publishPort();
+    ok(`passo 9.4: copiado tudo do pacote novo, menos ${[...keep].join(', ')}`);
     const version = readFileSync(join(pacote, 'VERSAO.txt'), 'utf8')
       .trim()
       .replace(/[^A-Za-z0-9._-]/g, '-');
@@ -233,6 +250,7 @@ try {
     if (version === installed.versao) fail('A versão não mudou: o pacote novo é o mesmo do antigo.');
     if (count('users') !== users) fail('O número de usuários mudou na atualização.');
     if (count('audit_entries') < audit) fail('A trilha perdeu registros na atualização.');
+    checkAppSecrets();
     await loginAdmin();
     ok(`depois: versão ${version}; os mesmos ${users} usuários, a trilha inteira e o administrador entra como antes`);
   }
