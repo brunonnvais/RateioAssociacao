@@ -12,7 +12,7 @@ import { caseInsensitiveKey, normalizeText } from '../shared/values.js';
 /** Permissão que decide cada tipo de etapa. Novas etapas entram com as entregas que as usam. */
 export const STEP_PERMISSIONS = Object.freeze({
   access: Object.freeze({ module: 'approvals-access', action: 'approve' }),
-  // E1 (DA-41): o gestor decide cadastro, parâmetros e o fechamento/reabertura do mês.
+  // E1 (DA-41): o gestor decide cadastro, parâmetros e o fechamento do mês.
   cadastro: Object.freeze({ module: 'approvals-registry', action: 'approve' }),
   parametros: Object.freeze({ module: 'approvals-parameters', action: 'approve' }),
   competencia: Object.freeze({ module: 'approvals-competence', action: 'approve' }),
@@ -24,7 +24,7 @@ export const STEP_LABELS = Object.freeze({
   access: 'Aprovação de acesso',
   cadastro: 'Aprovação de cadastro',
   parametros: 'Aprovação de parâmetros',
-  competencia: 'Aprovação do fechamento/reabertura',
+  competencia: 'Aprovação do fechamento',
   emissao: 'Aprovação da emissão de demonstrativos',
 });
 

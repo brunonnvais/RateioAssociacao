@@ -16,7 +16,7 @@ pacote (`npm run guias:docx`). Responsável pelo sistema: **Bruno Novais** (TI).
 
 | # | O que | Para quê |
 |---|---|---|
-| T1 | **Servidor ou máquina** dedicada, ligada 24 h nos dias de teste, 4 núcleos, 8 GB de RAM, 40 GB livres, **sem suspensão automática**. **Preferível: Linux com Docker Engine e Docker Compose v2**, que sobe sozinho como serviço (comandos no apêndice "Linux"). Com **Windows 10/11 Pro e Docker Desktop**: o Docker Desktop só sobe **depois que alguém entra no Windows**, então é preciso marcar "Start Docker Desktop when you sign in" e deixar a sessão do usuário de serviço **sempre aberta** (ou com entrada automática). Sem isso, depois de um reinício o sistema e a cópia das 02:00 ficam parados. O Docker Desktop não roda em Windows Server | Rodar o sistema |
+| T1 | **Servidor ou máquina** dedicada (enquanto o servidor não chega, veja a **seção 12**, "Homologação provisória numa estação Windows"), ligada 24 h nos dias de teste, 4 núcleos, 8 GB de RAM, 40 GB livres, **sem suspensão automática**. **Preferível: Linux com Docker Engine e Docker Compose v2**, que sobe sozinho como serviço (comandos no apêndice "Linux"). Com **Windows 10/11 Pro e Docker Desktop**: o Docker Desktop só sobe **depois que alguém entra no Windows**, então é preciso marcar "Start Docker Desktop when you sign in" e deixar a sessão do usuário de serviço **sempre aberta** (ou com entrada automática). Sem isso, depois de um reinício o sistema e a cópia das 02:00 ficam parados. O Docker Desktop não roda em Windows Server | Rodar o sistema |
 | T2 | **Nome fixo** na rede interna (ex.: `rateio-homolog`) e **IP fixo** | Endereço de quem testa e do certificado |
 | T3 | **Certificado HTTPS** para esse nome (da autoridade interna da empresa): os arquivos `cert.pem` e `key.pem` | Conexão segura. Sem ele, o sistema gera um certificado próprio e o navegador mostra um aviso |
 | T4 | **Firewall**: entrada **só na TCP 8543**, só da rede interna | Só o HTTPS fica visível |
@@ -220,6 +220,32 @@ completa**, com banco, cópia e administradores próprios, ao lado da primeira:
 3. Libere no firewall a TCP **8643**, só da rede interna, só enquanto durar o teste.
 4. Os administradores são **pessoas reais** (passo 7). Nenhum usuário fictício.
 5. Terminado o teste, avise o Bruno antes de desligar. Os dados dessa instalação seguem as mesmas regras da primeira.
+
+## 12. Homologação provisória numa estação Windows (enquanto o servidor não chega)
+
+O servidor da homologação está em compras (pré-requisito N2). Para não parar o teste, o Bruno pode pedir a instalação
+**provisória** numa estação Windows 10/11 Pro com Docker Desktop. Os passos são os mesmos (1 a 11); estes cuidados são
+**obrigatórios**, porque o Docker Desktop **só sobe depois que alguém entra no Windows** (achado M4 da revisão da E7):
+
+| ✓ | Cuidado | Por quê |
+|---|---|---|
+| ☐ | **Licença do Docker Desktop**: o TI confere se a empresa precisa da assinatura paga da Docker (empresa grande precisa) | Uso comercial |
+| ☐ | Uma estação **só para isso**: sem uso pessoal, sem outro sistema, num lugar com acesso controlado | O dado real fica nela |
+| ☐ | **Usuário de serviço** próprio, com **entrada automática** no Windows; no Docker Desktop, "Start Docker Desktop when you sign in" marcado | Depois de um reinício, o sistema e a cópia das 02:00 voltam sozinhos |
+| ☐ | **Bloqueio de tela** depois da entrada automática (a sessão fica aberta, mas bloqueada) | Ninguém usa a sessão aberta |
+| ☐ | **Disco cifrado** (BitLocker) | A estação pode ser levada |
+| ☐ | **Sem suspensão nem hibernação**, ligada 24 h nos dias de teste (inclusive à noite: a cópia é às 02:00) | O sistema e a cópia param se a estação dormir |
+| ☐ | **Atualizações do Windows** com reinício só fora do horário de teste | Um reinício no meio do teste derruba o sistema |
+| ☐ | **Pasta das cópias fora da estação** (`RA_BACKUP_PASTA` numa pasta de rede incluída no backup da empresa) | Se a estação falhar, a cópia sobrevive |
+| ☐ | Firewall: entrada **só na TCP 8543**, só da rede interna (como no T4) | Só o HTTPS fica visível |
+| ☐ | Depois de cada reinício: `docker compose ps -a` (passo 4) | Confirma que voltou |
+
+Todas as regras do início deste guia continuam valendo (cópia testada antes de dado real, nenhuma senha em e-mail ou chat).
+
+**Quando o servidor chegar:** instalação **nova** no servidor (passos 1 a 7). Se os dados da estação forem levados, é pela
+cópia de segurança, restaurada **com o Bruno** (que tem a chave do cofre); se não, o teste recomeça no servidor. A decisão é do
+Bruno, na hora. Depois, a estação é desligada do teste: `docker compose stop`, e o Bruno combina com o TI o que fazer com o
+disco.
 
 ## Apêndice: Linux (Docker Engine)
 

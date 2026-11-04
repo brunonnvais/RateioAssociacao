@@ -68,7 +68,7 @@ export const MODULES = Object.freeze({
     feature: 'E6',
     actions: Object.freeze(['view', 'edit']),
   }),
-  // DA-41: o gestor (APROVADOR) decide cadastro, parâmetros e o fechamento/reabertura do mês.
+  // DA-41: o gestor (APROVADOR) decide cadastro, parâmetros e o fechamento do mês (a reabertura saiu, DA-69).
   'approvals-registry': Object.freeze({
     label: 'Aprovações de cadastro (clientes e grupos)',
     feature: 'E1',
@@ -76,7 +76,7 @@ export const MODULES = Object.freeze({
   }),
   'approvals-parameters': Object.freeze({ label: 'Aprovações de parâmetros', feature: 'E1', actions: Object.freeze(['approve']) }),
   'approvals-competence': Object.freeze({
-    label: 'Aprovações de fechamento e reabertura do mês',
+    label: 'Aprovações de fechamento do mês',
     feature: 'E1',
     actions: Object.freeze(['approve']),
   }),

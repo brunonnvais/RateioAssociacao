@@ -103,7 +103,7 @@ Na competência, abra o **Painel de conferência**. Cada rateio tem uma luz:
 
 1. Na competência, clique em **Enviar para conferência** no rateio. Para corrigir algo, **Voltar para lançamento**.
 2. Clique em **Pedir fechamento**. O aprovador vê o resumo e aprova.
-3. **Mês fechado não muda.** Para corrigir, veja a seção 8.
+3. **Mês fechado é definitivo**: não reabre. Para corrigir, veja a seção 8.
 
 No ABL sem nenhum lançamento no mês, o fechamento pede a confirmação "nenhum lançamento neste mês".
 
@@ -127,15 +127,17 @@ Na competência, cada rateio aberto tem o quadro de ajuste:
 
 ## 8. Corrigir depois de fechado
 
-1. Na competência, clique em **Pedir reabertura** no rateio e escreva o motivo. O aprovador aprova.
-2. Corrija as entradas, **Calcular de novo**, confira o painel e feche de novo (seção 6.5).
-3. Em **Demonstrativos**, clique em **Pedir a emissão**:
-   - só o documento do cliente **cujo valor mudou** ganha uma nova versão, com o **mesmo número** (ex.: `RA-2026-000012/v2`);
-   - o anterior fica como **Substituído**;
-   - os demais continuam valendo;
-   - um cliente novo recebe um número novo.
+O mês fechado **não reabre** (decisão do Tadeu, DA-69). Um erro achado depois do fechamento vira **ajuste no mês seguinte**:
 
-Para reemitir um documento sem mudança de valor (ex.: segunda via), use **Reemitir**, com o motivo.
+1. Abra a competência do mês seguinte (ou a que estiver aberta) e o quadro de ajuste do mesmo rateio (seção 7).
+2. Escolha o cliente, o valor (negativo é crédito) e escreva a **justificativa**.
+3. Em **Corrige o mês (fechado)**, escolha o mês do erro. O demonstrativo mostra "Ajuste referente a Set/2026" (se "Mostrar no
+   demonstrativo" estiver marcado), e a trilha guarda a referência.
+4. Calcule de novo, feche e emita o mês seguinte normalmente.
+
+O documento emitido com um erro **de texto** (ex.: segunda via, endereço) se corrige com **Reemitir**, com o motivo: sai uma
+nova versão com o **mesmo número** e o **mesmo valor** (ex.: `RA-2026-000012/v2`), e a anterior fica como **Substituído**. A
+reemissão nunca muda o valor. Os demonstrativos de um mês saem uma vez só: "Pedir a emissão" de novo é recusado.
 
 ## 9. Mensagens comuns
 
@@ -145,7 +147,7 @@ Para reemitir um documento sem mudança de valor (ex.: segunda via), use **Reemi
 | "Quem gerou o pedido não pode aprová-lo" | Outra pessoa precisa aprovar |
 | "… mudaram depois do último cálculo …: calcule de novo antes de fechar" | Clique em **Calcular de novo** e peça o fechamento outra vez |
 | "O painel de conferência tem erro: …" | Abra o **Painel de conferência**, corrija o item vermelho e calcule de novo |
-| "… está fechado: reabra o mês para corrigir" | O mês está fechado. Veja a seção 8 |
+| "… está fechado e não reabre (DA-69): corrija com um ajuste no mês seguinte" | O mês está fechado. Veja a seção 8 |
 | "Já existe uma alteração deste registro esperando aprovação" | Espere a decisão do pedido anterior |
 | "Você não tem permissão para …" | O seu perfil não faz isso. Fale com o administrador |
 | "Origem da requisição não permitida" | Entre pelo endereço exato que o TI passou |

@@ -67,7 +67,7 @@ test('DA47-TC-002 alterar o imposto numa vigência que cobre set/2026 FECHADO �
       error.code === 'closed-month' &&
       error.message.includes('09/2026') &&
       error.message.includes('10/2026') &&
-      /reabra o mês/.test(error.message),
+      /ajuste no mês seguinte.*DA-69/.test(error.message),
   );
   await env.passThrough(() =>
     update({
@@ -84,7 +84,7 @@ test('DA47-TC-002 alterar o imposto numa vigência que cobre set/2026 FECHADO �
   ]);
 });
 
-test('DA47-TC-003 mês reaberto pelo fluxo justificado → a mesma mudança passa; código CV/UC só olha o rateio dele', async () => {
+test('DA47-TC-003 o fechado não reabre (DA-69): a mudança vale só a partir do mês aberto; código CV/UC só olha o rateio dele', async () => {
   const env = await createE1World({ travaDoFechamento: false });
   const { update } = await seedClient(env);
   await close(env, '2026-09', 'G1G2');
@@ -96,8 +96,15 @@ test('DA47-TC-003 mês reaberto pelo fluxo justificado → a mesma mudança pass
     fiscal: [{ emiteNf: false, pctImposto: '0', inicio: '2026-01' }],
   };
   await assert.rejects(update(change), code('closed-month'));
-  await env.passThrough(() => env.competences.requestReopen(env.as('operador'), '2026-09', 'G1G2', 'Nota fiscal corrigida', 'c'));
-  await env.passThrough(() => update(change));
+  await env.passThrough(() =>
+    update({
+      ...change,
+      fiscal: [
+        { emiteNf: true, pctImposto: '14,25', inicio: '2026-01', fim: '2026-09' },
+        { emiteNf: false, pctImposto: '0', inicio: '2026-10' },
+      ],
+    }),
+  );
 });
 
 test('DA47-TC-004 pedido aceito e, antes da aprovação, o mês fecha → a aprovação é recusada (409)', async () => {

@@ -63,7 +63,7 @@ export function createEmissionService({
     if (!snapshot || (rateio !== 'ABL' && (!calc || !snapshot.calculoConfere || snapshot.calculoId !== calc.id))) {
       throw new StateConflictError(
         'not-emittable',
-        'O cálculo do mês não confere com a foto do fechamento: reabra o mês, calcule e feche de novo.',
+        'O cálculo do mês não confere com a foto do fechamento: a emissão fica bloqueada (o mês fechado não reabre, DA-69). Avise o responsável pelo sistema.',
       );
     }
 
@@ -75,27 +75,14 @@ export function createEmissionService({
     return { context, documents: await builders[rateio]({ ...context, shuffle }) };
   }
 
-  /**
-   * DA-62 (Bruno, QA da E6): o mês reaberto e fechado de novo é emitido outra vez comparando cada documento com o VIGENTE do
-   * mesmo cliente (no ABL, lançamento e cliente): valor mudou → nova versão do mesmo número (o vigente fica "substituído");
-   * sem mudança → continua vigente; cliente novo → número novo. Documento antigo, sem o valor gravado: compara pelo cálculo.
-   */
-  const keyOf = (doc) => (doc.lancamentoId ? `${doc.lancamentoId}_${doc.clienteId}` : doc.clienteId);
-  const changed = (current, document, context) =>
-    current.valorCentavos === null || current.valorCentavos === undefined
-      ? !context.calc || current.calculoId !== context.calc.id
-      : BigInt(current.valorCentavos) !== BigInt(document.centavos);
-  function planOf(context, documents, vigentes) {
-    const byKey = new Map(vigentes.map((doc) => [keyOf(doc), doc]));
-    const plan = { novos: [], reemitir: [], iguais: [] };
-    for (const document of documents) {
-      const current = byKey.get(document.key);
-      if (!current) plan.novos.push(document);
-      else if (changed(current, document, context)) plan.reemitir.push({ document, current });
-      else plan.iguais.push(document);
+  /** DA-69: o lote do mês sai uma vez; depois, a reemissão (com motivo) gera a nova versão com os mesmos valores. */
+  async function assertNotEmitted(month, rateio) {
+    if ((await store.list({ mes: month, rateio })).some((d) => d.situacao === 'VIGENTE')) {
+      throw new StateConflictError(
+        'already-emitted',
+        'Os documentos deste mês já foram emitidos e o mês fechado não muda (DA-69). Para corrigir um documento, use a reemissão, com motivo.',
+      );
     }
-
-    return plan;
   }
 
   /** Gera e guarda um documento (na transação de quem chama). */
@@ -114,7 +101,7 @@ export function createEmissionService({
       clienteId: document.clienteId,
       lancamentoId: document.lancamentoId ?? null,
       calculoId: context.calc?.id ?? null,
-      valorCentavos: document.centavos ?? null, // DA-62: o valor emitido, para comparar quando o mês reaberto for emitido de novo
+      valorCentavos: document.centavos ?? null, // o valor emitido (coluna da DA-62; a reemissão confere que não muda)
       nomeArquivo: `${document.model.arquivo}${version > 1 ? `_v${version}` : ''}.pdf`,
       formato: 'pdf',
       conteudo,
@@ -142,11 +129,9 @@ export function createEmissionService({
       if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
       // Por rateio: se dá para emitir agora e quais documentos sairiam (para as prévias); o motivo, quando não dá.
       const rateios = [];
-      const now = new Map(); // rateio → { context, documents } dos que dá para emitir agora
       for (const rateio of Object.keys(builders)) {
         try {
           const built = await documentsOf(month, rateio);
-          now.set(rateio, built);
           const previas = [];
           for (const d of built.documents)
             previas.push({ id: d.key, cliente: d.lancamentoId ? `${d.model.cliente} (${d.model.etiqueta})` : d.model.cliente });
@@ -160,26 +145,10 @@ export function createEmissionService({
         }
       }
 
-      // DA-62: documento VIGENTE é "Desatualizado" quando o valor de agora mudou (ou o cliente não tem mais documento). Sem o
-      // valor gravado (emitido antes da coluna) ou com o rateio fora de emissão (reaberto), compara pelo último cálculo.
-      const docs = await store.list({ mes: month });
       const out = [];
-      const latest = new Map();
-      for (const doc of docs) {
-        let desatualizado = false;
-        if (doc.situacao === 'VIGENTE') {
-          const built = now.get(doc.rateio);
-          if (built && doc.valorCentavos !== null && doc.valorCentavos !== undefined) {
-            const current = built.documents.find((d) => d.key === keyOf(doc));
-            desatualizado = !current || changed(doc, current, built.context);
-          } else if (doc.calculoId) {
-            if (!latest.has(doc.rateio)) latest.set(doc.rateio, (await calcStore.latestCalc(month, doc.rateio))?.id ?? null);
-            desatualizado = doc.calculoId !== latest.get(doc.rateio);
-          }
-        }
-
+      for (const doc of await store.list({ mes: month })) {
         // DA-26: o mapa das letras é só do registro interno; a lista não o devolve.
-        out.push({ ...doc, mapaLetras: undefined, cliente: await clientLabel(doc.clienteId), desatualizado });
+        out.push({ ...doc, mapaLetras: undefined, cliente: await clientLabel(doc.clienteId) });
       }
 
       return {
@@ -220,46 +189,22 @@ export function createEmissionService({
     },
 
     /**
-     * Emitir o lote do rateio do mês: pedido na fila; aprovado, numera, gera e guarda cada documento. Com documentos vigentes
-     * (o mês foi reaberto e fechado de novo), vale como reemissão do que mudou (DA-62): ver planOf.
+     * Emitir o lote do rateio do mês: pedido na fila; aprovado, numera, gera e guarda cada documento. Um lote só por mês: o mês
+     * fechado não muda (DA-69, que substitui a DA-62), e o documento emitido só se corrige pela reemissão, com motivo.
      */
     async requestEmission(identity, month, rateio, correlationId, { approval } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
-      const { context, documents } = await documentsOf(month, rateio);
+      const { documents } = await documentsOf(month, rateio);
       if (documents.length === 0) throw new StateConflictError('nothing-to-emit', 'Nenhum documento a emitir neste mês.');
-      const vigentes = (await store.list({ mes: month, rateio })).filter((d) => d.situacao === 'VIGENTE');
-      const plan = planOf(context, documents, vigentes);
-      if (vigentes.length > 0 && plan.novos.length + plan.reemitir.length === 0) {
-        throw new StateConflictError(
-          'already-emitted',
-          'Os documentos deste mês já foram emitidos e nenhum valor mudou: para outra versão, use a reemissão, com motivo.',
-        );
-      }
-
-      const names = async (list) => {
-        const out = [];
-        for (const d of list) out.push(d.lancamentoId ? `${d.model.cliente} (${d.model.etiqueta})` : await clientLabel(d.clienteId));
-        return out.join(', ');
+      await assertNotEmitted(month, rateio);
+      const names = [];
+      for (const d of documents) names.push(d.lancamentoId ? `${d.model.cliente} (${d.model.etiqueta})` : await clientLabel(d.clienteId));
+      const after = {
+        Competência: monthLabel(month),
+        Rateio: RATEIOS[rateio],
+        Documentos: String(documents.length),
+        Clientes: names.join(', '),
       };
-      const label = (doc) => `${doc.numero}${doc.versao > 1 ? `/v${doc.versao}` : ''}`;
-      const after =
-        vigentes.length === 0
-          ? {
-              Competência: monthLabel(month),
-              Rateio: RATEIOS[rateio],
-              Documentos: String(documents.length),
-              Clientes: await names(documents),
-            }
-          : {
-              Competência: monthLabel(month),
-              Rateio: RATEIOS[rateio],
-              'Mês reaberto (DA-62)': 'reemite só os documentos cujo valor mudou',
-              ...(plan.reemitir.length > 0
-                ? { 'Reemissão (valor mudou)': plan.reemitir.map(({ current }) => `${label(current)} → v${current.versao + 1}`).join(', ') }
-                : {}),
-              ...(plan.novos.length > 0 ? { 'Clientes novos (número novo)': await names(plan.novos) } : {}),
-              'Sem mudança (continuam vigentes)': String(plan.iguais.length),
-            };
       return write(
         identity,
         {
@@ -270,10 +215,7 @@ export function createEmissionService({
           correlationId,
           approval,
           proposal: {
-            label:
-              vigentes.length === 0
-                ? `Emitir os demonstrativos de ${RATEIOS[rateio]} de ${monthLabel(month)}`
-                : `Emitir de novo os demonstrativos de ${RATEIOS[rateio]} de ${monthLabel(month)} (mês reaberto)`,
+            label: `Emitir os demonstrativos de ${RATEIOS[rateio]} de ${monthLabel(month)}`,
             lockKey: `emissao:${month}:${rateio}`,
             before: null,
             after,
@@ -283,29 +225,13 @@ export function createEmissionService({
           },
         },
         async () => {
-          // De novo na transação: o mês continua fechado e o plano é refeito com o que vale agora.
+          // De novo na transação: o mês continua fechado e ninguém emitiu no meio.
           const { context: now, documents: current } = await documentsOf(month, rateio);
-          const stillVigentes = (await store.list({ mes: month, rateio })).filter((d) => d.situacao === 'VIGENTE');
-          const todo = planOf(now, current, stillVigentes);
-          if (stillVigentes.length > 0 && todo.novos.length + todo.reemitir.length === 0) {
-            throw new StateConflictError('already-emitted', 'Os documentos deste mês já foram emitidos e nenhum valor mudou.');
-          }
-
+          await assertNotEmitted(month, rateio);
           const numbers = [];
-          for (const { document, current: previous } of todo.reemitir) {
-            await store.markSubstituted(previous.id);
-            const doc = await emit(identity, approval, now, document, {
-              number: { numero: previous.numero, ano: previous.ano, sequencia: previous.sequencia },
-              version: previous.versao + 1,
-              previous: previous.id,
-              reason: 'Mês reaberto e fechado de novo: o valor mudou (DA-62).',
-            });
-            numbers.push(label(doc));
-          }
-
           const year = Number(monthInSaoPaulo(clock()).slice(0, 4)); // revisão da E6 (B4): o ano de São Paulo, não o do servidor
           let sequence = await store.lastSequence(year);
-          for (const document of todo.novos) {
+          for (const document of current) {
             sequence += 1;
             const doc = await emit(identity, approval, now, document, {
               number: { numero: numberOf(year, sequence), ano: year, sequencia: sequence },
@@ -319,7 +245,8 @@ export function createEmissionService({
       );
     },
 
-    /** Reemissão de um documento: nova versão do mesmo número, com motivo, pela fila; a anterior fica "substituída". */
+    /** Reemissão de um documento: nova versão do mesmo número e do MESMO valor, com motivo, pela fila; a anterior fica
+     *  "substituída". */
     async requestReissue(identity, id, reason, correlationId, { approval } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
       const text = typeof reason === 'string' ? reason.normalize('NFC').trim() : '';
@@ -364,6 +291,17 @@ export function createEmissionService({
           const { context, documents } = await documentsOf(latest.mes, latest.rateio);
           const document = documents.find((d) => d.clienteId === latest.clienteId && (d.lancamentoId ?? null) === latest.lancamentoId);
           if (!document) throw new StateConflictError('not-emittable', 'O cliente não tem mais documento neste mês.');
+          // DA-69: a reemissão corrige o documento, nunca o valor (o mês fechado não muda).
+          const emitted = latest.valorCentavos ?? null;
+          if (
+            emitted !== null &&
+            document.centavos !== null &&
+            document.centavos !== undefined &&
+            BigInt(emitted) !== BigInt(document.centavos)
+          ) {
+            throw new StateConflictError('value-changed', 'A reemissão só sai com o mesmo valor do documento emitido (DA-69).');
+          }
+
           await store.markSubstituted(id);
           const doc = await emit(identity, approval, context, document, {
             number: { numero: latest.numero, ano: latest.ano, sequencia: latest.sequencia },

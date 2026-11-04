@@ -1,7 +1,8 @@
 // Mês de competência com estado POR RATEIO (plano 2.4; DA-32) e os ajustes manuais (prompt, item 5; DA-42).
 //   ABERTO → EM_CONFERENCIA (direto, trilha) → FECHADO (pedido na fila; o gestor aprova, DA-41; recusado com ERRO na conferência)
-//   EM_CONFERENCIA → ABERTO ("voltar para lançamento", com motivo)     FECHADO → ABERTO (reabertura: pedido com justificativa)
-// Mês FECHADO não muda: assertWritable é a porta que todo lançamento e ajuste usa (409). A conferência é porta injetada: na
+//   EM_CONFERENCIA → ABERTO ("voltar para lançamento", com motivo)
+// Mês FECHADO é definitivo (DA-69, decisão do Tadeu): não reabre. O erro achado depois vira ajuste no mês seguinte, com a
+// referência ao mês original. assertWritable é a porta que todo lançamento e ajuste usa (409). A conferência é porta injetada: na
 // E1 não há sinais (entram na E6), mas o fechamento já respeita "erro bloqueia".
 import { randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
@@ -66,9 +67,21 @@ export function createCompetencesService({
   // QA da E6 (parte 2): por rateio, os tipos de ajuste que o cálculo usa (o kWh de exibição é só do G1+G2, DA-22) e, quando
   // houver, os clientes que participam no mês (o gerador: a divisão vigente). Sem registro: só "Valor (R$)", qualquer cliente.
   const adjustmentPolicies = new Map();
+  /** DA-69: os meses FECHADOS do rateio antes de month, do mais novo ao mais antigo (os que um ajuste pode corrigir). */
+  async function closedBefore(month, rateio) {
+    return (await store.list())
+      .filter((c) => c.mes < month && c.rateios.some((r) => r.rateio === rateio && r.estado === 'FECHADO'))
+      .map((c) => c.mes)
+      .sort((a, b) => b.localeCompare(a));
+  }
+
   async function adjustmentOptions(month, rateio) {
     const policy = adjustmentPolicies.get(rateio);
-    return { tipos: policy?.tipos ?? ['VALOR'], clientes: policy?.clientsOf ? await policy.clientsOf(month) : null };
+    return {
+      tipos: policy?.tipos ?? ['VALOR'],
+      clientes: policy?.clientsOf ? await policy.clientsOf(month) : null,
+      mesesReferencia: await closedBefore(month, rateio),
+    };
   }
 
   /** Gravação direta com trilha (transições que não precisam de segunda pessoa; ajustes com a exceção DA-42 marcada). */
@@ -131,7 +144,8 @@ export function createCompetencesService({
     const listed = [];
     for (const adjustment of (await store.listAdjustments(entry.id)).filter((a) => !a.excluidoEm)) {
       const view = await adjustmentView(adjustment);
-      listed.push(`${view.cliente}: ${view.valorTexto} — ${adjustment.justificativa}`);
+      const reference = adjustment.mesReferencia ? ` (corrige ${monthLabel(adjustment.mesReferencia)})` : '';
+      listed.push(`${view.cliente}: ${view.valorTexto} — ${adjustment.justificativa}${reference}`);
     }
 
     return listed.join('; ') || 'Nenhum';
@@ -355,45 +369,14 @@ export function createCompetencesService({
       );
     },
 
-    /** FECHADO → ABERTO: pedido com justificativa obrigatória; o gestor aprova. */
-    async requestReopen(identity, month, rateio, reason, correlationId, { approval } = {}) {
-      await authorizer.ensure(identity, MODULE, 'edit');
-      const { entry } = await requireRateio(month, rateio);
-      if (entry.estado !== 'FECHADO') throw new StateConflictError('wrong-state', 'Só reabre um rateio fechado.');
-      const text = reasonOf(reason, 'justificativa', 'Informe a justificativa da reabertura.');
-      const before = stateSnapshot(month, rateio, 'FECHADO');
-      const after = { ...stateSnapshot(month, rateio, 'ABERTO'), 'Justificativa da reabertura': text };
-      return write(
-        identity,
-        {
-          module: MODULE,
-          operation: 'update',
-          entityType: 'competence-rateio',
-          entityId: `${month}:${rateio}`,
-          correlationId,
-          approval,
-          proposal: {
-            label: `Reabrir ${rateioLabel(rateio)} de ${monthLabel(month)}`,
-            lockKey: `competence:${month}:${rateio}`,
-            before,
-            after,
-            routing: ROUTING,
-            replay: { action: 'requestReopen', args: { month, rateio, reason: text } },
-          },
-        },
-        async () => {
-          const { entry: current } = await requireRateio(month, rateio);
-          await moveTo(current, 'FECHADO', 'ABERTO');
-          return { before, after, result: { estado: 'ABERTO' } };
-        },
-      );
-    },
-
     /** Porta para todo lançamento e ajuste (E1+): o rateio do mês existe e NÃO está fechado. */
     async assertWritable(month, rateio) {
       const { entry } = await requireRateio(month, rateio);
       if (entry.estado === 'FECHADO') {
-        throw new StateConflictError('closed', `${rateioLabel(rateio)} de ${monthLabel(month)} está fechado: reabra o mês para corrigir.`);
+        throw new StateConflictError(
+          'closed',
+          `${rateioLabel(rateio)} de ${monthLabel(month)} está fechado e não reabre (DA-69): corrija com um ajuste no mês seguinte.`,
+        );
       }
 
       await assertNoPendingClose(month, rateio);
@@ -490,6 +473,19 @@ export function createCompetencesService({
       }
 
       const reason = reasonOf(input?.justificativa, 'justificativa', 'Informe a justificativa do ajuste.');
+      // DA-69: o erro de um mês fechado se corrige aqui, com a referência a ele (opcional; só um mês fechado anterior).
+      const reference =
+        input?.mesReferencia === undefined || input?.mesReferencia === null || input?.mesReferencia === '' ? null : input.mesReferencia;
+      if (reference !== null && !options.mesesReferencia.includes(reference)) {
+        throw new ValidationError(
+          'invalid-reference',
+          `Escolha um mês fechado do ${rateioLabel(rateio)} anterior a ${monthLabel(month)}.`,
+          {
+            field: 'mesReferencia',
+          },
+        );
+      }
+
       const adjustment = {
         id: newId(),
         competenciaRateioId: entry.id,
@@ -498,6 +494,7 @@ export function createCompetencesService({
         valorCentavos: valorCentavos === null ? null : valorCentavos.toString(),
         kwh,
         justificativa: reason,
+        mesReferencia: reference,
         mostrar: input?.mostrar === true,
         criadoPor: identity.userId,
         criadoEm: clock().toISOString(),
@@ -520,6 +517,7 @@ export function createCompetencesService({
             Tipo: ADJUSTMENT_TYPES[adjustment.tipo],
             Valor: view.valorTexto,
             Justificativa: reason,
+            ...(reference ? { 'Corrige o mês': monthLabel(reference) } : {}),
             'Mostrar no demonstrativo': adjustment.mostrar ? 'Sim' : 'Não',
           },
           correlationId,
@@ -565,7 +563,7 @@ export function createCompetencesService({
   return service;
 }
 
-/** Executor da fila: fechamento e reabertura aprovados, como quem pediu. */
+/** Executor da fila: o fechamento aprovado, como quem pediu. */
 export const competencesExecutor = (service) => (request, approval) => {
   const identity = { userId: request.requestedBy, login: request.requestedByLogin };
   const { action, args } = request.replay;
@@ -579,8 +577,9 @@ export const competencesExecutor = (service) => (request, approval) => {
     });
   }
 
+  // Pedido de reabertura que ficou na fila antes da DA-69: não executa (o mês fechado não reabre).
   if (action === 'requestReopen') {
-    return service.requestReopen(identity, args.month, args.rateio, args.reason, request.correlationId, options);
+    throw new StateConflictError('reopen-removed', 'A reabertura do mês foi retirada (DA-69): recuse este pedido.');
   }
 
   throw new TypeError(`Ação desconhecida na fila: ${action}`);

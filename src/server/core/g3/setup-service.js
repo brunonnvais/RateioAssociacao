@@ -154,7 +154,7 @@ export function createSetupService({
     if (closed) {
       throw new StateConflictError(
         'closed-month',
-        `A competência ${monthLabel(closed)} do ${SHORT} já está fechada: a alteração só pode valer depois dela. Para corrigir aquele mês, reabra-o pelo fluxo com justificativa.`,
+        `A competência ${monthLabel(closed)} do ${SHORT} já está fechada: a alteração só pode valer depois dela. Para corrigir aquele mês, use um ajuste no mês seguinte, com a referência a ele (DA-69).`,
         { field: 'inicio' },
       );
     }

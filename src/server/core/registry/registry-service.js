@@ -83,7 +83,7 @@ export function createRegistryService({
 
   /**
    * DA-47: grupo, imposto/NF e códigos que valeram num mês FECHADO não mudam (409). A mensagem diz a partir de quando lançar:
-   * o mês seguinte ao último fechado daquele rateio (ou de todos, para grupo e imposto), ou reabrir pelo fluxo justificado.
+   * o mês seguinte ao último fechado daquele rateio (ou de todos, para grupo e imposto); o mês fechado não reabre (DA-69).
    */
   async function assertClosedMonthsKept(before, after) {
     const closed = await closedMonths();
@@ -98,7 +98,7 @@ export function createRegistryService({
     );
     throw new StateConflictError(
       'closed-month',
-      `${violation.label} mudaria em ${monthLabel(violation.mes)}, mês já fechado no ${RATEIOS[violation.rateio]}. Lance a mudança como vigência a partir de ${monthLabel(from)} (próxima competência aberta) ou reabra o mês pelo fluxo com justificativa.`,
+      `${violation.label} mudaria em ${monthLabel(violation.mes)}, mês já fechado no ${RATEIOS[violation.rateio]}. Lance a mudança como vigência a partir de ${monthLabel(from)} (próxima competência aberta); para corrigir o mês fechado, use um ajuste no mês seguinte, com a referência a ele (DA-69).`,
       { field: violation.field },
     );
   }

@@ -18,6 +18,24 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 | Exceção ABL (DA-19) | Siga o SIGA. O % fixo vira parâmetro com vigência no cadastro (melhoria) |
 | Painel de conferência | ERRO bloqueia o fechamento; ALERTA e INFO não. "Soma ≠ 100%" vale para todos os rateios, **exceto o CM % do G3**, que é só INFO |
 
+## Respostas do Tadeu em 04/11/2026 (pré-requisitos da homologação)
+
+Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais dos usuários **não** entram no repositório.
+
+| Item | Resposta |
+|---|---|
+| Usuários (DA-33, N1) | Respondido: operador, aprovador, financeiro e diretoria definidos, fora do repositório |
+| Servidor e Git (DA-38, N2) | "Em processo de compras": aguardando. O roteiro de subida ganhou a opção provisória numa estação Windows |
+| Planilhas, cadastro, emissor com o modelo do orçamento, comunicado (N3, N4, N5, N9; DA-61) | O Pedro envia até 05/11/2026 |
+| DA-60 (logo VSA), DA-03 (relógios agrupados), DA-26 (letras sorteadas) | DECIDIDAS: propostas aceitas |
+| Escopo | Os 5 rateios, confirmado |
+| DA-64 | O sistema **substitui** os rateios do SIGA a partir de jan/2027, sem convivência |
+| DA-65 | Primeiro mês em produção = jan/2027 (a confirmar: é a competência 01/2027?) |
+| Regras do SIGA (DA-05 Mercado Livre fixo, DA-14 52,5/47,5 do lixo, DA-19 exceção do ABL) | O Pedro apresenta em 06/11/2026; ficam como estão até lá |
+| Item 13: mês fechado | Definitivo, sem reabertura (DA-69, nova; a DA-62 fica SUBSTITUÍDA) |
+| Item 11: PDF do lixo do cliente do contrato fixo (DA-63) | Só o valor do contrato |
+| Item 14: manutenção do G1/G2 (DA-23) | 15% por padrão, ajustável por tipo de serviço, até 25% |
+
 ## Antes da E0/E1
 
 ### DA-35 — Valores reais de clientes nas fixtures do Git
@@ -59,7 +77,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   - A tela mostra o mês como "fechado" só quando todos estiverem fechados.
 
 ### DA-33 — Usuários reais e matriz perfil × ação
-- **Situação:** ABERTA. **Decide:** Bruno/gestor da área. **Bloqueia:** E7 (o seed de desenvolvimento usa nomes fictícios).
+- **Situação:** DECIDIDA (Tadeu, 04/11/2026): operador, aprovador, financeiro e diretoria definidos. Os nomes ficam **fora do
+  repositório** (cadastro só na homologação, pela tela "Usuários"). A matriz perfil × ação é a do plano. **Decide:** Bruno/gestor da área. **Bloqueia:** E7 (o seed de desenvolvimento usa nomes fictícios).
 - **Contexto:** o prompt define os perfis, mas não quem são as pessoas.
 - **Proposta:** a matriz da seção 4 do plano.
 - **Perguntas:**
@@ -69,6 +88,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 
 ### DA-38 — Infraestrutura própria
 - **Situação:** PROPOSTA ADOTADA. **Decide:** Bruno. **Bloqueia:** E0.
+- **Servidor da homologação (N2, Tadeu, 04/11/2026):** "em processo de compras" — aguardando. Enquanto não chega, o roteiro de
+  subida tem a opção provisória numa estação Windows com Docker Desktop, com os cuidados do M4 da revisão da E7.
 - **Proposta:** containers, volumes, segredos e chave de backup próprios.
   - MySQL na porta 3320 (só em desenvolvimento; em homologação, sem porta publicada);
   - app na 5190 e E2E na 5191 (a 5180 é do E2E do PeopleFlow);
@@ -93,7 +114,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Proposta:** as regras e o oráculo usam a v39.30. Os valores CT06/CT07 do PMBOK continuam como gabarito, e a v39.30 os reproduz.
 
 ### DA-03 — Relógios de outros clientes no PDF G3
-- **Situação:** PROPOSTA ADOTADA. **Decide:** gestor da área. **Bloqueia:** E6.
+- **Situação:** DECIDIDA (Tadeu, 04/11/2026): proposta aceita, relógios **agrupados**. **Decide:** gestor da área. **Bloqueia:** E6.
 - **Contexto:** todo demonstrativo G3 mostra em R$ o relógio da Ediva, o Relógio 3 do Assaí e o vestiário, como deduções do bloco [B] (15:482-508; achado A05).
 - **Proposta:** agrupar em uma linha, "Relógios internos de outros clientes". Parâmetro `g3.relogios_outros_clientes_no_pdf` com o padrão "agrupados".
 
@@ -107,6 +128,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Proposta:** sinal INFO mostrando os dois valores.
 
 ### DA-05 — Mercado Livre usado na tarifa
+- **Apresentação em 06/11/2026** (Tadeu, 04/11): o Pedro apresenta esta regra do SIGA; fica como está até lá.
 - **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o SIGA. Parâmetro com vigência `g3.ml_tarifa_fonte` = `FIXO` (valor `g3.ml_tarifa_fixo`, R$ 1.172.958,20) ou `DO_MES` (custo de Mercado Livre da competência), como o `mlFonte` do SIGA. A pergunta abaixo continua valendo para a área de energia escolher o valor de cada vigência.
 - **O que o SIGA faz:** usa o **valor fixo** 1.172.958,20 (15:36, 15:117), e não o ML do mês (1.233.791,36 em set/2026). Gera só um aviso quando os dois diferem (15:199). Com o ML do mês, a tarifa e todos os totais mudam.
 - **Pergunta:** o fixo é regra (por contrato?) ou herança da planilha?
@@ -182,6 +204,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 ## Lixo e Gerador
 
 ### DA-14 — Repartição do excedente do Swift
+- **Apresentação em 06/11/2026** (Tadeu, 04/11): o Pedro apresenta esta regra do SIGA; fica como está até lá.
 - **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o código (52,5% Xodó / 47,5% G1/G2), documentado em `regras/lixo.md`.
 - **O que o SIGA faz:**
   - O código dá 52,5% ao Xodó (50% + 5% de 50%) e 47,5% aos clientes G1/G2 (07:78).
@@ -229,6 +252,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 ## ABL
 
 ### DA-19 — Redistribuição da exceção de pagamento
+- **Apresentação em 06/11/2026** (Tadeu, 04/11): o Pedro apresenta esta regra do SIGA; fica como está até lá.
 - **Situação:** DECIDIDA (Bruno, 28/10/2026): siga o SIGA (proporcional ao valor após gross-up). O % fixo fica no cadastro como parâmetro com vigência (melhoria; ver DA-21).
 - **O que o SIGA faz:** redistribui proporcionalmente ao **valor após gross-up** de cada cliente (18:622-643), e não pela área. Se todos têm exceção, a diferença se perde.
 - **Proposta:**
@@ -261,7 +285,10 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Pergunta ao gestor:** qual % mostrar nesse caso?
 
 ### DA-23 — Manutenção 15% G1/G2
-- **Situação:** ADOTADA a proposta (Bruno, 30/10/2026, na aprovação da E3): **confirmar na homologação com a área**. **Decide:** área de energia.
+- **Situação:** DECIDIDA a regra (Tadeu, 04/11/2026, item 14): a manutenção do G1/G2 é **15% por padrão**, ajustável **por tipo
+  de serviço**, com **limite de 25%**. **A forma no sistema está em PROPOSTA** (plano da E7.2, seção 5: campo no lançamento ou
+  parâmetro por tipo, validação de 0 a 25%, justificativa quando ≠ 15%), sem código até o aceite do Bruno. Antes: adotada a
+  proposta "continuar digitado" (Bruno, 30/10/2026). **Decide:** área de energia.
 - **O que o SIGA faz:** a divisão 15% / 85% só existe no nome das categorias (13:9, 15:15). Os dois valores são digitados.
 - **Pergunta:** derivar os dois do custo total da manutenção, com o % como parâmetro?
 - **Proposta:** continuar digitado, com sinal ALERTA se 15 + 85 não fechar com o total informado.
@@ -282,7 +309,7 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Contexto do aceite:** a tolerância de R$ 0,01 é por cliente.
 
 ### DA-26 — Letras sorteadas
-- **Situação:** PROPOSTA ADOTADA.
+- **Situação:** DECIDIDA (Tadeu, 04/11/2026): proposta aceita, letras **sorteadas** a cada emissão.
 - **O que o SIGA faz:** usa letras fixas pela posição (07:287, 07:544; achado M04).
 - **Proposta:**
   - Sorteio criptográfico a cada emissão, em todo documento ao cliente que cite outros participantes (gerador, lixo, ABL).
@@ -567,20 +594,25 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   zero". **Não bloqueia** o fechamento (só ERRO bloqueia). O cliente com 0% continua sem documento (DA-18c).
 
 ### DA-60 — Logo do cabeçalho dos PDFs
-- **Situação:** DECIDIDA PROVISORIAMENTE (Bruno, 02/11/2026); o Bruno confirma com o Tadeu qual logo vale para a Associação.
+- **Situação:** DECIDIDA (Tadeu, 04/11/2026): vale o logo da VSA, a proposta. Antes: decidida provisoriamente pelo Bruno em 02/11/2026.
 - **Decisão:** por enquanto, o logo do SIGA (`logo-vsa-anhanguera.png`) no cabeçalho dos PDFs ao cliente, **trocável**.
 - **Implementação:** arquivo `src/server/assets/logo-documentos.png` (trocar o arquivo troca o logo) ou outro PNG/JPEG
   apontado por `RA_LOGO_DOCUMENTOS` no `.env`; lido na subida (arquivo que não é imagem impede a subida, com a causa).
 
 ### DA-61 — Dados do emissor do orçamento ABL (pendência de negócio)
-- **Situação:** EM ABERTO — pendência de negócio: o Bruno pede os dados ao Tadeu.
+- **Situação:** EM ABERTO — pendência de negócio. **O Pedro envia até 05/11/2026** os dados do emissor, com o modelo do
+  orçamento (resposta do Tadeu, 04/11/2026).
 - **Contexto:** o orçamento ABL ao cliente mostra razão social, **CNPJ** (QA da E6, parte 2), endereço e contato do emissor
   (parâmetros `emissor.razao_social`, `emissor.cnpj`, `emissor.endereco` e `emissor.contato`, com vigência). Sem eles, a prévia e a emissão do ABL dizem o que falta.
 - **Até lá:** em desenvolvimento, valores **fictícios** a partir de 01/2027 (para o QA). Em homologação, os reais, lançados pela
   tela Parâmetros **antes de fechar** o ABL do mês (a DA-47 não deixa a vigência começar num mês fechado).
 
 ### DA-62 — Demonstrativos emitidos e o mês reaberto
-- **Situação:** DECIDIDA (Bruno, 02/11/2026, no QA da E6, parte 2). Origem: achado M2 da revisão independente da E6.
+- **Situação:** **SUBSTITUÍDA pela DA-69** (Tadeu, 04/11/2026: mês fechado é definitivo, não reabre). Fica o registro.
+  Antes: DECIDIDA (Bruno, 02/11/2026, no QA da E6, parte 2). Origem: achado M2 da revisão independente da E6.
+- **O que saiu na E7.2:** a reemissão automática do mês reaberto (v2 quando o valor mudou, "Desatualizado", número novo para
+  cliente novo). A coluna `demonstrativos.valor_centavos` fica (DA-50) e passa a garantir que a reemissão sai com o mesmo valor.
+  A pergunta do cliente que saiu (abaixo) deixa de existir.
 - **Contexto:** emitidos os demonstrativos, o mês pode ser reaberto, recalculado (com cliente novo, ou sem um cliente) e fechado
   de novo; antes, os emitidos ficavam VIGENTES com os valores antigos e "Pedir a emissão" era recusado.
 - **Decisão:** ao fechar de novo um mês reaberto que já tinha documentos emitidos, o **pedido de emissão passa a valer como
@@ -601,7 +633,10 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   resposta, fica (a).
 
 ### DA-63 — PDF do lixo: rótulos e o ajuste do contrato
-- **Situação:** EM ABERTO — decisão do negócio (QA da E6, parte 1). Continua a DA-18 (b).
+- **Situação:** DECIDIDO o ponto do cliente do contrato (Tadeu, 04/11/2026, item 11): o PDF dele mostra **só o valor do
+  contrato**, sem as linhas (A), (B), (C) nem o ajuste; o saldo (cálculo − contrato) continua rateado entre os demais, como hoje.
+  Feito na E7.2 (opção (d)). Os rótulos e o ajuste embutido em ADM dos demais continuam EM ABERTO — decisão do negócio (QA da
+  E6, parte 1). Continua a DA-18 (b).
 - **Pontos:**
   - **Rótulos:** na "sua parte", a linha "Coleta (parcela da Via)" é a parcela da Via. Mas o caminhão entra no pool ADM
     (linha "Custos ADM e preservação" da sua parte), e nos custos do mês aparece como "Caminhão (coleta)". Quem lê pode achar que
@@ -618,7 +653,9 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   linha só, "Valor do contrato fixo".
 
 ### DA-64 — Substituir o SIGA ou conviver com ele (e o histórico)
-- **Situação:** EM ABERTO (Bruno, 04/11/2026: pergunta ao Tadeu, prazo 06/11). **Decide:** Tadeu.
+- **Situação:** DECIDIDA (Tadeu, 04/11/2026): o sistema **substitui** os rateios do SIGA a partir de **jan/2027**, **sem
+  convivência**. Continua sem resposta só a parte do **histórico** (importar os meses anteriores ou deixá-los no SIGA): até lá,
+  fica no SIGA. **Decide:** Tadeu.
 - **Pergunta:** o sistema **substitui** o SIGA a partir de um mês, ou os dois **convivem** por um tempo (os rateios feitos nos
   dois e comparados)? E o **histórico** do SIGA (meses anteriores) é importado ou fica só no SIGA?
 - **Por que importa:** os meses abrem em ordem (o primeiro mês aberto e, depois, só o seguinte). O mês em que o sistema começa
@@ -627,7 +664,8 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Bloqueia:** o início do uso real e a ordem dos meses no teste com dados reais (`docs/homologacao/roteiro-teste-dados-reais.md`).
 
 ### DA-65 — Primeiro mês de uso em produção
-- **Situação:** EM ABERTO (Bruno, 04/11/2026). **Decide:** Tadeu / negócio.
+- **Situação:** RESPONDIDA (Tadeu, 04/11/2026): **jan/2027**. **Falta confirmar:** o primeiro mês aberto na produção é a
+  **competência 01/2027**? (O Bruno confirma com o Tadeu.) **Decide:** Tadeu / negócio.
 - **Regra já decidida (Bruno, 04/11/2026):** o banco da homologação **não vira** o de produção. A produção sobe num banco
   **novo**, com o cadastro real conferido, e o primeiro mês aberto lá é o primeiro mês real de uso.
 - **Pergunta:** qual é o **primeiro mês de uso em produção**? (Os meses abrem em ordem: o primeiro mês aberto define desde
@@ -662,6 +700,23 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Proposta:** dividir as cinco em funções menores **na primeira manutenção depois da homologação**, com o oráculo e os
   aceites protegendo o resultado, e então pôr no CI um teto de 150 linhas próprias por função. Mexer agora, antes do teste com
   dados reais, troca código já aceito sem ganho para a homologação.
+
+### DA-69 — Mês FECHADO é definitivo (substitui a DA-62)
+- **Situação:** DECIDIDA (Tadeu, 04/11/2026, item 13; repassada pelo Bruno). Feita na E7.2
+  (`docs/planos/e7.2-fechado-definitivo.md`, seção 2).
+- **Regra:** o mês fechado **não reabre**. O erro descoberto depois do fechamento vira **ajuste no mês seguinte**, com
+  justificativa e **referência ao mês original**. A **reemissão** continua, **só com os mesmos valores**, para corrigir o
+  documento (endereço, segunda via).
+- **No sistema:**
+  - saíram o botão "Pedir reabertura", a rota `POST /api/competencias/:mes/:rateio/reabertura` e a aprovação dela. Um pedido de
+    reabertura que tenha ficado na fila não executa ("A reabertura do mês foi retirada (DA-69): recuse este pedido");
+  - o ajuste (DA-42) ganhou o campo opcional "Corrige o mês" (`ajustes.mes_referencia`, migration que só acrescenta a coluna,
+    DA-50): só um mês **anterior** em que o **mesmo rateio** está **fechado**. A trilha guarda a referência; o PDF mostra "Ajuste
+    referente a Set/2026" (sem referência, "Ajuste do mês");
+  - a emissão sai **uma vez** por mês; depois, só a reemissão com motivo, que é recusada se o valor do documento mudar;
+  - as mensagens que diziam "reabra o mês" agora dizem: a mudança vale a partir do mês aberto, e o mês fechado se corrige com o
+    ajuste no mês seguinte.
+- **Continua:** "Voltar para lançamento" (de "Em conferência" para "Aberto", antes do fechamento) e a foto do fechamento (DA-49).
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

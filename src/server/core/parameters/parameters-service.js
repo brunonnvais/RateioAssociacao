@@ -153,7 +153,7 @@ export function createParametersService({
     if (closed) {
       throw new ValidationError(
         'closed-month',
-        `A competência ${monthLabel(closed)} já está fechada: a nova vigência só pode começar depois dela (reabra o mês se precisar corrigir).`,
+        `A competência ${monthLabel(closed)} já está fechada: a nova vigência só pode começar depois dela. Para corrigir aquele mês, use um ajuste no mês seguinte, com a referência a ele (DA-69).`,
         { field: 'inicio' },
       );
     }

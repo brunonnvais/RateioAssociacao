@@ -29,7 +29,11 @@ export function createDocumentBuilders({ clients, setups, competences, parameter
   const name = async (id) => (await clients.getClient(id))?.shortName ?? '(cliente removido)';
   const positive = (calc) => calc.resultado.linhas.filter((line) => BigInt(line.centavos) > 0n);
   const adjustmentsOf = async (month, rateio) =>
-    (await competences.adjustmentsAt(month, rateio)).map(({ id, mostrar }) => ({ id, mostrar }));
+    (await competences.adjustmentsAt(month, rateio)).map(({ id, mostrar, mesReferencia }) => ({
+      id,
+      mostrar,
+      mesReferencia: mesReferencia ?? null,
+    }));
 
   /** Um documento por cliente com total positivo; build devolve o modelo ou { model, letras }. */
   async function perClient(calc, build) {

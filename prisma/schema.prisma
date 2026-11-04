@@ -302,6 +302,8 @@ model Ajuste {
   /// KWH_EXIBICAO: kWh decimal canônico em texto
   kwh                 String?           @db.VarChar(40)
   justificativa       String            @db.VarChar(500)
+  /// DA-69: o mês FECHADO (AAAA-MM) do mesmo rateio que este ajuste corrige; nulo no ajuste comum
+  mesReferencia       String?           @map("mes_referencia") @db.VarChar(7)
   mostrar             Boolean
   criadoPor           String            @map("criado_por") @db.VarChar(36)
   criadoEm            DateTime          @map("criado_em") @db.DateTime(3)

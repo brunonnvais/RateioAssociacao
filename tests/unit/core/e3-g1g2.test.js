@@ -102,7 +102,7 @@ test('G12CALC-TC-001 calcular pelos serviços = cálculo puro da fixture (set/20
   assert.equal(calc.versao, 1);
 });
 
-test('DA49-G12 reabrir e recalcular o G1+G2 de um mês fechado dá o mesmo resultado se nada mudou nas entradas daquele mês', async () => {
+test('DA49-G12 o cálculo de hoje do G1+G2 de um mês fechado dá o mesmo resultado da foto, mesmo com mudanças para outubro', async () => {
   const env = await createE1World();
   const operador = env.as('operador');
   await loadG1G2Fixture(env, fixtureG1G2('2026-09'));
@@ -130,10 +130,12 @@ test('DA49-G12 reabrir e recalcular o G1+G2 de um mês fechado dá o mesmo resul
     ),
   );
 
-  await env.passThrough(() => env.competences.requestReopen(operador, '2026-09', 'G1G2', 'Conferência', 'c'));
-  const second = await env.g1g2Calc.calculate(operador, '2026-09', 'c');
+  // DA-69: o mês fechado não reabre; o cálculo de hoje dele confere com o gravado (a mudança de outubro não toca setembro).
+  assert.equal((await env.g1g2Calc.get(operador, '2026-09')).calculo.atual, true);
+  const again = calculateG1G2(await env.g1g2Calc.gather('2026-09'));
+  assert.equal(String(again.totalCobradoCentavos), String(first.resultado.totalCobradoCentavos));
   assert.deepEqual(
-    [second.versao, second.hash, second.resultado.totalCobradoCentavos],
-    [2, first.hash, first.resultado.totalCobradoCentavos],
+    again.linhas.map((l) => [l.clienteId, String(l.centavos)]),
+    first.resultado.linhas.map((l) => [l.clienteId, String(l.centavos)]),
   );
 });

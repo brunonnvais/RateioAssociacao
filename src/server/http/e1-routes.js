@@ -1,5 +1,5 @@
 // API da E1 (docs/planos/e1-cadastros-parametros.md). Nenhuma regra aqui: tudo no núcleo; a rota confere a permissão antes
-// de ler o corpo e traduz para o contrato em português. Gravações de cadastro, parâmetros, fechamento e reabertura viram
+// de ler o corpo e traduz para o contrato em português. Gravações de cadastro, parâmetros e fechamento viram
 // pedido (202); transições diretas e ajustes respondem 200 (trilha). Números sempre em TEXTO pt-BR (leitor único).
 //   Grupos      GET/POST /api/grupos · PUT /api/grupos/:id
 //   Clientes    GET /api/clientes (grid) · GET /api/clientes/exportar.csv · GET /api/clientes/opcoes · GET /api/clientes/formulario
@@ -8,7 +8,7 @@
 //   Parâmetros  GET /api/parametros?mes= · GET /api/parametros/:chave · POST /api/parametros/:chave/vigencias
 //               POST /api/parametros/:chave/vigencias/:id/cancelamento (DA-48)
 //   Competência GET/POST /api/competencias · GET /api/competencias/:mes
-//               POST /api/competencias/:mes/:rateio/(conferencia|voltar|fechamento|reabertura|ajustes)
+//               POST /api/competencias/:mes/:rateio/(conferencia|voltar|fechamento|ajustes); sem reabertura (DA-69)
 //   Ajustes     POST /api/ajustes/:id/exclusao
 import { CODE_TYPES } from '../core/registry/registry-service.js';
 import { formatCnpj } from '../core/registry/cnpj.js';
@@ -264,6 +264,8 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
         // QA da E6 (parte 2): tipos de ajuste e clientes (null = todos) que valem para o rateio no mês.
         tiposAjuste: entry.opcoesAjuste.tipos.map((valor) => ({ valor, rotulo: ADJUSTMENT_TYPES[valor] })),
         clientesAjuste: entry.opcoesAjuste.clientes,
+        // DA-69: os meses fechados que um ajuste deste mês pode corrigir.
+        mesesReferencia: entry.opcoesAjuste.mesesReferencia.map((valor) => ({ valor, rotulo: monthLabel(valor) })),
         ajustes:
           entry.ajustes?.map((a) => ({
             id: a.id,
@@ -271,6 +273,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
             tipo: a.tipo,
             valor: a.valorTexto,
             justificativa: a.justificativa,
+            mesReferencia: a.mesReferencia ? monthLabel(a.mesReferencia) : null,
             mostrar: a.mostrar,
             criadoEm: a.criadoEm,
             excluido: Boolean(a.excluidoEm),
@@ -287,20 +290,16 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     } else if (action === 'voltar') {
       const body = await readBody(request, response, ['motivo']);
       ok(response, await competences.backToOpen(identity, month, rateio, body.motivo, correlationId));
-    } else if (action === 'fechamento') {
+    } else {
       // ABL sem lançamento: só com a confirmação explícita (QA da E4, defeito 5).
       const body = await readBody(request, response, ['confirmarSemLancamentos']);
       await competences.requestClose(identity, month, rateio, correlationId, { confirmEmpty: body.confirmarSemLancamentos === true });
-      done(response);
-    } else {
-      const body = await readBody(request, response, ['justificativa']);
-      await competences.requestReopen(identity, month, rateio, body.justificativa, correlationId);
       done(response);
     }
   };
 
   async function addAdjustment(request, response, identity, month, rateio) {
-    const body = await readBody(request, response, ['cliente', 'tipo', 'valor', 'justificativa', 'mostrar']);
+    const body = await readBody(request, response, ['cliente', 'tipo', 'valor', 'justificativa', 'mesReferencia', 'mostrar']);
     ok(response, await competences.addAdjustment(identity, { ...body, mes: month, rateio }, response.locals.correlationId));
   }
 
@@ -333,7 +332,6 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       ['POST', re(`/api/competencias/${MONTH}/${RATEIO}/conferencia`), ['competences', 'edit'], transition('conferencia')],
       ['POST', re(`/api/competencias/${MONTH}/${RATEIO}/voltar`), ['competences', 'edit'], transition('voltar')],
       ['POST', re(`/api/competencias/${MONTH}/${RATEIO}/fechamento`), ['competences', 'edit'], transition('fechamento')],
-      ['POST', re(`/api/competencias/${MONTH}/${RATEIO}/reabertura`), ['competences', 'edit'], transition('reabertura')],
       ['POST', re(`/api/competencias/${MONTH}/${RATEIO}/ajustes`), ['adjustments', 'create'], addAdjustment],
       ['POST', re(`/api/ajustes/${ID}/exclusao`), ['adjustments', 'create'], removeAdjustment],
     ],

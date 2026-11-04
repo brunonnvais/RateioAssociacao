@@ -154,7 +154,7 @@ export function createMemoryCompetenceStore() {
       return adjustments.has(id) ? copy(adjustments.get(id)) : null;
     },
     async insertAdjustment(adjustment) {
-      adjustments.set(adjustment.id, copy(adjustment));
+      adjustments.set(adjustment.id, copy({ mesReferencia: null, ...adjustment }));
     },
     async markAdjustmentRemoved(id, { excluidoPor, excluidoEm, motivoExclusao }) {
       adjustments.set(id, { ...adjustments.get(id), excluidoPor, excluidoEm, motivoExclusao });

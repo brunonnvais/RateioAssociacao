@@ -1,5 +1,5 @@
 // Competências (E1, plano 2.4; DA-32): o mês tem um estado POR RATEIO. ABERTO → EM CONFERÊNCIA é direto (trilha); voltar
-// para lançamento pede motivo; fechamento e reabertura (com justificativa) viram pedido para o gestor (DA-41). Ajustes
+// para lançamento pede motivo; o fechamento vira pedido para o gestor (DA-41); fechado é definitivo (DA-69). Ajustes
 // manuais (DA-42) só com o rateio aberto ou em conferência; excluir pede motivo e nada some da trilha.
 import { el } from '../dom.js';
 import { stateView } from '../components/state.js';
@@ -84,7 +84,7 @@ export function competencesPage({ navigate, takeFlash }) {
   return [
     el('h1', {}, ['Competências']),
     el('p', { class: 'pf-muted' }, [
-      'Cada mês tem os 5 rateios, cada um com o seu estado: Aberto → Em conferência → Fechado. Mês fechado não muda; reabrir pede justificativa e aprovação.',
+      'Cada mês tem os 5 rateios, cada um com o seu estado: Aberto → Em conferência → Fechado. Mês fechado é definitivo: um erro achado depois se corrige com um ajuste no mês seguinte.',
     ]),
     status.node,
     list,
@@ -200,17 +200,12 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
       });
       nodes.push(backToOpen.button, backToOpen.dialog, close, empty.dialog);
     } else if (entry.estado === 'FECHADO') {
-      const reopen = reasonDialog({
-        id: `pf-reabrir-${entry.rateio}`,
-        buttonLabel: 'Pedir reabertura',
-        buttonClass: 'pf-button--danger',
-        heading: `Pedir a reabertura de ${entry.rateioRotulo}?`,
-        text: 'Vai para aprovação do gestor. Aprovada, o rateio volta a "Aberto" e aceita lançamentos e ajustes de novo.',
-        label: 'Justificativa',
-        confirmLabel: 'Enviar para aprovação',
-        onConfirm: (justificativa) => act('POST', api(entry.rateio, 'reabertura'), { justificativa }, ''),
-      });
-      nodes.push(reopen.button, reopen.dialog);
+      // DA-69: mês fechado é definitivo; o erro achado depois vira ajuste no mês seguinte, com a referência a este mês.
+      nodes.push(
+        el('p', { class: 'pf-muted' }, [
+          'Fechado e definitivo. Para corrigir, lance um ajuste no mês seguinte, com a referência a este mês.',
+        ]),
+      );
     }
 
     return nodes;
@@ -220,6 +215,7 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
     const item = el('li', { class: `pf-card pf-list-card${adjustment.excluido ? ' pf-list-card--removed' : ''}` }, [
       el('p', { class: 'pf-list-card-title' }, [el('strong', {}, [adjustment.cliente]), ' · ', adjustment.valor]),
       el('p', {}, [`Justificativa: ${adjustment.justificativa}`]),
+      ...(adjustment.mesReferencia ? [el('p', {}, [`Corrige o mês ${adjustment.mesReferencia}`])] : []),
       el('p', { class: 'pf-muted' }, [adjustment.mostrar ? 'Aparece no demonstrativo' : 'Não aparece no demonstrativo']),
     ]);
     if (adjustment.excluido) {
@@ -249,6 +245,8 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
     const tipo = select(`${prefix}-tipo`, entry.tiposAjuste, 'VALOR');
     const valor = el('input', { id: `${prefix}-valor`, type: 'text', inputmode: 'decimal' });
     const justificativa = el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '3' });
+    // DA-69: o mês fechado não reabre; o erro dele se corrige aqui, com a referência ao mês original.
+    const referencia = select(`${prefix}-referencia`, entry.mesesReferencia, '', 'Nenhum (ajuste deste mês)');
     const mostrar = el('input', { type: 'checkbox', id: `${prefix}-mostrar`, checked: '' });
     const errorOf = (control) => el('p', { id: `${control.id}-erro`, class: 'pf-field-error', hidden: '' });
     const save = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, ['Lançar ajuste']);
@@ -266,6 +264,16 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
         errorOf(valor),
       ]),
       el('div', { class: 'pf-field' }, [el('label', { for: justificativa.id }, ['Justificativa']), justificativa, errorOf(justificativa)]),
+      ...(entry.mesesReferencia.length > 0
+        ? [
+            el('div', { class: 'pf-field' }, [
+              el('label', { for: referencia.id }, ['Corrige o mês (fechado)']),
+              el('p', { class: 'pf-field-hint' }, ['Só para corrigir um erro achado depois do fechamento daquele mês.']),
+              referencia,
+              errorOf(referencia),
+            ]),
+          ]
+        : []),
       el('div', { class: 'pf-picker-option' }, [mostrar, el('label', { for: mostrar.id }, ['Mostrar no demonstrativo'])]),
       el('div', { class: 'pf-form-actions' }, [save]),
     ]);
@@ -279,12 +287,13 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
         tipo: tipo.value,
         valor: valor.value,
         justificativa: justificativa.value,
+        mesReferencia: referencia.value,
         mostrar: mostrar.checked,
       };
       const { status: code, body: answer } = await requestJson('POST', api(entry.rateio, 'ajustes'), payload);
       save.disabled = false;
       if (code === 200) return reload('Ajuste lançado e registrado na trilha.');
-      const inputs = { cliente, valor, justificativa };
+      const inputs = { cliente, valor, justificativa, mesReferencia: referencia };
       status.fieldErrors({
         errors: answer?.erros ?? [],
         inputs,

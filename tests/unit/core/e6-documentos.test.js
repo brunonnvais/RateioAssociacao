@@ -93,12 +93,27 @@ test('E6-DOC-002 gerador: letras sorteadas a cada documento, mapa só interno; o
   );
 });
 
-test('E6-DOC-003 lixo: cliente do contrato com as três linhas proporcionais fechando em R$ 3.500,00; cliente com 0% sem documento (DA-18c)', async () => {
+test('E6-DOC-003 lixo: o cliente do contrato vê só o valor do contrato, sem (A), (B), (C) nem o ajuste (DA-63, item 11); cliente com 0% sem documento (DA-18c)', async () => {
   const env = await createE1World();
+  const operador = env.as('operador');
   await loadLixoFixture(env, fixtureLixo('2026-08'));
-  await env.lixoCalc.calculate(env.as('operador'), '2026-08', 'c');
-  const { snapshot, documents } = await documentsOf(env, '2026-08', 'LIXO');
-  await textsWithoutOthers(
+  const contractId = (await env.registryStore.findClientByShortName('CLI-32')).id;
+  await env.competences.addAdjustment(
+    operador,
+    {
+      mes: '2026-08',
+      rateio: 'LIXO',
+      cliente: contractId,
+      tipo: 'VALOR',
+      valor: '-20,00',
+      justificativa: 'Crédito fictício',
+      mostrar: false,
+    },
+    'c',
+  );
+  await env.lixoCalc.calculate(operador, '2026-08', 'c');
+  const { calc, snapshot, documents } = await documentsOf(env, '2026-08', 'LIXO');
+  const texts = await textsWithoutOthers(
     env,
     documents,
     snapshot.entradas.cadastroClientes.map((c) => c.nome),
@@ -106,12 +121,18 @@ test('E6-DOC-003 lixo: cliente do contrato com as três linhas proporcionais fec
   assert.ok(!documents.some((d) => d.model.cliente === 'CLI-07'), 'CLI-07 (0%) não tem documento');
   const contract = documents.find((d) => d.model.cliente === 'CLI-32');
   const [part] = contract.model.secoes;
-  const cents = part.linhas.map(([, value]) => BigInt(value.replace(/\D/g, '')));
-  assert.equal(
-    cents.reduce((a, b) => a + b, 0n),
-    350000n,
-  );
-  assert.equal(part.total[1], 'R$ 3.500,00');
+  // Uma linha com o contrato; o ajuste manual (mesmo o não mostrado) em linha própria, para a do contrato não mudar.
+  assert.deepEqual(part.linhas, [
+    ['Valor do contrato fixo', 'R$ 3.500,00'],
+    ['Ajuste do mês', 'R$ -20,00'],
+  ]);
+  assert.equal(part.total[1], 'R$ 3.480,00');
+  assert.doesNotMatch(texts.get('CLI-32'), /Coleta \(parcela da Via\)/);
+  // Os demais continuam com (A), (B) e (C), e o saldo do contrato fica com eles, como no cálculo (que não muda).
+  const others = documents.filter((d) => d.model.cliente !== 'CLI-32');
+  assert.ok(others.every((d) => d.model.secoes[0].linhas[2][0] === 'Custos ADM e preservação'));
+  const contractLine = calc.resultado.linhas.find((l) => l.clienteId === contractId);
+  assert.equal(BigInt(contractLine.centavos), 348000n);
 });
 
 test('E6-DOC-004 ABL: orçamento por participante; sem os dados do emissor, a emissão diz o que falta; nenhum outro cliente', async () => {

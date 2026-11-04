@@ -64,7 +64,7 @@ test('DA53-TC-001 código dado na criação, em sequência (CLI-0001…), e que 
   assert.equal(detail.client.codigo, 1);
 });
 
-test('DA53-TC-002 G1+G2: renomear e recalcular o mês reaberto não move nenhum centavo (empate de R$ 100,00 ÷ 3)', async () => {
+test('DA53-TC-002 G1+G2: renomear e recalcular o mês não move nenhum centavo (empate de R$ 100,00 ÷ 3)', async () => {
   const env = await createE1World();
   const operador = env.as('operador');
   await env.passThrough(() => env.registry.createGroup(operador, { codigo: 'G1', nome: 'Galpão G1' }, 'c'));
@@ -93,39 +93,34 @@ test('DA53-TC-002 G1+G2: renomear e recalcular o mês reaberto não move nenhum 
     ],
   );
 
+  // CLI-03 vira o último pelo nome; CLI-02, o primeiro. Pela regra antiga (nome curto), o centavo iria para CLI-02.
+  await rename(env, await id('CLI-03'), 'ZZZ');
+  await rename(env, await id('CLI-02'), 'AAA');
+  const second = await env.g1g2Calc.calculate(operador, MONTH, 'c');
+  assert.equal(second.versao, 2);
+  assert.equal(second.hash, first.hash);
+  assert.deepEqual(centsById(second.resultado.linhas), centsById(first.resultado.linhas));
+
   await env.competences.sendToReview(operador, MONTH, 'G1G2', 'c');
   await env.passThrough(() => env.competences.requestClose(operador, MONTH, 'G1G2', 'c'));
   const foto = await env.g3CalcStore.latestSnapshot(MONTH, 'G1G2');
   assert.deepEqual(
     foto.entradas.cadastroClientes.map((c) => [c.codigo, c.nome]),
     [
-      [1, 'CLI-03'],
+      [1, 'ZZZ'],
       [2, 'CLI-01'],
-      [3, 'CLI-02'],
+      [3, 'AAA'],
     ],
     'a foto guarda o código, na ordem do código',
   );
-
-  // CLI-03 vira o último pelo nome; CLI-02, o primeiro. Pela regra antiga (nome curto), o centavo iria para CLI-02.
-  await rename(env, await id('CLI-03'), 'ZZZ');
-  await rename(env, await id('CLI-02'), 'AAA');
-  await env.passThrough(() => env.competences.requestReopen(operador, MONTH, 'G1G2', 'Conferência', 'c'));
-  const second = await env.g1g2Calc.calculate(operador, MONTH, 'c');
-  assert.equal(second.versao, 2);
-  assert.equal(second.hash, first.hash);
-  assert.deepEqual(centsById(second.resultado.linhas), centsById(first.resultado.linhas));
 });
 
-test('DA53-TC-003 G3 (fixture de aceite, com o empate do VUC): renomear todos e recalcular o mês reaberto não move nenhum centavo', async () => {
+test('DA53-TC-003 G3 (fixture de aceite, com o empate do VUC): renomear todos e recalcular o mês não move nenhum centavo', async () => {
   const env = await createE1World();
   const operador = env.as('operador');
   await loadG3Fixture(env, fixtureAceite(MONTH));
   const first = await env.g3Calc.calculate(operador, MONTH, 'c');
-  await env.competences.sendToReview(operador, MONTH, 'G3', 'c');
-  await env.passThrough(() => env.competences.requestClose(operador, MONTH, 'G3', 'c'));
-
   await renameAllReversed(env);
-  await env.passThrough(() => env.competences.requestReopen(operador, MONTH, 'G3', 'Conferência', 'c'));
   const second = await env.g3Calc.calculate(operador, MONTH, 'c');
   assert.equal(second.hash, first.hash);
   const vuc = (calc) =>
@@ -137,7 +132,7 @@ test('DA53-TC-003 G3 (fixture de aceite, com o empate do VUC): renomear todos e 
   assert.deepEqual(centsById(second.resultado.linhas), centsById(first.resultado.linhas));
 });
 
-test('DA53-TC-004 ABL: renomear e relançar no mês reaberto não move nenhum centavo (empate de R$ 1,00 ÷ 3)', async () => {
+test('DA53-TC-004 ABL: renomear e relançar no mês não move nenhum centavo (empate de R$ 1,00 ÷ 3)', async () => {
   const env = await createE1World();
   const operador = env.as('operador');
   const clientes = ['CLI-03', 'CLI-01', 'CLI-02'];
@@ -164,21 +159,20 @@ test('DA53-TC-004 ABL: renomear e relançar no mês reaberto não move nenhum ce
   const before = await cents();
   assert.equal(before[await clientId('CLI-03')][0], '0,34', 'o centavo do valor-base vai ao primeiro criado (CLI-0001)');
 
-  await env.closeMonth(MONTH, 'ABL');
-  const foto = await env.g3CalcStore.latestSnapshot(MONTH, 'ABL');
-  assert.deepEqual(
-    foto.entradas.cadastroClientes.map((c) => c.codigo),
-    [1, 2, 3],
-  );
-
   const [cli03, cli02] = [await clientId('CLI-03'), await clientId('CLI-02')];
   await rename(env, cli03, 'ZZZ');
   await rename(env, cli02, 'AAA');
-  await env.passThrough(() => env.competences.requestReopen(operador, MONTH, 'ABL', 'Conferência', 'c'));
   assert.equal((await env.abl.list(operador, MONTH)).lancamentos[0].atual, true);
   // Força o recálculo (descrição nova) e confere centavo a centavo.
   await env.passThrough(() =>
     env.abl.update(operador, created.id, { ...input, descricao: 'Empate (relançado)', justificativa: 'Recálculo' }, 1, 'c'),
   );
   assert.deepEqual(await cents(), before);
+
+  await env.closeMonth(MONTH, 'ABL');
+  const foto = await env.g3CalcStore.latestSnapshot(MONTH, 'ABL');
+  assert.deepEqual(
+    foto.entradas.cadastroClientes.map((c) => c.codigo),
+    [1, 2, 3],
+  );
 });
