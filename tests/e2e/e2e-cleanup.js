@@ -21,3 +21,28 @@ export async function deleteE2EApprovals() {
     await connection.end();
   }
 }
+
+/**
+ * DA-69: o sistema não reabre um mês fechado. O teste da competência (e1-cadastros) fecha o ABL de um mês; os outros arquivos
+ * cadastram clientes com vigência que cobre esse mês e contam com ele aberto (DA-47). No fim do arquivo, o estado volta a
+ * ABERTO direto no banco de TESTE (nunca pelo sistema, que não tem essa porta), para os arquivos não dependerem da ordem.
+ */
+export async function restoreE2EOpenRateio(month, rateio) {
+  assertDatabaseMatchesEnvironment('test', E2E_DATABASE);
+  const database = e2eDatabase();
+  const connection = await mysql.createConnection({
+    host: database.host,
+    port: database.port,
+    user: database.user,
+    password: database.password,
+    database: database.name,
+  });
+  try {
+    await connection.query(
+      "UPDATE `competencia_rateios` r JOIN `competencias` c ON c.`id` = r.`competencia_id` SET r.`estado` = 'ABERTO' WHERE c.`mes` = ? AND r.`rateio` = ?",
+      [month, rateio],
+    );
+  } finally {
+    await connection.end();
+  }
+}

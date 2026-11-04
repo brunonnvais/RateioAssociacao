@@ -4,7 +4,7 @@
 // FICTÍCIOS (CLI-xx). Sem retry.
 import { test, expect } from '@playwright/test';
 import { openSession } from './e2e-approvals.js';
-import { deleteE2EApprovals } from './e2e-cleanup.js';
+import { deleteE2EApprovals, restoreE2EOpenRateio } from './e2e-cleanup.js';
 
 const errors = new WeakMap();
 const expected = new WeakMap(); // trechos de erro de console esperados no teste (ex.: a recusa pedida de propósito)
@@ -13,6 +13,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.afterAll(async () => {
   await deleteE2EApprovals();
+  await restoreE2EOpenRateio('2026-09', 'ABL'); // DA-69: ver a função
 });
 
 test.beforeEach(async ({ page }) => {
@@ -155,7 +156,7 @@ test('competência: abrir set/2026 → conferência → fechamento aprovado → 
   await expect(abl.getByText(/Fechado e definitivo/)).toBeVisible();
 
   // O erro de setembro vira ajuste em outubro, com a referência a setembro.
-  await page.getByRole('link', { name: 'Competências' }).click();
+  await page.goto('/competencias');
   await page.getByLabel('Mês de competência').fill('2026-10');
   await page.getByRole('button', { name: 'Abrir mês' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Competência 10/2026');

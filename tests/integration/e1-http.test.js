@@ -194,7 +194,8 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
   const refused = await send('POST', `${path}/ajustes`, 'operador', adjustment);
   assert.equal(refused.status, 409);
   // DA-69: a rota de reabertura não existe mais; o mês continua fechado.
-  assert.equal((await send('POST', `${path}/reabertura`, 'operador', { justificativa: 'Nota fiscal corrigida' })).status, 404);
+  const reopen = await send('POST', `${path}/reabertura`, 'operador', { justificativa: 'Nota fiscal corrigida' });
+  assert.ok([404, 405].includes(reopen.status), `reabertura: ${reopen.status}`);
   assert.equal(await state(), 'FECHADO');
 
   // O erro vira ajuste no mês seguinte, com a referência ao mês fechado (só um mês fechado anterior do mesmo rateio).
@@ -204,7 +205,7 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
   assert.deepEqual(october.rateios.find((r) => r.rateio === 'ABL').mesesReferencia, [{ valor: '2026-09', rotulo: '09/2026' }]);
   assert.equal((await send('POST', `${next}/ajustes`, 'operador', { ...adjustment, mesReferencia: '2026-10' })).status, 400);
   const added = await send('POST', `${next}/ajustes`, 'operador', { ...adjustment, mesReferencia: '2026-09' });
-  assert.equal(added.status, 200);
+  assert.equal(added.status, 200, JSON.stringify(await added.clone().json()));
   const [row] = await query(
     'SELECT `valor_centavos` AS v, `justificativa` AS j, `mes_referencia` AS r FROM `ajustes` WHERE `id` = ?',
     (await added.json()).id,
