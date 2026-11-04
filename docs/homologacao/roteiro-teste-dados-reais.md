@@ -1,0 +1,123 @@
+# Rateio da Associação — Roteiro de teste com dados reais (homologação)
+
+Para a equipe que testa na homologação (Bruno, Facilities e Financeiro). Mês de referência: **set/2026**; ago/2026 entra como
+segundo mês se as planilhas chegarem (veja o aviso da seção 3). Instalação: `roteiro-de-subida.md`. Uso do dia a dia: guia do
+operador.
+
+> **Regras que valem do primeiro ao último dia**
+>
+> 1. **Dado real só na homologação**, e só **depois** da cópia de segurança com a restauração testada (roteiro de subida,
+>    passo 6).
+> 2. **Nenhum usuário fictício** e **nenhuma senha de desenvolvimento** na homologação.
+> 3. **Nomes reais nunca entram no repositório**. Ficam só no cadastro dentro da homologação. A ficha de resultado preenchida
+>    (seção 5) fica com o Bruno, fora do Git.
+> 4. Toda mudança de cadastro e de parâmetro vai pela **fila de aprovação**: quem pede não aprova.
+
+## 1. Pré-requisitos do negócio
+
+Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. Quando chegar a resposta, só muda a coluna "Situação".
+
+| # | O que | Quem | Situação | Bloqueia |
+|---|---|---|---|---|
+| N1 | **Usuários e perfis**: nome e e-mail de quem é OPERADOR, APROVADOR, FINANCEIRO e DIRETORIA (DA-33) | Tadeu | aguardando | P1 e T8 (e todo o resto, que precisa de quem opere e aprove) |
+| N2 | **Servidor de homologação** com Docker e o **repositório Git corporativo** (K12) | TI / Tadeu | aguardando | A instalação (roteiro de subida) e, portanto, todos os passos |
+| N3 | **Planilhas de ago e set/2026 dos 5 rateios** (DA-28) | Pedro | aguardando | T2 (entradas do G3), T9 a T12 e o segundo mês (ago/2026) |
+| N4 | **Cadastro real dos clientes**: razão social, CNPJ, grupo, NF e % de imposto, contato (DA-30) | Facilities / Financeiro | aguardando | P2, P3 e, por consequência, P4 a P6 e todos os testes |
+| N5 | **Emissor do orçamento ABL**: razão social, CNPJ, endereço e contato (DA-61); **arquivo do logo** (DA-60) | Tadeu | aguardando | P6; T5 e T12 (o orçamento ABL); o cabeçalho de todos os PDFs (sem o logo, sai o provisório) |
+| N6 | **DA-03**: relógios de outros clientes no PDF do G3 (agrupados × um a um) | Gestor da área | aguardando | T5 (conferência do PDF do G3) |
+| N7 | **DA-26**: letras sorteadas a cada documento | Gestor da área | aguardando | T5 (PDFs do gerador e do lixo) |
+| N8 | **DA-63**: PDF do lixo (rótulos, ajuste do contrato em ADM, cliente do contrato fixo) | Gestor da área | aguardando | T11 (PDF do lixo) |
+| N9 | **Texto do modelo do comunicado** do ABL | Facilities | aguardando | P5 (modelo) e T12 (comunicado) |
+| N10 | **DA-62**: o documento do cliente que saiu do mês (fica vigente e "Desatualizado"?) | Negócio | aguardando | T7 (reabertura e reemissão) |
+| N11 | **DA-23** (manutenção 15% G1/G2) e **DA-24** (totais do grupo no PDF do G1+G2), com a Facilities | Facilities | aguardando | T9 (G1+G2) |
+| N12 | **DA-64**: o sistema **substitui** o SIGA ou **convive** com ele por um tempo (e se importa o histórico) | Tadeu | aguardando | O início do uso real; a ordem dos meses (seção 3) |
+
+## 2. Preparação (cadastro real)
+
+Feita pela tela, por um OPERADOR, com a aprovação de um APROVADOR. O guia do operador explica cada tela.
+
+| Passo | O que | Onde |
+|---|---|---|
+| P1 | **Usuários** com os perfis de N1. Os dois administradores do primeiro acesso criam os demais, um aprovando o pedido do outro | Usuários |
+| P2 | **Grupos** (G1, G2, G3, os do ABL) | Grupos |
+| P3 | **Clientes** de N4, cada um com grupo e vigência, NF e % de imposto, códigos (UC/CV) e contato. Os **apelidos** (aliases) dos nomes que mudam entre módulos (DA-30) | Clientes |
+| P4 | **Parâmetros com vigência** desde o primeiro mês do teste: tarifas e fatores do G3, gerador (L/h, kW/h, diesel, manutenção, depreciação, divisão), lixo (taxa adm., caminhão, pragas, pesagem, contrato, clientes de papel especial, divisão), ABL (taxa adm. padrão), conferência (variação máxima) | Parâmetros |
+| P5 | **Cadastros dos rateios**: G3 (categorias de custo, linhas do espelho da fatura, relógios), G1+G2 (categorias), ABL (áreas por cliente e grupo e o **modelo do comunicado**, N9) | Cadastros do G3, do G1+G2 e do ABL |
+| P6 | **Emissor do orçamento** (N5) nos parâmetros `emissor.*`, **antes de fechar** o ABL do mês (a vigência não começa num mês fechado, DA-47). O **logo** pelo TI (roteiro de subida, passo 8) | Parâmetros; TI |
+
+### Lista de conferência do cadastro (antes do T1)
+
+| ✓ | Item | Como conferir |
+|---|---|---|
+| ☐ | Clientes | Cada cliente do mês aparece em "Clientes" com o grupo certo e a vigência desde o mês do teste; NF e % de imposto conferem com o Financeiro |
+| ☐ | Grupos | G1, G2, G3 e os grupos do ABL existem e estão ativos |
+| ☐ | Parâmetros com vigência | Em "Parâmetros", cada valor tem vigência que cobre o mês do teste (nenhum "sem vigência no mês") |
+| ☐ | Cadastros do G3 e do G1+G2 | As categorias e as linhas do espelho batem com a fatura; cada relógio tem o destino certo (cliente, divisão ou não cobrado) |
+| ☐ | Áreas do ABL | A soma das áreas por grupo bate com a planta; quem paga % fixo está como % fixo; vacância e "Outros" desmarcados (DA-21) |
+| ☐ | Modelo do comunicado | Um só ativo (DA-58), com o texto da Facilities (N9) e as unidades no texto ("{{participacao}}%", "R$ {{valor}}") |
+| ☐ | Emissor (DA-61) | Os quatro parâmetros `emissor.*` com vigência no mês do ABL |
+| ☐ | Logo (DA-60) | A prévia de um PDF mostra o logo da Associação (não o provisório) |
+
+## 3. O mês de referência: set/2026
+
+> **Aviso: os meses abrem em ordem.** A homologação abre o primeiro mês e, depois, só o seguinte ao último aberto. Se
+> **ago/2026** for testado, ele precisa ser aberto **antes** de set/2026. Decidir antes do T1: só set/2026, ou ago e set
+> (com as planilhas de ago, N3). Começar por set/2026 impede voltar para ago depois.
+
+| Passo | O que fazer | Esperado |
+|---|---|---|
+| T1 | Abrir a competência do mês | Os 5 rateios aparecem como "Aberto" |
+| T2 | **G3**: lançar as entradas de set/2026, as mesmas do SIGA (espelho da fatura ENEL, custos, leituras dos relógios, consumos e CM %, câmaras, VUC, manutenção designada, ajustes) e calcular | Os valores da tabela do critério do G3 (abaixo), dentro de **R$ 0,01** |
+| T3 | Ler o **painel de conferência** | Nenhum ERRO; os ALERTAs e INFOs fazem sentido (mês anterior, variação, CM % acima de 100% com o excedente) |
+| T4 | Enviar para conferência e **pedir o fechamento**; outra pessoa aprova | O rateio fica "Fechado"; a tela do aprovador mostra o resumo; quem pediu não consegue aprovar |
+| T5 | **Emitir** os demonstrativos (pedido e aprovação) e abrir o PDF de **cada** cliente | Cada PDF: uma página, o valor do cálculo, o número RA-2026-NNNNNN, **nenhum nome de outro cliente** (relógios de outros agrupados, N6; letras no gerador e no lixo, N7) |
+| T6 | Baixar o **Excel interno** | Todos os clientes pelo nome; as fórmulas recalculam; a coluna "Cobrado (sistema)" bate com os PDFs; a linha "Ajustes manuais + arredondamento" dá só os ajustes |
+| T7 | **Reabrir** o rateio (com motivo, pela fila), mudar uma entrada, calcular, fechar e emitir de novo | Só o documento que mudou ganha a v2 com o mesmo número; os outros seguem vigentes e sem marca (DA-62; cliente que saiu: N10) |
+| T8 | Entrar com cada perfil (N1) | OPERADOR lança e pede; APROVADOR aprova; FINANCEIRO e DIRETORIA só consultam e baixam; ninguém vê "Usuários" sem permissão |
+
+### Critério de aceite do G3, set/2026 (PMBOK CT06/CT07, tolerância R$ 0,01)
+
+| Item | Esperado |
+|---|---|
+| Tarifa (R$/kWh) | 0,3687575101 |
+| Base [C] | R$ 2.236.755,47 |
+| Base C − manutenção 85% (Seara) | R$ 2.222.390,47 |
+| Seara | R$ 366.965,18 |
+| Friboi | R$ 228.612,96 |
+| JBS - Swift | R$ 645.284,09 |
+| Assaí | R$ 689.167,19 |
+| GPA | R$ 459.805,61 |
+| Ediva | R$ 2.356,36 |
+
+Condição do PMBOK: os custos de set/2026 são os da planilha (no SIGA, o botão "Carregar da planilha").
+
+### Os outros rateios: **depende das planilhas do Pedro (N3)**
+
+| Passo | Rateio | Critério |
+|---|---|---|
+| T9 | **G1+G2** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA do mesmo mês, dentro de R$ 0,01; a soma dos clientes igual ao total dos custos (o SIGA passa 1 centavo em set/2026; o sistema fecha exato); DA-23 e DA-24 confirmadas (N11) |
+| T10 | **Gerador** (depende das planilhas do Pedro) | Valor do kW e cada cliente iguais ao SIGA, dentro de R$ 0,01 |
+| T11 | **Lixo** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA, dentro de R$ 0,01; o cliente do contrato paga o valor do contrato; PDF conforme a DA-63 (N8) |
+| T12 | **ABL** (depende das planilhas do Pedro) | Cada lançamento igual ao SIGA, dentro de R$ 0,01; o orçamento com os dados do emissor (N5) e o comunicado com o texto da Facilities (N9) |
+
+Para cada um: lançar, calcular, painel (T3), fechar (T4), emitir e conferir os PDFs (T5) e o Excel (T6).
+
+## 4. Se algo não bater
+
+1. Anote na ficha (seção 5) o esperado, o obtido e a diferença.
+2. Baixe o Excel interno do rateio: as fórmulas mostram de onde vem cada valor.
+3. Não corrija "na mão" um valor calculado. Ajuste manual só com justificativa, como em produção.
+4. Mande ao Bruno o passo, o rateio, o cliente (pelo **código** CLI-xxxx, não pelo nome) e a diferença.
+
+## 5. Ficha de resultado (modelo)
+
+Preencher **dentro da homologação** ou em papel. A ficha preenchida, com nomes reais, **não** vai para o repositório.
+
+| Passo | Rateio | Cliente (código) | Esperado | Obtido | Diferença | OK? | Quem conferiu / data |
+|---|---|---|---|---|---|---|---|
+| T2 | G3 | CLI-… | R$ … | R$ … | R$ … | ☐ | |
+| T5 | G3 | CLI-… | PDF sem outro nome | | | ☐ | |
+| … | | | | | | | |
+
+**Encerramento:** o teste com dados reais passa quando todos os passos que não estão bloqueados (seção 1) dão OK. O Bruno
+registra o resultado e as pendências em `docs/auditoria/e7.md`, sem nomes reais.

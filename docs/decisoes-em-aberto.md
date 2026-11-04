@@ -617,6 +617,15 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   da Via)" para "Parcela da Via" e mostrar o caminhão como "Coleta (caminhão)" dentro de ADM; (d) para o cliente do contrato, uma
   linha só, "Valor do contrato fixo".
 
+### DA-64 — Substituir o SIGA ou conviver com ele (e o histórico)
+- **Situação:** EM ABERTO (Bruno, 04/11/2026: pergunta ao Tadeu, prazo 06/11). **Decide:** Tadeu.
+- **Pergunta:** o sistema **substitui** o SIGA a partir de um mês, ou os dois **convivem** por um tempo (os rateios feitos nos
+  dois e comparados)? E o **histórico** do SIGA (meses anteriores) é importado ou fica só no SIGA?
+- **Por que importa:** os meses abrem em ordem (o primeiro mês aberto e, depois, só o seguinte). O mês em que o sistema começa
+  define a partir de quando ele guarda a foto do fechamento e emite os documentos. Importar o histórico é uma entrega a mais:
+  não está no plano e precisa dos layouts das planilhas (DA-28).
+- **Bloqueia:** o início do uso real e a ordem dos meses no teste com dados reais (`docs/homologacao/roteiro-teste-dados-reais.md`).
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
