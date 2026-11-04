@@ -1,14 +1,16 @@
-// Prova do pacote da homologação numa "máquina limpa" simulada (E7, bloco 1): copia dist/Rateio-homologacao/ para uma pasta
-// temporária (como o TI recebe), carrega as imagens SÓ dos arquivos do pacote, sobe tudo num projeto do Docker isolado
-// (ra-pacote-teste, volumes vazios) e confere a subida, as migrações, os dois primeiros administradores, o login, a cópia de
-// segurança e o teste de restauração. No fim apaga o que criou (containers, volumes e rede do projeto de teste, e a pasta):
-// não toca em nenhum outro container. A máquina limpa de verdade é a do TI (docs/homologacao/roteiro-de-subida.md).
-// Uso: npm run pacote:testar (depois de npm run pacote:ti) · --manter deixa tudo de pé para olhar (e mostra como apagar).
+// Prova do pacote da homologação numa "máquina limpa" simulada (E7), seguindo os passos do roteiro de subida
+// (docs/homologacao/roteiro-de-subida.md): copia o pacote para uma pasta temporária (como o TI recebe), confere o SHA-256 das
+// imagens (passo 1), carrega as imagens SÓ dos arquivos do pacote (2), preenche o .env (3), sobe num projeto do Docker isolado
+// (ra-pacote-teste, volumes vazios) (4), pega a chave da cópia sem mostrá-la (5), faz a cópia e a restauração (6), cria os dois
+// primeiros administradores e entra (7), troca o logo (8). Com --atualizar-de <pasta de um pacote mais antigo>, instala o
+// antigo primeiro e ATUALIZA para o novo como no passo 9, conferindo que os dados ficam. No fim apaga só o que criou.
+// Uso: npm run pacote:testar [-- --atualizar-de dist/Rateio-homologacao-anterior] [--manter]
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -17,6 +19,9 @@ const PROJECT = 'ra-pacote-teste';
 const PORT = 8543; // a do pacote (o compose publica 8543); o teste para se ela estiver ocupada
 const BASE = `https://localhost:${PORT}`;
 const keep = process.argv.includes('--manter');
+const fromArg = process.argv.indexOf('--atualizar-de');
+const older = fromArg > 0 ? resolve(root, process.argv[fromArg + 1]) : null;
+const ADMIN = 'admin.um@exemplo.com.br';
 
 const step = (text) => console.log(`\n▶ ${text}`);
 const ok = (text) => console.log(`  ✔ ${text}`);
@@ -24,7 +29,10 @@ const fail = (text) => {
   throw new Error(text);
 };
 
-if (!existsSync(join(pacote, 'docker-compose.homolog.yml'))) fail('Pacote não encontrado: rode antes "npm run pacote:ti".');
+for (const folder of [pacote, older].filter(Boolean)) {
+  if (!existsSync(join(folder, 'docker-compose.homolog.yml'))) fail(`Pacote não encontrado em ${folder}: rode antes "npm run pacote:ti".`);
+}
+
 const busy = spawnSync('docker', ['ps', '--format', '{{.Names}} {{.Ports}}'], { encoding: 'utf8' }).stdout ?? '';
 if (busy.split('\n').some((line) => line.includes(`:${PORT}->`) && !line.startsWith(`${PROJECT}-`))) {
   fail(`A porta ${PORT} já está em uso por outro container: o teste não mexe nele. Libere a porta e rode de novo.`);
@@ -32,17 +40,31 @@ if (busy.split('\n').some((line) => line.includes(`:${PORT}->`) && !line.startsW
 
 const work = mkdtempSync(join(tmpdir(), 'ra-maquina-limpa-'));
 const dir = join(work, 'Rateio-homologacao');
+const copias = join(work, 'copias');
 const compose = (args, options = {}) =>
   execFileSync('docker', ['compose', '-p', PROJECT, ...args], { cwd: dir, encoding: 'utf8', stdio: options.stdio ?? 'pipe' });
+/** SQL de conferência dentro do container do banco (a senha do root vem do volume de segredos; nada aparece). */
+const count = (table) =>
+  Number(
+    compose([
+      'exec',
+      '-T',
+      'mysql',
+      'sh',
+      '-c',
+      `mysql -uroot -p"$(cat /segredos/mysql_root_password)" -N -e "SELECT COUNT(*) FROM ra_homolog.${table}" 2>/dev/null`,
+    ]).trim(),
+  );
 
 /** GET/POST no HTTPS do pacote (certificado autoassinado no teste: sem conferir a cadeia). */
 function call(method, path, { body, cookie } = {}) {
-  return new Promise((resolve, reject) => {
+  return new Promise((done, reject) => {
     const req = request(
       `${BASE}${path}`,
       {
         method,
         rejectUnauthorized: false,
+        agent: false, // conexão nova a cada chamada: sem reaproveitar uma que o proxy já fechou depois de uma pausa longa
         headers: {
           origin: BASE,
           accept: 'application/json',
@@ -53,7 +75,7 @@ function call(method, path, { body, cookie } = {}) {
       (res) => {
         let data = '';
         res.on('data', (chunk) => (data += chunk));
-        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: data }));
+        res.on('end', () => done({ status: res.statusCode, headers: res.headers, body: data }));
       },
     );
     req.on('error', reject);
@@ -63,100 +85,164 @@ function call(method, path, { body, cookie } = {}) {
   });
 }
 
-async function waitUp(seconds) {
+async function waitUp(seconds, version = null) {
   for (let i = 0; i < seconds; i += 2) {
     try {
       const res = await call('GET', '/api/ambiente');
-      if (res.status === 200) return JSON.parse(res.body);
+      if (res.status === 200) {
+        const body = JSON.parse(res.body);
+        if (!version || body.versao === version) return body;
+      }
     } catch {
       // ainda subindo
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await new Promise((done) => setTimeout(done, 2000));
   }
 
   return null;
 }
 
+/** Passos 1 e 2: confere o SHA-256 das imagens e carrega as duas. */
+function checkAndLoad(folder) {
+  const sums = join(folder, 'SHA256SUMS.txt');
+  if (existsSync(sums)) {
+    for (const line of readFileSync(sums, 'utf8').split(/\r?\n/).filter(Boolean)) {
+      const [hash, file] = line.split(/\s+/);
+      const actual = createHash('sha256')
+        .update(readFileSync(join(folder, file)))
+        .digest('hex')
+        .toUpperCase();
+      if (actual !== hash) fail(`SHA-256 diferente em ${file}: o arquivo chegou com defeito.`);
+    }
+
+    ok('passo 1: SHA-256 das imagens confere com o SHA256SUMS.txt');
+  } else {
+    ok('passo 1: pacote antigo sem SHA256SUMS.txt (só a partir da E7)');
+  }
+
+  for (const image of readdirSync(join(folder, 'imagens'))) {
+    const loaded = execFileSync('docker', ['load', '-i', join(folder, 'imagens', image)], { encoding: 'utf8' }).trim();
+    ok(`passo 2: ${image}: ${loaded.split('\n').at(-1)}`);
+  }
+}
+
+async function up(version = null) {
+  compose(['up', '-d'], { stdio: 'inherit' });
+  const ambiente = await waitUp(240, version);
+  if (!ambiente) fail('O sistema não respondeu em 4 minutos (veja: docker compose -p ra-pacote-teste logs app).');
+  if (ambiente.ambiente !== 'homologacao' || ambiente.faixa !== 'HOMOLOGAÇÃO') fail(`Ambiente errado: ${JSON.stringify(ambiente)}`);
+  ok(`passo 4: HTTPS em ${BASE}: faixa ${ambiente.faixa}, versão ${ambiente.versao}`);
+  return ambiente;
+}
+
+async function loginAdmin() {
+  const sheet = readFileSync(join(dir, 'primeiro-acesso', 'admin-um.txt'), 'utf8');
+  const temporary = /Senha provisória[^:]*: (\S+)/.exec(sheet)?.[1];
+  if (!temporary) fail('O arquivo do primeiro administrador não tem a senha provisória.');
+  const login = await call('POST', '/api/login', { body: { login: ADMIN, password: temporary } });
+  if (login.status !== 204) fail(`Login do primeiro administrador: ${login.status}`);
+  const cookie = String(login.headers['set-cookie']?.[0] ?? '').split(';')[0];
+  const who = JSON.parse((await call('GET', '/api/usuarios/me', { cookie })).body);
+  if (who.login !== ADMIN || !who.trocaDeSenha) fail(`Sessão do administrador: ${JSON.stringify(who)}`);
+}
+
+function backupAndRestore(label) {
+  const before = existsSync(copias) ? readdirSync(copias).length : 0;
+  compose(['run', '--rm', 'copia-agora'], { stdio: 'inherit' });
+  if (readdirSync(copias).length <= before) fail('A cópia não gerou arquivo na pasta.');
+  ok(`${label}: cópia cifrada gerada (${readdirSync(copias).length} na pasta)`);
+  compose(['run', '--rm', 'testar-restauracao'], { stdio: 'inherit' });
+  ok(`${label}: restauração testada (o comando terminou sem erro)`);
+}
+
 let passed = false;
 try {
-  step('Pasta do TI: cópia do pacote, .env preenchido como no roteiro');
-  cpSync(pacote, dir, { recursive: true });
-  const copias = join(work, 'copias');
+  const first = older ?? pacote;
+  step(`Instalação${older ? ' da versão ANTERIOR (para atualizar depois)' : ''}: ${first}`);
+  cpSync(first, dir, { recursive: true });
   mkdirSync(copias);
+  checkAndLoad(dir);
   const env = readFileSync(join(dir, '.env.homolog.exemplo'), 'utf8')
     .replace(/^RA_ENDERECO=.*$/m, `RA_ENDERECO=${BASE}`)
     .replace(/^RA_BACKUP_PASTA=.*$/m, `RA_BACKUP_PASTA=${copias.replace(/\\/g, '/')}`);
   writeFileSync(join(dir, '.env'), env);
-  ok(`pasta ${dir}`);
-
-  step('Imagens carregadas só dos arquivos do pacote');
-  for (const image of readdirSync(join(dir, 'imagens'))) {
-    const loaded = execFileSync('docker', ['load', '-i', join(dir, 'imagens', image)], { encoding: 'utf8' }).trim();
-    ok(`${image}: ${loaded.split('\n').at(-1)}`);
-  }
-
-  step('docker compose up -d (volumes vazios, projeto isolado)');
-  compose(['up', '-d'], { stdio: 'inherit' });
-  const ambiente = await waitUp(240);
-  if (!ambiente) fail('O sistema não respondeu em 4 minutos (veja: docker compose -p ra-pacote-teste logs app).');
-  if (ambiente.ambiente !== 'homologacao' || ambiente.faixa !== 'HOMOLOGAÇÃO') fail(`Ambiente errado: ${JSON.stringify(ambiente)}`);
-  ok(`HTTPS em ${BASE}: ambiente ${ambiente.ambiente}, versão ${ambiente.versao}`);
+  ok('passo 3: .env com RA_ENDERECO e RA_BACKUP_PASTA (sem nenhuma senha)');
+  const installed = await up();
   const logs = compose(['logs', 'app']);
   if (!/migrations? (have been )?successfully applied|No pending migrations/i.test(logs)) fail('As migrações não aparecem no log do app.');
-  ok('migrações aplicadas na subida (log do app)');
-
-  step('Respostas básicas');
+  ok('passo 4: migrações aplicadas na subida (log do app)');
   const home = await call('GET', '/');
   if (home.status !== 200 || !home.body.includes('Rateio da Associação')) fail(`Página inicial: ${home.status}`);
-  ok('página inicial 200');
   const me = await call('GET', '/api/usuarios/me');
   if (me.status !== 401) fail(`/api/usuarios/me sem login deveria dar 401, deu ${me.status}`);
-  ok('/api/usuarios/me sem login: 401');
   if (!String(me.headers['strict-transport-security'] ?? '').includes('max-age')) fail('Sem HSTS no HTTPS.');
-  ok('cabeçalho HSTS presente');
+  ok('passo 4: página inicial 200, /api/usuarios/me sem login 401, HSTS presente');
 
-  step('Dois primeiros administradores (o comando é nosso, não do TI)');
+  step('Passo 5: chave da cópia de segurança (só conferida, nunca mostrada)');
+  const key = compose(['run', '--rm', 'chave-da-copia']).trim().split('\n').at(-1).trim();
+  if (!/^[A-Za-z0-9_-]{40,}$/.test(key)) fail('A chave da cópia não veio.');
+  ok(`a chave veio (${key.length} caracteres), para o cofre da empresa`);
+
+  step('Passo 6: cópia e restauração antes de qualquer dado real');
+  backupAndRestore('passo 6');
+
+  step('Passo 7: os dois primeiros administradores');
   compose(
     [
-      'run',
-      '--rm',
-      'primeiro-acesso',
-      '--email',
-      'admin.um@exemplo.com.br',
-      '--perfis',
-      'ADMIN',
-      '--arquivo',
-      '/saida/admin-um.txt',
-      '--email',
-      'admin.dois@exemplo.com.br',
-      '--perfis',
-      'ADMIN',
-      '--arquivo',
-      '/saida/admin-dois.txt',
+      ...['run', '--rm', 'primeiro-acesso'],
+      ...['--email', ADMIN, '--perfis', 'ADMIN', '--arquivo', '/saida/admin-um.txt'],
+      ...['--email', 'admin.dois@exemplo.com.br', '--perfis', 'ADMIN', '--arquivo', '/saida/admin-dois.txt'],
     ],
     { stdio: 'inherit' },
   );
-  const sheet = readFileSync(join(dir, 'primeiro-acesso', 'admin-um.txt'), 'utf8');
-  const temporary = /Senha provisória[^:]*: (\S+)/.exec(sheet)?.[1];
-  if (!temporary) fail('O arquivo do primeiro administrador não tem a senha provisória.');
-  const login = await call('POST', '/api/login', { body: { login: 'admin.um@exemplo.com.br', password: temporary } });
-  if (login.status !== 204) fail(`Login do primeiro administrador: ${login.status}`);
-  const cookie = String(login.headers['set-cookie']?.[0] ?? '').split(';')[0];
-  const who = JSON.parse((await call('GET', '/api/usuarios/me', { cookie })).body);
-  if (who.login !== 'admin.um@exemplo.com.br' || !who.trocaDeSenha) fail(`Sessão do administrador: ${JSON.stringify(who)}`);
+  await loginAdmin();
   ok('login com a senha provisória e troca obrigatória no 1º acesso');
 
-  step('Cópia de segurança cifrada e teste de restauração');
-  compose(['run', '--rm', 'copia-agora'], { stdio: 'inherit' });
-  const files = readdirSync(copias);
-  if (files.length === 0) fail('A cópia não gerou arquivo na pasta.');
-  ok(`cópia gerada: ${files.join(', ')}`);
-  compose(['run', '--rm', 'testar-restauracao'], { stdio: 'inherit' });
-  ok('restauração testada (o comando terminou sem erro)');
+  if (older) {
+    step('Passo 9: atualizar para a versão nova, sem perder dados');
+    const users = count('users');
+    const audit = count('audit_entries');
+    ok(`antes: ${users} usuários e ${audit} registros na trilha (versão ${installed.versao})`);
+    backupAndRestore('passo 9.1 (cópia antes de atualizar)');
+    checkAndLoad(pacote);
+    copyFileSync(join(pacote, 'docker-compose.homolog.yml'), join(dir, 'docker-compose.homolog.yml'));
+    for (const folder of ['backup', 'mysql-init']) {
+      rmSync(join(dir, folder), { recursive: true, force: true });
+      cpSync(join(pacote, folder), join(dir, folder), { recursive: true });
+    }
+
+    for (const folder of ['logo']) if (!existsSync(join(dir, folder))) cpSync(join(pacote, folder), join(dir, folder), { recursive: true });
+    ok('passo 9.4: trocados o compose e as pastas backup e mysql-init; mantidos o .env, certificado e primeiro-acesso');
+    const version = readFileSync(join(pacote, 'VERSAO.txt'), 'utf8')
+      .trim()
+      .replace(/[^A-Za-z0-9._-]/g, '-');
+    await up(version);
+    if (version === installed.versao) fail('A versão não mudou: o pacote novo é o mesmo do antigo.');
+    if (count('users') !== users) fail('O número de usuários mudou na atualização.');
+    if (count('audit_entries') < audit) fail('A trilha perdeu registros na atualização.');
+    await loginAdmin();
+    ok(`depois: versão ${version}; os mesmos ${users} usuários, a trilha inteira e o administrador entra como antes`);
+  }
+
+  step('Passo 8: logo dos documentos trocado pelo .env');
+  copyFileSync(join(root, 'src', 'server', 'assets', 'logo-documentos.png'), join(dir, 'logo', 'logo-teste.png'));
+  writeFileSync(
+    join(dir, '.env'),
+    `${readFileSync(join(dir, '.env'), 'utf8')
+      .replace(/^RA_LOGO_ARQUIVO=.*$/m, '')
+      .trimEnd()}\nRA_LOGO_ARQUIVO=logo-teste.png\n`,
+  );
+  await up();
+  const logo = compose(['exec', '-T', 'app', 'printenv', 'RA_LOGO_DOCUMENTOS']).trim();
+  if (logo !== '/logo/logo-teste.png') fail(`RA_LOGO_DOCUMENTOS no app: "${logo}"`);
+  ok('o app subiu com o logo da pasta "logo" (RA_LOGO_DOCUMENTOS=/logo/logo-teste.png)');
+
+  step('Cópia e restauração na versão final');
+  backupAndRestore('fim');
 
   passed = true;
-  console.log('\n✅ O pacote subiu do zero e passou em todas as conferências.');
+  console.log(`\n✅ O roteiro de subida passou do passo 1 ao ${older ? '9' : '8'}${older ? ', com a atualização' : ''}.`);
 } catch (error) {
   console.error(`\n❌ ${error.message}`);
   try {

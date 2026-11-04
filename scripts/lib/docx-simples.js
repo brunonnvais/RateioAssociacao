@@ -1,0 +1,315 @@
+// Markdown → .docx sem dependência nova (E7: os guias do TI e do operador saem do texto-fonte em Markdown do repositório, com
+// um comando, para não desatualizar). Um .docx é um zip de XML (Office Open XML); o zip sai do zlib do próprio Node.
+// Cobre o Markdown que os guias usam: títulos (#, ##, ###), parágrafos, listas com marcador e numeradas (dois níveis), tabelas,
+// citação (>), blocos de comando (```), **negrito** e `código`. O que não cobrir aparece como texto (sem sumir).
+import { deflateRawSync } from 'node:zlib';
+
+// ------------------------------------------------------------------------------------------------------------------- zip
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = (buffer) => {
+  let c = 0xffffffff;
+  for (const byte of buffer) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+
+/** @param {Array<{ name: string, data: string }>} files @returns {Buffer} */
+function zip(files) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = Buffer.from(file.name, 'utf8');
+    const raw = Buffer.from(file.data, 'utf8');
+    const packed = deflateRawSync(raw);
+    const crc = crc32(raw);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4); // versão necessária
+    local.writeUInt16LE(0x0800, 6); // nomes em UTF-8
+    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt32LE(0x00210000, 10); // data fixa (01/01/1980): o arquivo gerado não muda sem mudança no texto
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    locals.push(local, name, packed);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(0x00210000, 12);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(packed.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centrals.push(central, name);
+    offset += local.length + name.length + packed.length;
+  }
+
+  const directory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+// -------------------------------------------------------------------------------------------------------------- Markdown
+const xml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Texto com **negrito** e `código` → trechos do Word (o negrito pode ter `código` dentro). */
+function runs(text, bold = false) {
+  const out = [];
+  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
+    if (!part) continue;
+    if (part.startsWith('**') && part.endsWith('**')) out.push(runs(part.slice(2, -2), true));
+    else if (part.startsWith('`') && part.endsWith('`')) out.push(run(part.slice(1, -1), { bold, code: true }));
+    else out.push(run(part.replace(/\\([*`_|])/g, '$1'), { bold }));
+  }
+
+  return out.join('');
+}
+
+function run(text, { bold = false, code = false } = {}) {
+  const props = [
+    bold ? '<w:b/>' : '',
+    code ? '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:shd w:val="clear" w:color="auto" w:fill="EEF1F5"/>' : '',
+  ].join('');
+  return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
+}
+
+const paragraph = (content, { style = null, numId = null, level = 0, keepNext = false } = {}) =>
+  `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${keepNext ? '<w:keepNext/>' : ''}${
+    numId ? `<w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="${numId}"/></w:numPr>` : ''
+  }</w:pPr>${content}</w:p>`;
+
+function table(rows) {
+  const cells = (row, header) =>
+    `<w:tr>${header ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}${row
+      .map(
+        (cell) =>
+          `<w:tc><w:tcPr>${header ? '<w:shd w:val="clear" w:color="auto" w:fill="DCE6F2"/>' : ''}</w:tcPr>${paragraph(
+            header ? run(cell.replace(/\*\*/g, ''), { bold: true }) : runs(cell),
+            { style: 'Tabela' },
+          )}</w:tc>`,
+      )
+      .join('')}</w:tr>`;
+  const border =
+    '<w:top w:val="single" w:sz="4" w:color="A6B3C4"/><w:left w:val="single" w:sz="4" w:color="A6B3C4"/>' +
+    '<w:bottom w:val="single" w:sz="4" w:color="A6B3C4"/><w:right w:val="single" w:sz="4" w:color="A6B3C4"/>' +
+    '<w:insideH w:val="single" w:sz="4" w:color="A6B3C4"/><w:insideV w:val="single" w:sz="4" w:color="A6B3C4"/>';
+  return (
+    `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${border}</w:tblBorders>` +
+    `<w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
+    `${rows.map((row, index) => cells(row, index === 0)).join('')}</w:tbl>${paragraph('')}`
+  );
+}
+
+const splitRow = (line) =>
+  line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim());
+
+/**
+ * @param {string} markdown
+ * @returns {{ body: string, title: string, numbering: Array<'bullet'|'decimal'> }}
+ */
+function convert(markdown) {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  const numbering = []; // numId - 1 → tipo (cada lista numerada recomeça em 1)
+  let title = '';
+  let list = null; // { kind, numId } da lista do nível 0
+  let sub = null; // { kind, numId } dos itens recuados (nível 1): marcador próprio, recomeça a cada item do nível 0
+  const listId = (kind) => {
+    if (list?.kind === kind) return list.numId;
+    numbering.push(kind);
+    list = { kind, numId: numbering.length };
+    return list.numId;
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (/^\s*$/.test(line)) {
+      // linha em branco não encerra a lista quando o próximo item continua nela
+      const next = lines.slice(i + 1).find((l) => !/^\s*$/.test(l)) ?? '';
+      if (!/^\s*([-*]|\d+\.)\s/.test(next) && !/^\s{2,}\S/.test(next)) list = null;
+      continue;
+    }
+
+    const fence = /^(\s*)```/.exec(line);
+    if (fence) {
+      const indent = fence[1].length;
+      const code = [];
+      for (i += 1; i < lines.length && !/^\s*```/.test(lines[i]); i += 1) code.push(lines[i].slice(indent));
+      // a última linha do bloco com espaço depois (o texto seguinte não encosta no comando)
+      code.forEach((c, index) => out.push(paragraph(run(c || ' '), { style: index === code.length - 1 ? 'ComandoFim' : 'Comando' })));
+      continue;
+    }
+
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (heading) {
+      list = null;
+      const level = heading[1].length;
+      if (level === 1 && !title) title = heading[2];
+      out.push(paragraph(runs(heading[2]), { style: ['Titulo', 'Titulo1', 'Titulo2'][level - 1], keepNext: true }));
+      continue;
+    }
+
+    if (/^\s*\|/.test(line)) {
+      list = null;
+      const rows = [];
+      for (; i < lines.length && /^\s*\|/.test(lines[i]); i += 1) {
+        if (!/^\s*\|[\s:|-]+\|\s*$/.test(lines[i])) rows.push(splitRow(lines[i]));
+      }
+
+      i -= 1;
+      out.push(table(rows));
+      continue;
+    }
+
+    if (/^>/.test(line)) {
+      list = null;
+      const text = line.replace(/^>\s?/, '');
+      if (text.trim()) out.push(paragraph(runs(text), { style: 'Citacao' }));
+      continue;
+    }
+
+    const item = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
+    if (item) {
+      const level = item[1].length >= 2 ? 1 : 0;
+      const kind = /\d/.test(item[2]) ? 'decimal' : 'bullet';
+      let text = item[3];
+      // linhas seguintes recuadas (continuação do item, sem novo marcador)
+      while (
+        i + 1 < lines.length &&
+        /^\s{2,}\S/.test(lines[i + 1]) &&
+        !/^\s*([-*]|\d+\.)\s/.test(lines[i + 1]) &&
+        !/^\s*```/.test(lines[i + 1])
+      ) {
+        i += 1;
+        text += ` ${lines[i].trim()}`;
+      }
+
+      let numId;
+      if (level === 0) {
+        numId = listId(kind);
+        sub = null;
+      } else {
+        if (sub?.kind !== kind) {
+          numbering.push(kind);
+          sub = { kind, numId: numbering.length };
+        }
+
+        numId = sub.numId;
+      }
+      out.push(paragraph(runs(text), { numId, level }));
+      continue;
+    }
+
+    // parágrafo: junta as linhas seguidas
+    list = null;
+    let text = line.trim();
+    while (i + 1 < lines.length && /\S/.test(lines[i + 1]) && !/^(#|>|\s*\||\s*([-*]|\d+\.)\s|\s*```)/.test(lines[i + 1])) {
+      i += 1;
+      text += ` ${lines[i].trim()}`;
+    }
+
+    out.push(paragraph(runs(text)));
+  }
+
+  return { body: out.join(''), title, numbering };
+}
+
+// ------------------------------------------------------------------------------------------------------------ partes do Word
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles ${W}>
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:lang w:val="pt-BR"/></w:rPr></w:rPrDefault>
+<w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+<w:style w:type="paragraph" w:styleId="Titulo"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/><w:color w:val="0F1B2D"/><w:sz w:val="36"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Titulo1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="1F4E79"/><w:sz w:val="28"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Titulo2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:color w:val="1F4E79"/><w:sz w:val="24"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Comando"><w:name w:val="Comando"/><w:basedOn w:val="Normal"/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="EEF1F5"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="19"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="ComandoFim"><w:name w:val="Comando (fim)"/><w:basedOn w:val="Comando"/><w:pPr><w:spacing w:after="160"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Citacao"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="F28C28"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="FFF4E8"/><w:ind w:left="240"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Tabela"><w:name w:val="Tabela"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="40"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
+</w:styles>`;
+
+function numberingXml(kinds) {
+  const level = (ilvl, kind) =>
+    `<w:lvl w:ilvl="${ilvl}"><w:start w:val="1"/><w:numFmt w:val="${kind === 'bullet' ? 'bullet' : ilvl === 0 ? 'decimal' : 'lowerLetter'}"/>` +
+    `<w:lvlText w:val="${kind === 'bullet' ? (ilvl === 0 ? '•' : '–') : ilvl === 0 ? '%1.' : '%2)'}"/><w:lvlJc w:val="left"/>` +
+    `<w:pPr><w:ind w:left="${360 + ilvl * 360}" w:hanging="360"/></w:pPr></w:lvl>`;
+  const abstract = (id, kind) => `<w:abstractNum w:abstractNumId="${id}">${level(0, kind)}${level(1, kind)}</w:abstractNum>`;
+  const nums = kinds
+    .map(
+      (kind, index) =>
+        `<w:num w:numId="${index + 1}"><w:abstractNumId w:val="${kind === 'bullet' ? 0 : 1}"/>` +
+        `<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>` +
+        `<w:lvlOverride w:ilvl="1"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`,
+    )
+    .join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}>${abstract(0, 'bullet')}${abstract(1, 'decimal')}${nums}</w:numbering>`;
+}
+
+/**
+ * @param {string} markdown texto-fonte
+ * @returns {Buffer} o .docx
+ */
+export function markdownToDocx(markdown) {
+  const { body, title, numbering } = convert(markdown);
+  const page =
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
+  return zip([
+    {
+      name: '[Content_Types].xml',
+      data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+        '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+        '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>',
+    },
+    {
+      name: '_rels/.rels',
+      data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>',
+    },
+    {
+      name: 'docProps/core.xml',
+      data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+        `<dc:title>${xml(title)}</dc:title><dc:creator>Rateio da Associação</dc:creator><dc:language>pt-BR</dc:language></cp:coreProperties>`,
+    },
+    {
+      name: 'word/_rels/document.xml.rels',
+      data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>',
+    },
+    { name: 'word/styles.xml', data: STYLES },
+    { name: 'word/numbering.xml', data: numberingXml(numbering) },
+    {
+      name: 'word/document.xml',
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}${page}</w:body></w:document>`,
+    },
+  ]);
+}
