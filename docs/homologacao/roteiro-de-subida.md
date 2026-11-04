@@ -232,6 +232,9 @@ Os passos são os mesmos, com estes comandos no lugar dos do PowerShell (na past
 | 2. Carregar | `docker load -i imagens/rateio.tar` e `docker load -i imagens/mysql.tar` |
 | 3. Configurar | `cp .env.homolog.exemplo .env` e `nano .env`. Caminhos no formato do Linux (ex.: `RA_BACKUP_PASTA=/srv/copias/rateio`) |
 | 7. Primeiros administradores | Antes: `sudo chown 1000:1000 primeiro-acesso && sudo chmod 700 primeiro-acesso` (o sistema roda com o usuário 1000 e grava ali). No comando, a linha continua com `\` no fim, não com o acento grave |
-| 9. Atualizar | `rsync -a --exclude .env --exclude certificado --exclude logo --exclude primeiro-acesso <pacote novo>/ ./` |
+| 9. Atualizar | **Na pasta do pacote novo**: `find . -mindepth 1 -maxdepth 1 ! -name .env ! -name certificado ! -name logo ! -name primeiro-acesso -exec cp -a -t /opt/rateio/Rateio-homologacao {} +` (copia tudo para a pasta instalada, menos o `.env` e as três pastas; só usa comandos que vêm em qualquer Linux) |
 
 O serviço do Docker sobe sozinho com a máquina (`sudo systemctl enable docker`). Os serviços do sistema voltam com ele.
+
+Todos os arquivos de texto do pacote vêm com o fim de linha do Linux. Se um arquivo for aberto e salvo no Windows antes de ir
+para o servidor, confira com `grep -rlI $'\r' .` (não pode listar nada).

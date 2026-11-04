@@ -4,13 +4,14 @@
 // (ra-pacote-teste, volumes vazios) (4), pega a chave da cópia sem mostrá-la (5), faz a cópia e a restauração (6), cria os dois
 // primeiros administradores e entra (7), troca o logo (8). Com --atualizar-de <pasta de um pacote mais antigo>, instala o
 // antigo primeiro e ATUALIZA para o novo como no passo 9, conferindo que os dados ficam. No fim apaga só o que criou.
+// E7.1: antes, confere que nenhum arquivo de texto do pacote tem CRLF e roda o apêndice Linux do roteiro num container Linux.
 // Uso: npm run pacote:testar [-- --atualizar-de dist/Rateio-homologacao-anterior] [--manter] [--porta 8643]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -145,6 +146,92 @@ function checkAndLoad(folder) {
   }
 }
 
+// E7.1: os arquivos de texto do pacote (compose, .env, .sh, SHA256SUMS, VERSAO, LEIA-ME, roteiro) são lidos pelo shell, pelo
+// Docker e pelo sha256sum no Linux, que não aceitam CRLF. Só as imagens e o guia em Word são binários.
+const BINARY = /\.(tar|docx|png|jpe?g|pem)$/i;
+const listAll = (folder) =>
+  readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? listAll(join(folder, entry.name)) : [join(folder, entry.name)],
+  );
+
+/** Nenhum arquivo de texto do pacote com CRLF (nem um CR solto). */
+function checkLineEndings(folder) {
+  const texts = listAll(folder).filter((file) => !BINARY.test(file));
+  const crlf = texts.filter((file) => readFileSync(file).includes(13)).map((file) => relative(folder, file));
+  if (texts.length < 8) fail(`Poucos arquivos de texto no pacote (${texts.length}): o pacote está incompleto.`);
+  if (crlf.length) fail(`Arquivo de texto com CRLF no pacote (o Linux não aceita): ${crlf.join(', ')}`);
+  ok(`fim de linha: os ${texts.length} arquivos de texto do pacote estão com LF (${texts.map((f) => relative(folder, f)).join(', ')})`);
+}
+
+/** O comando entre crases de uma linha do apêndice Linux do roteiro que vai no pacote (o teste roda o que o TI lê). */
+function appendixCommand(roteiro, pattern) {
+  const appendix = roteiro.slice(roteiro.indexOf('## Apêndice: Linux'));
+  const command = pattern.exec(appendix)?.[1];
+  if (!command) fail(`O apêndice Linux do roteiro não tem o comando esperado (${pattern}).`);
+  return command;
+}
+
+/**
+ * Caminho do Linux (apêndice do roteiro): num container Linux (a imagem do app, Debian, como root), na pasta de exemplo do
+ * roteiro (/opt/rateio/Rateio-homologacao), roda os comandos do apêndice como estão escritos — conferir as imagens (1),
+ * copiar o .env (3), proteger a pasta dos primeiros administradores (7), atualizar (9) e procurar CRLF. Os comandos do Docker
+ * (carregar, subir, rodar os serviços) são os mesmos do Windows e já rodam no motor Linux do Docker nos outros passos. Ficam de
+ * fora o "nano" (editor) e o "systemctl" (serviço da máquina).
+ */
+function linuxAppendix(folder) {
+  const roteiro = readFileSync(join(folder, 'roteiro-de-subida.md'), 'utf8');
+  const check = appendixCommand(roteiro, /\| 1\. [^|]*\| `([^`]+)`/);
+  const env = appendixCommand(roteiro, /\| 3\. [^|]*\| `([^`]+)`/);
+  const protect = appendixCommand(roteiro, /\| 7\. [^|]*\| Antes: `([^`]+)`/).replaceAll('sudo ', ''); // o container já é root
+  const update = appendixCommand(roteiro, /\| 9\. [^|]*\|[^`]*`([^`]+)`/);
+  const crlf = appendixCommand(roteiro, /confira com `([^`]+)`/);
+  const image = `rateio-homolog:${readFileSync(join(folder, 'VERSAO.txt'), 'utf8').trim()}`;
+  // Cada conferência é um comando próprio: o "set -e" do bash não para num teste que falha dentro de "a && b" nem num "!".
+  const script = [
+    'set -euo pipefail',
+    'need() { if ! "$@"; then echo "FALHOU: $*"; exit 1; fi; }',
+    'I=/opt/rateio/Rateio-homologacao; N=/tmp/pacote-novo',
+    'mkdir -p /opt/rateio; cp -a /pacote "$I"; cd "$I"',
+    `out=$(${check}); echo "$out"`,
+    `need [ "$(echo "$out" | grep -c ': OK$')" = 2 ]`,
+    'echo "LINUX ✔ passo 1: sha256sum -c confere as duas imagens"',
+    env,
+    'need [ "$(sha256sum < .env)" = "$(sha256sum < .env.homolog.exemplo)" ]',
+    'echo "LINUX ✔ passo 3: .env copiado do modelo"',
+    protect,
+    'need [ "$(stat -c "%u:%g %a" primeiro-acesso)" = "1000:1000 700" ]',
+    'need setpriv --reuid=1000 --regid=1000 --clear-groups touch primeiro-acesso/admin-um.txt',
+    'if setpriv --reuid=1001 --regid=1001 --clear-groups ls primeiro-acesso >/dev/null 2>&1; then echo "FALHOU: outro usuário lê"; exit 1; fi',
+    'echo "LINUX ✔ passo 7: primeiro-acesso é do usuário 1000 (o do sistema), que grava; outro usuário não lê"',
+    // a instalação já em uso: .env preenchido, certificado e logo da empresa; o pacote novo: outra versão e um arquivo novo
+    'echo "RA_ENDERECO=https://rateio-homolog:8543" >> .env; env_before=$(sha256sum < .env)',
+    'echo cert > certificado/cert.pem; echo logo > logo/logo-empresa.png; logo_before=$(sha256sum < logo/LEIA-ME.txt)',
+    'cp -a /pacote "$N"; echo nova-versao > "$N/VERSAO.txt"; echo novo > "$N/arquivo-novo.txt"',
+    'echo "outro texto" > "$N/logo/LEIA-ME.txt"; echo "outro texto" > "$N/primeiro-acesso/LEIA-ME.txt"',
+    `(cd "$N"; ${update})`,
+    'need [ "$(cat VERSAO.txt)" = nova-versao ]',
+    'need [ -f arquivo-novo.txt ]',
+    'need [ "$(sha256sum < .env)" = "$env_before" ]',
+    'need [ -f certificado/cert.pem ]',
+    'need [ -f logo/logo-empresa.png ]',
+    'need [ "$(sha256sum < logo/LEIA-ME.txt)" = "$logo_before" ]',
+    'need [ -f primeiro-acesso/admin-um.txt ]',
+    'need [ "$(stat -c "%u:%g %a" primeiro-acesso)" = "1000:1000 700" ]',
+    'echo "LINUX ✔ passo 9: entrou o pacote novo (versão e arquivo novo); .env, certificado, logo e primeiro-acesso ficaram"',
+    `found=$(${crlf} || true)`,
+    'if [ -n "$found" ]; then echo "FALHOU: CRLF em $found"; exit 1; fi',
+    'echo "LINUX ✔ fim de linha: grep -rlI não acha CR em nenhum arquivo"',
+  ].join('\n');
+  const result = spawnSync(
+    'docker',
+    ['run', '--rm', '--user', '0', '--network', 'none', '-v', `${folder}:/pacote:ro`, '--entrypoint', 'bash', image, '-c', script],
+    { encoding: 'utf8' },
+  );
+  for (const line of result.stdout.split('\n').filter((l) => l.startsWith('LINUX ✔'))) ok(line.slice(8));
+  if (result.status !== 0) fail(`Caminho do Linux falhou:\n${result.stdout}${result.stderr}`);
+  ok(`apêndice Linux: os comandos do roteiro rodaram em ${image.split(':')[0]} (Debian), na pasta /opt/rateio/Rateio-homologacao`);
+}
+
 async function up(version = null) {
   compose(['up', '-d'], { stdio: 'inherit' });
   const ambiente = await waitUp(240, version);
@@ -184,12 +271,19 @@ function backupAndRestore(label) {
 
 let passed = false;
 try {
+  step('Fim de linha dos arquivos de texto do pacote (o TI pode instalar no Linux)');
+  checkLineEndings(pacote);
+
   const first = older ?? pacote;
   step(`Instalação${older ? ' da versão ANTERIOR (para atualizar depois)' : ''}: ${first}`);
   cpSync(first, dir, { recursive: true });
   publishPort();
   mkdirSync(copias);
   checkAndLoad(dir);
+  if (!older) {
+    step('Caminho do Linux: os comandos do apêndice do roteiro, num container Linux');
+    linuxAppendix(pacote);
+  }
   const env = readFileSync(join(dir, '.env.homolog.exemplo'), 'utf8')
     .replace(/^RA_ENDERECO=.*$/m, `RA_ENDERECO=${BASE}`)
     .replace(/^RA_BACKUP_PASTA=.*$/m, `RA_BACKUP_PASTA=${copias}`); // como o roteiro manda (ex.: D:\copias\rateio)
@@ -235,6 +329,8 @@ try {
     ok(`antes: ${users} usuários e ${audit} registros na trilha (versão ${installed.versao})`);
     backupAndRestore('passo 9.1 (cópia antes de atualizar)');
     checkAndLoad(pacote);
+    step('Caminho do Linux do pacote novo: os comandos do apêndice do roteiro, num container Linux');
+    linuxAppendix(pacote);
     const keep = new Set(['.env', 'certificado', 'primeiro-acesso', ...(existsSync(join(dir, 'logo')) ? ['logo'] : [])]);
     for (const name of readdirSync(pacote).filter((n) => !keep.has(n))) {
       rmSync(join(dir, name), { recursive: true, force: true });
