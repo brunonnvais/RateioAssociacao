@@ -640,7 +640,9 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Contexto:** o sistema guarda poucos dados pessoais (inventário em `docs/auditoria/e7.md`, item C01): nome e e-mail de
   quem usa o sistema, nome e e-mail dos contatos dos clientes, e o login de quem fez cada mudança, na trilha. Nenhum documento
   diz a **base legal**, a **finalidade** e **por quanto tempo** isso fica guardado. Hoje nada se apaga: a trilha não pode ser
-  apagada, e as cópias de segurança ficam 14 dias.
+  apagada (e guarda o antes e o depois de cada mudança de contato, mostrado mascarado a quem não tem a permissão), e as
+  cópias de segurança ficam 14 dias. É também o achado M05 da auditoria do SIGA (exclusão de dado pessoal declarada e não
+  aplicada): o sistema novo não tem a exclusão, porque a regra dela ainda não existe.
 - **Perguntas:** qual a base legal (execução de contrato com os clientes? legítimo interesse?); quanto tempo guardar os
   demonstrativos e a trilha (prazo fiscal?); o que fazer com o contato de um cliente que saiu.
 
@@ -650,6 +652,16 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
   `docs/estado-da-arquitetura.md`, as ADRs, o plano, as decisões e as Trilhas de cada entrega. Mas não há **uma segunda
   pessoa** que conheça o sistema e saiba subir uma versão.
 - **Pergunta:** quem é o segundo mantenedor (TI) e quando ele acompanha uma atualização de versão na homologação?
+
+### DA-68 — Funções longas (achado B06 do SIGA, G03 da Trilha)
+- **Situação:** EM ABERTO (rastreabilidade da auditoria do SIGA, `docs/auditoria/siga-41-rastreabilidade.md`). **Decide:**
+  Bruno.
+- **Contexto:** o SIGA tinha funções de até 266 linhas. No sistema novo nenhuma passa de 266 linhas **próprias** (sem contar
+  as funções de dentro), mas cinco passam de 150: `calculateG3` (247), `composeApp` (238), `calculateLixo` (194), a montagem do
+  PDF (159) e a tela do mês do G3 (157). As fábricas de serviço (`create…Service`) são longas por juntarem métodos curtos.
+- **Proposta:** dividir as cinco em funções menores **na primeira manutenção depois da homologação**, com o oráculo e os
+  aceites protegendo o resultado, e então pôr no CI um teto de 150 linhas próprias por função. Mexer agora, antes do teste com
+  dados reais, troca código já aceito sem ganho para a homologação.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
