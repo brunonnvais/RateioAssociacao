@@ -37,7 +37,9 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
     new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
 
   /** Aba "Ajustes" (Bruno, 04/11/2026): os ajustes do mês um a um — cliente, valor, justificativa, autor, data e o mês que corrige. */
-  async function adjustmentsSheet(month, rateio) {
+  async function adjustmentsSheet(month, rateio, calc) {
+    // Revisão da E7.2 (B5): no lixo, o ajuste do cliente do contrato sempre aparece no documento dele (DA-63).
+    const contract = rateio === 'LIXO' ? calc?.resultado?.linhas?.find((l) => l.papel === 'CONTRATO')?.clienteId : null;
     const sheet = createSheet('Ajustes', [30, 16, 60, 24, 18, 16, 12]);
     title(sheet, 'Ajustes manuais do mês', month);
     sheet.add(['Cliente', 'Valor', 'Justificativa', 'Autor', 'Data', 'Corrige o mês', 'No demonstrativo']);
@@ -51,7 +53,7 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
         (await loginOf(a.criadoPor)) ?? '—',
         when(a.criadoEm),
         a.mesReferencia ? monthLabel(a.mesReferencia) : '—',
-        a.mostrar ? 'Sim' : 'Não',
+        a.mostrar ? 'Sim' : a.clienteId === contract ? 'Sim (contrato fixo)' : 'Não',
       ]);
     }
 
@@ -65,7 +67,7 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
           rateio,
           async (context) => {
             const model = await build(context);
-            return { ...model, abas: [...model.abas, await adjustmentsSheet(context.month, rateio)] };
+            return { ...model, abas: [...model.abas, await adjustmentsSheet(context.month, rateio, context.calc)] };
           },
         ]),
       ),

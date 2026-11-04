@@ -116,14 +116,25 @@ export function g1g2MonthPage(month, { navigate, takeFlash }) {
           )
         : null,
     }));
+    const review = (row) =>
+      row.revisar
+        ? [
+            el('p', { class: 'pf-d10', role: 'note' }, [
+              row.manutencao
+                ? `${row.nome}: agora é a manutenção G1/G2. O valor deve ser o TOTAL do serviço (não a parte do G1/G2): confira o valor e o % e grave.`
+                : `${row.nome}: o custo foi lançado com o % da manutenção, e a categoria não tem mais esse papel. Confira o valor e grave.`,
+            ]),
+          ]
+        : [];
     const costNodes = ({ row, control, pct, reason }) =>
       row.manutencao
         ? [
+            ...review(row),
             fieldOf(control, `${row.nome}: valor total do serviço (R$)`),
             fieldOf(pct, `Manutenção G1/G2 (%) — de 0 a ${data.manutencaoPctMaximo || '?'}%`),
             fieldOf(reason, `Justificativa (obrigatória se o % for diferente de ${data.manutencaoPctPadrao || '?'}%)`),
           ]
-        : [fieldOf(control, `${row.nome} (R$)`)];
+        : [...review(row), fieldOf(control, `${row.nome} (R$)`)];
     const costSection = section({
       key: 'custos',
       heading: 'Custos do mês',

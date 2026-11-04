@@ -8,6 +8,9 @@ import XLSX from 'xlsx';
 import { createE1World } from '../../helpers/e1-world.js';
 import { createDocumentBuilders } from '../../../src/server/core/documents/builders.js';
 import { ValidationError } from '../../../src/server/core/shared/errors.js';
+import { calculateG1G2 } from '../../../src/server/core/g1g2/calculation.js';
+import { loadLixoFixture } from '../../helpers/e5-fixture.js';
+import { fixtureLixo } from '../../aceite/montar-gerador-lixo.js';
 
 const MONTH = '2026-09';
 const code = (expected) => (error) => error.code === expected;
@@ -189,4 +192,81 @@ test('E7.2 aba "Ajustes": o ajuste que corrige um mês fechado traz o mês; sem 
   const ajustes = XLSX.utils.sheet_to_json(book.Sheets.Ajustes, { header: 1, raw: true });
   const line = ajustes.find((r) => r[2] === 'kWh de set/2026');
   assert.equal(line[5], '09/2026');
+});
+
+// ------------------------------------------------------------------------------ revisão independente dos itens novos
+test('REV-E72-M1/M2 o cálculo recusa o lançamento que não combina mais com o papel ou com os parâmetros vigentes', () => {
+  const categorias = [
+    { id: 'c1', nome: 'ENEL', ordem: 1 },
+    { id: 'c2', nome: 'Manutenção', ordem: 2, papel: 'MANUTENCAO_G1G2' },
+  ];
+  const consumos = [{ clienteId: 'x', kwh: '10' }];
+  const params = { manutencaoPctPadrao: '15', manutencaoPctMaximo: '25' };
+  const run = (custos, extra = {}) =>
+    calculateG1G2({ setup: { categorias }, entries: { custos, consumos }, ajustes: [], ordemClientes: ['x'], params, ...extra });
+  const blocked = (pattern) => (error) => error.code === 'calculation-blocked' && pattern.test(error.message);
+
+  assert.equal(String(run([{ categoriaId: 'c2', valor: '1000', pctManutencao: '15' }]).totalCustosCentavos), '15000');
+  // M1: ganhou o papel com o mês aberto (o valor lançado era a parte); perdeu o papel (o custo ainda tem o %).
+  assert.throws(() => run([{ categoriaId: 'c2', valor: '150' }]), blocked(/TOTAL do serviço/));
+  assert.throws(() => run([{ categoriaId: 'c1', valor: '1000', pctManutencao: '15' }]), blocked(/não tem mais esse papel/));
+  // M2: os parâmetros mudaram depois do lançamento.
+  const lancado = [{ categoriaId: 'c2', valor: '1000', pctManutencao: '15' }];
+  assert.throws(
+    () => run(lancado, { params: { manutencaoPctPadrao: '12', manutencaoPctMaximo: '25' } }),
+    blocked(/diferente do padrão vigente \(12%\)/),
+  );
+  assert.throws(
+    () => run(lancado, { params: { manutencaoPctPadrao: '10', manutencaoPctMaximo: '10' } }),
+    blocked(/passa do máximo vigente \(10%\)/),
+  );
+  assert.throws(() => run(lancado, { params: {} }), blocked(/Faltam os parâmetros/));
+  // B2: o aviso do custo fora do cadastro usa a parte do G1/G2.
+  const outside = run([
+    { categoriaId: 'c2', valor: '1000', pctManutencao: '15' },
+    { categoriaId: 'velha', valor: '1000', pctManutencao: '20' },
+  ]);
+  assert.match(outside.avisos.find((a) => a.codigo === 'custo-fora-do-cadastro').texto, /R\$ 200,00/);
+});
+
+test('REV-E72-B1/B3/B4 total da manutenção não é negativo; padrão acima do máximo é recusado; a justificativa escrita fica', async () => {
+  const { env, operador, manutencao, saveCosts } = await world();
+  await assert.rejects(saveCosts({ valor: '-1.000,00' }), (e) => code('invalid-value')(e) && e.details.field === 'itens.1.valor');
+  await saveCosts({ pctManutencao: '15', justificativaManutencao: 'Conferido com a nota' });
+  const row = (await env.g1g2Entries.entriesAt(MONTH)).custos.find((r) => r.categoriaId === manutencao.id);
+  assert.equal(row.justificativaManutencao, 'Conferido com a nota');
+
+  await env.passThrough(() =>
+    env.parameters.proposeValue(operador, { chave: 'g1g2.manutencao_pct_padrao', valor: '30', inicio: '2026-10', justificativa: 'x' }, 'c'),
+  );
+  await env.competences.open(operador, '2026-10', 'c');
+  await assert.rejects(
+    env.g1g2Entries.save(operador, '2026-10', 'custos', [{ categoria: manutencao.id, valor: '10,00' }], 0, 'c'),
+    code('inconsistent-parameters'),
+  );
+});
+
+test('REV-E72-B5 aba "Ajustes" do lixo: o ajuste não mostrado do cliente do contrato sai como "Sim (contrato fixo)"', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  await loadLixoFixture(env, fixtureLixo('2026-08'));
+  const contractId = (await env.registryStore.findClientByShortName('CLI-32')).id;
+  await env.competences.addAdjustment(
+    operador,
+    {
+      mes: '2026-08',
+      rateio: 'LIXO',
+      cliente: contractId,
+      tipo: 'VALOR',
+      valor: '-20,00',
+      justificativa: 'Crédito fictício',
+      mostrar: false,
+    },
+    'c',
+  );
+  await env.lixoCalc.calculate(operador, '2026-08', 'c');
+  await env.closeMonth('2026-08', 'LIXO');
+  const book = XLSX.read((await env.emissions.spreadsheet(env.as('financeiro'), '2026-08', 'LIXO')).conteudo, { type: 'buffer' });
+  const line = XLSX.utils.sheet_to_json(book.Sheets.Ajustes, { header: 1, raw: true }).find((r) => r[2] === 'Crédito fictício');
+  assert.equal(line[6], 'Sim (contrato fixo)');
 });

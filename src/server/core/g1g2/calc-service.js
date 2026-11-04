@@ -61,7 +61,15 @@ export function createG1G2CalcService({
           ...(papel ? { papel } : {}),
         })),
       },
-      ...(hasMaintenance ? { params: { manutencaoPctPadrao: await parameters.valueAt('g1g2.manutencao_pct_padrao', month) } } : {}),
+      // ...ou quando algum custo tem o % (a categoria perdeu o papel: o cálculo recusa até gravar de novo).
+      ...(hasMaintenance || monthEntries.custos.some((row) => row.pctManutencao !== undefined && row.pctManutencao !== null)
+        ? {
+            params: {
+              manutencaoPctPadrao: await parameters.valueAt('g1g2.manutencao_pct_padrao', month),
+              manutencaoPctMaximo: await parameters.valueAt('g1g2.manutencao_pct_maximo', month),
+            },
+          }
+        : {}),
       entries: { custos: monthEntries.custos, consumos: monthEntries.consumos },
       ajustes,
       // DA-52 e DA-53: a ordem do código próprio do cliente, para o desempate do maior resto.

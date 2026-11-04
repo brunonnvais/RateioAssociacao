@@ -28,15 +28,36 @@ export const costOfRow = (row) =>
  *           ajustes: Array<{ id: string, clienteId: string, tipo: string, valorCentavos: string|null, kwh: string|null }> }} input
  */
 export function calculateG1G2({ setup, entries, ajustes, ordemClientes, params = {} }) {
-  // DA-23: a manutenção G1/G2 lançada sem o % não fecha (o valor dela é o total do serviço, não a parte do G1/G2).
-  const maintenance = setup.categorias.filter((c) => c.papel === MANUTENCAO_G1G2);
-  const missingPct = entries.custos.filter(
-    (row) => maintenance.some((c) => c.id === row.categoriaId) && (row.pctManutencao === undefined || row.pctManutencao === null),
-  );
-  if (missingPct.length > 0) {
-    throw new ValidationError('calculation-blocked', 'O cálculo não fecha: lance o % do G1/G2 da manutenção (DA-23).', {
-      erros: ['Manutenção G1/G2 sem o %.'],
-    });
+  // DA-23: o lançamento tem de combinar com o papel da categoria no mês e com os parâmetros vigentes (revisão da E7.2, M1 e
+  // M2): o cadastro ou os parâmetros podem ter mudado depois do lançamento, com o mês aberto.
+  const hasPct = (row) => row.pctManutencao !== undefined && row.pctManutencao !== null;
+  const maintenance = new Set(setup.categorias.filter((c) => c.papel === MANUTENCAO_G1G2).map((c) => c.id));
+  const nameOf = (row) => setup.categorias.find((c) => c.id === row.categoriaId)?.nome ?? 'Categoria fora do cadastro do mês';
+  const erros = [];
+  // Só as categorias do mês: o custo de categoria fora do cadastro já fica fora do total (aviso abaixo).
+  for (const row of entries.custos.filter((r) => setup.categorias.some((c) => c.id === r.categoriaId))) {
+    if (maintenance.has(row.categoriaId) && !hasPct(row)) {
+      erros.push(`${nameOf(row)}: lance de novo o valor TOTAL do serviço e o % do G1/G2 (a categoria agora é a manutenção G1/G2, DA-23).`);
+    } else if (!maintenance.has(row.categoriaId) && hasPct(row)) {
+      erros.push(
+        `${nameOf(row)}: o custo foi lançado com o % da manutenção, mas a categoria não tem mais esse papel. Grave os custos de novo.`,
+      );
+    } else if (hasPct(row)) {
+      const { manutencaoPctPadrao: padrao = null, manutencaoPctMaximo: maximo = null } = params;
+      if (padrao === null || maximo === null) {
+        erros.push('Faltam os parâmetros da manutenção G1/G2 vigentes no mês (% padrão e % máximo).');
+      } else if (compare(dec(row.pctManutencao), dec(maximo)) > 0) {
+        erros.push(`${nameOf(row)}: ${formatarNumeroPtBr(row.pctManutencao)}% passa do máximo vigente (${formatarNumeroPtBr(maximo)}%).`);
+      } else if (compare(dec(row.pctManutencao), dec(padrao)) !== 0 && !row.justificativaManutencao) {
+        erros.push(
+          `${nameOf(row)}: ${formatarNumeroPtBr(row.pctManutencao)}% é diferente do padrão vigente (${formatarNumeroPtBr(padrao)}%): justifique.`,
+        );
+      }
+    }
+  }
+
+  if (erros.length > 0) {
+    throw new ValidationError('calculation-blocked', `O cálculo não fecha: ${erros[0]}`, { erros });
   }
 
   // 1. Total de custos: só as categorias que valem no mês (16:13-14, corrigido).
@@ -149,7 +170,7 @@ export function calculateG1G2({ setup, entries, ajustes, ordemClientes, params =
 
   const ignored = entries.custos.filter((row) => !setup.categorias.some((c) => c.id === row.categoriaId));
   if (ignored.length > 0) {
-    const value = sum(ignored.map((row) => dec(row.valor)));
+    const value = sum(ignored.map(costOfRow));
     avisos.push({
       codigo: 'custo-fora-do-cadastro',
       nivel: 'AVISO',

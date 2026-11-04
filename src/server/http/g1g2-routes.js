@@ -9,6 +9,7 @@ import { formatarNumeroPtBr } from '../../shared/numero-ptbr.js';
 import { fromCents, mul, ratio, toFixed } from '../core/money/rational.js';
 import { createRouter, readBody, sendJson } from './route-helpers.js';
 import { G1G2_COST_ROLES } from '../core/g3/setup-catalog.js';
+import { MANUTENCAO_G1G2 } from '../core/g1g2/calculation.js';
 
 const ID = '([A-Za-z0-9-]{1,64})';
 const MONTH = '(\\d{4}-(?:0[1-9]|1[0-2]))';
@@ -121,8 +122,12 @@ export function createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients, au
         categoria: c.id,
         nome: c.nome,
         valor: reais(costs.get(c.id)?.valor),
-        manutencao: c.papel === 'MANUTENCAO_G1G2',
+        manutencao: c.papel === MANUTENCAO_G1G2,
         pctManutencao: ptbr(costs.get(c.id)?.pctManutencao),
+        // Revisão da E7.2 (M1): o lançado não combina com o papel de agora (o cadastro mudou com o mês aberto).
+        revisar:
+          costs.has(c.id) &&
+          (c.papel === MANUTENCAO_G1G2) !== (costs.get(c.id).pctManutencao !== undefined && costs.get(c.id).pctManutencao !== null),
         justificativaManutencao: costs.get(c.id)?.justificativaManutencao ?? '',
       })),
       consumos,

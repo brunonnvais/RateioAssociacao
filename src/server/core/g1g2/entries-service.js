@@ -61,6 +61,15 @@ export function createG1G2EntriesService({
       );
     }
 
+    if (compare(fromDecimal(padrao), fromDecimal(maximo)) > 0) {
+      // Revisão da E7.2 (B3): os dois parâmetros se contradizem; quem corrige é a tela Parâmetros.
+      throw new ValidationError(
+        'inconsistent-parameters',
+        `Parâmetros da manutenção G1/G2 inconsistentes em ${monthLabel(month)}: o % padrão (${formatarNumeroPtBr(padrao)}%) passa do máximo (${formatarNumeroPtBr(maximo)}%).`,
+        { field: at(index, 'pctManutencao') },
+      );
+    }
+
     const pct = blank(raw?.pctManutencao)
       ? padrao
       : number(raw.pctManutencao, { tipo: 'percentual', field: at(index, 'pctManutencao'), label: `${category.nome} (% do G1/G2)` });
@@ -70,16 +79,20 @@ export function createG1G2EntriesService({
       });
     }
 
-    if (compare(fromDecimal(pct), fromDecimal(padrao)) === 0) return { pctManutencao: pct };
     const justificativa = typeof raw?.justificativaManutencao === 'string' ? raw.justificativaManutencao.normalize('NFC').trim() : '';
-    if (justificativa === '') {
-      throw new ValidationError('justification-required', `${category.nome}: justifique o % diferente de ${formatarNumeroPtBr(padrao)}%.`, {
+    if (justificativa.length > 500) {
+      throw new ValidationError('too-long', 'A justificativa pode ter até 500 caracteres.', {
         field: at(index, 'justificativaManutencao'),
       });
     }
 
-    if (justificativa.length > 500) {
-      throw new ValidationError('too-long', 'A justificativa pode ter até 500 caracteres.', {
+    // Revisão da E7.2 (B4): a justificativa escrita fica, mesmo com o % igual ao padrão (não some sem aviso).
+    if (compare(fromDecimal(pct), fromDecimal(padrao)) === 0) {
+      return justificativa === '' ? { pctManutencao: pct } : { pctManutencao: pct, justificativaManutencao: justificativa };
+    }
+
+    if (justificativa === '') {
+      throw new ValidationError('justification-required', `${category.nome}: justifique o % diferente de ${formatarNumeroPtBr(padrao)}%.`, {
         field: at(index, 'justificativaManutencao'),
       });
     }
@@ -109,7 +122,13 @@ export function createG1G2EntriesService({
         if (!blank(raw?.valor)) {
           rows.push({
             categoriaId: category.id,
-            valor: number(raw.valor, { tipo: 'reais', negativo: true, field: at(index, 'valor'), label: category.nome }),
+            // Revisão da E7.2 (B1): o total do serviço da manutenção não é negativo (crédito vai como ajuste, DA-42).
+            valor: number(raw.valor, {
+              tipo: 'reais',
+              negativo: category.papel !== MANUTENCAO_G1G2,
+              field: at(index, 'valor'),
+              label: category.nome,
+            }),
             ...(category.papel === MANUTENCAO_G1G2 ? await maintenanceOf(raw, index, category, month) : {}),
           });
         }
