@@ -635,7 +635,9 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 ### DA-63 — PDF do lixo: rótulos e o ajuste do contrato
 - **Situação:** DECIDIDO o ponto do cliente do contrato (Tadeu, 04/11/2026, item 11): o PDF dele mostra **só o valor do
   contrato**, sem as linhas (A), (B), (C) nem o ajuste; o saldo (cálculo − contrato) continua rateado entre os demais, como hoje.
-  Feito na E7.2 (opção (d)). Os rótulos e o ajuste embutido em ADM dos demais continuam EM ABERTO — decisão do negócio (QA da
+  Feito na E7.2 (opção (d)). **Ponto a confirmar com o Bruno:** o ajuste manual desse cliente sai em linha própria, mesmo o
+  marcado "não mostrar" (somado, a linha do contrato deixaria de mostrar o valor do contrato); e "Os custos do mês" e a
+  participação continuam no documento. Os rótulos e o ajuste embutido em ADM dos demais continuam EM ABERTO — decisão do negócio (QA da
   E6, parte 1). Continua a DA-18 (b).
 - **Pontos:**
   - **Rótulos:** na "sua parte", a linha "Coleta (parcela da Via)" é a parcela da Via. Mas o caminhão entra no pool ADM
@@ -717,6 +719,10 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   - as mensagens que diziam "reabra o mês" agora dizem: a mudança vale a partir do mês aberto, e o mês fechado se corrige com o
     ajuste no mês seguinte.
 - **Continua:** "Voltar para lançamento" (de "Em conferência" para "Aberto", antes do fechamento) e a foto do fechamento (DA-49).
+- **Sem saída pelo sistema (revisão da E7.2, B4):** um mês fechado **sem cálculo gravado** (fechamento de versão antiga, antes
+  da trava da DA-54) ou com a **foto que não confere** não pode ser emitido, e não reabre. Só existe em desenvolvimento (a
+  homologação começa com banco novo). Se aparecer, o procedimento é com o Bruno: o mês é corrigido no mês seguinte por ajuste
+  e os documentos daquele mês não saem pelo sistema.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

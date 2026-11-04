@@ -131,6 +131,27 @@ test('DA69-TC-002 o lote do mês sai uma vez; a reemissão sai com o mesmo valor
     .sort((x, y) => x.versao - y.versao);
   assert.deepEqual([v1.situacao, v2.situacao, v2.numero, v2.valorCentavos], ['SUBSTITUIDO', 'VIGENTE', v1.numero, v1.valorCentavos]);
 
+  // A reemissão nunca muda o valor (revisão da E7.2, B3): documento gravado com outro valor, ou antigo (sem valor gravado) de
+  // outro cálculo, é recusado.
+  const other = before.find((d) => d.clienteId !== doc.clienteId);
+  const forged = (id, extra) => ({
+    ...other,
+    id,
+    numero: `RA-2026-9${id.slice(-5)}`,
+    sequencia: 900000 + Number(id.slice(-1)),
+    conteudo: Buffer.from('x'),
+    ...extra,
+  });
+  await env.documentStore.insert(forged('doc-forjado-1', { valorCentavos: '1' }));
+  await env.documentStore.insert(forged('doc-forjado-2', { valorCentavos: null, calculoId: 'calculo-antigo' }));
+  for (const id of ['doc-forjado-1', 'doc-forjado-2']) {
+    await assert.rejects(
+      env.approve(await env.submit(() => env.emissions.requestReissue(operador, id, 'Segunda via do documento', 'c'))),
+      code('value-changed'),
+      id,
+    );
+  }
+
   // O erro de setembro, achado depois: ajuste em outubro com a referência a setembro; o PDF de outubro diz de onde vem.
   const october = '2026-10';
   await env.competences.open(operador, october, 'c');

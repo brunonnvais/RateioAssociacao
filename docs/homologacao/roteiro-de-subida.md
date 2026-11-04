@@ -236,7 +236,7 @@ O servidor da homologação está em compras (pré-requisito N2). Para não para
 | ☐ | **Disco cifrado** (BitLocker) | A estação pode ser levada |
 | ☐ | **Sem suspensão nem hibernação**, ligada 24 h nos dias de teste (inclusive à noite: a cópia é às 02:00) | O sistema e a cópia param se a estação dormir |
 | ☐ | **Atualizações do Windows** com reinício só fora do horário de teste | Um reinício no meio do teste derruba o sistema |
-| ☐ | **Pasta das cópias fora da estação** (`RA_BACKUP_PASTA` numa pasta de rede incluída no backup da empresa) | Se a estação falhar, a cópia sobrevive |
+| ☐ | **Cópias também fora da estação**: `RA_BACKUP_PASTA` numa pasta **local** (ex.: `D:\copias\rateio`; o Docker Desktop não enxerga unidade de rede mapeada nem caminho `\\servidor\pasta`) e uma **tarefa agendada** do Windows, às 03:00, que copia essa pasta para uma pasta de rede incluída no backup da empresa (ex.: `robocopy D:\copias\rateio \\servidor\copias\rateio /E`). Confira no dia seguinte que o arquivo da noite chegou à rede | Se a estação falhar, a cópia sobrevive |
 | ☐ | Firewall: entrada **só na TCP 8543**, só da rede interna (como no T4) | Só o HTTPS fica visível |
 | ☐ | Depois de cada reinício: `docker compose ps -a` (passo 4) | Confirma que voltou |
 

@@ -277,7 +277,7 @@ model Competencia {
   @@map("competencias")
 }
 
-/// Estado de cada rateio da competência (DA-32): ABERTO → EM_CONFERENCIA → FECHADO (aprovado); reabertura pela fila.
+/// Estado de cada rateio da competência (DA-32): ABERTO → EM_CONFERENCIA → FECHADO (aprovado); fechado é definitivo (DA-69).
 model CompetenciaRateio {
   id            String      @id @db.VarChar(36)
   competenciaId String      @map("competencia_id") @db.VarChar(36)

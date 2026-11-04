@@ -23,7 +23,7 @@ cadastro ou fecha um mês sozinho: **outra pessoa aprova**.
 | Perfil | O que faz |
 |---|---|
 | **Operador** | Lança as contas e leituras do mês, calcula, pede o fechamento e a emissão dos demonstrativos, pede mudanças de cadastro |
-| **Aprovador** | Aprova (ou recusa) os pedidos: cadastros, valores, fechamento, reabertura, emissão |
+| **Aprovador** | Aprova (ou recusa) os pedidos: cadastros, valores, fechamento, emissão (o mês fechado não reabre, DA-69) |
 | **Financeiro** | Consulta os rateios e os cadastros, baixa os demonstrativos e o Excel |
 | **Diretoria** | Consulta os rateios, os cadastros e a trilha (quem fez o quê) |
 | **Administrador** | Cuida dos usuários e dos perfis |
@@ -124,6 +124,9 @@ Na competência, cada rateio aberto tem o quadro de ajuste:
 1. Escolha o cliente e o tipo. Escreva o valor (negativo é crédito) e a **justificativa** e clique em **Lançar ajuste**.
 2. Calcule de novo depois de um ajuste.
 3. Para desfazer, **Excluir ajuste**, com o motivo. Nada se apaga: o ajuste fica marcado como excluído.
+
+No lixo, o ajuste do **cliente do contrato fixo** aparece sempre no demonstrativo dele, em linha própria, mesmo com "Mostrar
+no demonstrativo" desmarcado: o documento dele mostra o valor do contrato numa linha só (DA-63).
 
 ## 8. Corrigir depois de fechado
 

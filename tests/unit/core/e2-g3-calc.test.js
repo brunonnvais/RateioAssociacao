@@ -1,6 +1,6 @@
 // E2 — serviço do cálculo do G3 (plano da E2, seção 5; DA-49): junta o que vale no mês pelos serviços de verdade, grava com
-// versão e hash, e a foto no fechamento aprovado. O teste obrigatório do Bruno: reabrir e recalcular um mês fechado dá o
-// MESMO resultado se nada mudou nas entradas daquele mês, mesmo com cadastro e parâmetros alterados para os meses seguintes.
+// versão e hash, e a foto no fechamento aprovado. O teste obrigatório do Bruno: o cálculo de hoje de um mês fechado dá o MESMO
+// resultado da foto, mesmo com cadastro e parâmetros alterados para os meses seguintes (o mês fechado não reabre, DA-69).
 // Fixture de aceite de set/2026 (clientes CLI-xx).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,6 +70,16 @@ test('DA49-TC-005 o cálculo de hoje de um mês fechado dá o mesmo resultado da
   const operador = env.as('operador');
   await loadG3Fixture(env, fixtureAceite(MONTH));
   const first = await env.g3Calc.calculate(operador, MONTH, 'c');
+
+  // Com o mês aberto, uma entrada do próprio mês muda o hash (revisão da E7.2, B2); voltar ao valor de antes volta o hash.
+  const original = await env.g3Entries.entriesAt(MONTH);
+  const costsWith = (first) =>
+    original.custos.map((row, index) => ({ categoria: row.categoriaId, valor: index === 0 ? first : row.valor.replace('.', ',') }));
+  await env.g3Entries.save(operador, MONTH, 'custos', costsWith('822.372,08'), original.version, 'c');
+  assert.notEqual(env.g3Calc.hashOf(await env.g3Calc.gather(MONTH)), first.hash);
+  const changedEntries = await env.g3Entries.entriesAt(MONTH);
+  await env.g3Entries.save(operador, MONTH, 'custos', costsWith(original.custos[0].valor.replace('.', ',')), changedEntries.version, 'c');
+  assert.equal(env.g3Calc.hashOf(await env.g3Calc.gather(MONTH)), first.hash);
 
   // Fechar: a foto grava as entradas e vigências usadas e confere com o cálculo.
   await env.competences.sendToReview(operador, MONTH, 'G3', 'c');

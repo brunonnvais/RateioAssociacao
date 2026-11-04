@@ -26,6 +26,7 @@ export async function deleteE2EApprovals() {
  * DA-69: o sistema não reabre um mês fechado. O teste da competência (e1-cadastros) fecha o ABL de um mês; os outros arquivos
  * cadastram clientes com vigência que cobre esse mês e contam com ele aberto (DA-47). No fim do arquivo, o estado volta a
  * ABERTO direto no banco de TESTE (nunca pelo sistema, que não tem essa porta), para os arquivos não dependerem da ordem.
+ * Limite: a versão do rateio, a foto e o cálculo do fechamento ficam como estavam; um arquivo que feche esse mês de novo os encontra lá.
  */
 export async function restoreE2EOpenRateio(month, rateio) {
   assertDatabaseMatchesEnvironment('test', E2E_DATABASE);

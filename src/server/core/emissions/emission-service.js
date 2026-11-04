@@ -291,14 +291,15 @@ export function createEmissionService({
           const { context, documents } = await documentsOf(latest.mes, latest.rateio);
           const document = documents.find((d) => d.clienteId === latest.clienteId && (d.lancamentoId ?? null) === latest.lancamentoId);
           if (!document) throw new StateConflictError('not-emittable', 'O cliente não tem mais documento neste mês.');
-          // DA-69: a reemissão corrige o documento, nunca o valor (o mês fechado não muda).
+          // DA-69: a reemissão corrige o documento, nunca o valor (o mês fechado não muda). O emitido antes da coluna do valor
+          // (sem valor gravado) confere pelo cálculo de que saiu (revisão da E7.2, B3).
           const emitted = latest.valorCentavos ?? null;
-          if (
-            emitted !== null &&
-            document.centavos !== null &&
-            document.centavos !== undefined &&
-            BigInt(emitted) !== BigInt(document.centavos)
-          ) {
+          const now = document.centavos ?? null;
+          const changed =
+            emitted === null
+              ? Boolean(latest.calculoId) && latest.calculoId !== (context.calc?.id ?? null)
+              : now !== null && BigInt(emitted) !== BigInt(now);
+          if (changed) {
             throw new StateConflictError('value-changed', 'A reemissão só sai com o mesmo valor do documento emitido (DA-69).');
           }
 

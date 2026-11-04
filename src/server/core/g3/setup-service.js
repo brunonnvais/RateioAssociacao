@@ -4,7 +4,7 @@
 // papel respeitam o "entra em A" do SIGA. Os valores (R$, kWh, leituras) são do mês, não daqui.
 // DA-49: cada item tem VIGÊNCIAS, com a regra dos parâmetros (E1 e DA-48). Uma alteração é uma vigência nova que fecha a
 // anterior no mês de antes; nada que cubra mês FECHADO do G3 muda; a vigência ainda não usada em mês fechado pode ser
-// cancelada. O cálculo lê o cadastro do mês da competência (setupAt), então mês reaberto e recalculado usa o que valia nele.
+// cancelada. O cálculo lê o cadastro do mês da competência (setupAt), então o cálculo de hoje de um mês fechado usa o que valia nele.
 // E3: o mesmo serviço, parametrizado por rateio (RATEIO_SETUP), mantém as categorias do G1+G2 (sem papéis, com a descrição
 // para o cliente), com a mesma vigência (DA-47/DA-49) e a mesma fila. E4: o ABL mantém aqui as áreas por cliente e grupo
 // (área m² ou % fixo, "marcado por padrão" no lançamento; DA-21) e o modelo do comunicado (18:58-77).

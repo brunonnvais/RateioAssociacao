@@ -110,7 +110,7 @@ Condição do PMBOK: os custos de set/2026 são os da planilha (no SIGA, o botã
 |---|---|---|
 | T9 | **G1+G2** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA do mesmo mês, dentro de R$ 0,01; a soma dos clientes igual ao total dos custos (o SIGA passa 1 centavo em set/2026; o sistema fecha exato); DA-23 e DA-24 confirmadas (N11) |
 | T10 | **Gerador** (depende das planilhas do Pedro) | Valor do kW e cada cliente iguais ao SIGA, dentro de R$ 0,01 |
-| T11 | **Lixo** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA, dentro de R$ 0,01; o cliente do contrato paga o valor do contrato, e o PDF dele mostra **só** a linha "Valor do contrato fixo" (DA-63); demais pontos do PDF conforme a DA-63 (N8) |
+| T11 | **Lixo** (depende das planilhas do Pedro) | Cada cliente igual ao SIGA, dentro de R$ 0,01; o cliente do contrato paga o valor do contrato, e o PDF dele mostra a linha "Valor do contrato fixo", sem (A), (B) e (C); um ajuste manual desse cliente sai em linha própria, mesmo desmarcado (DA-63, ponto a confirmar com o Bruno); demais pontos do PDF conforme a DA-63 (N8) |
 | T12 | **ABL** (depende das planilhas do Pedro) | Cada lançamento igual ao SIGA, dentro de R$ 0,01; o orçamento com os dados do emissor (N5) e o comunicado com o texto da Facilities (N9) |
 
 Para cada um: lançar, calcular, painel (T3), fechar (T4), emitir e conferir os PDFs (T5) e o Excel (T6).

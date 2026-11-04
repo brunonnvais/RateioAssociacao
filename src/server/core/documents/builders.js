@@ -41,7 +41,7 @@ export function createDocumentBuilders({ clients, setups, competences, parameter
     for (const line of positive(calc)) {
       const built = await build(line.clienteId, await name(line.clienteId));
       const { model, letras } = built.model ? built : { model: built, letras: undefined };
-      // centavos: o valor do documento (DA-62: a emissão do mês reaberto compara com o emitido).
+      // centavos: o valor do documento (a reemissão confere que não muda, DA-69).
       out.push({ key: line.clienteId, clienteId: line.clienteId, centavos: String(line.centavos), model, letras });
     }
 
