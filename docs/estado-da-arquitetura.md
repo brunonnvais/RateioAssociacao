@@ -1,32 +1,57 @@
 # Estado da arquitetura
 
-**Última entrega aprovada:** E0 (base técnica + oráculo do SIGA), tag `checkpoint/e0-approved` (28/10/2026).
+**Última entrega aprovada:** E6 (saídas e conferência), tag `checkpoint/e6-approved` (02/11/2026). **Em aprovação:** E7 (pacote
+de homologação para o TI), branch `feature/e7-homologacao`.
 
-## Definido
-- **Padrão TI Serbom** (Trilha seção 2.1; ADR 0001): Node 24, Express 5, Prisma 6, MySQL 8.4 em Docker, front em JavaScript puro.
-- **Camadas:**
-  - `src/server/core`: regra pura, sem I/O, verificada por teste de arquitetura;
-  - `adapters/`: Prisma e memória (e, a partir da E2/E6, PDF e Excel);
-  - `http/`: rotas Express.
-- **Login próprio** com cookie `__Host-` e sessão revalidada no banco a cada requisição.
-- **Perfis como dados:** ADMIN, OPERADOR, APROVADOR, FINANCEIRO, DIRETORIA. Matriz perfil × módulo × ação, conferida no servidor em toda rota.
-- **Trilha append-only** por trigger, na mesma transação da alteração.
-- **Fila de aprovação** (ADR 0003): quem pede não aprova.
-- **Oráculo do SIGA v39.30** (ADR 0002): reproduz o PMBOK CT06/CT07.
-- **Pacote de homologação:**
-  - imagem por digest, sem root;
-  - só HTTPS 8543 exposto;
-  - segredos gerados no servidor;
-  - cópia de segurança diária AES-256 com teste de restauração.
+## Camadas e padrão
+- **Padrão TI Serbom** (Trilha seção 2.1; ADR 0001): Node 24, Express 5, Prisma 6, MySQL 8.4 em Docker, front em JavaScript
+  puro (DOM com `el()`, nunca `innerHTML` com dado).
+- **`src/server/core`**: toda regra de negócio, pura (sem banco, rede, relógio ou aleatório; teste de arquitetura). Cálculos
+  em racional exato, centavos só no fim, fechando pelo maior resto.
+- **`src/server/adapters`**: Prisma (MySQL) e memória (testes), PDF (pdfkit), Excel (SheetJS CE), sorteio (crypto), logo.
+- **`src/server/http`**: rotas Express; permissão conferida na rota **e** de novo no núcleo.
+- **`src/web`**: telas; o menu segue as permissões do `/api/usuarios/me`, relido a cada navegação e em 403.
 
-## Decidido pelo Bruno em 28/10/2026
-- **ADR 0004 / DA-39:** senha provisória gerada por outro administrador, sem e-mail (com a proteção A1).
-- **DA-40:** exceção do `npm audit` (body-parser) até 05/11, atualizar junto com o PeopleFlow.
-- **Repositório remoto:** pedido à TI. Até lá, `npm run repo:copia` (git bundle completo, README).
+## O que o sistema faz
+- **Acesso:**
+  - login próprio, com o cookie `__Host-` e a sessão revalidada no banco a cada requisição;
+  - perfis como dados (ADMIN, OPERADOR, APROVADOR, FINANCEIRO, DIRETORIA), na matriz perfil × módulo × ação;
+  - senha provisória sem e-mail (ADR 0004).
+- **Fila de aprovação** (ADR 0003): cadastros, parâmetros, fechamento e reabertura, emissão e reemissão, alteração do
+  lançamento ABL. Quem pede não aprova (K06). **Trilha append-only** por trigger, na mesma transação.
+- **Cadastros com vigência** (E1): clientes por código imutável (`CLI-0001`, DA-53), grupos, fiscal, contatos, parâmetros e
+  divisões, competências com o estado por rateio (Aberto → Em conferência → Fechado), ajustes com justificativa.
+- **Cinco rateios**, cada um com entradas do mês, cálculo gravado (versão e hash) e a foto do fechamento:
+  - **G3 (E2)**: aceite contra o PMBOK CT06/CT07 e o oráculo do SIGA;
+  - **G1+G2 (E3)** e **ABL (E4)**;
+  - **gerador e lixo (E5)**: com 500 cenários de propriedade contra o oráculo.
+- **Saídas (E6):**
+  - painel de conferência (ERRO bloqueia o fechamento; rateio fechado confere pela foto);
+  - emissão numerada `RA-AAAA-NNNNNN` pela fila, com reemissão v2 e o mês reaberto (DA-62);
+  - PDF de uma página por cliente, sem o nome de outro cliente, com letras sorteadas;
+  - Excel interno com fórmulas vivas.
+- **Oráculo do SIGA v39.30** (ADR 0002): o código de cálculo do SIGA como gabarito de teste.
 
-## Ainda não existe
-Ver `docs/plano.md`, seção 6:
-- clientes, parâmetros com vigência e competência (E1);
-- cálculos (E2–E5);
-- PDF, Excel e painel de conferência (E6);
-- guia de instalação da TI (E7).
+## Pacote de homologação (E7)
+- `npm run pacote:ti`: imagem do app e do MySQL 8.4.11 por digest, montadas da tag aprovada (`git archive`), salvas em
+  arquivo (o TI instala sem internet), com o `SHA256SUMS.txt`, a versão, o guia de instalação `.docx` e o roteiro de subida.
+- Só a porta **8543** (HTTPS) é visível. O container roda sem root. Os segredos são gerados no próprio servidor, e as contas do
+  banco têm o mínimo (o app sem DDL).
+- **Cópia de segurança** diária cifrada (AES-256), com 14 dias e o teste de restauração.
+- `npm run pacote:testar`: a máquina limpa simulada e a atualização de uma versão antiga (`--atualizar-de`), num projeto
+  isolado. Em outra porta com `--porta`.
+- **DA-50:** toda migration tem teste sobre base preenchida (`tests/integration/migracao-base-preenchida.test.js`). Uma
+  migration nova entra no teste sozinha.
+- Guias em `docs/homologacao/`: o texto-fonte em Markdown e o `.docx` gerado (`npm run guias:docx`).
+
+## Portão de qualidade (`npm run ci`)
+Lint, formatação, varredura de segredos, unitários (com o oráculo e os aceites), integração no MySQL (bancos `ra_test_*`),
+E2E no Edge e `npm audit` com exceções datadas.
+
+## O que ainda não existe ou depende de fora
+- **Importação das planilhas** (DA-28): depende dos layouts do Pedro.
+- **Envio do comunicado** por e-mail (DA-29).
+- **Remoto Git corporativo** (K12): até lá, `npm run repo:copia` (git bundle conferido, no OneDrive).
+- **Produção:** sobe num banco novo, nunca no da homologação. O primeiro mês de uso está em aberto (DA-65).
+- As decisões e os pré-requisitos de negócio em aberto estão em `docs/decisoes-em-aberto.md` e no roteiro de teste com
+  dados reais (N1 a N13).

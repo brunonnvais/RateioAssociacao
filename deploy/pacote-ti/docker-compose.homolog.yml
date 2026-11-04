@@ -1,6 +1,8 @@
 # Rateio da Associação — homologação, pacote do TI. Sobe tudo com "docker compose up -d" na pasta do pacote (o .env aponta
-# para este arquivo). Só a porta 8543 (HTTPS) fica visível na rede; banco e app ficam na rede interna do Docker. Segredos
-# gerados no próprio servidor (serviço "segredos"), nunca no .env nem no pacote. Imagens carregadas da pasta "imagens".
+# para este arquivo). Só a porta do HTTPS (8543, ou RA_PORTA) fica visível na rede; banco e app ficam na rede interna do
+# Docker. Segredos gerados no próprio servidor (serviço "segredos"), nunca no .env nem no pacote; cada serviço recebe só os
+# seus (revisão da E7, M5). Imagens carregadas da pasta "imagens". COMPOSE_PROJECT_NAME no .env troca o nome do projeto (uma
+# segunda instalação na mesma máquina).
 name: rateio-homologacao
 
 x-app-image: &app-image rateio-homolog:__VERSAO__
@@ -11,6 +13,8 @@ services:
     command: ['node', 'pacote/segredos.mjs', 'preparar']
     volumes:
       - segredos:/segredos
+      - segredos-app:/segredos-app
+      - segredos-copia:/segredos-copia
     restart: 'no'
 
   mysql:
@@ -28,13 +32,16 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
     healthcheck:
-      test: ['CMD-SHELL', 'mysql -h127.0.0.1 -ura_app -p"$$(cat /segredos/db_password)" -N -e "SELECT 1" > /dev/null 2>&1']
+      # a senha vai pelo ambiente (MYSQL_PWD), não pela linha de comando (revisão da E7, B8)
+      test: ['CMD-SHELL', 'MYSQL_PWD="$$(cat /segredos/db_password)" mysql -h127.0.0.1 -ura_app -N -e "SELECT 1" > /dev/null 2>&1']
       interval: 5s
       timeout: 5s
       retries: 60
 
-  app:
+  # Roda e termina a cada subida: as migrações com a conta de DDL, que o app não recebe.
+  migracao:
     image: *app-image
+    command: ['node', 'pacote/migrar.mjs']
     environment: &app-env
       RA_ENV: homologacao
       RA_VERSION: __VERSAO__
@@ -47,11 +54,24 @@ services:
       RA_DB_NAME: ra_homolog
       RA_DB_USER: ra_app
       RA_LOG_LEVEL: info
+      # Logo dos documentos (DA-60): vazio = o que vem na imagem; com RA_LOGO_ARQUIVO no .env, o arquivo da pasta "logo".
+      RA_LOGO_DOCUMENTOS: ${RA_LOGO_ARQUIVO:+/logo/${RA_LOGO_ARQUIVO}}
     volumes:
       - segredos:/segredos:ro
     depends_on:
       mysql:
         condition: service_healthy
+    restart: 'no'
+
+  app:
+    image: *app-image
+    environment: *app-env
+    volumes:
+      - segredos-app:/segredos:ro
+      - ./logo:/logo:ro
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   https:
@@ -61,7 +81,7 @@ services:
     environment:
       RA_PUBLIC_ORIGIN: ${RA_ENDERECO:?preencha RA_ENDERECO no .env}
     ports:
-      - '8543:8543'
+      - '${RA_PORTA:-8543}:8543'
     volumes:
       - ./certificado:/certificado:ro
       - certificado-gerado:/certificado-gerado
@@ -78,7 +98,7 @@ services:
       RA_BACKUP_DIAS: ${RA_BACKUP_DIAS:-14}
     volumes:
       - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias
-      - segredos:/segredos:ro
+      - segredos-copia:/segredos:ro
       - ./backup:/backup:ro
     depends_on:
       mysql:
@@ -93,18 +113,18 @@ services:
     entrypoint: ['node', 'pacote/com-segredos.mjs', 'scripts/criar-primeiro-admin.js']
     environment: *app-env
     volumes:
-      - segredos:/segredos:ro
+      - segredos-app:/segredos:ro
       - ./primeiro-acesso:/saida
     depends_on:
-      mysql:
-        condition: service_healthy
+      migracao:
+        condition: service_completed_successfully
 
   chave-da-copia:
     image: *app-image
     profiles: ['ferramentas']
     command: ['node', 'pacote/segredos.mjs', 'chave-copia']
     volumes:
-      - segredos:/segredos:ro
+      - segredos-copia:/segredos:ro
 
   copia-agora:
     image: mysql:8.4.11 # fixada pelo resumo (digest) em scripts/montar-pacote-ti.js, que salva a imagem no pacote
@@ -115,7 +135,7 @@ services:
       RA_BACKUP_DIAS: ${RA_BACKUP_DIAS:-14}
     volumes:
       - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias
-      - segredos:/segredos:ro
+      - segredos-copia:/segredos:ro
       - ./backup:/backup:ro
 
   testar-restauracao:
@@ -125,10 +145,12 @@ services:
     command: ['testar-restauracao']
     volumes:
       - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias:ro
-      - segredos:/segredos:ro
+      - segredos-copia:/segredos:ro
       - ./backup:/backup:ro
 
 volumes:
   segredos:
+  segredos-app:
+  segredos-copia:
   banco:
   certificado-gerado:

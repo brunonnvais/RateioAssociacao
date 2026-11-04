@@ -4,6 +4,7 @@
 // Revisão: tudo sai de um "git archive" do commit (a tag aprovada) — nada que não esteja gravado entra na imagem ou no pacote.
 // Uso: node scripts/montar-pacote-ti.js [--versao <tag aprovada>]
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +37,7 @@ try {
   run('tar', ['-xf', '../codigo.tar'], { cwd: code }); // caminho relativo: o tar do Git Bash lê "C:" como outra máquina
   const source = join(code, 'deploy', 'pacote-ti');
   const guide = join(code, 'docs', 'homologacao', 'Guia-de-instalacao-Rateio-TI.docx');
+  const subida = join(code, 'docs', 'homologacao', 'roteiro-de-subida.md');
 
   console.log(`Pacote da homologação — versão ${version} (imagem ${appImage})`);
   run('docker', ['build', '--pull=false', '-t', appImage, '.'], { cwd: code });
@@ -72,6 +74,12 @@ try {
     'Coloque aqui o certificado HTTPS da empresa para o endereço do sistema: cert.pem (certificado) e key.pem (chave).\r\n' +
       'Sem eles, o sistema gera um certificado autoassinado (o navegador mostra um aviso).\r\n',
   );
+  mkdirSync(join(out, 'logo'));
+  writeFileSync(
+    join(out, 'logo', 'LEIA-ME.txt'),
+    'Opcional (DA-60): o logo dos documentos ao cliente. Copie aqui o arquivo (PNG ou JPEG) e escreva o nome dele em\r\n' +
+      'RA_LOGO_ARQUIVO no .env; depois, "docker compose up -d". Sem isso, vale o logo que vem no sistema.\r\n',
+  );
   mkdirSync(join(out, 'primeiro-acesso'));
   writeFileSync(
     join(out, 'primeiro-acesso', 'LEIA-ME.txt'),
@@ -80,10 +88,21 @@ try {
   );
   if (existsSync(guide)) copyFileSync(guide, join(out, 'Guia-de-instalacao-Rateio-TI.docx'));
   else console.warn('AVISO: o guia ainda não existe em docs/homologacao/ — o pacote sai sem ele.');
+  if (existsSync(subida)) copyFileSync(subida, join(out, 'roteiro-de-subida.md'));
 
   console.log('Salvando as imagens (alguns minutos)…');
   run('docker', ['save', '-o', join(out, 'imagens', 'rateio.tar'), appImage]);
   run('docker', ['save', '-o', join(out, 'imagens', 'mysql.tar'), MYSQL_IMAGE]);
+  // E7: o resumo SHA-256 de cada imagem, para o TI conferir que o arquivo chegou inteiro (roteiro de subida, passo 1).
+  const sums = ['rateio.tar', 'mysql.tar'].map((name) => {
+    const hash = createHash('sha256')
+      .update(readFileSync(join(out, 'imagens', name)))
+      .digest('hex')
+      .toUpperCase();
+    return `${hash}  imagens/${name}`;
+  });
+  writeFileSync(join(out, 'SHA256SUMS.txt'), `${sums.join('\r\n')}\r\n`);
+  writeFileSync(join(out, 'VERSAO.txt'), `${tag}\r\n`); // o mesmo texto da faixa HOMOLOGAÇÃO (revisão da E7, B2)
   console.log(`Pronto: ${out}`);
 } finally {
   rmSync(work, { recursive: true, force: true });

@@ -456,6 +456,12 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
     preenchida**: aplica as migrations anteriores, carrega dados, aplica a nova e confere que nada se perdeu.
 - **Desde já:** as migrations novas da E2 em diante já são escritas preservando os dados (ex.: as semanas das câmaras entram
   com ALTER TABLE ... ADD COLUMN e valor padrão). O teste de migração sobre base preenchida entra no portão da E7.
+- **Implementado na E7 (bloco 1):** `tests/integration/migracao-base-preenchida.test.js`, no `npm run ci`.
+  - Uma base de referência com todas as migrations é preenchida pela API com todos os rateios (`tests/helpers/popular-base.js`).
+  - Para cada migration, da E4 em diante, um banco novo no estado anterior recebe esses dados e a migration é aplicada.
+  - Nenhuma linha nem valor das colunas antigas pode mudar, nem tabela ou coluna sumir.
+  - O teste lê a pasta `prisma/migrations`: **uma migration nova entra no teste sozinha**, sem código a mais.
+  - Provado que pega perda de dado: uma migration de prova que mudava o nome de um cliente fez o teste falhar.
 
 ### DA-51 — Copiar do mês anterior (leituras e manutenção designada)
 - **Situação:** DECIDIDA (Bruno, 30/10/2026, na aprovação da E2).
@@ -610,6 +616,52 @@ Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas p
 - **Opções:** (a) manter; (b) linha própria "Ajuste do contrato fixo" para os demais clientes; (c) renomear "Coleta (parcela
   da Via)" para "Parcela da Via" e mostrar o caminhão como "Coleta (caminhão)" dentro de ADM; (d) para o cliente do contrato, uma
   linha só, "Valor do contrato fixo".
+
+### DA-64 — Substituir o SIGA ou conviver com ele (e o histórico)
+- **Situação:** EM ABERTO (Bruno, 04/11/2026: pergunta ao Tadeu, prazo 06/11). **Decide:** Tadeu.
+- **Pergunta:** o sistema **substitui** o SIGA a partir de um mês, ou os dois **convivem** por um tempo (os rateios feitos nos
+  dois e comparados)? E o **histórico** do SIGA (meses anteriores) é importado ou fica só no SIGA?
+- **Por que importa:** os meses abrem em ordem (o primeiro mês aberto e, depois, só o seguinte). O mês em que o sistema começa
+  define a partir de quando ele guarda a foto do fechamento e emite os documentos. Importar o histórico é uma entrega a mais:
+  não está no plano e precisa dos layouts das planilhas (DA-28).
+- **Bloqueia:** o início do uso real e a ordem dos meses no teste com dados reais (`docs/homologacao/roteiro-teste-dados-reais.md`).
+
+### DA-65 — Primeiro mês de uso em produção
+- **Situação:** EM ABERTO (Bruno, 04/11/2026). **Decide:** Tadeu / negócio.
+- **Regra já decidida (Bruno, 04/11/2026):** o banco da homologação **não vira** o de produção. A produção sobe num banco
+  **novo**, com o cadastro real conferido, e o primeiro mês aberto lá é o primeiro mês real de uso.
+- **Pergunta:** qual é o **primeiro mês de uso em produção**? (Os meses abrem em ordem: o primeiro mês aberto define desde
+  quando o sistema guarda a foto do fechamento e emite os documentos.)
+- **Bloqueia:** a subida da produção. Não bloqueia a homologação nem o teste com dados reais (pré-requisito N13 em
+  `docs/homologacao/roteiro-teste-dados-reais.md`). Ligada à DA-64 (substituir o SIGA ou conviver).
+
+### DA-66 — LGPD: base legal, finalidade e prazo de guarda
+- **Situação:** EM ABERTO (Trilha da E7, item C04). **Decide:** Tadeu, com o jurídico ou o encarregado de dados.
+- **Contexto:** o sistema guarda poucos dados pessoais (inventário em `docs/auditoria/e7.md`, item C01): nome e e-mail de
+  quem usa o sistema, nome e e-mail dos contatos dos clientes, e o login de quem fez cada mudança, na trilha. Nenhum documento
+  diz a **base legal**, a **finalidade** e **por quanto tempo** isso fica guardado. Hoje nada se apaga: a trilha não pode ser
+  apagada (e guarda o antes e o depois de cada mudança de contato, mostrado mascarado a quem não tem a permissão), e as
+  cópias de segurança ficam 14 dias. É também o achado M05 da auditoria do SIGA (exclusão de dado pessoal declarada e não
+  aplicada): o sistema novo não tem a exclusão, porque a regra dela ainda não existe.
+- **Perguntas:** qual a base legal (execução de contrato com os clientes? legítimo interesse?); quanto tempo guardar os
+  demonstrativos e a trilha (prazo fiscal?); o que fazer com o contato de um cliente que saiu.
+
+### DA-67 — Segundo mantenedor do sistema
+- **Situação:** EM ABERTO (Trilha da E7, item E05). **Decide:** Bruno / Tadeu.
+- **Contexto:** a documentação para outra pessoa manter o sistema existe: `CLAUDE.md`, `docs/fluxo-de-desenvolvimento.md`,
+  `docs/estado-da-arquitetura.md`, as ADRs, o plano, as decisões e as Trilhas de cada entrega. Mas não há **uma segunda
+  pessoa** que conheça o sistema e saiba subir uma versão.
+- **Pergunta:** quem é o segundo mantenedor (TI) e quando ele acompanha uma atualização de versão na homologação?
+
+### DA-68 — Funções longas (achado B06 do SIGA, G03 da Trilha)
+- **Situação:** EM ABERTO (rastreabilidade da auditoria do SIGA, `docs/auditoria/siga-41-rastreabilidade.md`). **Decide:**
+  Bruno.
+- **Contexto:** o SIGA tinha funções de até 266 linhas. No sistema novo nenhuma passa de 266 linhas **próprias** (sem contar
+  as funções de dentro), mas cinco passam de 150: `calculateG3` (247), `composeApp` (238), `calculateLixo` (194), a montagem do
+  PDF (159) e a tela do mês do G3 (157). As fábricas de serviço (`create…Service`) são longas por juntarem métodos curtos.
+- **Proposta:** dividir as cinco em funções menores **na primeira manutenção depois da homologação**, com o oráculo e os
+  aceites protegendo o resultado, e então pôr no CI um teto de 150 linhas próprias por função. Mexer agora, antes do teste com
+  dados reais, troca código já aceito sem ganho para a homologação.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

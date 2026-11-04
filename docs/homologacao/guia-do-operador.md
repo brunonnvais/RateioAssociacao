@@ -1,0 +1,165 @@
+# Rateio da Associação — Guia do operador
+
+Para quem faz os rateios do Centro Logístico VSA Anhanguera todo mês: energia G3, energia G1+G2, área (ABL), gerador e lixo
+orgânico. Este guia explica **o que fazer em cada tela**, na ordem do mês. Dúvidas: Bruno Novais (TI).
+
+## 1. Para que serve
+
+O sistema guarda os cadastros (clientes, grupos, áreas, valores de cada rateio) e, a cada mês, recebe as contas e as leituras,
+**calcula quanto cada cliente paga**, confere, fecha o mês e **emite o demonstrativo em PDF** de cada cliente. Ninguém muda um
+cadastro ou fecha um mês sozinho: **outra pessoa aprova**.
+
+## 2. Entrar e trocar a senha
+
+1. Abra o endereço do sistema que o TI passou, no **Microsoft Edge** ou no **Google Chrome**, atualizados (os testes do sistema
+   usam o Edge). Funciona também no celular, na tela estreita.
+2. Digite o seu **e-mail** e a **senha** e clique em **Acessar**.
+3. No primeiro acesso, o sistema pede para **trocar a senha**. A nova senha precisa ter pelo menos 12 caracteres, com
+   maiúscula, minúscula, número e um símbolo.
+4. Para sair, use **Sair**, no alto da tela. Depois de um tempo parado, o sistema pede o login de novo.
+
+## 3. Quem faz o quê
+
+| Perfil | O que faz |
+|---|---|
+| **Operador** | Lança as contas e leituras do mês, calcula, pede o fechamento e a emissão dos demonstrativos, pede mudanças de cadastro |
+| **Aprovador** | Aprova (ou recusa) os pedidos: cadastros, valores, fechamento, reabertura, emissão |
+| **Financeiro** | Consulta os rateios e os cadastros, baixa os demonstrativos e o Excel |
+| **Diretoria** | Consulta os rateios, os cadastros e a trilha (quem fez o quê) |
+| **Administrador** | Cuida dos usuários e dos perfis |
+
+O menu mostra só o que o seu perfil pode usar.
+
+## 4. A fila de aprovação
+
+Quase tudo o que muda um cadastro, um valor ou o estado de um mês vira um **pedido**:
+
+1. Você faz a mudança e clica em **Enviar para aprovação**. A tela avisa: "Enviado para aprovação".
+2. **Nada muda ainda.** A mudança só vale depois que outra pessoa aprova. **Quem pede não aprova o próprio pedido.**
+3. Em **Aprovações**:
+   - **Para eu decidir**: os pedidos que você pode aprovar. Abra o pedido, confira o "de → para" e clique em **Aprovar** ou
+     **Reprovar** (reprovar pede o motivo).
+   - **Minhas solicitações**: os pedidos que você fez e a situação de cada um.
+
+**Não vão para a fila** (a revisão delas é o fechamento do mês, que é aprovado): as contas e leituras do mês, o cálculo, os
+ajustes do mês e lançar ou excluir um lançamento do ABL. **Alterar** um lançamento do ABL vai para a fila, com justificativa.
+
+## 5. Antes do primeiro mês: cadastros e valores
+
+| Tela | O que fica lá |
+|---|---|
+| **Clientes** | Cada cliente com o grupo, a NF e o % de imposto, os códigos (UC, CV), os contatos e os nomes que aparecem nas planilhas |
+| **Grupos** | G1, G2, G3 e os grupos do ABL |
+| **Parâmetros** | Os valores de cada rateio: tarifas, fatores, taxa de administração, preço do diesel, divisões entre clientes |
+| **Cadastros do G3** | Categorias de custo, linhas do espelho da fatura ENEL e os relógios internos |
+| **Cadastros do G1+G2** | Categorias de custo |
+| **Cadastros do ABL** | Área de cada cliente em cada grupo e o modelo do comunicado (um só ativo) |
+
+**Vigência:** cada valor vale **a partir de um mês**. Para mudar um valor, crie uma **Nova vigência** a partir do mês em que ele
+passa a valer: o valor antigo continua valendo para os meses anteriores. Uma vigência não pode começar num mês já fechado.
+
+**Números:** escreva como no Brasil, com vírgula nos centavos: `1.234,56`. Um número como `12.504` é ambíguo (doze mil
+quinhentos e quatro, ou doze vírgula quinhentos e quatro?): o sistema **recusa** e avisa "Valor ambíguo". Escreva `12504`
+ou `12.504,00` (milhar) ou `12,504` (decimal).
+
+## 6. A rotina do mês
+
+### 6.1 Abrir o mês
+
+Em **Competências**, clique em **Abrir mês**. Os meses abrem em ordem. Cada mês tem os 5 rateios, e cada um anda sozinho:
+**Aberto → Em conferência → Fechado**.
+
+### 6.2 Lançar as contas e leituras de cada rateio
+
+Na competência, abra o rateio:
+
+| Rateio | Botão | O que lançar (cada parte tem o seu "Gravar") |
+|---|---|---|
+| Energia G3 | **Abrir Energia G3 do mês** | Campos do mês, Espelho da fatura ENEL, Custos do mês, Leituras dos relógios, Consumos e CM % da planilha, Câmaras. A manutenção designada tem o botão **Copiar do mês anterior** (só preenche; você confere e grava) |
+| Energia G1+G2 | **Abrir Energia G1+G2 do mês** | Custos do mês e Consumos (kWh) |
+| ABL (área) | **Abrir ABL do mês** | **Novo lançamento**: descrição, data, valor, grupos e participantes. Exceção de pagamento e NF diferente pedem justificativa |
+| Gerador | **Abrir Gerador do mês** | Ocorrências (quedas de energia), com data e hora da queda e do retorno. Mais de 72 horas pede **Confirmo a duração** |
+| Lixo orgânico | **Abrir Lixo orgânico do mês** | Valores do mês (lixo G1/G2, lixo G3, CADRI) |
+
+Se o campo tiver erro, o sistema mostra a mensagem e leva você até ele.
+
+### 6.3 Calcular
+
+Em cada rateio, clique em **Calcular**. O resultado mostra quanto cada cliente paga e os avisos. Mudou alguma entrada depois?
+Clique em **Calcular de novo**: o fechamento só aceita o cálculo mais recente.
+
+### 6.4 Conferir no painel
+
+Na competência, abra o **Painel de conferência**. Cada rateio tem uma luz:
+
+| Luz | Quer dizer |
+|---|---|
+| **Verde** (Tudo certo) | Pode seguir |
+| **Amarela** (Alerta: confira) | Algo para olhar: igual ao mês anterior, variação grande, cliente com 0%. **Não impede** o fechamento |
+| **Vermelha** (Erro) | Algo impede o fechamento (ex.: cálculo desatualizado, divisão que não soma 100%). Corrija e calcule de novo |
+| **Fechado** | O mês já foi fechado e vale como ficou |
+
+### 6.5 Fechar
+
+1. Na competência, clique em **Enviar para conferência** no rateio. Para corrigir algo, **Voltar para lançamento**.
+2. Clique em **Pedir fechamento**. O aprovador vê o resumo e aprova.
+3. **Mês fechado não muda.** Para corrigir, veja a seção 8.
+
+No ABL sem nenhum lançamento no mês, o fechamento pede a confirmação "nenhum lançamento neste mês".
+
+### 6.6 Emitir os demonstrativos
+
+1. Na competência, abra **Demonstrativos**.
+2. Em **Prévias (sem número)**, abra o PDF de alguns clientes e confira. A prévia não tem número e não fica guardada.
+3. Clique em **Pedir a emissão**. Aprovado, cada cliente recebe o seu PDF com número (`RA-2026-000001`, …).
+4. Baixe o PDF de cada cliente na lista "Documentos emitidos". Cada um mostra **só o próprio cliente**: os outros aparecem
+   agrupados ou como letras (A, B, C…).
+5. **Baixar o Excel interno**: o rateio inteiro, com todos os clientes e as fórmulas. **É só para uso interno**: não envie a
+   cliente.
+
+## 7. Ajustes do mês
+
+Na competência, cada rateio aberto tem o quadro de ajuste:
+
+1. Escolha o cliente e o tipo. Escreva o valor (negativo é crédito) e a **justificativa** e clique em **Lançar ajuste**.
+2. Calcule de novo depois de um ajuste.
+3. Para desfazer, **Excluir ajuste**, com o motivo. Nada se apaga: o ajuste fica marcado como excluído.
+
+## 8. Corrigir depois de fechado
+
+1. Na competência, clique em **Pedir reabertura** no rateio e escreva o motivo. O aprovador aprova.
+2. Corrija as entradas, **Calcular de novo**, confira o painel e feche de novo (seção 6.5).
+3. Em **Demonstrativos**, clique em **Pedir a emissão**:
+   - só o documento do cliente **cujo valor mudou** ganha uma nova versão, com o **mesmo número** (ex.: `RA-2026-000012/v2`);
+   - o anterior fica como **Substituído**;
+   - os demais continuam valendo;
+   - um cliente novo recebe um número novo.
+
+Para reemitir um documento sem mudança de valor (ex.: segunda via), use **Reemitir**, com o motivo.
+
+## 9. Mensagens comuns
+
+| Mensagem | O que fazer |
+|---|---|
+| "Enviado para aprovação" | Tudo certo. Peça a outra pessoa para aprovar em **Aprovações** |
+| "Quem gerou o pedido não pode aprová-lo" | Outra pessoa precisa aprovar |
+| "… mudaram depois do último cálculo …: calcule de novo antes de fechar" | Clique em **Calcular de novo** e peça o fechamento outra vez |
+| "O painel de conferência tem erro: …" | Abra o **Painel de conferência**, corrija o item vermelho e calcule de novo |
+| "… está fechado: reabra o mês para corrigir" | O mês está fechado. Veja a seção 8 |
+| "Já existe uma alteração deste registro esperando aprovação" | Espere a decisão do pedido anterior |
+| "Você não tem permissão para …" | O seu perfil não faz isso. Fale com o administrador |
+| "Origem da requisição não permitida" | Entre pelo endereço exato que o TI passou |
+
+## 10. Palavras do sistema
+
+| Palavra | Quer dizer |
+|---|---|
+| **Competência** | O mês do rateio (ex.: 09/2026) |
+| **Vigência** | A partir de quando um valor ou cadastro vale |
+| **Fila de aprovação** | Onde os pedidos esperam a aprovação de outra pessoa |
+| **Foto do fechamento** | O registro do que valia no mês quando ele foi fechado: entradas, cadastro e cálculo |
+| **Painel de conferência** | A tela com a luz de cada rateio antes de fechar |
+| **Prévia** | O PDF de conferência, sem número |
+| **Demonstrativo** | O PDF numerado que vai para cada cliente |
+| **Excel interno** | A planilha do rateio inteiro, com todos os nomes, só para a equipe |
+| **Trilha** | O registro de quem fez o quê e quando. Não pode ser apagado |

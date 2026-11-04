@@ -27,7 +27,9 @@ COPY scripts/lib/bootstrap-users.js ./scripts/lib/bootstrap-users.js
 COPY deploy/pacote-ti/imagem ./pacote
 
 # Pastas que os volumes montam, já com o dono certo (o Docker copia o dono para um volume novo).
-RUN mkdir -p /segredos /certificado-gerado && chown node:node /segredos /certificado-gerado
+# Segredos separados por serviço (revisão da E7, M5): /segredos (todos), /segredos-app e /segredos-copia (só os de cada um).
+RUN mkdir -p /segredos /segredos-app /segredos-copia /certificado-gerado \
+  && chown node:node /segredos /segredos-app /segredos-copia /certificado-gerado
 USER node
 EXPOSE 5190 8543
 CMD ["node", "pacote/iniciar-app.mjs"]
