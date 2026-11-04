@@ -55,7 +55,8 @@ try {
   mkdirSync(join(out, 'imagens'), { recursive: true });
   mkdirSync(join(out, 'certificado'), { recursive: true });
 
-  // arquivos de texto com fim de linha do Linux (os .sh rodam dentro dos containers, executáveis)
+  // Todo arquivo de texto do pacote sai com fim de linha do Linux (LF): o TI pode instalar no Linux, onde o shell, o Docker e o
+  // sha256sum -c não aceitam CRLF (E7.1). Os .sh rodam dentro dos containers, executáveis.
   const copyText = (from, to, transform = (text) => text) => {
     writeFileSync(to, transform(readFileSync(from, 'utf8')).replace(/\r\n/g, '\n'));
     if (to.endsWith('.sh')) chmodSync(to, 0o755);
@@ -71,24 +72,24 @@ try {
 
   writeFileSync(
     join(out, 'certificado', 'LEIA-ME.txt'),
-    'Coloque aqui o certificado HTTPS da empresa para o endereço do sistema: cert.pem (certificado) e key.pem (chave).\r\n' +
-      'Sem eles, o sistema gera um certificado autoassinado (o navegador mostra um aviso).\r\n',
+    'Coloque aqui o certificado HTTPS da empresa para o endereço do sistema: cert.pem (certificado) e key.pem (chave).\n' +
+      'Sem eles, o sistema gera um certificado autoassinado (o navegador mostra um aviso).\n',
   );
   mkdirSync(join(out, 'logo'));
   writeFileSync(
     join(out, 'logo', 'LEIA-ME.txt'),
-    'Opcional (DA-60): o logo dos documentos ao cliente. Copie aqui o arquivo (PNG ou JPEG) e escreva o nome dele em\r\n' +
-      'RA_LOGO_ARQUIVO no .env; depois, "docker compose up -d". Sem isso, vale o logo que vem no sistema.\r\n',
+    'Opcional (DA-60): o logo dos documentos ao cliente. Copie aqui o arquivo (PNG ou JPEG) e escreva o nome dele em\n' +
+      'RA_LOGO_ARQUIVO no .env; depois, "docker compose up -d". Sem isso, vale o logo que vem no sistema.\n',
   );
   mkdirSync(join(out, 'primeiro-acesso'));
   writeFileSync(
     join(out, 'primeiro-acesso', 'LEIA-ME.txt'),
-    'Pasta usada pela equipe do Rateio (não pelo TI) no comando inicial dos dois primeiros administradores.\r\n' +
-      'Os arquivos de senha provisória criados aqui são apagados no mesmo dia, depois do primeiro acesso.\r\n',
+    'Pasta usada pela equipe do Rateio (não pelo TI) no comando inicial dos dois primeiros administradores.\n' +
+      'Os arquivos de senha provisória criados aqui são apagados no mesmo dia, depois do primeiro acesso.\n',
   );
   if (existsSync(guide)) copyFileSync(guide, join(out, 'Guia-de-instalacao-Rateio-TI.docx'));
   else console.warn('AVISO: o guia ainda não existe em docs/homologacao/ — o pacote sai sem ele.');
-  if (existsSync(subida)) copyFileSync(subida, join(out, 'roteiro-de-subida.md'));
+  if (existsSync(subida)) copyText(subida, join(out, 'roteiro-de-subida.md'));
 
   console.log('Salvando as imagens (alguns minutos)…');
   run('docker', ['save', '-o', join(out, 'imagens', 'rateio.tar'), appImage]);
@@ -101,8 +102,8 @@ try {
       .toUpperCase();
     return `${hash}  imagens/${name}`;
   });
-  writeFileSync(join(out, 'SHA256SUMS.txt'), `${sums.join('\r\n')}\r\n`);
-  writeFileSync(join(out, 'VERSAO.txt'), `${tag}\r\n`); // o mesmo texto da faixa HOMOLOGAÇÃO (revisão da E7, B2)
+  writeFileSync(join(out, 'SHA256SUMS.txt'), `${sums.join('\n')}\n`);
+  writeFileSync(join(out, 'VERSAO.txt'), `${tag}\n`); // o mesmo texto da faixa HOMOLOGAÇÃO (revisão da E7, B2)
   console.log(`Pronto: ${out}`);
 } finally {
   rmSync(work, { recursive: true, force: true });
