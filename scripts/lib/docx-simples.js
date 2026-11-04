@@ -265,7 +265,10 @@ function numberingXml(lists) {
     `<w:pPr><w:ind w:left="${360 + ilvl * 360}" w:hanging="360"/></w:pPr></w:lvl>`;
   // Uma definição por lista (o nível 1 recomeça sozinho a cada item do nível 0), e cada lista recomeça em 1.
   const abstracts = lists
-    .map(({ kind, childKind }, index) => `<w:abstractNum w:abstractNumId="${index}">${level(0, kind)}${level(1, childKind ?? kind)}</w:abstractNum>`)
+    .map(
+      ({ kind, childKind }, index) =>
+        `<w:abstractNum w:abstractNumId="${index}">${level(0, kind)}${level(1, childKind ?? kind)}</w:abstractNum>`,
+    )
     .join('');
   const nums = lists.map((_, index) => `<w:num w:numId="${index + 1}"><w:abstractNumId w:val="${index}"/></w:num>`).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}>${abstracts}${nums}</w:numbering>`;
