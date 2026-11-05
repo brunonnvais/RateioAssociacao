@@ -11,6 +11,8 @@ import { ValidationError } from '../../../src/server/core/shared/errors.js';
 import { calculateG1G2 } from '../../../src/server/core/g1g2/calculation.js';
 import { loadLixoFixture } from '../../helpers/e5-fixture.js';
 import { fixtureLixo } from '../../aceite/montar-gerador-lixo.js';
+import { COMUNICADO_SUGERIDO, seedComunicadoSugerido } from '../../../scripts/lib/dev-comunicado.js';
+import { loadAblFixture } from '../../helpers/abl-fixture.js';
 
 const MONTH = '2026-09';
 const code = (expected) => (error) => error.code === expected;
@@ -269,4 +271,59 @@ test('REV-E72-B5 aba "Ajustes" do lixo: o ajuste não mostrado do cliente do con
   const book = XLSX.read((await env.emissions.spreadsheet(env.as('financeiro'), '2026-08', 'LIXO')).conteudo, { type: 'buffer' });
   const line = XLSX.utils.sheet_to_json(book.Sheets.Ajustes, { header: 1, raw: true }).find((r) => r[2] === 'Crédito fictício');
   assert.equal(line[6], 'Sim (contrato fixo)');
+});
+
+test('E72-COM-001 comunicado sugerido (e-mail do Pedro, 05/11/2026) na semente de desenvolvimento: só os campos, uma vez, com trilha', async () => {
+  const env = await createE1World();
+  let n = 0;
+  const deps = { store: env.g3SetupStore, audit: env.world.audit, newId: () => `com-${(n += 1)}` };
+  assert.equal(await seedComunicadoSugerido(deps), true);
+  assert.equal(await seedComunicadoSugerido(deps), false, 'idempotente: não grava um segundo modelo');
+  const [modelo] = await env.g3SetupStore.listVigencias('modelo');
+  assert.equal(modelo.texto, COMUNICADO_SUGERIDO.texto);
+  assert.ok(modelo.ativo && modelo.fim === null);
+  assert.ok(modelo.texto.length <= 4000, 'cabe no campo do cadastro');
+  // Só os campos que o lançamento troca (lancamentos-service, present) e nenhum cliente nem valor no texto.
+  const campos = [...modelo.texto.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(campos)].sort(), ['area', 'cliente', 'data', 'descricao', 'numOps', 'participacao', 'valor']);
+  assert.doesNotMatch(modelo.texto, /CLI-\d|\d+,\d{2}/);
+  const trail = (await env.world.audit.list()).filter((e) => e.entityType === 'abl-modelo');
+  assert.equal(trail.length, 1);
+});
+
+test('E72-COM-002 o comunicado sugerido pelo lançamento (present): todos os campos trocados, sem "R$ R$" nem "%%"; a semente não começa em mês fechado', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const { lancamento } = await loadAblFixture(env);
+  const [fixtureModel] = await env.g3SetupStore.listVigencias('modelo');
+  await env.passThrough(() =>
+    env.ablSetup.cancelVigencia(operador, 'modelos', { id: fixtureModel.id, justificativa: 'Troca pelo sugerido' }, 'c'),
+  );
+  await env.passThrough(() =>
+    env.ablSetup.save(
+      operador,
+      'modelos',
+      { nome: 'Sugerido', ordem: 1, ativo: true, texto: COMUNICADO_SUGERIDO.texto, inicio: fixtureModel.inicio, justificativa: 'Teste' },
+      {},
+      'c',
+    ),
+  );
+  await env.abl.create(operador, await lancamento(), 'c');
+  const [lanc] = (await env.abl.list(operador, fixtureModel.inicio)).lancamentos;
+  for (const p of lanc.participantes) {
+    assert.doesNotMatch(p.comunicado, /\{\{|\}\}|R\$ R\$|%%/);
+    assert.ok(p.comunicado.includes(`Cliente: ${p.cliente}`));
+    assert.ok(p.comunicado.includes(`Referente a: ${lanc.numero} — `));
+    assert.ok(p.comunicado.includes(`Valor: R$ ${p.valorFinal}`));
+  }
+
+  // A semente começa no mês depois do último ABL fechado (DA-47).
+  const fresh = await createE1World();
+  let n = 0;
+  await seedComunicadoSugerido({
+    store: fresh.g3SetupStore,
+    newId: () => `s-${(n += 1)}`,
+    closedAblMonths: async () => ['2026-08', '2026-12'],
+  });
+  assert.equal((await fresh.g3SetupStore.listVigencias('modelo'))[0].inicio, '2027-01');
 });

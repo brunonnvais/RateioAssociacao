@@ -1,4 +1,5 @@
-// SOMENTE DEVELOPMENT: perfis oficiais e usuários FICTÍCIOS, um por perfil, para usar o login localmente.
+// SOMENTE DEVELOPMENT: perfis oficiais e usuários FICTÍCIOS, um por perfil, para usar o login localmente, e o modelo do
+// comunicado do ABL sugerido (só os campos, sem nome de cliente; lib/dev-comunicado.js).
 // A senha vem de RA_DEV_USERS_PASSWORD (no .env, fora do Git) e nunca é exibida. Idempotente: rodar de novo só
 // redefine a senha. Nenhum dado real. A lógica do seed está em lib/fictitious-users.js (também usada pelos testes).
 import { randomUUID } from 'node:crypto';
@@ -9,6 +10,8 @@ import { createPrismaCredentialStore } from '../src/server/adapters/prisma/prism
 import { createPrismaAuditStore } from '../src/server/adapters/prisma/prisma-audit-store.js';
 import { createAuditTrail } from '../src/server/core/audit/audit-trail.js';
 import { seedFictitiousUsers } from './lib/fictitious-users.js';
+import { seedComunicadoSugerido } from './lib/dev-comunicado.js';
+import { createPrismaG3SetupStore } from '../src/server/adapters/prisma/prisma-g3-stores.js';
 
 const config = loadConfig();
 // NUNCA na homologação (lá não há usuários fictícios; os primeiros administradores são criados por comando:
@@ -21,13 +24,26 @@ if (config.environment !== 'development') {
 const prisma = createPrismaClient(config);
 try {
   const context = createPrismaContext(prisma);
+  const audit = createAuditTrail({ store: createPrismaAuditStore(context) });
   await seedFictitiousUsers({
     access: createPrismaAccessStore(context),
     credentials: createPrismaCredentialStore(context),
     password: process.env.RA_DEV_USERS_PASSWORD ?? '',
     newId: randomUUID,
     log: (line) => console.log(line),
-    audit: createAuditTrail({ store: createPrismaAuditStore(context) }),
+    audit,
+  });
+  const closedAblMonths = async () =>
+    (await prisma.competenciaRateio.findMany({ where: { rateio: 'ABL', estado: 'FECHADO' }, include: { competencia: true } })).map(
+      (row) => row.competencia.mes,
+    );
+  await seedComunicadoSugerido({
+    store: createPrismaG3SetupStore(context),
+    audit,
+    newId: randomUUID,
+    closedAblMonths,
+    transaction: (work) => context.transaction(work),
+    log: (line) => console.log(line),
   });
   console.log('Senha: a de RA_DEV_USERS_PASSWORD no seu .env (não exibida).');
 } catch (error) {

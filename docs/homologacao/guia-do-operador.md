@@ -55,6 +55,37 @@ ajustes do mês e lançar ou excluir um lançamento do ABL. **Alterar** um lanç
 | **Cadastros do G1+G2** | Categorias de custo |
 | **Cadastros do ABL** | Área de cada cliente em cada grupo e o modelo do comunicado (um só ativo) |
 
+**Modelo do comunicado do ABL (sugerido pela Facilities):** em **Cadastros do ABL › Modelo do comunicado › Novo modelo**, cole
+o texto abaixo (os campos entre chaves duplas são trocados pelos valores de cada participante do lançamento):
+
+```text
+Assunto: COMUNICADO VS ANHANGUERA | {{descricao}}
+
+Olá, bom dia,
+
+Informamos que foi realizado(a) {{descricao}}, contemplando todas as etapas técnicas necessárias para garantir o pleno funcionamento das instalações.
+
+Conforme diretrizes operacionais e responsabilidades atribuídas ao condômino, a manutenção preventiva e corretiva das instalações internas, bem como a utilização correta das redes, são essenciais para evitar recorrências e preservar a infraestrutura comum do empreendimento.
+
+Para sua ciência e providências, seguem os dados correspondentes à sua participação no serviço realizado. Solicitamos, por gentileza, a programação do pagamento conforme os prazos habituais.
+
+Cliente: {{cliente}}
+Área (ABL m²): {{area}}
+Participação: {{participacao}}%
+Valor: R$ {{valor}}
+Referente a: {{numOps}} — {{data}}
+
+Permanecemos à disposição para quaisquer esclarecimentos adicionais.
+
+Atenciosamente,
+VS Anhanguera
+Gestão Administrativa Condomínio
+```
+
+**Orçamento do ABL:** sai no modelo do orçamento OPS — emissor, data de emissão, destinatário (grupo, área ou % fixo e
+participação), o serviço, "Total com Imposto", prazo de pagamento e a assinatura do cliente. Os dados do emissor ficam em
+**Parâmetros** (`emissor.*`); o **CNPJ** só aparece se estiver preenchido.
+
 **Vigência:** cada valor vale **a partir de um mês**. Para mudar um valor, crie uma **Nova vigência** a partir do mês em que ele
 passa a valer: o valor antigo continua valendo para os meses anteriores. Uma vigência não pode começar num mês já fechado.
 

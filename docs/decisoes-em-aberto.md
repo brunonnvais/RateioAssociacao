@@ -26,7 +26,7 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 |---|---|
 | Usuários (DA-33, N1) | Respondido: operador, aprovador, financeiro e diretoria definidos, fora do repositório |
 | Servidor e Git (DA-38, N2) | "Em processo de compras": aguardando. O roteiro de subida ganhou a opção provisória numa estação Windows |
-| Planilhas, cadastro, emissor com o modelo do orçamento, comunicado (N3, N4, N5, N9; DA-61) | O Pedro envia até 05/11/2026 |
+| Planilhas, cadastro, emissor com o modelo do orçamento, comunicado (N3, N4, N5, N9; DA-61) | Recebidos em 05/11/2026: set/2026 (N3; falta ago e o ABL de set), emissor com o modelo do orçamento (N5; falta o CNPJ) e o comunicado (N9). O cadastro (N4) continua pendente |
 | DA-60 (logo VSA), DA-03 (relógios agrupados), DA-26 (letras sorteadas) | DECIDIDAS: propostas aceitas |
 | Escopo | Os 5 rateios, confirmado |
 | DA-64 | O sistema **substitui** os rateios do SIGA a partir de jan/2027, sem convivência |
@@ -369,7 +369,12 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Detalhe e riscos:** ADR 0004.
 
 ### DA-40 — Exceção do `npm audit` herdada do PeopleFlow
-- **Situação:** DECIDIDA (Bruno, 28/10/2026): exceção aceita até 05/11/2026; atualizar o body-parser junto com o PeopleFlow. **Vence em:** 05/11/2026.
+- **Situação:** **FEITA em 05/11/2026** (E7.2). O body-parser **2.4.0** (publicado em 22/10/2026, 2 semanas em 05/11) e o qs
+  **6.16.1** (14/10/2026; o 6.16.2 e o 6.17.x ainda não têm 2 semanas) entram com versão exata em `overrides` (package.json).
+  O `npm audit` não traz mais o aviso do body-parser nem o do qs, e a exceção E-SEC-1-RA **saiu** de
+  `security/audit-exceptions.json`. A mitigação no código fica (corpo compactado → 415; JSON com `inflate: false`). O qs
+  6.16.2 pode entrar a partir de 10/11/2026, se for preciso. **Avisar o Bruno para atualizar o PeopleFlow.**
+- **Antes:** DECIDIDA (Bruno, 28/10/2026): exceção aceita até 05/11/2026; atualizar o body-parser junto com o PeopleFlow.
 - **Contexto:** o Express 5.2.1 traz o body-parser com o aviso GHSA-27r3-jxmh-p828 (high). No PeopleFlow, o Bruno aceitou a exceção E-SEC-1 em 26/10, até 05/11, porque a correção tem menos de 2 semanas.
 - **Situação no Rateio:** registrei a mesma exceção (`security/audit-exceptions.json`, E-SEC-1-RA), com a mesma mitigação no código (corpo compactado → 415; JSON com `inflate: false`).
 - **Pergunta:** confirmar a exceção para o Rateio.
@@ -605,8 +610,18 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   apontado por `RA_LOGO_DOCUMENTOS` no `.env`; lido na subida (arquivo que não é imagem impede a subida, com a causa).
 
 ### DA-61 — Dados do emissor do orçamento ABL (pendência de negócio)
-- **Situação:** EM ABERTO — pendência de negócio. **O Pedro envia até 05/11/2026** os dados do emissor, com o modelo do
-  orçamento (resposta do Tadeu, 04/11/2026).
+- **Situação:** EM ABERTO — falta só o **CNPJ**. Em 05/11/2026 o Pedro enviou o emissor (razão social, endereço, contato) e o
+  **modelo do orçamento** (o orçamento OPS do SIGA). Os valores reais ficam **fora do repositório** (o contato tem e-mail de
+  pessoa) e entram pela tela Parâmetros na homologação.
+- **Feito na E7.2:** o PDF do orçamento segue o modelo: título com o nº OPS, o emissor, a data de emissão, o destinatário
+  (grupo/setor, área ou % fixo, participação), a tabela (descrição, qtde, unid., total), "Total com Imposto" (cliente que emite
+  NF; senão "Total"), "Prazo de Pagamento: a combinar", a frase "Valores deste orçamento já contemplam a % de participação
+  cadastrada para este cliente." e a linha da assinatura do cliente. O **CNPJ do emissor é opcional**: só sai se estiver
+  preenchido, e a falta dele não impede a prévia nem a emissão (Bruno, 05/11/2026). O nº de emissão do sistema (RA-…) fica
+  no rodapé. A participação sai no formato pt-BR (20,29%; o SIGA mostra 20.29%). O logo (DA-60) fica, à esquerda do título
+  (o modelo do SIGA não tem logo). A "Data de Emissão" é a do dia da emissão, como no SIGA (18-rateios.js:1103).
+- **Antes (contexto):** o Pedro enviaria até 05/11/2026 os dados do emissor, com o modelo do orçamento (resposta do Tadeu,
+  04/11/2026).
 - **Contexto:** o orçamento ABL ao cliente mostra razão social, **CNPJ** (QA da E6, parte 2), endereço e contato do emissor
   (parâmetros `emissor.razao_social`, `emissor.cnpj`, `emissor.endereco` e `emissor.contato`, com vigência). Sem eles, a prévia e a emissão do ABL dizem o que falta.
 - **Até lá:** em desenvolvimento, valores **fictícios** a partir de 01/2027 (para o QA). Em homologação, os reais, lançados pela
@@ -728,6 +743,37 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   da trava da DA-54) ou com a **foto que não confere** não pode ser emitido, e não reabre. Só existe em desenvolvimento (a
   homologação começa com banco novo). Se aparecer, o procedimento é com o Bruno: o mês é corrigido no mês seguinte por ajuste
   e os documentos daquele mês não saem pelo sistema.
+
+### DA-70 — Numeração do orçamento ABL (OPS) na virada do SIGA
+- **Situação:** EM ABERTO — decisão do Bruno (com o Pedro, se o Financeiro usa o número). Aberta em 05/11/2026, com o modelo do
+  orçamento.
+- **Contexto:** o SIGA numera o orçamento como `OPS-<número>`, uma sequência sem ano e sem zero à esquerda, que pode repetir
+  entre anos (18:295). O sistema numera `OPS-AAAA-NNNN`, sequencial por ano (DA-34), e substitui o SIGA a partir de jan/2027
+  sem convivência (DA-64).
+- **Opções:**
+  - (a) **começar `OPS-AAAA-NNNN` em jan/2027** (como está; recomendada): número que não repete, ano visível, nada a migrar.
+    O primeiro orçamento é `OPS-2027-0001`. O comunicado e o Financeiro passam a citar o formato novo;
+  - (b) **continuar a sequência do SIGA**: um parâmetro "próximo número OPS", lançado na virada com o último número do SIGA
+    mais um, e o formato `OPS-<número>` sem ano. Exige migration (o número hoje é por ano) e o número volta a poder repetir
+    se o parâmetro for lançado errado.
+- **Até decidir:** fica a (a), que já é o que o sistema faz.
+
+### DA-71 — Mais de um CV por cliente (um por grupo)
+- **Situação:** EM ABERTO — proposta, **antes de codificar** (Bruno, 05/11/2026). Confirmar com o Pedro (06/11/2026).
+- **Como está:** o cadastro do cliente tem os códigos **por rateio**, com vigência: **UC** (G3 e G1+G2) e **CV** (gerador e
+  lixo). Vale **um** código por rateio e tipo em cada período. O cabeçalho do PDF mostra o código do rateio
+  ("UC …" no G3 e no G1+G2, "CV …" no gerador e no lixo) e, sem código, "UC —" / "CV —". O orçamento ABL não mostra UC nem CV
+  (o modelo do SIGA também não).
+- **O que as planilhas de set/2026 mostram:**
+  - no lixo, o cliente dividido G2/G3 aparece com **dois CVs** (um na parte G2/Via, outro na parte G3/Via), mas a premissa da
+    própria planilha diz que os CVs do G3 "ficam inativos por consolidarmos todos os rateios";
+  - os demonstrativos de energia do SIGA trazem UCs com cara de número gerado pela posição (`UC-1000x`, `UC-G3-1000x`; o SIGA
+    monta pela posição, 16:258): as UCs reais vêm com o cadastro (N4).
+- **Proposta:**
+  - (a) **um CV por cliente e rateio** (como está; recomendada se a consolidação vale): nada muda;
+  - (b) se o cliente precisa de um CV por grupo: o código ganha um **grupo opcional** (coluna nova que aceita vazio, só
+    acrescenta, DA-50), um por rateio, tipo e grupo em cada período; o cabeçalho lista os códigos ("CV 1111 (G2) · CV 2222
+    (G3)") e, no lixo, cada parte da divisão G2/G3 do cliente dividido mostra o CV do seu grupo.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

@@ -13,10 +13,11 @@ import { ablDocument } from './abl-document.js';
 
 const EMISSOR_KEYS = Object.freeze({
   razaoSocial: 'emissor.razao_social',
-  cnpj: 'emissor.cnpj', // QA da E6 (parte 2)
+  cnpj: 'emissor.cnpj', // QA da E6 (parte 2); opcional: o orçamento só mostra se estiver preenchido (DA-61, 05/11/2026)
   endereco: 'emissor.endereco',
   contato: 'emissor.contato',
 });
+const OPTIONAL_EMISSOR = new Set(['cnpj']);
 
 /**
  * @param {{ clients: { getClient(id: string): Promise<object|null> },
@@ -85,7 +86,7 @@ export function createDocumentBuilders({ clients, setups, competences, parameter
       const missing = [];
       for (const [field, key] of Object.entries(EMISSOR_KEYS)) {
         emissor[field] = await parameters.valueAt(key, month);
-        if (!emissor[field]) missing.push(DEFINITION_BY_KEY.get(key).label);
+        if (!emissor[field] && !OPTIONAL_EMISSOR.has(field)) missing.push(DEFINITION_BY_KEY.get(key).label);
       }
 
       if (missing.length > 0) {
