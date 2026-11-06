@@ -28,6 +28,9 @@ operador.
   **pela tela**, pelo Pedro (P1 a P6 e T1 a T12), sem importação.
 - **Cada versão aprovada daqui para frente atualiza este ambiente pelo passo 9 do roteiro de subida, com cópia e teste de
   restauração antes.**
+- Versões instaladas:
+  - 06/11/2026: `checkpoint/e8.1-approved` (instalação);
+  - 06/11/2026: `checkpoint/e8.2-approved` (a marca do Tadeu), pelo passo 9, com cópia e restauração testadas antes e depois.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ## 1. Pré-requisitos do negócio
