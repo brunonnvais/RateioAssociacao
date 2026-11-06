@@ -62,9 +62,25 @@ test('E82-MARCA-006 nenhum vestígio do desenho da E8 (círculo, laranja, azul-c
   // O azul-claro #7CC4FF continua nos tokens como cor de TEXTO de destaque (paleta "Pátio", 30/10), não como marca.
   assert.doesNotMatch(readFileSync('src/web/css/tokens.css', 'utf8'), /--pf-brand-signal|--pf-brand-steel/);
 
-  assert.doesNotMatch(logo, /<circle cx="24"|Sora/);
-  assert.doesNotMatch(icone, /<circle|<rect/);
+  // Só os elementos do símbolo do Tadeu (e a fonte em <defs>): nada desenhado a mais.
+  const elements = (svg) => [...new Set([...svg.matchAll(/<([a-z]+)[\s>/]/g)].map((match) => match[1]))].sort();
+  assert.deepEqual(elements(logo), ['circle', 'defs', 'polyline', 'style', 'svg', 'text']);
+  assert.deepEqual(elements(icone), ['polyline', 'svg']);
+  assert.doesNotMatch(logo, /Sora/);
   assert.ok(!/<symbol id="logo-[a-z]+"[^>]*>[\s\S]*?<circle[^>]*r="(1[4-9]|2\d)"/.test(marca), 'o símbolo do Tadeu não tem moldura');
+});
+
+// Revisão da E8.2 (M2): o gerador e os testes leem docs/marca/; se o original mudar, tudo seguiria verde. Os 4 arquivos ficam
+// presos ao que o Tadeu entregou (baixados em 05/11/2026). Uma versão nova dele entra trocando o arquivo E o hash, com registro.
+const ORIGINAIS = {
+  'docs/marca/PULSO-HANDOFF.md': 'c2ba7c8afb2ed2a5c3fbf12d85b8bb37495cab75e23375f609b36a0c145dfcf2',
+  'docs/marca/pulso-icons.svg': '94d58272f384db96c6af73fc7e7614fd4428d29ced062ce74839d589c703cb8e',
+  'docs/marca/pulso-logo.svg': 'ed13d15b0c7d2b455eb9f798a1cfd0fa4b564ff7098423273e618b7331a62e58',
+  'docs/marca/pulso-tokens.css': 'c8a383fabeb78c509308066d21a10283c22ec9aa0fd1a822af4b040a5a7489b0',
+};
+
+test('E82-MARCA-008 os 4 arquivos de marca são os que o Tadeu entregou, sem nenhuma edição (SHA-256)', () => {
+  for (const [path, hash] of Object.entries(ORIGINAIS)) assert.equal(sha256(readFileSync(path)), hash, path);
 });
 
 test('E82-MARCA-007 o pacote de marca do Tadeu está completo em docs/marca/', () => {
