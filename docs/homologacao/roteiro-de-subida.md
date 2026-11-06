@@ -30,7 +30,7 @@ O pacote é a pasta **`Pulso-homologacao`**, entregue pelo Bruno. A máquina nã
 
 | Item | O que é |
 |---|---|
-| `imagens\rateio.tar` e `imagens\mysql.tar` | O sistema e o banco, prontos |
+| `imagens\pulso.tar` e `imagens\mysql.tar` | O sistema e o banco, prontos |
 | `docker-compose.homolog.yml` | Como os serviços sobem. Não editar |
 | `.env.homolog.exemplo` | Modelo das configurações. Só nomes e valores padrão, nenhuma senha |
 | `certificado\` | Onde vão o `cert.pem` e o `key.pem` da empresa |
@@ -43,7 +43,7 @@ O pacote é a pasta **`Pulso-homologacao`**, entregue pelo Bruno. A máquina nã
 2. Abra o **PowerShell** nessa pasta e confira as imagens. O resultado tem de ser **igual** ao do arquivo `SHA256SUMS.txt`:
 
    ```powershell
-   Get-FileHash imagens\rateio.tar, imagens\mysql.tar -Algorithm SHA256 | Format-Table Hash, Path
+   Get-FileHash imagens\pulso.tar, imagens\mysql.tar -Algorithm SHA256 | Format-Table Hash, Path
    Get-Content SHA256SUMS.txt
    ```
 
@@ -52,7 +52,7 @@ O pacote é a pasta **`Pulso-homologacao`**, entregue pelo Bruno. A máquina nã
 ## 2. Carregar as imagens
 
 ```powershell
-docker load -i imagens\rateio.tar
+docker load -i imagens\pulso.tar
 docker load -i imagens\mysql.tar
 ```
 
@@ -257,7 +257,7 @@ Os passos são os mesmos, com estes comandos no lugar dos do PowerShell (na past
 | Passo | No Linux |
 |---|---|
 | 1. Conferir as imagens | `sha256sum -c SHA256SUMS.txt` (as duas linhas terminam com `OK`) |
-| 2. Carregar | `docker load -i imagens/rateio.tar` e `docker load -i imagens/mysql.tar` |
+| 2. Carregar | `docker load -i imagens/pulso.tar` e `docker load -i imagens/mysql.tar` |
 | 3. Configurar | `cp .env.homolog.exemplo .env` e `nano .env`. Caminhos no formato do Linux (ex.: `PULSO_BACKUP_PASTA=/srv/copias/pulso`) |
 | 7. Primeiros administradores | Antes: `sudo chown 1000:1000 primeiro-acesso && sudo chmod 700 primeiro-acesso` (o sistema roda com o usuário 1000 e grava ali). No comando, a linha continua com `\` no fim, não com o acento grave |
 | 9. Atualizar | **Na pasta do pacote novo**: `find . -mindepth 1 -maxdepth 1 ! -name .env ! -name certificado ! -name logo ! -name primeiro-acesso -exec cp -a -t /opt/pulso/Pulso-homologacao {} +` (copia tudo para a pasta instalada, menos o `.env` e as três pastas; só usa comandos que vêm em qualquer Linux) |

@@ -19,8 +19,8 @@ const HISTORY = [
   [/^prisma\/migrations\/20261028150000_e0_base\/migration\.sql$/, 'migration da E0, já aplicada: o Prisma confere o checksum'],
   [/^docs\/auditoria\/e[0-7](\.\d)?\.md$/, 'Trilha A–K das entregas E0–E7.2'],
   [/^docs\/planos\/e[0-7]/, 'planos das entregas E0–E7.2'],
-  [/^docs\/planos\/e8-pulso\.md$/, 'o plano desta entrega cita os nomes antigos'],
-  [/^docs\/auditoria\/e8\.md$/, 'a Trilha desta entrega cita os nomes antigos (achados da revisão)'],
+  [/^docs\/planos\/e8(\.1)?-pulso(-tar)?\.md$/, 'os planos da E8 e da E8.1 citam os nomes antigos'],
+  [/^docs\/auditoria\/e8(\.1)?\.md$/, 'as Trilhas da E8 e da E8.1 citam os nomes antigos (achados e varredura)'],
   [/^docs\/qa\//, 'roteiros e capturas do QA das entregas E0–E6'],
   [/^tests\/unit\/nome-do-sistema\.test\.js$/, 'este teste'],
 ];
@@ -83,6 +83,85 @@ test('E8-NOME-002 nenhum identificador técnico antigo (RA_, ra_*, rateio-*, coo
   }
 
   assert.deepEqual(found, []);
+});
+
+// E8.1 (Bruno, 06/11/2026): "rateio" num NOME de arquivo, pasta, imagem, container, volume ou serviço do compose falha; o
+// rateio como função, no texto corrido, passa. A pasta local e o repositório (RateioAssociacao) ficam por decisão do Bruno.
+const KEPT_NAME = /RateioAssociacao/gi;
+const hasOldName = (name) => /rateio/i.test(name.replace(KEPT_NAME, ''));
+
+/** Trechos com cara de caminho ou nome de arquivo: têm "/" ou "\", ou terminam numa extensão de arquivo. */
+export function pathLikeNames(text) {
+  const tokens = text.match(/[^\s`'"()<>|*,;[\]]+/g) ?? [];
+
+  return tokens.map((token) => token.replace(/[.:]+$/, '')).filter((token) => /[\\/]/.test(token) || /\.[a-z][a-z0-9]{1,4}$/i.test(token));
+}
+
+/** Nomes que o compose dá: projeto, serviços, imagens, containers, volumes e redes (YAML simples, por indentação). */
+export function composeNames(yaml) {
+  const names = [];
+  let section = null;
+  for (const line of yaml.split('\n')) {
+    const top = /^([A-Za-z][\w-]*):\s*(.*?)\s*$/.exec(line);
+    if (top) {
+      section = top[1];
+      if (section === 'name' || section.startsWith('x-')) names.push(top[2]);
+      continue;
+    }
+
+    const key = /^ {2}([\w.-]+):\s*$/.exec(line);
+    if (key && ['services', 'volumes', 'networks'].includes(section)) names.push(key[1]);
+    const value = /^\s+(?:image|container_name|hostname):\s*(\S+)/.exec(line);
+    if (value) names.push(value[1]);
+    const volume = /^\s+-\s+([\w.-]+):\//.exec(line);
+    if (volume) names.push(volume[1]);
+  }
+
+  return names.filter(Boolean);
+}
+
+const GUIDES = (file) => /^docs\/homologacao\/[^/]+\.(md|docx)$/.test(file) || file === 'README.md';
+const PACKAGE_SOURCES = (file) => /^deploy\/pacote-ti\//.test(file) || file === 'Dockerfile';
+const PACKAGE_SCRIPTS = ['scripts/montar-pacote-ti.js', 'scripts/testar-pacote-ti.js'];
+const COMPOSE_FILES = ['deploy/pacote-ti/docker-compose.homolog.yml', 'docker-compose.yml'];
+
+test('E8-NOME-004 nenhum nome de arquivo ou pasta com "rateio" nos roteiros, guias, pacote e montador', () => {
+  const all = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const found = [];
+  for (const file of all.filter(GUIDES)) {
+    for (const name of pathLikeNames(textOf(file))) if (hasOldName(name)) found.push(`${file}: ${name}`);
+  }
+
+  for (const file of all.filter(PACKAGE_SOURCES)) if (hasOldName(file)) found.push(`arquivo do pacote: ${file}`);
+  for (const file of PACKAGE_SCRIPTS) {
+    for (const [, literal] of readFileSync(file, 'utf8').matchAll(/['"`]([^'"`\n]*)['"`]/g)) {
+      if (hasOldName(literal)) found.push(`${file}: '${literal}'`);
+    }
+  }
+
+  assert.deepEqual([...new Set(found)], []);
+});
+
+test('E8-NOME-005 o compose não tem "rateio" no projeto, serviços, imagens, containers, volumes ou redes', () => {
+  const found = COMPOSE_FILES.flatMap((file) =>
+    composeNames(readFileSync(file, 'utf8'))
+      .filter(hasOldName)
+      .map((name) => `${file}: ${name}`),
+  );
+  assert.deepEqual(found, []);
+});
+
+test('E8-NOME-004b a regra pega nome de arquivo e deixa passar a função no texto', () => {
+  assert.ok(pathLikeNames('docker load -i imagens\\rateio.tar').some(hasOldName));
+  assert.ok(pathLikeNames('| `imagens/rateio.tar` e o banco |').some(hasOldName));
+  assert.ok(pathLikeNames('copie para D:\\copias\\rateio-ago').some(hasOldName));
+  assert.ok(!pathLikeNames('O rateio da associação de set/2026 é emitido pelo operador.').some(hasOldName));
+  assert.ok(!pathLikeNames('Rateio de energia elétrica — G3. Os rateios do mês.').some(hasOldName));
+  assert.ok(!pathLikeNames('cd C:\\Projetos\\RateioAssociacao').some(hasOldName), 'a pasta fica (Bruno, 06/11)');
+  assert.deepEqual(
+    composeNames('name: x\nservices:\n  rateio-app:\n    image: rateio-homolog:1\n    volumes:\n      - rateio-dados:/d\n'),
+    ['x', 'rateio-app', 'rateio-homolog:1', 'rateio-dados'],
+  );
 });
 
 test('E8-NOME-003 a tela, o PDF, o Excel, o CSV, o pacote e a configuração dizem Pulso', async () => {
