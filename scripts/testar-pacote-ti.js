@@ -163,6 +163,27 @@ function checkLineEndings(folder) {
   ok(`fim de linha: os ${texts.length} arquivos de texto do pacote estão com LF (${texts.map((f) => relative(folder, f)).join(', ')})`);
 }
 
+// E8.1: o sistema se chama Pulso; "rateio" no nome de um arquivo ou pasta do pacote (como a antiga imagens/rateio.tar) é
+// sobra do nome antigo. O rateio como função fica no texto.
+const listNames = (folder) =>
+  readdirSync(folder, { withFileTypes: true }).flatMap((entry) => [
+    join(folder, entry.name),
+    ...(entry.isDirectory() ? listNames(join(folder, entry.name)) : []),
+  ]);
+
+/** Nenhum arquivo ou pasta do pacote, nem nome citado no SHA256SUMS.txt, com "rateio". */
+function checkNames(folder) {
+  const names = listNames(folder).map((file) => relative(folder, file));
+  const sums = existsSync(join(folder, 'SHA256SUMS.txt')) ? readFileSync(join(folder, 'SHA256SUMS.txt'), 'utf8') : '';
+  const listed = sums
+    .split('\n')
+    .map((line) => line.split(/\s+/)[1])
+    .filter(Boolean);
+  const old = [...names, ...listed].filter((name) => /rateio/i.test(name));
+  if (old.length) fail(`Nome antigo no pacote (o sistema se chama Pulso): ${[...new Set(old)].join(', ')}`);
+  ok(`nomes: nenhum dos ${names.length} arquivos e pastas do pacote (nem o SHA256SUMS.txt) tem "rateio" no nome`);
+}
+
 /** O comando entre crases de uma linha do apêndice Linux do roteiro que vai no pacote (o teste roda o que o TI lê). */
 function appendixCommand(roteiro, pattern) {
   const appendix = roteiro.slice(roteiro.indexOf('## Apêndice: Linux'));
@@ -273,6 +294,7 @@ let passed = false;
 try {
   step('Fim de linha dos arquivos de texto do pacote (o TI pode instalar no Linux)');
   checkLineEndings(pacote);
+  checkNames(pacote);
 
   const first = older ?? pacote;
   step(`Instalação${older ? ' da versão ANTERIOR (para atualizar depois)' : ''}: ${first}`);

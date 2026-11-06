@@ -92,10 +92,10 @@ try {
   if (existsSync(subida)) copyText(subida, join(out, 'roteiro-de-subida.md'));
 
   console.log('Salvando as imagens (alguns minutos)…');
-  run('docker', ['save', '-o', join(out, 'imagens', 'rateio.tar'), appImage]);
+  run('docker', ['save', '-o', join(out, 'imagens', 'pulso.tar'), appImage]);
   run('docker', ['save', '-o', join(out, 'imagens', 'mysql.tar'), MYSQL_IMAGE]);
   // E7: o resumo SHA-256 de cada imagem, para o TI conferir que o arquivo chegou inteiro (roteiro de subida, passo 1).
-  const sums = ['rateio.tar', 'mysql.tar'].map((name) => {
+  const sums = ['pulso.tar', 'mysql.tar'].map((name) => {
     const hash = createHash('sha256')
       .update(readFileSync(join(out, 'imagens', name)))
       .digest('hex')
