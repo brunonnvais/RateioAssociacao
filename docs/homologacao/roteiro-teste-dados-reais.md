@@ -18,6 +18,18 @@ operador.
 > 6. **Mês fechado é definitivo** (DA-69): não reabre. Um erro achado depois vira ajuste no mês seguinte, com a referência ao
 >    mês original.
 
+## 0. Situação da homologação
+
+- **Homologação provisória iniciada em 06/11/2026, na estação do Bruno** (Windows com Docker Desktop; roteiro de subida,
+  seção 12), enquanto o servidor está em compras (N2). Pacote `checkpoint/e8.1-approved`, HTTPS na porta 8543 com certificado
+  autoassinado até o TI fornecer o da empresa. Cópia cifrada e teste de restauração (passos 5 e 6) feitos em 06/11/2026, antes
+  de qualquer dado real. Sem usuário fictício e sem semente: os administradores são o Bruno e o Tadeu (passo 7); os demais
+  usuários são pessoas reais, criados pela tela com a aprovação do outro administrador. O cadastro e o mês de set/2026 entram
+  **pela tela**, pelo Pedro (P1 a P6 e T1 a T12), sem importação.
+- **Cada versão aprovada daqui para frente atualiza este ambiente pelo passo 9 do roteiro de subida, com cópia e teste de
+  restauração antes.**
+- Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
+
 ## 1. Pré-requisitos do negócio
 
 Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. **Resposta do Tadeu em 04/11/2026** (e-mail): a coluna
@@ -26,7 +38,7 @@ Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. **Resposta do T
 | # | O que | Quem | Situação | Bloqueia |
 |---|---|---|---|---|
 | N1 | **Usuários e perfis**: nome e e-mail de quem é OPERADOR, APROVADOR, FINANCEIRO e DIRETORIA (DA-33) | Tadeu | **respondido** (fora do repositório) | P1 e T8 (e todo o resto, que precisa de quem opere e aprove) |
-| N2 | **Servidor de homologação** com Docker e o **repositório Git corporativo** (K12) | TI / Tadeu | aguardando ("em processo de compras"). Provisório: estação Windows (roteiro de subida, seção 12) | A instalação (roteiro de subida) e, portanto, todos os passos |
+| N2 | **Servidor de homologação** com Docker e o **repositório Git corporativo** (K12) | TI / Tadeu | aguardando ("em processo de compras"). **Provisório em uso desde 06/11/2026**: estação do Bruno (roteiro de subida, seção 12; seção 0 acima) | A instalação (roteiro de subida) e, portanto, todos os passos |
 | N3 | **Planilhas de ago e set/2026 dos 5 rateios** (DA-28) | Pedro | **set/2026 recebido** (05/11; conferência offline: G1+G2, gerador, lixo e G3 batem, ± R$ 0,01). **Falta:** ago/2026 e o ABL de set/2026 | T2 (entradas do G3), T9 a T12 e o segundo mês (ago/2026) |
 | N4 | **Cadastro real dos clientes**: razão social, CNPJ, grupo, NF e % de imposto, contato (DA-30) | Facilities / Financeiro | **pendente** (não veio no envio de 05/11) | P2, P3 e, por consequência, P4 a P6 e todos os testes |
 | N5 | **Emissor do orçamento ABL**: razão social, CNPJ, endereço e contato, com o modelo do orçamento (DA-61); **arquivo do logo** (DA-60) | Tadeu | emissor: **recebido** com o modelo do orçamento (05/11; o PDF segue o modelo, DA-61). **Falta o CNPJ** (o orçamento sai sem ele até ser preenchido). Numeração OPS: DA-70. Logo: **decidido**, o da VSA (DA-60) | P6; T5 e T12 (o orçamento ABL); o cabeçalho de todos os PDFs (sem o logo, sai o provisório) |
