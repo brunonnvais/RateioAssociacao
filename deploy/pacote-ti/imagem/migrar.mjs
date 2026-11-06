@@ -5,8 +5,8 @@
 import { spawnSync } from 'node:child_process';
 import { secret, secretEnv } from './com-segredos.mjs';
 
-const env = { ...secretEnv(), RA_DB_USER: 'ra_migracao', RA_DB_PASSWORD: secret('migration_db_password') ?? '' };
-if (!env.RA_DB_PASSWORD) {
+const env = { ...secretEnv(), PULSO_DB_USER: 'pulso_migracao', PULSO_DB_PASSWORD: secret('migration_db_password') ?? '' };
+if (!env.PULSO_DB_PASSWORD) {
   console.error('Segredo da conta das migrações ausente: o serviço "segredos" não rodou. Use: docker compose up -d');
   process.exit(1);
 }

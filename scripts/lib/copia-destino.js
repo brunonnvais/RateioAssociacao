@@ -21,5 +21,5 @@ export function isTemporaryFolder(folder, { env = process.env, systemTemp = tmpd
 }
 
 export const TEMPORARY_FOLDER_MESSAGE =
-  'O destino da cópia (RA_COPIA_REPOSITORIO_DESTINO) está numa pasta temporária (AppData\\Local\\Temp ou TEMP/TMP), que o ' +
+  'O destino da cópia (PULSO_COPIA_REPOSITORIO_DESTINO) está numa pasta temporária (AppData\\Local\\Temp ou TEMP/TMP), que o ' +
   'Windows pode apagar a qualquer momento. Use uma pasta do OneDrive corporativo ou de rede da TI e rode de novo.';

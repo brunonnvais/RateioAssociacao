@@ -7,7 +7,7 @@
 import jwt from 'jsonwebtoken';
 
 const ALGORITHM = 'HS256';
-const ISSUER = 'rateio-associacao';
+const ISSUER = 'pulso';
 
 /**
  * @param {{ secret: string, sessionMinutes: number, maxSessionHours: number, clock?: () => Date }} options

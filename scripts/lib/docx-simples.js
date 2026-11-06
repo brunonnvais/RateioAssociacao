@@ -304,7 +304,7 @@ export function markdownToDocx(markdown) {
       name: 'docProps/core.xml',
       data:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
-        `<dc:title>${xml(title)}</dc:title><dc:creator>Rateio da Associação</dc:creator><dc:language>pt-BR</dc:language></cp:coreProperties>`,
+        `<dc:title>${xml(title)}</dc:title><dc:creator>Pulso</dc:creator><dc:language>pt-BR</dc:language></cp:coreProperties>`,
     },
     {
       name: 'word/_rels/document.xml.rels',

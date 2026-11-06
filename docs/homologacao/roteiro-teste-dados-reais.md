@@ -1,4 +1,4 @@
-# Rateio da Associação — Roteiro de teste com dados reais (homologação)
+# Pulso — Roteiro de teste com dados reais (homologação)
 
 Para a equipe que testa na homologação (Bruno, Facilities e Financeiro). Mês de referência: **set/2026**; ago/2026 entra como
 segundo mês se as planilhas chegarem (veja o aviso da seção 3). Instalação: `roteiro-de-subida.md`. Uso do dia a dia: guia do

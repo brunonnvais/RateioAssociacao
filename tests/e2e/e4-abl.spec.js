@@ -1,4 +1,4 @@
-// E4 — rateio por área ABL no navegador real (Edge), servidor real e banco de TESTE ra_test_e2e. O OPERADOR cadastra uma área
+// E4 — rateio por área ABL no navegador real (Edge), servidor real e banco de TESTE pulso_test_e2e. O OPERADOR cadastra uma área
 // pela tela e o APROVADOR aprova; no mês, lança pelo formulário (grupos → participantes), confere valores e comunicado e
 // exclui com motivo. Prints em 390×844 em docs/qa/e4-celular/. Clientes FICTÍCIOS (CLI-xx).
 import { mkdirSync } from 'node:fs';
@@ -64,7 +64,7 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
   const approver = await openSession(browser, 'aprovador.ficticio', testInfo.project.use.baseURL);
   await page.goto('/login');
   await page.getByLabel('Usuário').fill('operador.ficticio');
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 
@@ -206,7 +206,7 @@ test('QA da E4 (ALTA): marcar o grupo com área, % fixo e cliente não marcado n
   const approver = await openSession(browser, 'aprovador.ficticio', testInfo.project.use.baseURL);
   await page.goto('/login');
   await page.getByLabel('Usuário').fill('operador.ficticio');
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
   const months = (await getJson(page, '/api/competencias')).itens.sort((a, b) => a.mes.localeCompare(b.mes));

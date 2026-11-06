@@ -2,7 +2,7 @@
 // Teste automatizado NUNCA usa banco de Development/Produção; Development/Produção nunca usam banco de teste.
 // Aborta antes de qualquer conexão, migration ou seed.
 
-const TEST_DATABASE = /^(ra_(test|it|e2e)_[a-z0-9_]+|[a-z0-9_]+_test)$/;
+const TEST_DATABASE = /^(pulso_(test|it|e2e)_[a-z0-9_]+|[a-z0-9_]+_test)$/;
 
 /** Nome identificado explicitamente como banco de teste. */
 export function isTestDatabaseName(name) {
@@ -20,19 +20,19 @@ export function assertDatabaseMatchesEnvironment(environment, databaseName) {
   }
 
   if (environment === 'test' && !isTestDatabaseName(databaseName)) {
-    throw abort(`ambiente de teste exige banco de TESTE (ra_test_*, ra_it_*, ra_e2e_* ou *_test); recebido '${databaseName}'`);
+    throw abort(`ambiente de teste exige banco de TESTE (pulso_test_*, pulso_it_*, pulso_e2e_* ou *_test); recebido '${databaseName}'`);
   }
 
   if (environment !== 'test' && isTestDatabaseName(databaseName)) {
     throw abort(`ambiente '${environment}' não pode usar banco de teste '${databaseName}'`);
   }
 
-  // A homologação usa SÓ o banco próprio (ra_homolog), nunca o de desenvolvimento, de teste ou de produção.
-  if (environment === 'homologacao' && !/^ra_homolog(_[a-z0-9]+)?$/.test(databaseName)) {
-    throw abort(`homologação exige o banco ra_homolog; recebido '${databaseName}'`);
+  // A homologação usa SÓ o banco próprio (pulso_homolog), nunca o de desenvolvimento, de teste ou de produção.
+  if (environment === 'homologacao' && !/^pulso_homolog(_[a-z0-9]+)?$/.test(databaseName)) {
+    throw abort(`homologação exige o banco pulso_homolog; recebido '${databaseName}'`);
   }
 
-  if (environment !== 'homologacao' && /^ra_homolog/.test(databaseName)) {
+  if (environment !== 'homologacao' && /^pulso_homolog/.test(databaseName)) {
     throw abort(`ambiente '${environment}' não pode usar o banco da homologação '${databaseName}'`);
   }
 

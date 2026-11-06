@@ -1,4 +1,4 @@
-// Perfis de acesso sobre a composição REAL (composition.js), Prisma e MySQL 8.4 (banco descartável ra_test_*; nunca
+// Perfis de acesso sobre a composição REAL (composition.js), Prisma e MySQL 8.4 (banco descartável pulso_test_*; nunca
 // Development). Os perfis do seed; efeito imediato; matriz e trilha na mesma transação; nunca sem administrador sob
 // concorrência. Toda mudança vira pedido (em todo ambiente) e só vale depois de aprovada por OUTRO ADMIN (admin2).
 // Usuários e dados FICTÍCIOS.

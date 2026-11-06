@@ -1,4 +1,4 @@
-// DA-53 no MySQL 8.4 real (banco descartável ra_test_*): o código próprio do cliente é dado em sequência na criação, não muda
+// DA-53 no MySQL 8.4 real (banco descartável pulso_test_*): o código próprio do cliente é dado em sequência na criação, não muda
 // numa alteração e o banco recusa mudá-lo por SQL direto (trigger). O preenchimento da migration 20261030180000 (clientes
 // que já existiam) segue a ordem atual do cadastro: o mesmo UPDATE da migration, numa cópia da tabela com dados. Só CLI-xx.
 import { after, before, test } from 'node:test';

@@ -1,6 +1,6 @@
 // E-SEC-1 (herdado do PeopleFlow; exceção E-SEC-1-RA) — o aviso do npm audit no body-parser neutralizado no nosso código,
 // sem trocar versão (até 05/11): corpo compactado recusado com 415 e leitores de JSON com inflate: false
-// (GHSA-27r3-jxmh-p828: bytes depois de um corpo compactado). O Rateio não envia e-mail (DA-29): sem nodemailer.
+// (GHSA-27r3-jxmh-p828: bytes depois de um corpo compactado). O Pulso não envia e-mail (DA-29): sem nodemailer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';

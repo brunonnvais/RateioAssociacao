@@ -1,6 +1,6 @@
 // SOMENTE DEVELOPMENT: perfis oficiais e usuários FICTÍCIOS, um por perfil, para usar o login localmente, e o modelo do
 // comunicado do ABL sugerido (só os campos, sem nome de cliente; lib/dev-comunicado.js).
-// A senha vem de RA_DEV_USERS_PASSWORD (no .env, fora do Git) e nunca é exibida. Idempotente: rodar de novo só
+// A senha vem de PULSO_DEV_USERS_PASSWORD (no .env, fora do Git) e nunca é exibida. Idempotente: rodar de novo só
 // redefine a senha. Nenhum dado real. A lógica do seed está em lib/fictitious-users.js (também usada pelos testes).
 import { randomUUID } from 'node:crypto';
 import { loadConfig } from '../src/server/config.js';
@@ -17,7 +17,7 @@ const config = loadConfig();
 // NUNCA na homologação (lá não há usuários fictícios; os primeiros administradores são criados por comando:
 // scripts/criar-primeiro-admin.js).
 if (config.environment !== 'development') {
-  console.error('ABORTADO: o seed de usuários fictícios só roda com RA_ENV=development.');
+  console.error('ABORTADO: o seed de usuários fictícios só roda com PULSO_ENV=development.');
   process.exit(1);
 }
 
@@ -28,7 +28,7 @@ try {
   await seedFictitiousUsers({
     access: createPrismaAccessStore(context),
     credentials: createPrismaCredentialStore(context),
-    password: process.env.RA_DEV_USERS_PASSWORD ?? '',
+    password: process.env.PULSO_DEV_USERS_PASSWORD ?? '',
     newId: randomUUID,
     log: (line) => console.log(line),
     audit,
@@ -45,7 +45,7 @@ try {
     transaction: (work) => context.transaction(work),
     log: (line) => console.log(line),
   });
-  console.log('Senha: a de RA_DEV_USERS_PASSWORD no seu .env (não exibida).');
+  console.log('Senha: a de PULSO_DEV_USERS_PASSWORD no seu .env (não exibida).');
 } catch (error) {
   console.error('Seed não concluído:', error.message);
   process.exitCode = 1;

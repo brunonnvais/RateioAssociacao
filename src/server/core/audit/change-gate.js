@@ -49,7 +49,7 @@ export function createApprovalRequiredGate({ onRequest = () => {} } = {}) {
 /**
  * Composição do portão por ambiente. Enquanto D10 não estiver implementado, todo ambiente que não seja development/test
  * (produção, homologação, ambiente desconhecido ou ausente) recebe o portão que RECUSA toda alteração: falha fechada.
- * O ambiente deve vir da configuração validada (config.js: RA_ENV obrigatório, sem padrão), nunca de texto livre.
+ * O ambiente deve vir da configuração validada (config.js: PULSO_ENV obrigatório, sem padrão), nunca de texto livre.
  */
 export function selectChangeGate({ environment, onRequest } = {}) {
   return DIRECT_GATE_ENVIRONMENTS.includes(environment)

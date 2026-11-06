@@ -73,5 +73,5 @@ export function csvRow(row, columns) {
 
 /** Nome do arquivo: rateio-<lista>-AAAA-MM-DD.csv (data do servidor, UTC). */
 export function csvFileName(listName, now = new Date()) {
-  return `rateio-${listName}-${now.toISOString().slice(0, 10)}.csv`;
+  return `pulso-${listName}-${now.toISOString().slice(0, 10)}.csv`;
 }

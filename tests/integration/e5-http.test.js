@@ -1,4 +1,4 @@
-// E5 no MySQL 8.4 real (banco descartável ra_test_*), pela API: parâmetros e distribuições pela fila, entradas do mês, cálculo
+// E5 no MySQL 8.4 real (banco descartável pulso_test_*), pela API: parâmetros e distribuições pela fila, entradas do mês, cálculo
 // do gerador e do lixo contra o oráculo do SIGA (± R$ 0,01; Σ = total exato), trava do fechamento (DA-54), foto (DA-49) e
 // permissões. Clientes CLI-xx (DA-35).
 import { after, before, test } from 'node:test';

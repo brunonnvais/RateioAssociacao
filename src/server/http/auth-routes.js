@@ -11,7 +11,7 @@ import { ValidationError } from '../core/shared/errors.js';
 const ALLOWED_DURING_PASSWORD_CHANGE = new Set(['/api/usuarios/me', '/api/logout', '/api/senha', '/api/ambiente']);
 
 /** Prefixo __Host-: só aceito com Secure, Path=/ e sem Domain — outro subdomínio não consegue gravar nem trocar o cookie. */
-export const SESSION_COOKIE = '__Host-ra_session';
+export const SESSION_COOKIE = '__Host-pulso_session';
 const JSON_TYPE = 'application/json; charset=utf-8';
 const sendJson = (response, status, body) => response.status(status).type(JSON_TYPE).end(JSON.stringify(body));
 const parseJsonBody = express.json({ inflate: false, limit: '10kb', strict: true, type: 'application/json' });
@@ -40,7 +40,7 @@ function sessionCookie(token, maxAgeSeconds) {
 
 /**
  * A requisição vem da mesma origem (Origin, ou Referer na falta dele)?
- * Com publicOrigin configurado (RA_PUBLIC_ORIGIN), compara a origem completa (esquema + host + porta);
+ * Com publicOrigin configurado (PULSO_PUBLIC_ORIGIN), compara a origem completa (esquema + host + porta);
  * sem ele, compara o host com o cabeçalho Host (que o proxy reverso deve preservar).
  */
 function isSameOrigin(request, publicOrigin) {

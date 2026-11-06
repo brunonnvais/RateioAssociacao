@@ -1,4 +1,4 @@
-// Usuários e senha sobre a composição REAL (composition.js), Prisma e MySQL 8.4 (banco descartável ra_test_*; nunca
+// Usuários e senha sobre a composição REAL (composition.js), Prisma e MySQL 8.4 (banco descartável pulso_test_*; nunca
 // Development). Criar pela fila (o criador não aprova) → nasce sem senha → outro ADMIN gera a senha provisória (DA-39),
 // mostrada uma vez e nunca gravada em claro nem na trilha → 1º acesso com troca obrigatória → inativar derruba a sessão.
 // Sem envio de e-mail (DA-29) nem ferramentas de desenvolvimento (/api/dev/*). E-mails e senhas FICTÍCIOS.

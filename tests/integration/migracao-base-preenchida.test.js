@@ -2,7 +2,7 @@
 // para as migrations novas): uma base de REFERÊNCIA com todas as migrations, preenchida pela API com todos os rateios
 // (popular-base.js); para cada migration M (da E4 em diante), um banco novo no estado ANTERIOR a M recebe os dados da
 // referência (só as tabelas e colunas que existiam), M e as seguintes são aplicadas, e nenhuma linha nem valor das colunas
-// antigas pode mudar. Bancos descartáveis ra_test_* (trava de banco).
+// antigas pode mudar. Bancos descartáveis pulso_test_* (trava de banco).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -48,10 +48,10 @@ let credentials;
 before(async () => {
   reference = await createTestDatabase();
   credentials = {
-    host: process.env.RA_DB_HOST ?? '127.0.0.1',
-    port: Number(process.env.RA_DB_PORT ?? 3320),
-    user: process.env.RA_TEST_DB_USER,
-    password: process.env.RA_TEST_DB_PASSWORD,
+    host: process.env.PULSO_DB_HOST ?? '127.0.0.1',
+    port: Number(process.env.PULSO_DB_PORT ?? 3320),
+    user: process.env.PULSO_TEST_DB_USER,
+    password: process.env.PULSO_TEST_DB_PASSWORD,
   };
   const password = `Senha-${randomBytes(12).toString('base64url')}`;
   const context = createPrismaContext(reference.prisma);
@@ -100,7 +100,7 @@ after(async () => {
 
 /** Aplica as migrations listadas (prisma migrate deploy numa cópia da pasta só com elas). */
 function migrate(database, names) {
-  const dir = mkdtempSync(join(tmpdir(), 'ra-migracoes-'));
+  const dir = mkdtempSync(join(tmpdir(), 'pulso-migracoes-'));
   try {
     cpSync(join(root, 'prisma', 'schema.prisma'), join(dir, 'schema.prisma'));
     cpSync(join(root, 'prisma', 'migrations', 'migration_lock.toml'), join(dir, 'migrations', 'migration_lock.toml'));
@@ -149,7 +149,7 @@ async function fingerprint(sql, schema, tables) {
 for (const name of MIGRATIONS.slice(MIGRATIONS.indexOf(FIRST_TESTED))) {
   test(`DA-50 migration ${name}: aplicada sobre base preenchida, nenhuma linha nem valor antigo muda`, async () => {
     const index = MIGRATIONS.indexOf(name);
-    const target = `ra_test_${randomBytes(6).toString('hex')}`;
+    const target = `pulso_test_${randomBytes(6).toString('hex')}`;
     assertDatabaseMatchesEnvironment('test', target);
     const sql = await mysql.createConnection(credentials);
     try {

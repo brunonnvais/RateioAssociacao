@@ -214,7 +214,7 @@ test('F38-TC-012 CSV: injeção de fórmula neutralizada SÓ em texto (= + - @ t
 });
 
 test('F38-TC-013 nome do arquivo e erro de exportação grande com mensagem clara', () => {
-  assert.equal(csvFileName('perfis', new Date('2026-10-08T12:00:00Z')), 'rateio-perfis-2026-10-08.csv');
+  assert.equal(csvFileName('perfis', new Date('2026-10-08T12:00:00Z')), 'pulso-perfis-2026-10-08.csv');
   const error = new ExportTooLargeError(12345, 10000);
   assert.equal(error.code, 'export-too-large');
   assert.equal(error.message, 'A exportação teria 12.345 linhas; o limite é 10.000. Use a busca ou os filtros para reduzir a lista.');

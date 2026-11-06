@@ -147,7 +147,7 @@ test('APR-TC-043 listas e CSV: "decidir" e "minhas" no grid; exportar respeita a
       await requestMembership(ctx);
       const mine = await get('/api/aprovacoes/minhas/exportar.csv', 'admin');
       assert.equal(mine.status, 200);
-      assert.match(mine.headers.get('content-disposition'), /^attachment; filename="rateio-aprovacoes-minhas-\d{4}-\d{2}-\d{2}\.csv"$/);
+      assert.match(mine.headers.get('content-disposition'), /^attachment; filename="pulso-aprovacoes-minhas-\d{4}-\d{2}-\d{2}\.csv"$/);
       const lines = Buffer.from(await mine.arrayBuffer())
         .subarray(3)
         .toString('utf8')

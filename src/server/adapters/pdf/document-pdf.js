@@ -174,7 +174,7 @@ export function renderDocumentPdf(
       size: 'A4',
       margins: { top: PAGE.margin, left: PAGE.margin, right: PAGE.margin, bottom: 0 }, // sem página nova: o conteúdo é medido para caber
       compress,
-      info: { Title: `${model.titulo} — ${model.cliente}`, Author: 'Rateio da Associação', CreationDate: emitidoEm },
+      info: { Title: `${model.titulo} — ${model.cliente}`, Author: 'Pulso', CreationDate: emitidoEm },
     });
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));

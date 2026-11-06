@@ -1,11 +1,11 @@
 // Prova do pacote da homologação numa "máquina limpa" simulada (E7), seguindo os passos do roteiro de subida
 // (docs/homologacao/roteiro-de-subida.md): copia o pacote para uma pasta temporária (como o TI recebe), confere o SHA-256 das
 // imagens (passo 1), carrega as imagens SÓ dos arquivos do pacote (2), preenche o .env (3), sobe num projeto do Docker isolado
-// (ra-pacote-teste, volumes vazios) (4), pega a chave da cópia sem mostrá-la (5), faz a cópia e a restauração (6), cria os dois
+// (pulso-pacote-teste, volumes vazios) (4), pega a chave da cópia sem mostrá-la (5), faz a cópia e a restauração (6), cria os dois
 // primeiros administradores e entra (7), troca o logo (8). Com --atualizar-de <pasta de um pacote mais antigo>, instala o
 // antigo primeiro e ATUALIZA para o novo como no passo 9, conferindo que os dados ficam. No fim apaga só o que criou.
 // E7.1: antes, confere que nenhum arquivo de texto do pacote tem CRLF e roda o apêndice Linux do roteiro num container Linux.
-// Uso: npm run pacote:testar [-- --atualizar-de dist/Rateio-homologacao-anterior] [--manter] [--porta 8643]
+// Uso: npm run pacote:testar [-- --atualizar-de dist/Pulso-homologacao-anterior] [--manter] [--porta 8643]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,8 +15,8 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const pacote = join(root, 'dist', 'Rateio-homologacao');
-const PROJECT = 'ra-pacote-teste';
+const pacote = join(root, 'dist', 'Pulso-homologacao');
+const PROJECT = 'pulso-pacote-teste';
 // A do pacote (8543); --porta usa outra, para um ambiente separado no servidor onde a homologação já ocupa a 8543 (roteiro de
 // teste com dados reais, seção 3). O teste para se a porta estiver ocupada.
 const portArg = process.argv.indexOf('--porta');
@@ -43,8 +43,8 @@ if (busy.split('\n').some((line) => line.includes(`:${PORT}->`) && !line.startsW
   fail(`A porta ${PORT} já está em uso por outro container: o teste não mexe nele. Libere a porta e rode de novo.`);
 }
 
-const work = mkdtempSync(join(tmpdir(), 'ra-maquina-limpa-'));
-const dir = join(work, 'Rateio-homologacao');
+const work = mkdtempSync(join(tmpdir(), 'pulso-maquina-limpa-'));
+const dir = join(work, 'Pulso-homologacao');
 const copias = join(work, 'copias');
 const compose = (args, options = {}) =>
   execFileSync('docker', ['compose', '-p', PROJECT, ...args], { cwd: dir, encoding: 'utf8', stdio: options.stdio ?? 'pipe' });
@@ -57,7 +57,7 @@ const count = (table) =>
       'mysql',
       'sh',
       '-c',
-      `mysql -uroot -p"$(cat /segredos/mysql_root_password)" -N -e "SELECT COUNT(*) FROM ra_homolog.${table}" 2>/dev/null`,
+      `mysql -uroot -p"$(cat /segredos/mysql_root_password)" -N -e "SELECT COUNT(*) FROM pulso_homolog.${table}" 2>/dev/null`,
     ]).trim(),
   );
 
@@ -70,8 +70,8 @@ function publishPort() {
     writeFileSync(
       env,
       `${readFileSync(env, 'utf8')
-        .replace(/^RA_PORTA=.*$/m, '')
-        .trimEnd()}\nRA_PORTA=${PORT}\n`,
+        .replace(/^PULSO_PORTA=.*$/m, '')
+        .trimEnd()}\nPULSO_PORTA=${PORT}\n`,
     );
 }
 
@@ -173,7 +173,7 @@ function appendixCommand(roteiro, pattern) {
 
 /**
  * Caminho do Linux (apêndice do roteiro): num container Linux (a imagem do app, Debian, como root), na pasta de exemplo do
- * roteiro (/opt/rateio/Rateio-homologacao), roda os comandos do apêndice como estão escritos — conferir as imagens (1),
+ * roteiro (/opt/pulso/Pulso-homologacao), roda os comandos do apêndice como estão escritos — conferir as imagens (1),
  * copiar o .env (3), proteger a pasta dos primeiros administradores (7), atualizar (9) e procurar CRLF. Os comandos do Docker
  * (carregar, subir, rodar os serviços) são os mesmos do Windows e já rodam no motor Linux do Docker nos outros passos. Ficam de
  * fora o "nano" (editor) e o "systemctl" (serviço da máquina).
@@ -185,13 +185,13 @@ function linuxAppendix(folder) {
   const protect = appendixCommand(roteiro, /\| 7\. [^|]*\| Antes: `([^`]+)`/).replaceAll('sudo ', ''); // o container já é root
   const update = appendixCommand(roteiro, /\| 9\. [^|]*\|[^`]*`([^`]+)`/);
   const crlf = appendixCommand(roteiro, /confira com `([^`]+)`/);
-  const image = `rateio-homolog:${readFileSync(join(folder, 'VERSAO.txt'), 'utf8').trim()}`;
+  const image = `pulso-homolog:${readFileSync(join(folder, 'VERSAO.txt'), 'utf8').trim()}`;
   // Cada conferência é um comando próprio: o "set -e" do bash não para num teste que falha dentro de "a && b" nem num "!".
   const script = [
     'set -euo pipefail',
     'need() { if ! "$@"; then echo "FALHOU: $*"; exit 1; fi; }',
-    'I=/opt/rateio/Rateio-homologacao; N=/tmp/pacote-novo',
-    'mkdir -p /opt/rateio; cp -a /pacote "$I"; cd "$I"',
+    'I=/opt/pulso/Pulso-homologacao; N=/tmp/pacote-novo',
+    'mkdir -p /opt/pulso; cp -a /pacote "$I"; cd "$I"',
     `out=$(${check}); echo "$out"`,
     `need [ "$(echo "$out" | grep -c ': OK$')" = 2 ]`,
     'echo "LINUX ✔ passo 1: sha256sum -c confere as duas imagens"',
@@ -204,7 +204,7 @@ function linuxAppendix(folder) {
     'if setpriv --reuid=1001 --regid=1001 --clear-groups ls primeiro-acesso >/dev/null 2>&1; then echo "FALHOU: outro usuário lê"; exit 1; fi',
     'echo "LINUX ✔ passo 7: primeiro-acesso é do usuário 1000 (o do sistema), que grava; outro usuário não lê"',
     // a instalação já em uso: .env preenchido, certificado e logo da empresa; o pacote novo: outra versão e um arquivo novo
-    'echo "RA_ENDERECO=https://rateio-homolog:8543" >> .env; env_before=$(sha256sum < .env)',
+    'echo "PULSO_ENDERECO=https://pulso-homolog:8543" >> .env; env_before=$(sha256sum < .env)',
     'echo cert > certificado/cert.pem; echo logo > logo/logo-empresa.png; logo_before=$(sha256sum < logo/LEIA-ME.txt)',
     'cp -a /pacote "$N"; echo nova-versao > "$N/VERSAO.txt"; echo novo > "$N/arquivo-novo.txt"',
     'echo "outro texto" > "$N/logo/LEIA-ME.txt"; echo "outro texto" > "$N/primeiro-acesso/LEIA-ME.txt"',
@@ -229,13 +229,13 @@ function linuxAppendix(folder) {
   );
   for (const line of result.stdout.split('\n').filter((l) => l.startsWith('LINUX ✔'))) ok(line.slice(8));
   if (result.status !== 0) fail(`Caminho do Linux falhou:\n${result.stdout}${result.stderr}`);
-  ok(`apêndice Linux: os comandos do roteiro rodaram em ${image.split(':')[0]} (Debian), na pasta /opt/rateio/Rateio-homologacao`);
+  ok(`apêndice Linux: os comandos do roteiro rodaram em ${image.split(':')[0]} (Debian), na pasta /opt/pulso/Pulso-homologacao`);
 }
 
 async function up(version = null) {
   compose(['up', '-d'], { stdio: 'inherit' });
   const ambiente = await waitUp(240, version);
-  if (!ambiente) fail('O sistema não respondeu em 4 minutos (veja: docker compose -p ra-pacote-teste logs app).');
+  if (!ambiente) fail('O sistema não respondeu em 4 minutos (veja: docker compose -p pulso-pacote-teste logs app).');
   if (ambiente.ambiente !== 'homologacao' || ambiente.faixa !== 'HOMOLOGAÇÃO') fail(`Ambiente errado: ${JSON.stringify(ambiente)}`);
   ok(`passo 4: HTTPS em ${BASE}: faixa ${ambiente.faixa}, versão ${ambiente.versao}`);
   return ambiente;
@@ -285,18 +285,18 @@ try {
     linuxAppendix(pacote);
   }
   const env = readFileSync(join(dir, '.env.homolog.exemplo'), 'utf8')
-    .replace(/^RA_ENDERECO=.*$/m, `RA_ENDERECO=${BASE}`)
-    .replace(/^RA_BACKUP_PASTA=.*$/m, `RA_BACKUP_PASTA=${copias}`); // como o roteiro manda (ex.: D:\copias\rateio)
+    .replace(/^PULSO_ENDERECO=.*$/m, `PULSO_ENDERECO=${BASE}`)
+    .replace(/^PULSO_BACKUP_PASTA=.*$/m, `PULSO_BACKUP_PASTA=${copias}`); // como o roteiro manda (ex.: D:\copias\pulso)
   writeFileSync(join(dir, '.env'), env);
   publishPort();
-  ok('passo 3: .env com RA_ENDERECO e RA_BACKUP_PASTA (sem nenhuma senha)');
+  ok('passo 3: .env com PULSO_ENDERECO e PULSO_BACKUP_PASTA (sem nenhuma senha)');
   const installed = await up();
   const logs = compose(['logs']);
   if (!/migrations? (have been )?successfully applied|No pending migrations/i.test(logs)) fail('As migrações não aparecem no log.');
   ok('passo 4: migrações aplicadas na subida (log)');
   checkAppSecrets();
   const home = await call('GET', '/');
-  if (home.status !== 200 || !home.body.includes('Rateio da Associação')) fail(`Página inicial: ${home.status}`);
+  if (home.status !== 200 || !home.body.includes('Pulso')) fail(`Página inicial: ${home.status}`);
   const me = await call('GET', '/api/usuarios/me');
   if (me.status !== 401) fail(`/api/usuarios/me sem login deveria dar 401, deu ${me.status}`);
   if (!String(me.headers['strict-transport-security'] ?? '').includes('max-age')) fail('Sem HSTS no HTTPS.');
@@ -356,13 +356,13 @@ try {
   writeFileSync(
     join(dir, '.env'),
     `${readFileSync(join(dir, '.env'), 'utf8')
-      .replace(/^RA_LOGO_ARQUIVO=.*$/m, '')
-      .trimEnd()}\nRA_LOGO_ARQUIVO=logo-teste.png\n`,
+      .replace(/^PULSO_LOGO_ARQUIVO=.*$/m, '')
+      .trimEnd()}\nPULSO_LOGO_ARQUIVO=logo-teste.png\n`,
   );
   await up();
-  const logo = compose(['exec', '-T', 'app', 'printenv', 'RA_LOGO_DOCUMENTOS']).trim();
-  if (logo !== '/logo/logo-teste.png') fail(`RA_LOGO_DOCUMENTOS no app: "${logo}"`);
-  ok('o app subiu com o logo da pasta "logo" (RA_LOGO_DOCUMENTOS=/logo/logo-teste.png)');
+  const logo = compose(['exec', '-T', 'app', 'printenv', 'PULSO_LOGO_DOCUMENTOS']).trim();
+  if (logo !== '/logo/logo-teste.png') fail(`PULSO_LOGO_DOCUMENTOS no app: "${logo}"`);
+  ok('o app subiu com o logo da pasta "logo" (PULSO_LOGO_DOCUMENTOS=/logo/logo-teste.png)');
 
   step('Cópia e restauração na versão final');
   backupAndRestore('fim');

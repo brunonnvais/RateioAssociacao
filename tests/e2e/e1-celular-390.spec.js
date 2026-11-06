@@ -1,6 +1,6 @@
 // QA celular da E1 por E2E automatizado (como na E0): as telas novas em 390×844. Para cada tela: sem rolagem horizontal da
 // página e um print em docs/qa/e1-celular/ (conferência visual humana pendente). Prepara os próprios dados pela API (OPERADOR
-// pede, APROVADOR aprova), então roda sozinho ou depois dos roteiros. Dados FICTÍCIOS do banco de TESTE ra_test_e2e.
+// pede, APROVADOR aprova), então roda sozinho ou depois dos roteiros. Dados FICTÍCIOS do banco de TESTE pulso_test_e2e.
 import { mkdirSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { openSession, submitViaApi } from './e2e-approvals.js';
@@ -49,7 +49,7 @@ async function checkScreen(page, file) {
 async function signIn(page, login) {
   await page.goto('/login');
   await page.getByLabel('Usuário (e-mail corporativo)').fill(login);
-  await page.getByLabel('Senha', { exact: true }).fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha', { exact: true }).fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }

@@ -12,9 +12,9 @@ import { join } from 'node:path';
 const DIR = '/segredos';
 const SECRETS = Object.freeze({
   mysql_root_password: 32, // root do MySQL (só dentro do container do banco)
-  db_password: 32, // conta do app (só SELECT/INSERT/UPDATE/DELETE no ra_homolog)
-  migration_db_password: 32, // conta das migrações (DDL no ra_homolog), usada só pelo serviço "migracao"
-  backup_db_password: 32, // conta da cópia de segurança (leitura do ra_homolog + o banco temporário da restauração)
+  db_password: 32, // conta do app (só SELECT/INSERT/UPDATE/DELETE no pulso_homolog)
+  migration_db_password: 32, // conta das migrações (DDL no pulso_homolog), usada só pelo serviço "migracao"
+  backup_db_password: 32, // conta da cópia de segurança (leitura do pulso_homolog + o banco temporário da restauração)
   jwt_secret: 48, // assinatura da sessão
   backup_key: 32, // cifra da cópia de segurança
 });

@@ -71,8 +71,8 @@ export function loginPage({ onSuccess, notice = null }) {
       el('p', { class: 'pf-login-brand' }, [
         el('img', {
           class: 'pf-login-logo',
-          src: '/img/rateio-logo.svg',
-          alt: 'Rateio da Associação',
+          src: '/img/pulso-logo.svg',
+          alt: 'Pulso',
           width: '300',
           height: '48',
         }),

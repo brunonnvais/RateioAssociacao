@@ -45,7 +45,7 @@ de homologação para o TI), branch `feature/e7-homologacao`.
 - Guias em `docs/homologacao/`: o texto-fonte em Markdown e o `.docx` gerado (`npm run guias:docx`).
 
 ## Portão de qualidade (`npm run ci`)
-Lint, formatação, varredura de segredos, unitários (com o oráculo e os aceites), integração no MySQL (bancos `ra_test_*`),
+Lint, formatação, varredura de segredos, unitários (com o oráculo e os aceites), integração no MySQL (bancos `pulso_test_*`),
 E2E no Edge e `npm audit` com exceções datadas.
 
 ## O que ainda não existe ou depende de fora

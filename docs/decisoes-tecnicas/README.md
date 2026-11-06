@@ -1,4 +1,4 @@
-# Decisões técnicas (ADRs) — Rateio da Associação
+# Decisões técnicas (ADRs) — Pulso
 
 | ADR | Título | Situação |
 |---|---|---|

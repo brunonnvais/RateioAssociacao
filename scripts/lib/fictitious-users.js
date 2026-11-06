@@ -1,5 +1,5 @@
 // Usuários FICTÍCIOS de desenvolvimento, um por perfil oficial (dois ADMIN: quem pede não aprova), e o seed que os grava.
-// Usado pelo `npm run db:seed:dev` (banco de Development) e pelos testes (bancos descartáveis ra_test_*). Nenhum dado real.
+// Usado pelo `npm run db:seed:dev` (banco de Development) e pelos testes (bancos descartáveis pulso_test_*). Nenhum dado real.
 import { applyInitialAccessSeed, INITIAL_GRANTS, INITIAL_PROFILES } from '../../src/server/core/access/seed.js';
 import { hashPassword } from '../../src/server/core/auth/password.js';
 

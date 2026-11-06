@@ -7,11 +7,11 @@
 - Trilha de Validação TI Serbom v1.1, seção 2.1.
 
 ## Decisão
-Copiar do PeopleFlow v21 (`C:\Projetos\PeopleFlow-v21`, estado de 28/10/2026) e adaptar ao Rateio:
+Copiar do PeopleFlow v21 (`C:\Projetos\PeopleFlow-v21`, estado de 28/10/2026) e adaptar ao Pulso:
 - **Stack:** Node 24, Express 5.2.1, Prisma 6.19.1, MySQL 8.4.11 em Docker (fixado por digest), ES modules. Front em JavaScript puro, com o DOM montado por `el()`.
 - **Login próprio:**
   - senha com scrypt;
-  - sessão em JWT no cookie `__Host-ra_session` (HttpOnly, Secure, SameSite=Strict), 30 min deslizantes;
+  - sessão em JWT no cookie `__Host-pulso_session` (HttpOnly, Secure, SameSite=Strict), 30 min deslizantes;
   - limite de tentativas por origem e por login;
   - troca de senha obrigatória na senha provisória e a cada 90 dias.
 - **Permissões:** matriz perfil × módulo × ação guardada como dado; autorização conferida no servidor em toda rota.
@@ -33,7 +33,7 @@ Copiar do PeopleFlow v21 (`C:\Projetos\PeopleFlow-v21`, estado de 28/10/2026) e 
 As dependências foram instaladas a partir do lockfile do PeopleFlow, sem nenhuma versão nova. Todas já tinham passado pela regra das 2 semanas e pelo `npm audit` de lá.
 
 ## O que saiu
-Nada disto existe no Rateio, então não foi copiado:
+Nada disto existe no Pulso, então não foi copiado:
 - colaboradores, centros de custo, eSocial, LGPD/embaralhamento;
 - importador de colaboradores, emenda de feriados, cargos e salários;
 - e-mail/SMTP e "esqueci a senha" por link;
@@ -46,12 +46,12 @@ Regra do Bruno: nunca reaproveitar recurso de outro projeto.
 
 | Recurso | Valor |
 |---|---|
-| Container | `rateio-mysql` |
-| Volume | `rateio-mysql-data` |
+| Container | `pulso-mysql` |
+| Volume | `pulso-mysql-data` |
 | MySQL | 127.0.0.1:3320 |
 | App | 5190 |
 | E2E | 5191 |
 | HTTPS | 8543 |
-| Bancos | `rateio_dev`, `rateio_test`, `ra_test_*`, `ra_homolog` |
+| Bancos | `pulso_dev`, `pulso_test`, `pulso_test_*`, `pulso_homolog` |
 
 Segredos e chave de backup também são próprios.

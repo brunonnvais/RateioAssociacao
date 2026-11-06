@@ -1,4 +1,4 @@
-# Rateio da Associação — Guia do operador
+# Pulso — Guia do operador
 
 Para quem faz os rateios do Centro Logístico VSA Anhanguera todo mês: energia G3, energia G1+G2, área (ABL), gerador e lixo
 orgânico. Este guia explica **o que fazer em cada tela**, na ordem do mês. Dúvidas: Bruno Novais (TI).

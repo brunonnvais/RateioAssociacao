@@ -1,4 +1,4 @@
-// Limpeza do que os testes E2E deixam no banco de TESTE ra_test_e2e (nunca Development): os pedidos da fila (um pedido
+// Limpeza do que os testes E2E deixam no banco de TESTE pulso_test_e2e (nunca Development): os pedidos da fila (um pedido
 // pendente trava o registro para o próximo arquivo). Usada no fim dos specs que gravam, para os arquivos não dependerem da
 // ordem. A trilha de auditoria é append-only e não é apagada.
 import mysql from 'mysql2/promise';

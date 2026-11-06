@@ -1,6 +1,6 @@
 # Fluxo de desenvolvimento
 
-Mesmo fluxo do PeopleFlow, adaptado ao Rateio (prompt do projeto, seção 6).
+Mesmo fluxo do PeopleFlow, adaptado ao Pulso (prompt do projeto, seção 6).
 
 ## Por entrega (E0 a E7)
 1. **Branch:** `feature/eN-<nome>` a partir da `main`. O primeiro commit é o plano da entrega, em `docs/planos/eN-*.md`.

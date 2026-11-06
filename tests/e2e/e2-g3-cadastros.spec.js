@@ -1,4 +1,4 @@
-// E2 — cadastros do G3 no navegador real (Edge), servidor real e banco de TESTE ra_test_e2e. O OPERADOR cadastra pela tela
+// E2 — cadastros do G3 no navegador real (Edge), servidor real e banco de TESTE pulso_test_e2e. O OPERADOR cadastra pela tela
 // uma linha do espelho, uma categoria e um relógio, com vigência e justificativa (DA-49); o APROVADOR aprova. Depois, a tela em 390×844 sem rolagem horizontal,
 // com o print em docs/qa/e2-celular/. Clientes FICTÍCIOS (CLI-xx). Sem retry.
 import { mkdirSync } from 'node:fs';
@@ -34,7 +34,7 @@ test.afterEach(async ({ page }) => {
 async function signIn(page, login) {
   await page.goto('/login');
   await page.getByLabel('Usuário').fill(login);
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }

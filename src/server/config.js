@@ -10,53 +10,53 @@ const VERSION = /^[A-Za-z0-9._/-]{1,80}$/;
  * @param {Record<string, string | undefined>} env
  */
 export function loadConfig(env = process.env) {
-  // [DECISÃO TÉCNICA DE SEGURANÇA] RA_ENV é obrigatório, sem padrão: um servidor implantado sem a variável não pode cair em
+  // [DECISÃO TÉCNICA DE SEGURANÇA] PULSO_ENV é obrigatório, sem padrão: um servidor implantado sem a variável não pode cair em
   // "development". Falha fechada.
-  const environment = env.RA_ENV;
+  const environment = env.PULSO_ENV;
   if (!ENVIRONMENTS.has(environment)) {
-    throw new Error(`RA_ENV ausente ou inválido: use development, test, homologacao ou production.`);
+    throw new Error(`PULSO_ENV ausente ou inválido: use development, test, homologacao ou production.`);
   }
 
-  const port = parsePort(env.RA_HTTP_PORT ?? '5190', 'RA_HTTP_PORT');
+  const port = parsePort(env.PULSO_HTTP_PORT ?? '5190', 'PULSO_HTTP_PORT');
   // Endereço em que o servidor escuta. Padrão: só a própria máquina. No pacote Docker do TI é 0.0.0.0 DENTRO da rede interna
   // do Docker (a porta do app não é publicada; só o proxy HTTPS fica visível). Só IPv4 literal.
-  const bindHost = env.RA_BIND_HOST ?? '127.0.0.1';
-  if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(bindHost)) throw new Error('RA_BIND_HOST deve ser um endereço IPv4 (ex.: 127.0.0.1).');
+  const bindHost = env.PULSO_BIND_HOST ?? '127.0.0.1';
+  if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(bindHost)) throw new Error('PULSO_BIND_HOST deve ser um endereço IPv4 (ex.: 127.0.0.1).');
   const database = Object.freeze({
-    host: env.RA_DB_HOST ?? '127.0.0.1',
-    port: parsePort(env.RA_DB_PORT ?? '3320', 'RA_DB_PORT'),
-    name: env.RA_DB_NAME ?? '',
-    user: env.RA_DB_USER ?? '',
+    host: env.PULSO_DB_HOST ?? '127.0.0.1',
+    port: parsePort(env.PULSO_DB_PORT ?? '3320', 'PULSO_DB_PORT'),
+    name: env.PULSO_DB_NAME ?? '',
+    user: env.PULSO_DB_USER ?? '',
     // A senha nunca tem valor padrão nem aparece em mensagens de erro ou logs.
-    password: env.RA_DB_PASSWORD ?? '',
+    password: env.PULSO_DB_PASSWORD ?? '',
   });
 
   assertDatabaseMatchesEnvironment(environment, database.name);
 
   // Segredo de assinatura do JWT só por variável de ambiente. Opcional aqui (ferramentas como db:migrate não precisam dele);
   // o servidor exige (index.js). Nunca aparece em mensagem de erro.
-  const jwtSecret = env.RA_JWT_SECRET ?? null;
+  const jwtSecret = env.PULSO_JWT_SECRET ?? null;
   if (jwtSecret !== null && jwtSecret.length < 32) {
-    throw new Error('RA_JWT_SECRET deve ter pelo menos 32 caracteres.');
+    throw new Error('PULSO_JWT_SECRET deve ter pelo menos 32 caracteres.');
   }
 
-  // Origem pública (ex.: https://rateio.exemplo): com ela, a proteção CSRF compara a origem completa.
-  const publicOrigin = env.RA_PUBLIC_ORIGIN ? parseOrigin(env.RA_PUBLIC_ORIGIN) : null;
+  // Origem pública (ex.: https://pulso.exemplo): com ela, a proteção CSRF compara a origem completa.
+  const publicOrigin = env.PULSO_PUBLIC_ORIGIN ? parseOrigin(env.PULSO_PUBLIC_ORIGIN) : null;
   // Homologação e produção rodam atrás do proxy HTTPS — o endereço público é obrigatório e precisa ser https (a proteção de
   // origem compara com ele, não com o cabeçalho Host; revisão da E0, B5).
   if ((environment === 'homologacao' || environment === 'production') && !publicOrigin?.startsWith('https://')) {
     throw new Error(
-      `${environment === 'production' ? 'Produção' : 'Homologação'} exige RA_PUBLIC_ORIGIN com https:// (o endereço do proxy na rede interna).`,
+      `${environment === 'production' ? 'Produção' : 'Homologação'} exige PULSO_PUBLIC_ORIGIN com https:// (o endereço do proxy na rede interna).`,
     );
   }
 
-  const version = env.RA_VERSION && VERSION.test(env.RA_VERSION) ? env.RA_VERSION : null;
+  const version = env.PULSO_VERSION && VERSION.test(env.PULSO_VERSION) ? env.PULSO_VERSION : null;
   // De quem aceitar X-Forwarded-For (IP real do cliente atrás do proxy). Padrão: só do próprio servidor (loopback).
-  const trustProxy = env.RA_TRUST_PROXY || 'loopback';
+  const trustProxy = env.PULSO_TRUST_PROXY || 'loopback';
 
   const auth = Object.freeze({ jwtSecret, sessionMinutes: 30, maxSessionHours: 10, publicOrigin });
   // Opcional: outro logo para o cabeçalho dos PDFs (padrão: src/server/assets/logo-documentos.png).
-  const documentLogo = env.RA_LOGO_DOCUMENTOS || null;
+  const documentLogo = env.PULSO_LOGO_DOCUMENTOS || null;
   return Object.freeze({ environment, port, bindHost, database, auth, trustProxy, version, documentLogo });
 }
 
@@ -65,11 +65,11 @@ function parseOrigin(value) {
   try {
     url = new URL(value);
   } catch {
-    throw new Error('RA_PUBLIC_ORIGIN inválida (ex.: https://rateio.exemplo).');
+    throw new Error('PULSO_PUBLIC_ORIGIN inválida (ex.: https://pulso.exemplo).');
   }
 
   if (url.origin !== value.replace(/\/$/, '')) {
-    throw new Error('RA_PUBLIC_ORIGIN deve ser só esquema, host e porta (sem caminho).');
+    throw new Error('PULSO_PUBLIC_ORIGIN deve ser só esquema, host e porta (sem caminho).');
   }
 
   return url.origin;

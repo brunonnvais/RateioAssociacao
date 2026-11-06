@@ -1,4 +1,4 @@
-// Rateio da Associação — schema do Prisma (padrão da casa: Prisma + migrations do Prisma), banco MySQL 8.4.
+// Pulso — schema do Prisma (padrão da casa: Prisma + migrations do Prisma), banco MySQL 8.4.
 // Cada tabela atende uma porta do núcleo (src/server/core). Migrations em prisma/migrations (SQL revisado à mão quando há
 // algo que o Prisma não gera: collations e os triggers append-only da trilha).
 // A URL de conexão NUNCA vem deste arquivo nem do Git: é montada a partir da configuração validada (config.js).

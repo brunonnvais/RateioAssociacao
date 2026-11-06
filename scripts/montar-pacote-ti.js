@@ -1,4 +1,4 @@
-// Monta o pacote da homologação para o TI em dist/Rateio-homologacao/ (base: PeopleFlow A11) (fora do Git): constrói a imagem do app
+// Monta o pacote da homologação para o TI em dist/Pulso-homologacao/ (base: PeopleFlow A11) (fora do Git): constrói a imagem do app
 // (Dockerfile), garante a do MySQL fixa, salva as duas em arquivos (o TI carrega sem internet) e copia o compose, o modelo do
 // .env, os scripts do banco e da cópia de segurança e o guia. Nenhum segredo entra no pacote.
 // Revisão: tudo sai de um "git archive" do commit (a tag aprovada) — nada que não esteja gravado entra na imagem ou no pacote.
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const out = join(root, 'dist', 'Rateio-homologacao');
+const out = join(root, 'dist', 'Pulso-homologacao');
 const MYSQL_IMAGE = 'mysql:8.4.11';
 // O Docker Hub reconstrói a tag de tempos em tempos: o pacote usa SEMPRE a mesma construção, fixada pelo resumo (de 29/09/2026,
 // mais de 2 semanas), salva com o nome curto (o TI carrega sem internet).
@@ -25,10 +25,10 @@ const commit = argVersion > 0 ? process.argv[argVersion + 1] : 'HEAD';
 const version = argVersion > 0 ? commit : output('git', ['describe', '--tags', '--always']);
 if (!/^[A-Za-z0-9._/-]{1,80}$/.test(version ?? '')) throw new Error('Versão inválida.');
 const tag = version.replace(/[^A-Za-z0-9._-]/g, '-');
-const appImage = `rateio-homolog:${tag}`;
+const appImage = `pulso-homolog:${tag}`;
 
 // cópia limpa do commit (sem arquivos não gravados nem ignorados)
-const work = mkdtempSync(join(tmpdir(), 'ra-pacote-'));
+const work = mkdtempSync(join(tmpdir(), 'pulso-pacote-'));
 try {
   const archive = join(work, 'codigo.tar');
   run('git', ['archive', '--format=tar', '-o', archive, commit]);
@@ -36,7 +36,7 @@ try {
   mkdirSync(code);
   run('tar', ['-xf', '../codigo.tar'], { cwd: code }); // caminho relativo: o tar do Git Bash lê "C:" como outra máquina
   const source = join(code, 'deploy', 'pacote-ti');
-  const guide = join(code, 'docs', 'homologacao', 'Guia-de-instalacao-Rateio-TI.docx');
+  const guide = join(code, 'docs', 'homologacao', 'Guia-de-instalacao-Pulso-TI.docx');
   const subida = join(code, 'docs', 'homologacao', 'roteiro-de-subida.md');
 
   console.log(`Pacote da homologação — versão ${version} (imagem ${appImage})`);
@@ -79,15 +79,15 @@ try {
   writeFileSync(
     join(out, 'logo', 'LEIA-ME.txt'),
     'Opcional (DA-60): o logo dos documentos ao cliente. Copie aqui o arquivo (PNG ou JPEG) e escreva o nome dele em\n' +
-      'RA_LOGO_ARQUIVO no .env; depois, "docker compose up -d". Sem isso, vale o logo que vem no sistema.\n',
+      'PULSO_LOGO_ARQUIVO no .env; depois, "docker compose up -d". Sem isso, vale o logo que vem no sistema.\n',
   );
   mkdirSync(join(out, 'primeiro-acesso'));
   writeFileSync(
     join(out, 'primeiro-acesso', 'LEIA-ME.txt'),
-    'Pasta usada pela equipe do Rateio (não pelo TI) no comando inicial dos dois primeiros administradores.\n' +
+    'Pasta usada pela equipe do Pulso (não pelo TI) no comando inicial dos dois primeiros administradores.\n' +
       'Os arquivos de senha provisória criados aqui são apagados no mesmo dia, depois do primeiro acesso.\n',
   );
-  if (existsSync(guide)) copyFileSync(guide, join(out, 'Guia-de-instalacao-Rateio-TI.docx'));
+  if (existsSync(guide)) copyFileSync(guide, join(out, 'Guia-de-instalacao-Pulso-TI.docx'));
   else console.warn('AVISO: o guia ainda não existe em docs/homologacao/ — o pacote sai sem ele.');
   if (existsSync(subida)) copyText(subida, join(out, 'roteiro-de-subida.md'));
 

@@ -49,8 +49,8 @@ test.afterEach(async ({ page }) => {
 /** Login pela tela, com o usuário fictício criado no setup global (senha aleatória da execução, nunca no Git). */
 async function signIn(page) {
   await page.goto('/login');
-  await page.getByLabel('Usuário').fill(process.env.RA_E2E_LOGIN);
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Usuário').fill(process.env.PULSO_E2E_LOGIN);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }
@@ -81,8 +81,8 @@ test.describe('login próprio (F-01/F-03)', () => {
   test('falha do servidor no "Acessar" (503): mensagem genérica, sem entrar', async ({ page }) => {
     await page.route('**/api/login', (route) => route.fulfill({ status: 503, body: 'Service Unavailable' }));
     await page.goto('/login');
-    await page.getByLabel('Usuário').fill(process.env.RA_E2E_LOGIN);
-    await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+    await page.getByLabel('Usuário').fill(process.env.PULSO_E2E_LOGIN);
+    await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
     await page.getByRole('button', { name: 'Acessar' }).click();
     await expect(page.getByRole('alert')).toHaveText('Não foi possível entrar. Tente novamente.');
     await expect(page).toHaveURL(/\/login$/);
@@ -92,41 +92,41 @@ test.describe('login próprio (F-01/F-03)', () => {
   test('sem sessão, tela protegida leva ao login; após entrar, volta à tela pedida', async ({ page }) => {
     await page.goto('/aprovacoes');
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page).toHaveTitle('Entrar · Rateio da Associação');
+    await expect(page).toHaveTitle('Entrar · Pulso');
     await expect(page.locator('.pf-header')).toBeHidden();
-    await page.getByLabel('Usuário').fill(process.env.RA_E2E_LOGIN);
-    await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+    await page.getByLabel('Usuário').fill(process.env.PULSO_E2E_LOGIN);
+    await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
     await page.getByRole('button', { name: 'Acessar' }).click();
     await expect(page).toHaveURL(/\/aprovacoes$/);
-    await expect(page.locator('.pf-user-name')).toHaveText(process.env.RA_E2E_LOGIN);
+    await expect(page.locator('.pf-user-name')).toHaveText(process.env.PULSO_E2E_LOGIN);
   });
 
   test('senha errada: mensagem genérica, senha apagada e foco no campo de senha; nenhum cookie de sessão', async ({ page, context }) => {
     await page.goto('/login');
-    await page.getByLabel('Usuário').fill(process.env.RA_E2E_LOGIN);
-    await page.getByLabel('Senha').fill(`${process.env.RA_E2E_PASSWORD}x`);
+    await page.getByLabel('Usuário').fill(process.env.PULSO_E2E_LOGIN);
+    await page.getByLabel('Senha').fill(`${process.env.PULSO_E2E_PASSWORD}x`);
     await page.getByRole('button', { name: 'Acessar' }).click();
     await expect(page.getByRole('alert')).toHaveText('Usuário ou senha inválidos.');
     await expect(page.getByLabel('Senha')).toHaveValue('');
     await expect(page.getByLabel('Senha')).toBeFocused();
-    expect((await context.cookies()).some((cookie) => cookie.name === '__Host-ra_session')).toBe(false);
+    expect((await context.cookies()).some((cookie) => cookie.name === '__Host-pulso_session')).toBe(false);
   });
 
   test('cookie de sessão HttpOnly, Secure e SameSite=Strict; o JavaScript da página não o lê', async ({ page, context }) => {
     await signIn(page);
-    const cookie = (await context.cookies()).find((c) => c.name === '__Host-ra_session');
+    const cookie = (await context.cookies()).find((c) => c.name === '__Host-pulso_session');
     expect({ httpOnly: cookie.httpOnly, secure: cookie.secure, sameSite: cookie.sameSite }).toEqual({
       httpOnly: true,
       secure: true,
       sameSite: 'Strict',
     });
-    expect(await page.evaluate(() => document.cookie.includes('ra_session'))).toBe(false);
+    expect(await page.evaluate(() => document.cookie.includes('pulso_session'))).toBe(false);
   });
 
   test('sessão sobrevive ao refresh; Sair encerra e protege as telas de novo', async ({ page }) => {
     await signIn(page);
     await page.reload();
-    await expect(page.locator('h1')).toHaveText('Rateio da Associação');
+    await expect(page.locator('h1')).toHaveText('Pulso');
     await page.getByRole('button', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto('/');
@@ -176,8 +176,8 @@ test.describe('com sessão', () => {
 
   test('início: título, conteúdo e cabeçalhos de segurança', async ({ page }) => {
     const response = await page.goto('/');
-    await expect(page).toHaveTitle('Início · Rateio da Associação');
-    await expect(page.locator('h1')).toHaveText('Rateio da Associação');
+    await expect(page).toHaveTitle('Início · Pulso');
+    await expect(page.locator('h1')).toHaveText('Pulso');
     expect(response.headers()['content-security-policy']).toContain("default-src 'self'");
   });
 
@@ -199,7 +199,7 @@ test.describe('com sessão', () => {
     await page.goto('/');
     await page.locator('.pf-nav').getByRole('link', { name: 'Aprovações' }).click();
     await expect(page).toHaveURL(/\/aprovacoes$/);
-    await expect(page).toHaveTitle('Aprovações · Rateio da Associação');
+    await expect(page).toHaveTitle('Aprovações · Pulso');
     await expect(page.locator('.pf-nav a[aria-current="page"]')).toHaveText('Aprovações');
 
     await page.reload();
@@ -207,7 +207,7 @@ test.describe('com sessão', () => {
 
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('h1')).toHaveText('Rateio da Associação');
+    await expect(page.locator('h1')).toHaveText('Pulso');
     await page.goForward();
     await expect(page.locator('h1')).toHaveText('Aprovações');
   });
@@ -215,7 +215,7 @@ test.describe('com sessão', () => {
   test('rota inexistente: "não encontrado" com caminho de volta, sem repetir o endereço no título', async ({ page }) => {
     const response = await page.goto('/pagina-inexistente/999');
     expect(response.status()).toBe(404);
-    await expect(page).toHaveTitle('Página não encontrada · Rateio da Associação');
+    await expect(page).toHaveTitle('Página não encontrada · Pulso');
     await expect(page.getByText('O endereço acessado não existe.')).toBeVisible();
     await page.getByRole('link', { name: 'Voltar ao início' }).click();
     await expect(page).toHaveURL(/\/$/);

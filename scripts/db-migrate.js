@@ -1,5 +1,5 @@
 // Aplica as migrations do Prisma (padrão da casa: `prisma migrate deploy`) no banco do ambiente configurado.
-// A URL vem da configuração validada (RA_ENV obrigatório + trava de banco); nenhuma credencial no Git nem no log.
+// A URL vem da configuração validada (PULSO_ENV obrigatório + trava de banco); nenhuma credencial no Git nem no log.
 // Uso: npm run db:migrate            (aplica)
 //      npm run db:migrate -- status  (situação das migrations)
 import { execFileSync } from 'node:child_process';

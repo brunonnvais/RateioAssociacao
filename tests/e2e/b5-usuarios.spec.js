@@ -1,4 +1,4 @@
-// Usuários e senha no navegador real (Edge), servidor real (RA_ENV=test) e banco de TESTE ra_test_e2e. Roteiro (DA-39):
+// Usuários e senha no navegador real (Edge), servidor real (PULSO_ENV=test) e banco de TESTE pulso_test_e2e. Roteiro (DA-39):
 // o admin cria o usuário pela tela → o admin2 aprova → o admin2 gera a senha provisória (mostrada uma vez) → a pessoa entra
 // e é obrigada a trocar a senha antes de navegar. Depois, inativar derruba a sessão. Sem e-mail (DA-29). E-mails e senhas
 // FICTÍCIOS; a senha provisória é lida da própria tela (como o admin faria). Sem retry.
@@ -34,7 +34,7 @@ test.afterEach(async ({ page }) => {
   expect(errors.get(page), 'erros de console/página').toEqual([]);
 });
 
-async function signIn(page, login, password = process.env.RA_E2E_PASSWORD) {
+async function signIn(page, login, password = process.env.PULSO_E2E_PASSWORD) {
   await page.goto('/login');
   await page.getByLabel('Usuário (e-mail corporativo)').fill(login);
   await page.getByLabel('Senha', { exact: true }).fill(password);
@@ -249,7 +249,7 @@ test('QA da E6 (parte 1): outra aba que entrou com outra pessoa — ao voltar, o
 test('QA da E6 (item 5, passos do Bruno): na mesma aba, logins e logouts pela API e o financeiro por último; recarregada, o menu é o do financeiro', async ({
   page,
 }) => {
-  const password = process.env.RA_E2E_PASSWORD;
+  const password = process.env.PULSO_E2E_PASSWORD;
   const api = (path, body) =>
     page.evaluate(
       async ({ url, payload }) =>
@@ -287,7 +287,7 @@ test('QA da E6 (item 5, passos do Bruno): na mesma aba, logins e logouts pela AP
 test('QA da E6 (item 5, sem recarga): carregada como ADMIN, a sessão trocada pela API e a navegação pelo menu — os itens do ADMIN somem', async ({
   page,
 }) => {
-  const password = process.env.RA_E2E_PASSWORD;
+  const password = process.env.PULSO_E2E_PASSWORD;
   await signIn(page, 'admin.ficticio');
   const nav = page.getByRole('navigation');
   await expect(nav.getByRole('link', { name: 'Usuários', exact: true })).toBeVisible();

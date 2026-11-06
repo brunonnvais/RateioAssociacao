@@ -1,4 +1,4 @@
-// E6 — painel de conferência e demonstrativos no navegador real (Edge), banco de TESTE ra_test_e2e: o painel mostra um cartão
+// E6 — painel de conferência e demonstrativos no navegador real (Edge), banco de TESTE pulso_test_e2e: o painel mostra um cartão
 // por rateio com a luz e os sinais; a tela de demonstrativos diz por que um rateio aberto ainda não emite. Prints em 390×844
 // em docs/qa/e6-celular/.
 import { mkdirSync } from 'node:fs';
@@ -49,7 +49,7 @@ test('painel de conferência e demonstrativos: cartões por rateio com a luz; ra
 }) => {
   await page.goto('/login');
   await page.getByLabel('Usuário').fill('operador.ficticio');
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
   const months = await page.evaluate(async () => (await (await fetch('/api/competencias')).json()).itens.map((c) => c.mes).sort());

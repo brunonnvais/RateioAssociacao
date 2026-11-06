@@ -1,5 +1,5 @@
 // Logo do cabeçalho dos PDFs ao cliente (E6, aprovação: por enquanto o logo do SIGA, trocável). O arquivo padrão é
-// src/server/assets/logo-documentos.png; RA_LOGO_DOCUMENTOS (opcional) aponta outro PNG ou JPEG. Lido uma vez, na subida: um
+// src/server/assets/logo-documentos.png; PULSO_LOGO_DOCUMENTOS (opcional) aponta outro PNG ou JPEG. Lido uma vez, na subida: um
 // arquivo que não seja imagem para a subida com a causa, em vez de sair um PDF quebrado depois.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ export function loadDocumentLogo(path = null) {
   const file = path || DEFAULT_LOGO;
   const content = readFileSync(file);
   if (!content.subarray(0, 4).equals(PNG) && !content.subarray(0, 3).equals(JPEG)) {
-    throw new Error('RA_LOGO_DOCUMENTOS: o logo dos documentos precisa ser PNG ou JPEG.');
+    throw new Error('PULSO_LOGO_DOCUMENTOS: o logo dos documentos precisa ser PNG ou JPEG.');
   }
 
   return content;

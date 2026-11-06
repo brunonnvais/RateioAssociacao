@@ -111,7 +111,7 @@ h1 {
   box-shadow: var(--pf-shadow);
 }
 
-/* Marca: logo horizontal do Rateio no Header e no login. Marca, menu e "Sair" não encolhem nem quebram (360/390 px). */
+/* Marca: logo horizontal do Pulso no Header e no login. Marca, menu e "Sair" não encolhem nem quebram (360/390 px). */
 .pf-brand {
   flex: none;
   display: inline-flex;
@@ -126,7 +126,7 @@ h1 {
   height: 32px;
 }
 
-/* Celular estreito (360 px): o logo do Rateio (200 px a 32 px de altura) não deixava espaço para o nome do usuário no Header. */
+/* Celular estreito (360 px): o logo do Pulso (200 px a 32 px de altura) não deixava espaço para o nome do usuário no Header. */
 @media (max-width: 23rem) {
   .pf-brand-logo {
     height: 24px;

@@ -10,8 +10,8 @@ const docs = fileURLToPath(new URL('../docs/homologacao/', import.meta.url));
 
 /** Texto-fonte → documento gerado (o pacote do TI leva o guia de instalação). */
 export const GUIAS = Object.freeze([
-  { fonte: 'roteiro-de-subida.md', docx: 'Guia-de-instalacao-Rateio-TI.docx' },
-  { fonte: 'guia-do-operador.md', docx: 'Guia-do-operador-Rateio.docx' },
+  { fonte: 'roteiro-de-subida.md', docx: 'Guia-de-instalacao-Pulso-TI.docx' },
+  { fonte: 'guia-do-operador.md', docx: 'Guia-do-operador-Pulso.docx' },
 ]);
 
 export const generate = (fonte) => markdownToDocx(readFileSync(join(docs, fonte), 'utf8'));

@@ -1,5 +1,5 @@
 // Fila de aprovação (dupla aprovação, K06). Base: PeopleFlow b1, SIMPLIFICADA (ADR 0003): sem gestor de centro de custo,
-// procuração, perguntas, devolução, prazo nem escalonamento — nada disso existe no Rateio.
+// procuração, perguntas, devolução, prazo nem escalonamento — nada disso existe no Pulso.
 // Uma gravação vira PEDIDO (o portão da fila chama submit); nada muda no dado até o pedido ser aprovado. Aprovar
 // reexecuta o MESMO caso de uso (as mesmas validações, de novo) com a referência do pedido, na mesma transação da
 // decisão; a trilha registra quem gerou (ator) e quem aprovou. Reprovar exige motivo e não muda nada.

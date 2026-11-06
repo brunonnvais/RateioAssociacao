@@ -1,4 +1,4 @@
-// Prepara o banco do E2E (ra_test_e2e — banco de TESTE descartável, nunca Development): migrations do Prisma, perfis
+// Prepara o banco do E2E (pulso_test_e2e — banco de TESTE descartável, nunca Development): migrations do Prisma, perfis
 // oficiais e os usuários FICTÍCIOS de scripts/lib/fictitious-users.js (admin, admin2, operador, aprovador, financeiro,
 // diretoria) com senha aleatória gerada a cada execução (nada no Git). A fila, os usuários e os perfis recomeçam a cada
 // execução; a trilha de auditoria é append-only e fica.
@@ -87,8 +87,8 @@ export default async function globalSetup() {
       password,
       newId: randomUUID,
     });
-    process.env.RA_E2E_LOGIN = 'operador.ficticio';
-    process.env.RA_E2E_PASSWORD = password;
+    process.env.PULSO_E2E_LOGIN = 'operador.ficticio';
+    process.env.PULSO_E2E_PASSWORD = password;
   } finally {
     await prisma.$disconnect();
   }

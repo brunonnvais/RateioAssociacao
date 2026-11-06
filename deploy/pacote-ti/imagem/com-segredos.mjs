@@ -11,10 +11,10 @@ export const secret = (name) => (existsSync(`/segredos/${name}`) ? readFileSync(
 export function secretEnv(base = process.env) {
   const env = {
     ...base,
-    RA_DB_PASSWORD: secret('db_password') ?? '',
-    RA_JWT_SECRET: secret('jwt_secret') ?? '',
+    PULSO_DB_PASSWORD: secret('db_password') ?? '',
+    PULSO_JWT_SECRET: secret('jwt_secret') ?? '',
   };
-  if (!env.RA_DB_PASSWORD || !env.RA_JWT_SECRET) {
+  if (!env.PULSO_DB_PASSWORD || !env.PULSO_JWT_SECRET) {
     console.error('Segredos ausentes: o serviço "segredos" não rodou. Use: docker compose up -d');
     process.exit(1);
   }

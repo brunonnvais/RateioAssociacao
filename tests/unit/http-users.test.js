@@ -403,7 +403,7 @@ test('USR-TC-051 revisão da E0 (B2): trocar a senha reemite a sessão SEM reini
         now += 20 * 60_000;
         const response = await call(base, cookie, 'GET', '/api/usuarios/me');
         assert.equal(response.status, 200, `${Math.round((now - authTimeOf(first.cookie) * 1000) / 60000)} min depois do login`);
-        const renewed = response.headers.getSetCookie().find((item) => item.startsWith('__Host-ra_session='));
+        const renewed = response.headers.getSetCookie().find((item) => item.startsWith('__Host-pulso_session='));
         if (renewed) cookie = renewed.split(';')[0];
       }
 

@@ -1,4 +1,4 @@
-// Banco MySQL DESCARTÁVEL para testes de integração: ra_test_<aleatório>, criado pelo usuário de TESTE, migrations aplicadas
+// Banco MySQL DESCARTÁVEL para testes de integração: pulso_test_<aleatório>, criado pelo usuário de TESTE, migrations aplicadas
 // com `prisma migrate deploy` (mesmo fluxo da casa) e apagado ao final. Nunca usa o banco de Development (trava de banco).
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -20,15 +20,15 @@ function required(name) {
 
 function testUser() {
   return {
-    host: process.env.RA_DB_HOST ?? '127.0.0.1',
-    port: Number(process.env.RA_DB_PORT ?? 3320),
-    user: required('RA_TEST_DB_USER'),
-    password: required('RA_TEST_DB_PASSWORD'),
+    host: process.env.PULSO_DB_HOST ?? '127.0.0.1',
+    port: Number(process.env.PULSO_DB_PORT ?? 3320),
+    user: required('PULSO_TEST_DB_USER'),
+    password: required('PULSO_TEST_DB_PASSWORD'),
   };
 }
 
 export async function createTestDatabase() {
-  const name = `ra_test_${randomBytes(6).toString('hex')}`;
+  const name = `pulso_test_${randomBytes(6).toString('hex')}`;
   assertDatabaseMatchesEnvironment('test', name);
   const credentials = testUser();
   const admin = await mysql.createConnection(credentials);

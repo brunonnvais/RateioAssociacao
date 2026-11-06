@@ -3,7 +3,7 @@
 import { el } from '../dom.js';
 
 /**
- * @param {unknown} _d10 mantido pela assinatura das telas copiadas do PeopleFlow (no Rateio o modo é sempre a fila)
+ * @param {unknown} _d10 mantido pela assinatura das telas copiadas do PeopleFlow (no Pulso o modo é sempre a fila)
  * @param {string} [detail] quem aprova nesta tela
  */
 export function d10Notice(_d10, detail) {

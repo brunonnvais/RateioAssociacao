@@ -10,7 +10,7 @@ import { request } from 'node:http';
 
 const OWN = { cert: '/certificado/cert.pem', key: '/certificado/key.pem' };
 const GENERATED = { cert: '/certificado-gerado/cert.pem', key: '/certificado-gerado/key.pem', host: '/certificado-gerado/endereco.txt' };
-const host = new URL(process.env.RA_PUBLIC_ORIGIN ?? 'https://localhost:8543').hostname.replace(/^\[|\]$/g, '');
+const host = new URL(process.env.PULSO_PUBLIC_ORIGIN ?? 'https://localhost:8543').hostname.replace(/^\[|\]$/g, '');
 
 let files = OWN;
 if (!existsSync(OWN.cert) || !existsSync(OWN.key)) {
@@ -81,7 +81,7 @@ const server = createServer(tls, (incoming, outgoing) => {
     }
 
     outgoing.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' });
-    outgoing.end('Rateio da Associação: o sistema está subindo ou fora do ar. Tente de novo em instantes.');
+    outgoing.end('Pulso: o sistema está subindo ou fora do ar. Tente de novo em instantes.');
   });
   incoming.on('error', () => upstream.destroy());
   outgoing.on('error', () => upstream.destroy());

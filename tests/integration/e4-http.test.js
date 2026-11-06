@@ -1,4 +1,4 @@
-// E4 sobre a composição REAL, Prisma e MySQL 8.4 (banco descartável ra_test_*): o ABL do OPS-3641 pela API — grupos,
+// E4 sobre a composição REAL, Prisma e MySQL 8.4 (banco descartável pulso_test_*): o ABL do OPS-3641 pela API — grupos,
 // clientes com a NF do cadastro, áreas e o modelo do comunicado pela fila, a tx adm. padrão —, o lançamento comparado com o
 // oráculo do SIGA (± R$ 0,01), a exceção de pagamento, o número OPS-AAAA-NNNN, o fechamento com a foto e o 409 depois.
 // Clientes FICTÍCIOS (CLI-xx, vacância e "Outros").

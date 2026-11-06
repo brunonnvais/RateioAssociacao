@@ -1,6 +1,6 @@
 // QA celular da E0 por E2E automatizado (pedido do Bruno, 28/10/2026): as 8 telas principais em 390×844, como no PeopleFlow.
 // Para cada tela: sem rolagem horizontal da página e um print em docs/qa/e0-celular/ (conferência visual humana pendente).
-// Dados FICTÍCIOS do banco de TESTE ra_test_e2e. O pedido criado para o "Detalhe do pedido" é apagado no fim.
+// Dados FICTÍCIOS do banco de TESTE pulso_test_e2e. O pedido criado para o "Detalhe do pedido" é apagado no fim.
 import { mkdirSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { deleteE2EApprovals } from './e2e-cleanup.js';
@@ -45,7 +45,7 @@ async function checkScreen(page, file) {
 async function signIn(page, login) {
   await page.goto('/login');
   await page.getByLabel('Usuário (e-mail corporativo)').fill(login);
-  await page.getByLabel('Senha', { exact: true }).fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha', { exact: true }).fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }
@@ -56,7 +56,7 @@ test('as 8 telas da E0 em 390×844, sem rolagem horizontal', async ({ page }) =>
   await checkScreen(page, '01-login');
 
   await signIn(page, 'admin.ficticio');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rateio da Associação');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pulso');
   await checkScreen(page, '02-inicio');
 
   await page.goto('/usuarios');

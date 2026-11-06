@@ -213,12 +213,12 @@ test('PERFIS-TC-047 histórico do perfil: "Permissão concedida · Usuários · 
   });
 });
 
-test('PERFIS-TC-048 CSV da lista de perfis: respeita busca e filtro; BOM, ";" e CRLF; nome rateio-perfis; só com "perfis × exportar"', async () => {
+test('PERFIS-TC-048 CSV da lista de perfis: respeita busca e filtro; BOM, ";" e CRLF; nome pulso-perfis; só com "perfis × exportar"', async () => {
   await withAppServer(async ({ get, send }) => {
     const all = await get('/api/perfis/exportar.csv', 'admin');
     assert.equal(all.status, 200);
     assert.match(all.headers.get('content-type'), /^text\/csv; charset=utf-8/);
-    assert.match(all.headers.get('content-disposition'), /^attachment; filename="rateio-perfis-\d{4}-\d{2}-\d{2}\.csv"$/);
+    assert.match(all.headers.get('content-disposition'), /^attachment; filename="pulso-perfis-\d{4}-\d{2}-\d{2}\.csv"$/);
     const bytes = Buffer.from(await all.arrayBuffer());
     assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]); // BOM (o text() do fetch o removeria)
     const lines = bytes.subarray(3).toString('utf8').split('\r\n');

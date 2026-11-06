@@ -1,4 +1,4 @@
-// Aceite ponta a ponta do G3 (plano da E2, seção 7): a fixture de set/2026 carregada num banco de TESTE (ra_test_*) pela API
+// Aceite ponta a ponta do G3 (plano da E2, seção 7): a fixture de set/2026 carregada num banco de TESTE (pulso_test_*) pela API
 // de verdade — cadastro e parâmetros pela fila, entradas e ajustes —, o cálculo pela API e a comparação com o CT06/CT07 do
 // PMBOK (R$ 0,01). Depois o fechamento grava a foto (DA-49), que confere com o cálculo. Clientes FICTÍCIOS (CLI-xx).
 import { after, before, test } from 'node:test';
