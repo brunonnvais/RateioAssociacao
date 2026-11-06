@@ -1,4 +1,4 @@
-# Plano — Sistema de Rateio da Associação (VSA Anhanguera)
+# Plano — Pulso: os rateios do Centro Logístico (VSA Anhanguera)
 
 **Situação:** **aprovado pelo Bruno em 28/10/2026**, com as respostas registradas em `decisoes-em-aberto.md`. Nas divergências entre o prompt e o SIGA, vale o código do SIGA, exceto no painel de conferência, onde vale o prompt.
 **Base de regras:** SIGA v39.30 (`docs/referencia/SIGA_v39.30_codigo-fonte/`, build de 21/10/2026, SHA-256 `ba995bdd…1145`).

@@ -1,4 +1,4 @@
-// Fila de aprovação no navegador real (Edge), servidor real (RA_ENV=test) e banco de TESTE ra_test_e2e. Roteiro: o pedido
+// Fila de aprovação no navegador real (Edge), servidor real (PULSO_ENV=test) e banco de TESTE pulso_test_e2e. Roteiro: o pedido
 // fica pendente sem mudar o dado; quem pediu não aprova (nem pela API); outro ADMIN reprova (motivo obrigatório) e depois
 // aprova; a trilha do perfil mostra quem pediu e quem aprovou. Usuários FICTÍCIOS do setup global. Sem retry.
 import { test, expect } from '@playwright/test';
@@ -30,7 +30,7 @@ test.afterEach(async ({ page }) => {
 async function signIn(page, login) {
   await page.goto('/login');
   await page.getByLabel('Usuário').fill(login);
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }

@@ -1,4 +1,4 @@
-# Decisões em aberto — Rateio da Associação
+# Decisões em aberto — Pulso
 
 Registro único de dúvidas, divergências entre o pedido e o SIGA e propostas provisórias. **Nenhuma regra é inventada:** enquanto não houver resposta, o sistema usa a **[PROPOSTA]** como parâmetro com vigência (dá para trocar sem mexer no código) ou bloqueia a funcionalidade.
 
@@ -376,8 +376,8 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   6.16.2 pode entrar a partir de 10/11/2026, se for preciso. **Avisar o Bruno para atualizar o PeopleFlow.**
 - **Antes:** DECIDIDA (Bruno, 28/10/2026): exceção aceita até 05/11/2026; atualizar o body-parser junto com o PeopleFlow.
 - **Contexto:** o Express 5.2.1 traz o body-parser com o aviso GHSA-27r3-jxmh-p828 (high). No PeopleFlow, o Bruno aceitou a exceção E-SEC-1 em 26/10, até 05/11, porque a correção tem menos de 2 semanas.
-- **Situação no Rateio:** registrei a mesma exceção (`security/audit-exceptions.json`, E-SEC-1-RA), com a mesma mitigação no código (corpo compactado → 415; JSON com `inflate: false`).
-- **Pergunta:** confirmar a exceção para o Rateio.
+- **Situação no Pulso:** registrei a mesma exceção (`security/audit-exceptions.json`, E-SEC-1-RA), com a mesma mitigação no código (corpo compactado → 415; JSON com `inflate: false`).
+- **Pergunta:** confirmar a exceção para o Pulso.
 - **Em 05/11:** atualizar o body-parser junto com o PeopleFlow.
 
 ## E1 — Cadastros, parâmetros e competência (propostas para o Bruno)
@@ -607,7 +607,7 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Situação:** DECIDIDA (Tadeu, 04/11/2026): vale o logo da VSA, a proposta. Antes: decidida provisoriamente pelo Bruno em 02/11/2026.
 - **Decisão:** por enquanto, o logo do SIGA (`logo-vsa-anhanguera.png`) no cabeçalho dos PDFs ao cliente, **trocável**.
 - **Implementação:** arquivo `src/server/assets/logo-documentos.png` (trocar o arquivo troca o logo) ou outro PNG/JPEG
-  apontado por `RA_LOGO_DOCUMENTOS` no `.env`; lido na subida (arquivo que não é imagem impede a subida, com a causa).
+  apontado por `PULSO_LOGO_DOCUMENTOS` no `.env`; lido na subida (arquivo que não é imagem impede a subida, com a causa).
 
 ### DA-61 — Dados do emissor do orçamento ABL (pendência de negócio)
 - **Situação:** EM ABERTO — falta só o **CNPJ**. Em 05/11/2026 o Pedro enviou o emissor (razão social, endereço, contato) e o

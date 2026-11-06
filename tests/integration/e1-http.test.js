@@ -1,4 +1,4 @@
-// E1 sobre a composição REAL (composition.js), Prisma e MySQL 8.4 (banco descartável ra_test_*; nunca Development):
+// E1 sobre a composição REAL (composition.js), Prisma e MySQL 8.4 (banco descartável pulso_test_*; nunca Development):
 // cadastros, parâmetros com vigência e competência pela fila de verdade (OPERADOR pede, APROVADOR aprova — DA-41), com
 // as chaves únicas do banco como última barreira e a trilha gravada na mesma transação. Clientes FICTÍCIOS (CLI-xx).
 import { after, before, test } from 'node:test';

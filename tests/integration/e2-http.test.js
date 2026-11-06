@@ -1,4 +1,4 @@
-// E2 (início) sobre a composição REAL, Prisma e MySQL 8.4 (banco descartável ra_test_*): DA-47 (o cadastro do cliente não
+// E2 (início) sobre a composição REAL, Prisma e MySQL 8.4 (banco descartável pulso_test_*): DA-47 (o cadastro do cliente não
 // reescreve mês fechado: 409 pela API) e DA-48 (cancelar vigência: a migration nova e o repositório Prisma). OPERADOR pede,
 // APROVADOR aprova. Clientes FICTÍCIOS (CLI-xx); valores inventados.
 import { after, before, test } from 'node:test';

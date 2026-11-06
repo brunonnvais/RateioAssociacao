@@ -1,11 +1,11 @@
-# Rateio da Associação — homologação, pacote do TI. Sobe tudo com "docker compose up -d" na pasta do pacote (o .env aponta
-# para este arquivo). Só a porta do HTTPS (8543, ou RA_PORTA) fica visível na rede; banco e app ficam na rede interna do
+# Pulso — homologação, pacote do TI. Sobe tudo com "docker compose up -d" na pasta do pacote (o .env aponta
+# para este arquivo). Só a porta do HTTPS (8543, ou PULSO_PORTA) fica visível na rede; banco e app ficam na rede interna do
 # Docker. Segredos gerados no próprio servidor (serviço "segredos"), nunca no .env nem no pacote; cada serviço recebe só os
 # seus (revisão da E7, M5). Imagens carregadas da pasta "imagens". COMPOSE_PROJECT_NAME no .env troca o nome do projeto (uma
 # segunda instalação na mesma máquina).
-name: rateio-homologacao
+name: pulso-homologacao
 
-x-app-image: &app-image rateio-homolog:__VERSAO__
+x-app-image: &app-image pulso-homolog:__VERSAO__
 
 services:
   segredos:
@@ -43,19 +43,19 @@ services:
     image: *app-image
     command: ['node', 'pacote/migrar.mjs']
     environment: &app-env
-      RA_ENV: homologacao
-      RA_VERSION: __VERSAO__
-      RA_HTTP_PORT: '5190'
-      RA_BIND_HOST: 0.0.0.0
-      RA_TRUST_PROXY: uniquelocal
-      RA_PUBLIC_ORIGIN: ${RA_ENDERECO:?preencha RA_ENDERECO no .env}
-      RA_DB_HOST: mysql
-      RA_DB_PORT: '3306'
-      RA_DB_NAME: ra_homolog
-      RA_DB_USER: ra_app
-      RA_LOG_LEVEL: info
-      # Logo dos documentos (DA-60): vazio = o que vem na imagem; com RA_LOGO_ARQUIVO no .env, o arquivo da pasta "logo".
-      RA_LOGO_DOCUMENTOS: ${RA_LOGO_ARQUIVO:+/logo/${RA_LOGO_ARQUIVO}}
+      PULSO_ENV: homologacao
+      PULSO_VERSION: __VERSAO__
+      PULSO_HTTP_PORT: '5190'
+      PULSO_BIND_HOST: 0.0.0.0
+      PULSO_TRUST_PROXY: uniquelocal
+      PULSO_PUBLIC_ORIGIN: ${PULSO_ENDERECO:?preencha PULSO_ENDERECO no .env}
+      PULSO_DB_HOST: mysql
+      PULSO_DB_PORT: '3306'
+      PULSO_DB_NAME: pulso_homolog
+      PULSO_DB_USER: pulso_app
+      PULSO_LOG_LEVEL: info
+      # Logo dos documentos (DA-60): vazio = o que vem na imagem; com PULSO_LOGO_ARQUIVO no .env, o arquivo da pasta "logo".
+      PULSO_LOGO_DOCUMENTOS: ${PULSO_LOGO_ARQUIVO:+/logo/${PULSO_LOGO_ARQUIVO}}
     volumes:
       - segredos:/segredos:ro
     depends_on:
@@ -79,9 +79,9 @@ services:
     command: ['node', 'pacote/proxy-https.mjs']
     user: root # só para ler o certificado da empresa (0600); o proxy passa ao usuário comum antes de aceitar conexões
     environment:
-      RA_PUBLIC_ORIGIN: ${RA_ENDERECO:?preencha RA_ENDERECO no .env}
+      PULSO_PUBLIC_ORIGIN: ${PULSO_ENDERECO:?preencha PULSO_ENDERECO no .env}
     ports:
-      - '${RA_PORTA:-8543}:8543'
+      - '${PULSO_PORTA:-8543}:8543'
     volumes:
       - ./certificado:/certificado:ro
       - certificado-gerado:/certificado-gerado
@@ -94,10 +94,10 @@ services:
     entrypoint: ['bash', '/backup/copia-seguranca.sh']
     command: ['agendar']
     environment:
-      RA_BACKUP_HORA: ${RA_BACKUP_HORA:-02:00}
-      RA_BACKUP_DIAS: ${RA_BACKUP_DIAS:-14}
+      PULSO_BACKUP_HORA: ${PULSO_BACKUP_HORA:-02:00}
+      PULSO_BACKUP_DIAS: ${PULSO_BACKUP_DIAS:-14}
     volumes:
-      - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias
+      - ${PULSO_BACKUP_PASTA:?preencha PULSO_BACKUP_PASTA no .env}:/copias
       - segredos-copia:/segredos:ro
       - ./backup:/backup:ro
     depends_on:
@@ -132,9 +132,9 @@ services:
     entrypoint: ['bash', '/backup/copia-seguranca.sh']
     command: ['agora']
     environment:
-      RA_BACKUP_DIAS: ${RA_BACKUP_DIAS:-14}
+      PULSO_BACKUP_DIAS: ${PULSO_BACKUP_DIAS:-14}
     volumes:
-      - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias
+      - ${PULSO_BACKUP_PASTA:?preencha PULSO_BACKUP_PASTA no .env}:/copias
       - segredos-copia:/segredos:ro
       - ./backup:/backup:ro
 
@@ -144,7 +144,7 @@ services:
     entrypoint: ['bash', '/backup/copia-seguranca.sh']
     command: ['testar-restauracao']
     volumes:
-      - ${RA_BACKUP_PASTA:?preencha RA_BACKUP_PASTA no .env}:/copias:ro
+      - ${PULSO_BACKUP_PASTA:?preencha PULSO_BACKUP_PASTA no .env}:/copias:ro
       - segredos-copia:/segredos:ro
       - ./backup:/backup:ro
 

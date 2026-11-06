@@ -66,8 +66,8 @@ async function withAuthServer(run, { clock = () => new Date() } = {}) {
   }
 }
 
-const sessionCookieOf = (response) => response.headers.getSetCookie().find((cookie) => cookie.startsWith('__Host-ra_session='));
-const tokenOf = (cookie) => cookie.split(';')[0].slice('__Host-ra_session='.length);
+const sessionCookieOf = (response) => response.headers.getSetCookie().find((cookie) => cookie.startsWith('__Host-pulso_session='));
+const tokenOf = (cookie) => cookie.split(';')[0].slice('__Host-pulso_session='.length);
 
 test('HTTP-AUTH-TC-001 login certo: 204 e cookie HttpOnly, Secure, SameSite=Strict, Path=/, 30 min; nada no corpo', async () => {
   await withAuthServer(async ({ post, password }) => {
@@ -151,7 +151,7 @@ test('HTTP-AUTH-TC-005 token adulterado, de outro segredo ou expirado não dá s
   await withAuthServer(
     async ({ base, post, password }) => {
       const token = tokenOf(sessionCookieOf(await post('/api/login', { login: 'operador.ficticio', password })));
-      const me = (value) => fetch(`${base}/api/usuarios/me`, { headers: { cookie: `__Host-ra_session=${value}` } });
+      const me = (value) => fetch(`${base}/api/usuarios/me`, { headers: { cookie: `__Host-pulso_session=${value}` } });
       assert.equal((await me(token)).status, 200);
       const [header, , signature] = token.split('.');
       const forged = { sub: 'u-admin', sv: 0, at: 1, iat: 1, exp: 9999999999, iss: 'rateio' };
@@ -177,10 +177,10 @@ test('HTTP-AUTH-TC-006 sessão deslizante: depois de metade da validade, a respo
   await withAuthServer(
     async ({ base, post, password }) => {
       const first = tokenOf(sessionCookieOf(await post('/api/login', { login: 'operador.ficticio', password })));
-      const early = await fetch(`${base}/api/usuarios/me`, { headers: { cookie: `__Host-ra_session=${first}` } });
+      const early = await fetch(`${base}/api/usuarios/me`, { headers: { cookie: `__Host-pulso_session=${first}` } });
       assert.equal(sessionCookieOf(early), undefined);
       now = new Date(now.getTime() + 16 * 60_000);
-      const late = await fetch(`${base}/api/usuarios/me`, { headers: { cookie: `__Host-ra_session=${first}` } });
+      const late = await fetch(`${base}/api/usuarios/me`, { headers: { cookie: `__Host-pulso_session=${first}` } });
       const renewed = sessionCookieOf(late);
       assert.ok(renewed && tokenOf(renewed) !== first);
     },
@@ -212,14 +212,14 @@ test('HTTP-AUTH-TC-008 logout limpa o cookie; limite de tentativas responde 429'
   });
 });
 
-const meWith = (base, token) => fetch(`${base}/api/usuarios/me`, { headers: { cookie: `__Host-ra_session=${token}` } });
+const meWith = (base, token) => fetch(`${base}/api/usuarios/me`, { headers: { cookie: `__Host-pulso_session=${token}` } });
 
 test('HTTP-AUTH-TC-009 Sair invalida TODAS as sessões do usuário: um token copiado antes deixa de valer', async () => {
   await withAuthServer(async ({ base, post, password }) => {
     const copied = tokenOf(sessionCookieOf(await post('/api/login', { login: 'operador.ficticio', password })));
     const other = tokenOf(sessionCookieOf(await post('/api/login', { login: 'operador.ficticio', password })));
     assert.equal((await meWith(base, copied)).status, 200);
-    const logout = await post('/api/logout', undefined, { cookie: `__Host-ra_session=${other}` });
+    const logout = await post('/api/logout', undefined, { cookie: `__Host-pulso_session=${other}` });
     assert.equal(logout.status, 204);
     assert.equal((await meWith(base, copied)).status, 401);
     assert.equal((await meWith(base, other)).status, 401);
@@ -232,7 +232,7 @@ test('HTTP-AUTH-TC-010 renovação só em chamadas de API; duração máxima abs
     async ({ base, post, password }) => {
       let token = tokenOf(sessionCookieOf(await post('/api/login', { login: 'operador.ficticio', password })));
       now = new Date(now.getTime() + 20 * 60_000);
-      const asset = await fetch(`${base}/health/live`, { headers: { cookie: `__Host-ra_session=${token}` } });
+      const asset = await fetch(`${base}/health/live`, { headers: { cookie: `__Host-pulso_session=${token}` } });
       assert.equal(sessionCookieOf(asset), undefined, 'arquivo/health não renova a sessão');
       // Renovando pela API a cada 20 min, a sessão vale até 10 h depois do login, nunca além.
       for (let minutes = 20; minutes < 10 * 60; minutes += 20) {
@@ -256,7 +256,7 @@ test('HTTP-AUTH-TC-011 usuário inativado: sessão não é renovada nem reconhec
       const token = tokenOf(sessionCookieOf(await post('/api/login', { login: 'operador.ficticio', password })));
       await accessStore.saveUser({ id: 'u-op', active: false, profileIds: ['p-op'] });
       now = new Date(now.getTime() + 16 * 60_000);
-      const response = await fetch(`${base}/api/qualquer`, { headers: { cookie: `__Host-ra_session=${token}` } });
+      const response = await fetch(`${base}/api/qualquer`, { headers: { cookie: `__Host-pulso_session=${token}` } });
       const cookie = sessionCookieOf(response);
       assert.ok(cookie && cookie.includes('Max-Age=0'), 'cookie limpo, não renovado');
     },

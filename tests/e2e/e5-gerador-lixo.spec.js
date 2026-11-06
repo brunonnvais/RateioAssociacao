@@ -1,4 +1,4 @@
-// E5 — gerador e lixo orgânico no navegador real (Edge), servidor real e banco de TESTE ra_test_e2e. Os parâmetros entram
+// E5 — gerador e lixo orgânico no navegador real (Edge), servidor real e banco de TESTE pulso_test_e2e. Os parâmetros entram
 // pela API (fila; o APROVADOR aprova); na tela, o OPERADOR lança as ocorrências e os valores do mês (com o erro levando o foco
 // ao campo), calcula e confere os totais (gerador; lixo de ago/2026 = R$ 25.046,60). Prints em 390×844 em
 // docs/qa/e5-celular/. Clientes FICTÍCIOS (CLI-xx).
@@ -63,7 +63,7 @@ async function screenshot(page, name, ready) {
 async function signIn(page) {
   await page.goto('/login');
   await page.getByLabel('Usuário').fill('operador.ficticio');
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }

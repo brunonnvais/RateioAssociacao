@@ -4,7 +4,7 @@
 // = basta uma. Rotas com parâmetro (pattern): o id vem da URL, mas quem decide o acesso é sempre o servidor; o título da
 // aba nunca repete o id.
 
-export const APP_NAME = 'Rateio da Associação';
+export const APP_NAME = 'Pulso';
 export const LOGIN_PATH = '/login';
 
 const ID = '([A-Za-z0-9-]{1,64})';
@@ -126,7 +126,7 @@ export function resolveRoute(pathname) {
   return { path: normalized, title: 'Página não encontrada', page: 'notFound' };
 }
 
-/** Título da aba: "Tela · Rateio da Associação", sem dado sensível. */
+/** Título da aba: "Tela · Pulso", sem dado sensível. */
 export function documentTitle(route) {
   return `${route.title} · ${APP_NAME}`;
 }

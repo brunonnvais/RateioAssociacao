@@ -1,4 +1,4 @@
-// E3 — Energia G1+G2 no navegador real (Edge), servidor real e banco de TESTE ra_test_e2e. O OPERADOR cadastra uma categoria
+// E3 — Energia G1+G2 no navegador real (Edge), servidor real e banco de TESTE pulso_test_e2e. O OPERADOR cadastra uma categoria
 // pela tela (com a descrição para o cliente) e o APROVADOR aprova; no mês, lança custos e consumos (o campo com erro recebe o
 // foco), grava de novo sem mexer ("nenhuma alteração") e calcula. Prints em 390×844 em docs/qa/e3-celular/. Clientes CLI-xx.
 import { mkdirSync } from 'node:fs';
@@ -65,7 +65,7 @@ test('Energia G1+G2: categoria pela tela, custos e consumos, gravar de novo sem 
   const approver = await openSession(browser, 'aprovador.ficticio', testInfo.project.use.baseURL);
   await page.goto('/login');
   await page.getByLabel('Usuário').fill('operador.ficticio');
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 

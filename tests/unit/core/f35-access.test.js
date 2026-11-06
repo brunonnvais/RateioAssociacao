@@ -1,5 +1,5 @@
 // F35 — perfis × módulos × ações, falha segura, união e administração de perfis. Base: PeopleFlow F35, com o catálogo e os
-// perfis iniciais do Rateio (ADMIN, OPERADOR, APROVADOR, FINANCEIRO, DIRETORIA).
+// perfis iniciais do Pulso (ADMIN, OPERADOR, APROVADOR, FINANCEIRO, DIRETORIA).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTIONS, MODULES, SEGREGATION_RULES, SELF_GRANT_FORBIDDEN } from '../../../src/server/core/access/catalog.js';
@@ -127,7 +127,7 @@ test('F35-TC-006 falha segura: identidade ausente, usuário inexistente, módulo
   assert.equal(await authorizer.can(identity('admin'), 'users', 'apagar-tudo'), false);
   assert.equal(await authorizer.can(identity('admin'), 'constructor', 'view'), false);
   assert.equal(await authorizer.can(identity('admin'), 'users', 'toString'), false);
-  // Módulos do PeopleFlow que não existem no Rateio.
+  // Módulos do PeopleFlow que não existem no Pulso.
   for (const module of ['collaborators', 'salary', 'imports', 'lgpd', 'esocial']) {
     assert.equal(await authorizer.can(identity('admin'), module, 'view'), false, module);
   }

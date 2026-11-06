@@ -16,17 +16,17 @@ test('rotas resolvem pela URL; desconhecida vira "não encontrado" sem repetir o
   assert.equal(resolveRoute('/usuarios/novo').page, 'userNew');
   // Detalhe com o id na URL; o título da aba nunca repete o id.
   const detail = resolveRoute('/usuarios/abc-123');
-  assert.deepEqual([detail.page, detail.params.id, documentTitle(detail)], ['userDetail', 'abc-123', 'Usuário · Rateio da Associação']);
+  assert.deepEqual([detail.page, detail.params.id, documentTitle(detail)], ['userDetail', 'abc-123', 'Usuário · Pulso']);
   assert.equal(resolveRoute('/perfis/abc-123').page, 'profileDetail');
   assert.equal(resolveRoute('/aprovacoes/abc-123').page, 'approvalDetail');
   assert.equal(resolveRoute('/login').public, true);
   assert.equal(resolveRoute('/trocar-senha').page, 'changePassword');
   const unknown = resolveRoute('/usuarios/123/inexistente');
   assert.equal(unknown.page, 'notFound');
-  assert.equal(documentTitle(unknown), 'Página não encontrada · Rateio da Associação');
+  assert.equal(documentTitle(unknown), 'Página não encontrada · Pulso');
   assert.ok(!documentTitle(unknown).includes('123'));
   assert.equal(resolveRoute('/usuarios/a.b').page, 'notFound'); // id com caractere fora do padrão
-  // Telas que não existem no Rateio (removidas do PeopleFlow): colaboradores, esqueci a senha.
+  // Telas que não existem no Pulso (removidas do PeopleFlow): colaboradores, esqueci a senha.
   for (const path of ['/colaboradores', '/esqueci-a-senha', '/redefinir-senha', '/sobre']) {
     assert.equal(resolveRoute(path).page, 'notFound', path);
   }
@@ -54,7 +54,7 @@ test('varredura de segredos detecta padrões perigosos fictícios', () => {
 
 test('varredura de segredos não acusa arquivo normal nem placeholder vazio', () => {
   assert.deepEqual(scanText('export function soma(a, b) {\n  return a + b;\n}\n'), []);
-  assert.deepEqual(scanText('RA_DB_PASSWORD=\nsenha do usuário fictício'), []);
+  assert.deepEqual(scanText('PULSO_DB_PASSWORD=\nsenha do usuário fictício'), []);
 });
 
 test('varredura do próprio repositório está limpa', () => {

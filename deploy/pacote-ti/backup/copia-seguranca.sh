@@ -1,6 +1,6 @@
 #!/bin/bash
 # Cópia de segurança da homologação (roda na imagem do MySQL 8.4, que tem mysqldump e openssl).
-#   agendar               todo dia às RA_BACKUP_HORA (padrão 02:00, horário de São Paulo); guarda RA_BACKUP_DIAS (padrão 14)
+#   agendar               todo dia às PULSO_BACKUP_HORA (padrão 02:00, horário de São Paulo); guarda PULSO_BACKUP_DIAS (padrão 14)
 #   agora                 faz uma cópia já
 #   testar-restauracao    restaura a cópia mais nova num banco TEMPORÁRIO e confere: a restauração termina sem erro e traz as
 #                         mesmas tabelas do banco em uso (as linhas podem ser menos: o sistema continua em uso depois da cópia).
@@ -11,29 +11,29 @@ set -euo pipefail
 export TZ=America/Sao_Paulo
 export MYSQL_PWD
 MYSQL_PWD="$(cat /segredos/backup_db_password)"
-DB=ra_homolog
-TEMP_DB=ra_homolog_restauracao
+DB=pulso_homolog
+TEMP_DB=pulso_homolog_restauracao
 DIR=/copias
 KEY=/segredos/backup_key
-CLIENT=(-h mysql -u ra_backup)
-HOUR="${RA_BACKUP_HORA:-02:00}"
-DAYS="${RA_BACKUP_DIAS:-14}"
+CLIENT=(-h mysql -u pulso_backup)
+HOUR="${PULSO_BACKUP_HORA:-02:00}"
+DAYS="${PULSO_BACKUP_DIAS:-14}"
 
 if ! [[ "${HOUR}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
-  echo "RA_BACKUP_HORA inválida no .env (use HH:MM, ex.: 02:00). Corrija e rode: docker compose up -d"
+  echo "PULSO_BACKUP_HORA inválida no .env (use HH:MM, ex.: 02:00). Corrija e rode: docker compose up -d"
   sleep 3600
   exit 1
 fi
 
 if ! [[ "${DAYS}" =~ ^[1-9][0-9]{0,2}$ ]]; then
-  echo "RA_BACKUP_DIAS inválido no .env (use um número de dias, ex.: 14). Corrija e rode: docker compose up -d"
+  echo "PULSO_BACKUP_DIAS inválido no .env (use um número de dias, ex.: 14). Corrija e rode: docker compose up -d"
   sleep 3600
   exit 1
 fi
 
 copy_now() {
   local name partial
-  name="${DIR}/ra_homolog-$(date +%Y%m%d-%H%M%S).sql.gz.enc"
+  name="${DIR}/pulso_homolog-$(date +%Y%m%d-%H%M%S).sql.gz.enc"
   partial="${name}.parcial"
   # pipefail: qualquer etapa que falhe (banco fora do ar, senha, disco) faz o "if" falhar — a parcial é apagada
   if ! mysqldump "${CLIENT[@]}" --single-transaction --no-tablespaces --routines --triggers --events --set-gtid-purged=OFF "${DB}" \
@@ -51,8 +51,8 @@ copy_now() {
     return 1
   fi
 
-  find "${DIR}" -name 'ra_homolog-*.sql.gz.enc' -mtime "+${DAYS}" -delete
-  find "${DIR}" -name 'ra_homolog-*.parcial' -mmin +60 -delete # sobra de uma cópia interrompida
+  find "${DIR}" -name 'pulso_homolog-*.sql.gz.enc' -mtime "+${DAYS}" -delete
+  find "${DIR}" -name 'pulso_homolog-*.parcial' -mmin +60 -delete # sobra de uma cópia interrompida
   echo "$(date '+%d/%m/%Y %H:%M') cópia de segurança gravada: $(basename "${name}") ($(du -h "${name}" | cut -f1))"
 }
 
@@ -70,7 +70,7 @@ total_rows() { # banco → soma das linhas de todas as tabelas (contagem exata)
 
 restore_test() {
   local latest
-  latest=$(ls -1t "${DIR}"/ra_homolog-*.sql.gz.enc 2>/dev/null | head -1 || true)
+  latest=$(ls -1t "${DIR}"/pulso_homolog-*.sql.gz.enc 2>/dev/null | head -1 || true)
   if [ -z "${latest}" ]; then
     echo 'Nenhuma cópia de segurança na pasta. Faça uma antes: docker compose run --rm copia-agora'
     exit 1
@@ -85,7 +85,7 @@ restore_test() {
     | sed -E 's#/\*!50017 DEFINER=`[^`]+`@`[^`]+`\*/##g; s/DEFINER=`[^`]+`@`[^`]+`//g; s#; \*/;;$# */;;#' \
     | mysql "${CLIENT[@]}" "${TEMP_DB}"; then
     mysql "${CLIENT[@]}" -e "DROP DATABASE IF EXISTS \`${TEMP_DB}\`" || true
-    echo 'RESTAURAÇÃO FALHOU: a cópia não pôde ser restaurada (veja as linhas acima). Avise a equipe do Rateio da Associação.'
+    echo 'RESTAURAÇÃO FALHOU: a cópia não pôde ser restaurada (veja as linhas acima). Avise a equipe do Pulso.'
     exit 2
   fi
 
@@ -96,7 +96,7 @@ restore_test() {
   live_rows=$(total_rows "${DB}")
   mysql "${CLIENT[@]}" -e "DROP DATABASE \`${TEMP_DB}\`"
   if [ "${live}" != "${restored}" ]; then
-    echo 'RESTAURAÇÃO DIFERENTE: as tabelas da cópia não são as do banco em uso. Avise a equipe do Rateio da Associação. Diferenças:'
+    echo 'RESTAURAÇÃO DIFERENTE: as tabelas da cópia não são as do banco em uso. Avise a equipe do Pulso. Diferenças:'
     diff <(echo "${live}") <(echo "${restored}") || true
     exit 2
   fi

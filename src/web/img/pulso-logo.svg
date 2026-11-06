@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 48" role="img" aria-label="Pulso">
+  <circle cx="24" cy="24" r="18" fill="none" stroke="#7CC4FF" stroke-width="4"/>
+  <path d="M9 25 H17 L20 17 L25 33 L29 13 L32 25 H39" fill="none" stroke="#F28C28" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="52" y="32" fill="#FFFFFF" font-family="Sora, 'DM Sans', Arial, sans-serif" font-size="24" font-weight="700">Pulso</text>
+</svg>

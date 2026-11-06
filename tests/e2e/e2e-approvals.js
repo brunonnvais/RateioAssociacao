@@ -12,7 +12,7 @@ export async function openSession(browser, login, baseURL) {
   const page = await context.newPage();
   await page.goto('/login');
   await page.getByLabel('Usuário').fill(login);
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 

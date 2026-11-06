@@ -89,7 +89,7 @@ export function composeApp({ prisma, logger, config }) {
   const adminService = createAccessAdminService({ store: accessStore, authorizer, gate, audit, transaction, users });
   approvals.registerExecutor('access-profiles', accessAdminExecutor(adminService));
 
-  // Relógio das regras de senha (90 dias, validade da provisória). Sempre o real: não há data simulada no Rateio.
+  // Relógio das regras de senha (90 dias, validade da provisória). Sempre o real: não há data simulada no Pulso.
   const passwordClock = () => new Date();
   const userService = createUserAdminService({ accessStore, credentials, authorizer, gate, audit, transaction, clock: passwordClock });
   approvals.registerExecutor('users', userAdminExecutor(userService));
@@ -239,7 +239,7 @@ export function composeApp({ prisma, logger, config }) {
   });
   competences.registerConference(conference);
   // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
-  const documentLogo = loadDocumentLogo(config.documentLogo); // o do SIGA por enquanto; trocável (RA_LOGO_DOCUMENTOS)
+  const documentLogo = loadDocumentLogo(config.documentLogo); // o do SIGA por enquanto; trocável (PULSO_LOGO_DOCUMENTOS)
   const emissions = createEmissionService({
     ...e1,
     store: createPrismaDocumentStore(context),

@@ -5,7 +5,7 @@
 **Origem:** prompt (dupla aprovação: quem lança não aprova), Trilha K06, DA-31.
 
 ## Contexto
-A fila do PeopleFlow tem 970 linhas e depende de regras de RH que não existem no Rateio:
+A fila do PeopleFlow tem 970 linhas e depende de regras de RH que não existem no Pulso:
 - gestor de centro de custo;
 - procuração;
 - perguntas e devolução para revisão;

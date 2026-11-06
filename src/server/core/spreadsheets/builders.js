@@ -29,7 +29,7 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
   const name = async (id) => (id ? ((await clients.getClient(id))?.shortName ?? '(cliente removido)') : '—');
   const title = (sheet, text, month) => {
     sheet.add([`${text} — ${monthLabel(month)}`]);
-    sheet.add(['Uso interno: contém o nome de todos os clientes. Gerado pelo sistema Rateio da Associação a partir do mês fechado.']);
+    sheet.add(['Uso interno: contém o nome de todos os clientes. Gerado pelo sistema Pulso a partir do mês fechado.']);
     sheet.add([]);
   };
 

@@ -1,4 +1,4 @@
-// E2 — Energia G3 do mês no navegador real (Edge), servidor real e banco de TESTE ra_test_e2e. A partir do detalhe da
+// E2 — Energia G3 do mês no navegador real (Edge), servidor real e banco de TESTE pulso_test_e2e. A partir do detalhe da
 // competência, o OPERADOR lança os campos do mês, o espelho e um consumo; um número ambíguo é recusado com a mensagem do
 // leitor pt-BR. Depois, a tela em 390×844 sem rolagem horizontal, com o print em docs/qa/e2-celular/. Clientes FICTÍCIOS.
 import { mkdirSync } from 'node:fs';
@@ -48,7 +48,7 @@ test('Energia G3 do mês: campos do mês, espelho e consumo pela tela; número a
   const approver = await openSession(browser, 'aprovador.ficticio', testInfo.project.use.baseURL);
   await page.goto('/login');
   await page.getByLabel('Usuário').fill('operador.ficticio');
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 

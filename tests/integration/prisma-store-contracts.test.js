@@ -1,4 +1,4 @@
-// Contratos das portas com os adaptadores Prisma em MySQL 8.4 real (banco descartável ra_test_*, migrations aplicadas).
+// Contratos das portas com os adaptadores Prisma em MySQL 8.4 real (banco descartável pulso_test_*, migrations aplicadas).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defineCredentialContracts, defineStoreContractRegressions, defineStoreContracts } from '../contracts/store-contracts.js';

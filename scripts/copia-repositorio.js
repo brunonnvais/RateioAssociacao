@@ -1,6 +1,6 @@
 // Cópia do repositório Git enquanto não há remoto corporativo (Trilha K12; pedido do Bruno, 28/10/2026). Gera um
 // "git bundle" COMPLETO (todas as branches e tags) com data e hora no nome, confere o arquivo com "git bundle verify" e o
-// grava na pasta de RA_COPIA_REPOSITORIO_DESTINO (no .env; ex.: uma pasta do OneDrive corporativo ou de rede da TI).
+// grava na pasta de PULSO_COPIA_REPOSITORIO_DESTINO (no .env; ex.: uma pasta do OneDrive corporativo ou de rede da TI).
 // O bundle leva só o que está no Git: nunca o .env nem docs/referencia/ (fora do Git).
 // Uso: npm run repo:copia
 // Restaurar: git clone <arquivo.bundle> RateioAssociacao
@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { isTemporaryFolder, TEMPORARY_FOLDER_MESSAGE } from './lib/copia-destino.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const destination = (process.env.RA_COPIA_REPOSITORIO_DESTINO ?? '').trim();
+const destination = (process.env.PULSO_COPIA_REPOSITORIO_DESTINO ?? '').trim();
 if (destination === '') {
-  console.error('Defina RA_COPIA_REPOSITORIO_DESTINO no .env (a pasta onde guardar as cópias do repositório).');
+  console.error('Defina PULSO_COPIA_REPOSITORIO_DESTINO no .env (a pasta onde guardar as cópias do repositório).');
   process.exit(1);
 }
 
@@ -44,7 +44,7 @@ const parts = Object.fromEntries(
     .map((part) => [part.type, part.value]),
 );
 const stamp = `${parts.year}${parts.month}${parts.day}-${parts.hour}${parts.minute}`;
-const file = join(folder, `rateio-associacao-${stamp}.bundle`);
+const file = join(folder, `pulso-${stamp}.bundle`);
 
 if (git('status', '--porcelain') !== '') {
   console.warn('Aviso: há alterações não gravadas (commit). Elas NÃO entram na cópia.');

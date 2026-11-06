@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rateio da Associação">
-  <rect width="64" height="64" rx="14" fill="#0F1B2D"/>
-  <circle cx="32" cy="32" r="20" fill="none" stroke="#7CC4FF" stroke-width="6"/>
-  <path d="M32 32 L32 12 A20 20 0 0 1 49.32 42 Z" fill="#F28C28"/>
-</svg>

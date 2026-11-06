@@ -1,4 +1,4 @@
-# Imagem do Rateio da Associação para a homologação (pacote do TI; base: PeopleFlow A11). Node 24 fixo por digest, só
+# Imagem do Pulso para a homologação (pacote do TI; base: PeopleFlow A11). Node 24 fixo por digest, só
 # dependências de produção, usuário sem root. O openssl (fixo) é a biblioteca que o Prisma usa e gera o certificado
 # autoassinado do proxy. Montada por scripts/montar-pacote-ti.js a partir da tag aprovada; o TI recebe a imagem pronta.
 FROM node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df

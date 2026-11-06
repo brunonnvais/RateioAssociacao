@@ -1,13 +1,14 @@
-# Rateio da Associação — guia para agentes
+# Pulso — guia para agentes
 
 ## 1. O que é
-Sistema da TI do Grupo Serbom que substitui a parte de rateios do SIGA (HTML único da área de Facilities) no Centro
-Logístico VSA Anhanguera. Rateios: Energia G3, Energia G1+G2, área ABL, gerador G3 e lixo orgânico. Saídas: demonstrativo PDF
-por cliente, Excel interno e comunicado. Responsável: **Bruno Novais** (TI). Executor principal: Claude Code.
+**Pulso** (nome decidido pelo Tadeu em 06/11/2026; o nome anterior ficou na pasta e no repositório, RateioAssociacao): sistema da TI do Grupo Serbom que substitui o
+SIGA (HTML único da área de Facilities do Departamento Condomínio) no Centro Logístico VSA Anhanguera. Fase 1 (pronta até a
+E7.2): os rateios — Energia G3, Energia G1+G2, área ABL, gerador G3 e lixo orgânico —, com demonstrativo PDF por cliente, Excel
+interno e comunicado. Fase 2: as demais atividades de Facilities (plano em `docs/planos/fase2-facilities.md`, sem código até a
+aprovação). Responsável: **Bruno Novais** (TI). Executor principal: Claude Code.
 
-**Fase atual:** entrega **E4** (Rateio por área ABL; E0 a E3 aprovadas). Ordem: E0 → E1 cadastros, parâmetros com vigência e
-competência → E2 Energia G3 → E3 G1+G2 → E4 ABL → E5 gerador e lixo → E6 saídas e conferência → E7 homologação.
-**Nunca antecipar uma entrega sem aprovação explícita do Bruno.**
+**Fase atual:** entrega **E8** (renome para Pulso; E0 a E7.2 aprovadas). **Nunca antecipar uma entrega sem aprovação explícita
+do Bruno.** O "rateio da associação" continua existindo como **função** (os rateios); como nome do sistema, só "Pulso".
 
 ## 2. Fontes (hierarquia)
 1. `docs/plano.md` — plano APROVADO (28/10/2026): modelo de dados, telas, regras com origem no SIGA, entregas.
@@ -36,7 +37,7 @@ competência → E2 Energia G3 → E3 G1+G2 → E4 ABL → E5 gerador e lixo →
 
 ## 4. Segurança
 - Nenhum segredo no Git (`.env` local; `.env.example` sem valores; `npm run secrets:scan`).
-- Teste nunca usa banco de Development/Produção (trava `src/server/db-guard.js`; bancos `ra_test_*`).
+- Teste nunca usa banco de Development/Produção (trava `src/server/db-guard.js`; bancos `pulso_test_*`).
 - Logs sem dado pessoal, senha, token ou e-mail (`src/server/logger.js`).
 - Dependências com versão exata e publicadas há ≥ 2 semanas; `npm run audit` com exceções datadas (`security/`).
 
@@ -50,13 +51,13 @@ Detalhes: `docs/fluxo-de-desenvolvimento.md`.
 ```powershell
 Copy-Item .env.example .env       # preencher senhas (nunca versionar)
 npm install
-npm run db:up                     # MySQL 8.4 (container rateio-mysql, 127.0.0.1:3320)
-npm run db:migrate                # prisma migrate deploy no banco do RA_ENV (trava de banco)
-npm run db:seed:dev               # SÓ development: perfis oficiais + usuários fictícios (senha: RA_DEV_USERS_PASSWORD)
+npm run db:up                     # MySQL 8.4 (container pulso-mysql, 127.0.0.1:3320)
+npm run db:migrate                # prisma migrate deploy no banco do PULSO_ENV (trava de banco)
+npm run db:seed:dev               # SÓ development: perfis oficiais + usuários fictícios (senha: PULSO_DEV_USERS_PASSWORD)
 npm run db:preparar:dev           # SÓ development: migrations + semente (rodar depois de puxar uma entrega nova)
 npm start                         # http://127.0.0.1:5190
 npm run test:unit                 # rápidos (node:test) + oráculo do SIGA
-npm run test:integration          # MySQL real (bancos ra_test_*)
+npm run test:integration          # MySQL real (bancos pulso_test_*)
 npm run test:e2e                  # Playwright + Edge (porta 5191)
 npm run oraculo:extrair           # regenera tests/oraculo (precisa de docs/referencia/)
 npm run ci                        # portão completo

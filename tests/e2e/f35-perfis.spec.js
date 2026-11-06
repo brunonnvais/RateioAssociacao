@@ -1,4 +1,4 @@
-// F35 — perfis de acesso no navegador real (Edge), servidor real (RA_ENV=test) e banco de TESTE ra_test_e2e.
+// F35 — perfis de acesso no navegador real (Edge), servidor real (PULSO_ENV=test) e banco de TESTE pulso_test_e2e.
 // Usuários FICTÍCIOS do setup global (admin, admin2, operador, aprovador, financeiro, diretoria; senha aleatória da execução).
 // Toda mudança vira pedido; o admin2 (outra sessão) aprova. Todo teste que mexe num perfil OFICIAL devolve o estado ao
 // terminar (os outros specs dependem dele). UM clique = UM clique; sem retry.
@@ -38,7 +38,7 @@ test.afterEach(async ({ page }) => {
 async function signIn(page, login) {
   await page.goto('/login');
   await page.getByLabel('Usuário').fill(login);
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }
@@ -93,7 +93,7 @@ test.describe('ADMIN administra perfis', () => {
     expected.get(page).push('status of 400');
     await page.getByRole('navigation').getByRole('link', { name: 'Perfis de acesso' }).click();
     await expect(page).toHaveURL(/\/perfis$/);
-    await expect(page).toHaveTitle('Perfis de acesso · Rateio da Associação');
+    await expect(page).toHaveTitle('Perfis de acesso · Pulso');
     await expect(page.locator('.pf-grid-table tbody tr')).toHaveCount(5); // os 5 oficiais do seed
     await page.getByRole('link', { name: 'Novo perfil' }).click();
     await page.getByRole('button', { name: 'Criar perfil' }).click();

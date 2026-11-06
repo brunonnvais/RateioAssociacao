@@ -33,7 +33,7 @@ let flash = null; // aviso de uma tela para a próxima (ex.: "alteração gravad
 
 const pages = {
   home: (_route, context) => [
-    el('h1', {}, ['Rateio da Associação']),
+    el('h1', {}, ['Pulso']),
     createStatusRegion({ notice: context.takeFlash() }).node,
     el('p', {}, ['Rateios do Centro Logístico VSA Anhanguera (Grupo Serbom).']),
     el('p', { class: 'pf-muted' }, [

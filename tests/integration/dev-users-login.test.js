@@ -1,6 +1,6 @@
 // Os 6 usuários fictícios do seed de desenvolvimento (dois ADMIN e um por perfil oficial) entram, recebem o perfil certo em
 // /api/usuarios/me e saem — sobre a MESMA composição do servidor (composition.js), Prisma e MySQL 8.4 real. Banco descartável
-// ra_test_* (nunca Development); senha gerada no teste (o RA_DEV_USERS_PASSWORD do .env não é usado).
+// pulso_test_* (nunca Development); senha gerada no teste (o PULSO_DEV_USERS_PASSWORD do .env não é usado).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -53,7 +53,7 @@ after(async () => {
 const sessionCookie = (response) =>
   response.headers
     .getSetCookie()
-    .find((cookie) => cookie.startsWith('__Host-ra_session='))
+    .find((cookie) => cookie.startsWith('__Host-pulso_session='))
     ?.split(';')[0];
 
 /** Permissões ("módulo:ação") que o seed dá a cada perfil oficial. */

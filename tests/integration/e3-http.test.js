@@ -1,4 +1,4 @@
-// E3 sobre a composição REAL, Prisma e MySQL 8.4 (banco descartável ra_test_*): a fixture de aceite do G1+G2 de set/2026
+// E3 sobre a composição REAL, Prisma e MySQL 8.4 (banco descartável pulso_test_*): a fixture de aceite do G1+G2 de set/2026
 // carregada pela API (categorias pela fila, custos e consumos), o cálculo pela API comparado com o oráculo (o resíduo de
 // 1 centavo do SIGA fecha: Σ = R$ 338.322,23), o fechamento grava a foto e o mês não recalcula. Clientes FICTÍCIOS (CLI-xx).
 import { after, before, test } from 'node:test';

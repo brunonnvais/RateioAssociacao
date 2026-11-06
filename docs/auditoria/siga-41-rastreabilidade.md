@@ -1,7 +1,7 @@
 # Rastreabilidade dos 41 achados da auditoria do SIGA v39.30
 
 **Pergunta:** algum dos 41 problemas do relatório de auditoria do SIGA v39.30 (`docs/referencia/Relatorio_Auditoria_SIGA_v39.30.pdf`,
-28/10/2026, fora do Git) se repete no sistema de Rateio da Associação?
+28/10/2026, fora do Git) se repete no Pulso?
 
 **Resposta:** 37 estão evitados, 34 deles com teste. Um não se aplica e três estão em aberto, com DA: A12 (segundo
 mantenedor), M05 (o sistema ainda não apaga dado pessoal) e B06 (funções longas). O resumo está no fim.

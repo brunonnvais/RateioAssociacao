@@ -1,10 +1,10 @@
 # Banco de dados (MySQL + Prisma)
 
-- **MySQL 8.4** (padrão TI Serbom). Local: Docker (`docker-compose.yml`, container `rateio-mysql`, 127.0.0.1:3320, fuso UTC).
+- **MySQL 8.4** (padrão TI Serbom). Local: Docker (`docker-compose.yml`, container `pulso-mysql`, 127.0.0.1:3320, fuso UTC).
 - **Acesso a dados e migrations: Prisma 6.19.1** (padrão da casa, o mesmo do PeopleFlow).
 - Schema: `prisma/schema.prisma`. Migrations: `prisma/migrations/` (SQL gerado pelo Prisma e revisado; triggers escritos à mão).
-- A URL de conexão **nunca** fica no Git nem no `.env` como `DATABASE_URL`: é montada da configuração validada (`RA_ENV` + `RA_DB_*`), que aplica a trava de banco (teste nunca usa Development).
-- `init/01-databases.sh`: cria `rateio_dev` e `rateio_test` com usuários separados (o usuário de teste não enxerga o banco de desenvolvimento e cria bancos descartáveis `ra_test_*`).
+- A URL de conexão **nunca** fica no Git nem no `.env` como `DATABASE_URL`: é montada da configuração validada (`PULSO_ENV` + `PULSO_DB_*`), que aplica a trava de banco (teste nunca usa Development).
+- `init/01-databases.sh`: cria `pulso_dev` e `pulso_test` com usuários separados (o usuário de teste não enxerga o banco de desenvolvimento e cria bancos descartáveis `pulso_test_*`).
 
 ## Proteções no próprio banco (triggers da migration)
 - `audit_entries`: **append-only** — UPDATE e DELETE recusados, inclusive por SQL direto.
@@ -26,7 +26,7 @@ Hoje o ambiente local usa um único usuário com `ALL` por banco (desenvolviment
 Copy-Item .env.example .env      # preencha as senhas no .env (nunca versionado)
 npm run db:up
 docker compose ps                # aguarde "healthy"
-npm run db:migrate               # prisma migrate deploy no banco do RA_ENV configurado
+npm run db:migrate               # prisma migrate deploy no banco do PULSO_ENV configurado
 npm run db:migrate -- status     # situação das migrations
 npm run db:generate              # prisma generate (cliente)
 ```

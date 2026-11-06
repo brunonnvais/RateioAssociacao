@@ -1,4 +1,4 @@
-// E1 no navegador real (Edge), servidor real (RA_ENV=test) e banco de TESTE ra_test_e2e. Os três roteiros do plano da E1:
+// E1 no navegador real (Edge), servidor real (PULSO_ENV=test) e banco de TESTE pulso_test_e2e. Os três roteiros do plano da E1:
 // cadastro de cliente → aprovação; nova vigência de parâmetro → aprovação; abrir mês → conferência → fechamento aprovado →
 // ajuste recusado → sem reabertura (DA-69) → ajuste no mês seguinte com a referência ao mês fechado. OPERADOR pede; APROVADOR aprova (DA-41). Clientes
 // FICTÍCIOS (CLI-xx). Sem retry.
@@ -34,7 +34,7 @@ test.afterEach(async ({ page }) => {
 async function signIn(page, login) {
   await page.goto('/login');
   await page.getByLabel('Usuário').fill(login);
-  await page.getByLabel('Senha').fill(process.env.RA_E2E_PASSWORD);
+  await page.getByLabel('Senha').fill(process.env.PULSO_E2E_PASSWORD);
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }

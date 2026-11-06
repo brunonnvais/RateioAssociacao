@@ -18,14 +18,14 @@ sem código até a aprovação). Esta entrega **só renomeia**: nenhuma regra de
 ## 2. Dados do ambiente de desenvolvimento (DA-50)
 O banco `rateio_dev` do container `rateio-mysql` tem os testes do Bruno. Sem apagar nada:
 1. `mysqldump` do `rateio_dev` (cópia no scratchpad, fora do Git);
-2. o container antigo **para** (não é apagado; o volume `rateio-mysql-data` fica) e sobe o `pulso-mysql` na mesma porta 3320, com
-   volume novo e os bancos `pulso_dev`/`pulso_test`;
-3. a cópia volta no `pulso_dev`; `npm run db:preparar:dev` confere as migrations e a semente;
+2. sobe o `pulso-mysql` na mesma porta 3320, com volume novo e os bancos `pulso_dev`/`pulso_test`. O compose **substitui** o
+   container `rateio-mysql` (é o mesmo serviço); o **volume** `rateio-mysql-data`, com os dados, **fica**;
+3. as migrations criam o `pulso_dev` e os **dados** da cópia voltam nele (só os INSERTs: os triggers do dump citam o usuário
+   antigo; os da migration valem). Conferido: as mesmas linhas, tabela a tabela. `npm run db:preparar:dev` confere a semente;
 4. o `.env` local troca as chaves `RA_*` por `PULSO_*` e os nomes dos bancos e usuários (as senhas ficam); cópia do `.env`
    antigo ao lado (`.env.antes-e8`, fora do Git).
 
-O container e o volume antigos ficam para o Bruno apagar quando quiser (`docker rm rateio-mysql`, `docker volume rm
-rateioassociacao_rateio-mysql-data`).
+O volume antigo fica para o Bruno apagar quando quiser (`docker volume rm rateioassociacao_rateio-mysql-data`).
 
 ## 3. Pacote da homologação
 - Nomes novos em todo o pacote (imagem, compose, contas do MySQL, cópia de segurança, apêndice do roteiro de subida).
