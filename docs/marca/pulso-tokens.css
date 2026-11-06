@@ -1,0 +1,260 @@
+/* ==========================================================================
+   PULSO — Design Tokens
+   Sistema de Operações e Facilities · Centro Logístico VSA Anhanguera
+   Grupo Serbom · v1.0 · 04/11/2026
+   --------------------------------------------------------------------------
+   Material Desenvolvido por Antonio Tadeu - Nov/2026
+   --------------------------------------------------------------------------
+   Regra geral: nenhum valor de cor, espaçamento, raio ou sombra deve ser
+   escrito direto no CSS dos componentes. Tudo vem destas variáveis.
+   Se um valor necessário não existe aqui, ele é discutido e adicionado
+   aqui — não improvisado na tela.
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+
+  /* ---------- Cor: marca ---------- */
+  --pulso-azul-900:        #0F2B52;
+  --pulso-azul-800:        #143666;
+  --pulso-azul-600:        #1D4E9B;   /* ação primária */
+  --pulso-azul-300:        #4A77BC;   /* estado carregando / hover claro */
+  --pulso-ciano-500:       #2A9CC9;   /* acento, foco, nunca texto sobre branco */
+  --pulso-teal-400:        #6CC4CA;
+  --pulso-teal-200:        #8FD2D4;
+
+  /* Gradiente da marca. Uso exclusivo: símbolo, filete superior de página,
+     barra de progresso. Nunca em fundo de card, botão ou cabeçalho de tabela. */
+  --pulso-gradiente:       linear-gradient(90deg, #143666 0%, #1D4E9B 55%, #6CC4CA 100%);
+
+  /* ---------- Cor: neutros ---------- */
+  --pulso-texto:           #2A3340;   /* 11,8:1 sobre branco */
+  --pulso-texto-fraco:     #6B7684;   /*  4,6:1 sobre branco — AA para corpo */
+  --pulso-texto-inverso:   #FFFFFF;
+  --pulso-borda:           #E2E7EC;
+  --pulso-borda-campo:     #CFD8E0;
+  --pulso-fundo:           #F5F8FA;
+  --pulso-fundo-alt:       #FAFBFC;   /* zebra de tabela */
+  --pulso-superficie:      #FFFFFF;
+  --pulso-desabilitado-bg: #E2E7EC;
+  --pulso-desabilitado-tx: #96A1AE;
+
+  /* ---------- Cor: semânticos ---------- */
+  --pulso-sucesso:         #1F7A4D;
+  --pulso-sucesso-bg:      #E8F5EE;
+  --pulso-sucesso-tx:      #1F7A4D;
+
+  --pulso-atencao:         #B9833F;
+  --pulso-atencao-bg:      #FAF0E0;
+  --pulso-atencao-tx:      #8A5A17;   /* texto sobre atencao-bg */
+
+  --pulso-erro:            #C9452C;
+  --pulso-erro-bg:         #FBE9E5;
+  --pulso-erro-tx:         #A6361F;   /* texto sobre erro-bg */
+
+  --pulso-info:            #19617F;
+  --pulso-info-bg:         #E8F3F8;
+
+  /* ---------- Tipografia ---------- */
+  --fonte-marca:           'Saira', system-ui, sans-serif;
+  --fonte-ui:              'Inter', system-ui, -apple-system, sans-serif;
+  --fonte-mono:            'JetBrains Mono', ui-monospace, monospace;
+
+  --txt-tela:              700 32px/1.15 var(--fonte-marca);
+  --txt-secao:             600 20px/1.3  var(--fonte-marca);
+  --txt-rotulo:            600 15px/1.4  var(--fonte-ui);
+  --txt-corpo:             400 14px/1.55 var(--fonte-ui);
+  --txt-aux:               400 12px/1.5  var(--fonte-ui);
+  --txt-numero:            700 28px/1.1  var(--fonte-marca);
+
+  --letra-marca:           0.22em;     /* espaçamento fixo do logotipo PULSO */
+
+  /* ---------- Espaçamento (base 4) ---------- */
+  --sp-1:  4px;
+  --sp-2:  8px;
+  --sp-3:  12px;
+  --sp-4:  16px;
+  --sp-6:  24px;
+  --sp-8:  32px;
+  --sp-12: 48px;
+
+  /* ---------- Raio ---------- */
+  --r-sm:  6px;    /* botões, campos */
+  --r-md:  10px;   /* cards, painéis */
+  --r-lg:  14px;   /* modais */
+  --r-pill: 999px; /* etiquetas de status */
+
+  /* ---------- Elevação ---------- */
+  --elev-1: 0 1px 2px rgba(20,54,102,.08), 0 4px 12px rgba(20,54,102,.07);
+  --elev-2: 0 4px 8px rgba(20,54,102,.10), 0 16px 32px rgba(20,54,102,.12);
+
+  /* ---------- Foco (obrigatório em todo elemento interativo) ---------- */
+  --foco: 0 0 0 3px rgba(42,156,201,.38);
+
+  /* ---------- Dimensões de controle ---------- */
+  --altura-controle:    40px;  /* botão e campo padrão */
+  --altura-controle-sm: 36px;
+  --toque-min:          44px;  /* área mínima de toque em qualquer alvo */
+  --icone-sm: 16px;  /* tabela   */
+  --icone-md: 20px;  /* botão    */
+  --icone-lg: 24px;  /* menu     */
+  --icone-xl: 32px;  /* vazio    */
+
+  /* ---------- Movimento ---------- */
+  --t-rapido: 120ms ease-out;
+  --t-padrao: 200ms ease-out;
+  --giro:     900ms linear;
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font: var(--txt-corpo);
+  color: var(--pulso-texto);
+  background: var(--pulso-fundo);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Filete superior da marca — presente em toda página do sistema */
+.pulso-filete { height: 8px; background: var(--pulso-gradiente); }
+
+/* Foco visível em tudo que recebe teclado. Não remover. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+  border-radius: var(--r-sm);
+}
+
+/* ==========================================================================
+   Ícones
+   ========================================================================== */
+
+.ic {
+  width: var(--icone-md);
+  height: var(--icone-md);
+  fill: none;
+  stroke: currentColor;      /* a cor vem do elemento pai, sempre */
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.ic--sm { width: var(--icone-sm); height: var(--icone-sm); stroke-width: 1.8; }
+.ic--lg { width: var(--icone-lg); height: var(--icone-lg); }
+.ic--xl { width: var(--icone-xl); height: var(--icone-xl); stroke-width: 1.6; }
+
+@keyframes pulso-girar { to { transform: rotate(360deg); } }
+.ic--girando { animation: pulso-girar var(--giro) infinite; transform-origin: 50% 50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ic--girando { animation-duration: 2.4s; }
+}
+
+/* ==========================================================================
+   Botões
+   ========================================================================== */
+
+.btn {
+  height: var(--altura-controle);
+  min-width: var(--toque-min);
+  padding: 0 var(--sp-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  font: 600 14px/1 var(--fonte-ui);
+  cursor: pointer;
+  transition: background var(--t-rapido), border-color var(--t-rapido);
+}
+.btn--primario   { background: var(--pulso-azul-600); color: var(--pulso-texto-inverso); }
+.btn--primario:hover  { background: var(--pulso-azul-800); }
+.btn--secundario { background: var(--pulso-superficie); color: var(--pulso-azul-600); border-color: var(--pulso-azul-600); }
+.btn--secundario:hover { background: var(--pulso-info-bg); }
+.btn--fantasma   { background: transparent; color: var(--pulso-texto); font-weight: 500; }
+.btn--fantasma:hover   { background: var(--pulso-fundo); }
+.btn--perigo     { background: var(--pulso-erro); color: var(--pulso-texto-inverso); }
+.btn--carregando { background: var(--pulso-azul-300); color: var(--pulso-texto-inverso); cursor: progress; }
+.btn:disabled    { background: var(--pulso-desabilitado-bg); color: var(--pulso-desabilitado-tx); cursor: not-allowed; border-color: transparent; }
+
+/* Botão só com ícone: exige aria-label no HTML. */
+.btn--icone { width: var(--altura-controle); padding: 0; justify-content: center; }
+
+/* ==========================================================================
+   Campos
+   ========================================================================== */
+
+.campo        { display: flex; flex-direction: column; gap: var(--sp-2); }
+.campo__rotulo{ font: 600 13px/1.4 var(--fonte-ui); color: var(--pulso-texto); }
+.campo__ctrl  {
+  height: var(--altura-controle);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--pulso-borda-campo);
+  border-radius: var(--r-sm);
+  font: var(--txt-corpo);
+  color: var(--pulso-texto);
+  background: var(--pulso-superficie);
+}
+.campo__ctrl--numero { font-variant-numeric: tabular-nums; text-align: right; }
+.campo--erro .campo__ctrl { border-color: var(--pulso-erro); }
+.campo__msg-erro {
+  display: flex; align-items: center; gap: var(--sp-2);
+  font: var(--txt-aux); color: var(--pulso-erro);
+}
+
+/* ==========================================================================
+   Etiquetas de status — SEMPRE ícone + texto, nunca só cor
+   ========================================================================== */
+
+.tag {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  height: 26px; padding: 0 10px;
+  border-radius: var(--r-pill);
+  font: 600 12.5px/1 var(--fonte-ui);
+}
+.tag--ok        { background: var(--pulso-sucesso-bg); color: var(--pulso-sucesso-tx); }
+.tag--pendente  { background: var(--pulso-atencao-bg); color: var(--pulso-atencao-tx); }
+.tag--erro      { background: var(--pulso-erro-bg);    color: var(--pulso-erro-tx); }
+.tag--info      { background: var(--pulso-info-bg);    color: var(--pulso-info); }
+.tag--neutro    { background: #EEF1F4;                 color: #4A5565; }
+
+/* ==========================================================================
+   Tabela — toda coluna numérica é tabular e alinhada à direita
+   ========================================================================== */
+
+.tbl { width: 100%; border-collapse: collapse; font: var(--txt-corpo); }
+.tbl thead th {
+  background: var(--pulso-fundo);
+  padding: 10px var(--sp-3);
+  text-align: left;
+  font: 600 12px/1.4 var(--fonte-ui);
+  letter-spacing: .5px;
+  color: #4A5565;
+}
+.tbl tbody td { padding: 11px var(--sp-3); border-top: 1px solid #EDF1F4; }
+.tbl tbody tr:nth-child(even) { background: var(--pulso-fundo-alt); }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ==========================================================================
+   Cards, toasts e estados
+   ========================================================================== */
+
+.card  { background: var(--pulso-superficie); border: 1px solid var(--pulso-borda); border-radius: var(--r-md); padding: var(--sp-4) var(--sp-6); }
+.kpi__rotulo { font: var(--txt-aux); color: var(--pulso-texto-fraco); }
+.kpi__valor  { font: var(--txt-numero); color: var(--pulso-azul-800); font-variant-numeric: tabular-nums; }
+
+.toast { display: flex; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+         background: var(--pulso-superficie); box-shadow: var(--elev-1);
+         border-left: 4px solid var(--pulso-texto-fraco); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.toast--ok    { border-left-color: var(--pulso-sucesso); }
+.toast--erro  { border-left-color: var(--pulso-erro); }
+.toast--aviso { border-left-color: var(--pulso-atencao); }
+
+.estado { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
+          padding: var(--sp-8); text-align: center; color: var(--pulso-texto-fraco); }
+.progresso     { height: 5px; border-radius: 3px; background: var(--pulso-borda); overflow: hidden; }
+.progresso__br { height: 100%; background: var(--pulso-gradiente); transition: width var(--t-padrao); }

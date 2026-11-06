@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PULSO — Arquivo de marca · v1.0 · 04/11/2026
+  Grupo Serbom · Centro Logístico VSA Anhanguera
+  Material Desenvolvido por Antonio Tadeu - Nov/2026
+
+  Cinco versões, cada uma como <symbol>:
+    #logo-simbolo     símbolo colorido (gradiente) — fundo claro
+    #logo-horizontal  símbolo + logotipo — fundo claro
+    #logo-negativo    símbolo + logotipo — fundo escuro
+    #logo-mono        símbolo monocromático (herda currentColor) — impressão P&B
+    #logo-favicon     símbolo simplificado, sem o ponto — 32px e menor
+
+  Uso:
+    <svg width="160" height="40" role="img" aria-label="PULSO">
+      <use href="/assets/pulso-logo.svg#logo-horizontal"></use>
+    </svg>
+
+  O logotipo usa Saira 700 com letter-spacing 0.22em. Se a fonte não estiver
+  disponível no contexto de uso (e-mail, PDF gerado no servidor), use a
+  exportação em PNG/SVG com o texto convertido em curvas — não substituir
+  por outra fonte.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+
+  <defs>
+    <linearGradient id="pulso-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0"    stop-color="#143666"/>
+      <stop offset="0.55" stop-color="#1D4E9B"/>
+      <stop offset="1"    stop-color="#6CC4CA"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Símbolo colorido. Grade 80x60. Traço 7, pontas arredondadas. -->
+  <symbol id="logo-simbolo" viewBox="0 0 80 60">
+    <polyline points="8,32 22,32 30,14 43,50 51,32 70,32"
+              fill="none" stroke="url(#pulso-grad)" stroke-width="7"
+              stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="70" cy="32" r="6" fill="#2A9CC9"/>
+  </symbol>
+
+  <!-- Versão horizontal: símbolo + logotipo. Área de proteção já embutida. -->
+  <symbol id="logo-horizontal" viewBox="0 0 260 60">
+    <polyline points="8,32 22,32 30,14 43,50 51,32 70,32"
+              fill="none" stroke="url(#pulso-grad)" stroke-width="7"
+              stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="70" cy="32" r="6" fill="#2A9CC9"/>
+    <text x="92" y="41" font-family="Saira, sans-serif" font-size="30"
+          font-weight="700" letter-spacing="6.6" fill="#143666">PULSO</text>
+  </symbol>
+
+  <!-- Versão negativa: aplicar somente sobre fundo sólido escuro. -->
+  <symbol id="logo-negativo" viewBox="0 0 260 60">
+    <polyline points="8,32 22,32 30,14 43,50 51,32 70,32"
+              fill="none" stroke="#FFFFFF" stroke-width="7"
+              stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="70" cy="32" r="6" fill="#8FD2D4"/>
+    <text x="92" y="41" font-family="Saira, sans-serif" font-size="30"
+          font-weight="700" letter-spacing="6.6" fill="#FFFFFF">PULSO</text>
+  </symbol>
+
+  <!-- Monocromático: herda a cor do texto. Impressão P&B e fax de ata. -->
+  <symbol id="logo-mono" viewBox="0 0 80 60">
+    <polyline points="8,32 22,32 30,14 43,50 51,32 70,32"
+              fill="none" stroke="currentColor" stroke-width="7"
+              stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="70" cy="32" r="6" fill="currentColor"/>
+  </symbol>
+
+  <!-- Favicon: sem o ponto terminal, traço 9. Não é redução do símbolo. -->
+  <symbol id="logo-favicon" viewBox="0 0 80 60">
+    <polyline points="8,32 22,32 30,14 43,50 51,32 72,32"
+              fill="none" stroke="currentColor" stroke-width="9"
+              stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+</svg>

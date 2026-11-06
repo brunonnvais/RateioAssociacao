@@ -4,8 +4,8 @@
  * Cores novas só com justificativa semântica documentada (guia, seção 18).
  * Estrutura, superfícies e cores de ação do PeopleFlow (padrão TI Serbom). Só a camada da MARCA é própria do Pulso, com a
  * paleta "Pátio" de condomínio logístico (Bruno, 30/10/2026): Marinho como fundo, Azul doca só como fundo com texto branco,
- * Azul-claro para texto de destaque sobre escuro e Laranja sinalização só no símbolo e no spinner (nunca em texto, para não
- * se confundir com o âmbar de aviso). Sora e DM Sans hospedadas no próprio servidor.
+ * Azul-claro para texto de destaque sobre escuro. O logo, o ícone da aba e o spinner são os do pacote de marca do Tadeu
+ * (E8.2, docs/marca/; cores próprias dentro dos arquivos gerados). Sora, DM Sans e Saira (logotipo) hospedadas no servidor.
  */
 :root {
   color-scheme: dark;
@@ -39,8 +39,6 @@
   --pf-cancel-border: #64748b;
   --pf-brand-active: #1d4e89; /* Azul doca: SÓ fundo, sempre com texto branco (8,39:1) */
   --pf-brand-active-hover: #173f6f; /* Azul doca escurecido, texto branco 10,62:1 */
-  --pf-brand-signal: #f28c28; /* Laranja sinalização: só no símbolo e no spinner; nunca texto */
-  --pf-brand-steel: #7a8a96; /* versão cinza do símbolo */
   --pf-warning: #f59e0b;
   --pf-positive: #22c55e;
   --pf-border: #444444;

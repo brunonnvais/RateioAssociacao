@@ -14,23 +14,26 @@ function svg(tag, attributes) {
   return node;
 }
 
-/** Spinner da marca: símbolo do Pulso (a linha de pulso) com dois arcos animados em CSS. Decorativo: a mensagem é o texto. */
+/** O ícone "processando" do sprite de marca do Tadeu (docs/marca/pulso-icons.svg, #ic-processando), sem redesenho. */
+export const IC_PROCESSANDO = Object.freeze({ viewBox: '0 0 24 24', d: 'M12 3a9 9 0 1 0 9 9' });
+
+/**
+ * Spinner (E8.2): o #ic-processando do Tadeu girando 360° em 900 ms, linear (2,4 s com movimento reduzido), traço 1,7 e a cor
+ * do texto (handoff: o ícone não carrega cor própria). Decorativo: a mensagem é o texto.
+ */
 export function brandSpinner() {
-  const root = svg('svg', { class: 'pf-spinner', viewBox: '0 0 64 64', fill: 'none', 'aria-hidden': 'true', focusable: 'false' });
-  const arc = (d, extra) => svg('path', { class: `pf-arc${extra}`, d, stroke: '#7CC4FF', 'stroke-width': '6', 'stroke-linecap': 'round' });
-  root.append(
-    svg('circle', { cx: '32', cy: '32', r: '14', stroke: '#FFFFFF', 'stroke-width': '5' }),
-    svg('path', {
-      class: 'pf-head',
-      d: 'M21 33 H26 L28.5 27 L32 39 L35 24 L37.5 33 H43',
-      stroke: '#F28C28',
-      'stroke-width': '3',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    }),
-    arc('M48 12 C54 17 58 24 58 32', ''),
-    arc('M16 52 C10 47 6 40 6 32', ' pf-arc2'),
-  );
+  const root = svg('svg', {
+    class: 'pf-spinner',
+    viewBox: IC_PROCESSANDO.viewBox,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.7',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
+  root.append(svg('path', { d: IC_PROCESSANDO.d }));
   return root;
 }
 
