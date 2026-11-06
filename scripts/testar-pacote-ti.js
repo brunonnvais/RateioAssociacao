@@ -163,15 +163,15 @@ function checkLineEndings(folder) {
   ok(`fim de linha: os ${texts.length} arquivos de texto do pacote estão com LF (${texts.map((f) => relative(folder, f)).join(', ')})`);
 }
 
-// E8.1: o sistema se chama Pulso; "rateio" no nome de um arquivo ou pasta do pacote (como a antiga imagens/rateio.tar) é
-// sobra do nome antigo. O rateio como função fica no texto.
+// E8.1: o sistema se chama Pulso; o nome antigo num arquivo ou pasta do pacote (como a antiga imagem do app) é sobra do
+// renome. O rateio como função fica no texto.
 const listNames = (folder) =>
   readdirSync(folder, { withFileTypes: true }).flatMap((entry) => [
     join(folder, entry.name),
     ...(entry.isDirectory() ? listNames(join(folder, entry.name)) : []),
   ]);
 
-/** Nenhum arquivo ou pasta do pacote, nem nome citado no SHA256SUMS.txt, com "rateio". */
+/** Nenhum arquivo ou pasta do pacote, nem nome citado no SHA256SUMS.txt, com o nome antigo. */
 function checkNames(folder) {
   const names = listNames(folder).map((file) => relative(folder, file));
   const sums = existsSync(join(folder, 'SHA256SUMS.txt')) ? readFileSync(join(folder, 'SHA256SUMS.txt'), 'utf8') : '';
@@ -181,7 +181,7 @@ function checkNames(folder) {
     .filter(Boolean);
   const old = [...names, ...listed].filter((name) => /rateio/i.test(name));
   if (old.length) fail(`Nome antigo no pacote (o sistema se chama Pulso): ${[...new Set(old)].join(', ')}`);
-  ok(`nomes: nenhum dos ${names.length} arquivos e pastas do pacote (nem o SHA256SUMS.txt) tem "rateio" no nome`);
+  ok(`nomes: nenhum dos ${names.length} arquivos e pastas do pacote (nem o SHA256SUMS.txt) tem o nome antigo`);
 }
 
 /** O comando entre crases de uma linha do apêndice Linux do roteiro que vai no pacote (o teste roda o que o TI lê). */
