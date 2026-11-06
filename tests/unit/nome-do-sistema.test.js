@@ -22,6 +22,8 @@ const HISTORY = [
   [/^docs\/planos\/e8(\.1)?-pulso(-tar)?\.md$/, 'os planos da E8 e da E8.1 citam os nomes antigos'],
   [/^docs\/auditoria\/e8(\.1)?\.md$/, 'as Trilhas da E8 e da E8.1 citam os nomes antigos (achados e varredura)'],
   [/^docs\/qa\//, 'roteiros e capturas do QA das entregas E0–E6'],
+  [/^docs\/marca\/PULSO-HANDOFF\.md$/, 'handoff de marca do Tadeu (original, 04/11/2026, não se edita)'],
+  [/^docs\/planos\/e8\.2-marca-tadeu\.md$/, 'o plano da E8.2 cita o desenho da E8'],
   [/^tests\/unit\/nome-do-sistema\.test\.js$/, 'este teste'],
 ];
 const BINARY = /\.(png|jpe?g|xlsx|pdf|ico|woff2?)$/i;

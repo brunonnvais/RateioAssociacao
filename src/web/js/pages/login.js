@@ -73,7 +73,7 @@ export function loginPage({ onSuccess, notice = null }) {
           class: 'pf-login-logo',
           src: '/img/pulso-logo.svg',
           alt: 'Pulso',
-          width: '300',
+          width: '208',
           height: '48',
         }),
       ]),

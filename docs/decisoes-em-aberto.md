@@ -775,6 +775,19 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
     acrescenta, DA-50), um por rateio, tipo e grupo em cada período; o cabeçalho lista os códigos ("CV 1111 (G2) · CV 2222
     (G3)") e, no lixo, cada parte da divisão G2/G3 do cliente dividido mostra o CV do seu grupo.
 
+### DA-72 — Marca do Tadeu: cor do ícone da aba e o que sobra da paleta antiga
+- **Situação:** EM ABERTO — confirmar com o Tadeu (E8.2, 06/11/2026).
+- **Contexto:** na E8.2, o logo, o ícone da aba e o spinner passaram a ser os do pacote de marca do Tadeu (`docs/marca/`).
+  Três pontos o pacote não define, e o sistema seguiu uma interpretação até a confirmação:
+  - **cor do ícone da aba:** o `#logo-favicon` herda `currentColor`, e um arquivo de ícone precisa de uma cor fixa. Foi usada a
+    da ação primária, `--pulso-azul-600` (`#1D4E9B`). Na barra de abas escura, o contraste é baixo;
+  - **área de proteção no cabeçalho:** o handoff pede uma margem igual à altura do símbolo. No cabeçalho, o logo fica a 12 px
+    do botão de menu, mais a margem que já vem no desenho;
+  - **o laranja da paleta antiga nos PDFs:** o triângulo da faixa e a marca d'água "PRÉVIA" continuam em `#F28C28`. Não é o
+    logo, mas é cor de identidade. A troca seria por uma cor do Tadeu (ex.: `#6CC4CA` do gradiente).
+- **Contagem dos ícones:** o cabeçalho do sprite diz "46 símbolos", mas o arquivo e o inventório do handoff têm 48. Vale o
+  arquivo.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
