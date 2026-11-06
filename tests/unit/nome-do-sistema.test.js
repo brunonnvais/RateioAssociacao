@@ -20,6 +20,7 @@ const HISTORY = [
   [/^docs\/auditoria\/e[0-7](\.\d)?\.md$/, 'Trilha A–K das entregas E0–E7.2'],
   [/^docs\/planos\/e[0-7]/, 'planos das entregas E0–E7.2'],
   [/^docs\/planos\/e8-pulso\.md$/, 'o plano desta entrega cita os nomes antigos'],
+  [/^docs\/auditoria\/e8\.md$/, 'a Trilha desta entrega cita os nomes antigos (achados da revisão)'],
   [/^docs\/qa\//, 'roteiros e capturas do QA das entregas E0–E6'],
   [/^tests\/unit\/nome-do-sistema\.test\.js$/, 'este teste'],
 ];
@@ -64,7 +65,7 @@ test('E8-NOME-001b a regra separa o nome do sistema da função', () => {
 
 test('E8-NOME-002 nenhum identificador técnico antigo (RA_, ra_*, rateio-*, cookie, pastas, CSV)', () => {
   const OLD = [
-    [/\bRA_[A-Z]/, 'chave de configuração RA_'],
+    [/(?<![A-Z0-9_])RA_[A-Z]/, 'chave de configuração RA_ (também grudada, como "\\nRA_")'],
     [/ra_(test|it_|e2e|homolog|app\b|migracao|backup|session)/, 'banco, conta ou cookie ra_* (também grudado, como -ura_app)'],
     [/ra\\_test/, 'grant ra\\_test'],
     [/\bra_[([]/, 'padrão de regex ra_(…)'],

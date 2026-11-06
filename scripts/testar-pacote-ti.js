@@ -71,7 +71,7 @@ function publishPort() {
       env,
       `${readFileSync(env, 'utf8')
         .replace(/^PULSO_PORTA=.*$/m, '')
-        .trimEnd()}\nRA_PORTA=${PORT}\n`,
+        .trimEnd()}\nPULSO_PORTA=${PORT}\n`,
     );
 }
 
@@ -357,7 +357,7 @@ try {
     join(dir, '.env'),
     `${readFileSync(join(dir, '.env'), 'utf8')
       .replace(/^PULSO_LOGO_ARQUIVO=.*$/m, '')
-      .trimEnd()}\nRA_LOGO_ARQUIVO=logo-teste.png\n`,
+      .trimEnd()}\nPULSO_LOGO_ARQUIVO=logo-teste.png\n`,
   );
   await up();
   const logo = compose(['exec', '-T', 'app', 'printenv', 'PULSO_LOGO_DOCUMENTOS']).trim();
