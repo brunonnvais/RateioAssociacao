@@ -13,6 +13,11 @@ export const pctText = (fraction, places = 2) => `${formatarNumeroPtBr(toFixed(m
 export const numberText = (rational, places = 2) => formatarNumeroPtBr(toFixed(rational, places), { casas: places, milhar: true });
 /** "2026-08" → "Ago/2026" (como o SIGA). */
 export const shortMonth = (month) => `${MESES[Number(month.slice(5)) - 1]}/${month.slice(0, 4)}`;
+/** DA-69: o rótulo do ajuste mostrado ao cliente; o que corrige um mês fechado diz qual ("Ajuste referente a Set/2026"). */
+export const adjustmentLabel = (adjustments, component) => {
+  const reference = adjustments.find((a) => a.id === component.componente.slice(7))?.mesReferencia;
+  return reference ? `Ajuste referente a ${shortMonth(reference)}` : 'Ajuste do mês';
+};
 /** Racional gravado ({ exato: "n/d" }) → racional. */
 export const exact = (value) => {
   const [n, d] = value.exato.split('/');

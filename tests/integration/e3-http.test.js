@@ -212,3 +212,54 @@ test('E6-IT-001 emissão do G1+G2 pela API: prévia sem número; pedido na fila;
   const [{ total }] = await database.prisma.$queryRawUnsafe('SELECT COUNT(*) AS total FROM demonstrativos WHERE mapa_letras IS NOT NULL');
   assert.equal(Number(total), 0, 'o G1+G2 não cita outros clientes: sem letras');
 });
+
+test('E72-IT-001 manutenção G1/G2 (DA-23) no MySQL: papel no cadastro pela fila; % e justificativa gravados e lidos pela API', async () => {
+  const month = '2026-10';
+  const vig = { inicio: month, justificativa: 'Teste de integração' };
+  await approve(
+    await send('POST', '/api/g1g2/cadastros/categorias', 'operador', {
+      nome: 'Manutenção IT',
+      ordem: 50,
+      papel: 'MANUTENCAO_G1G2',
+      ...vig,
+    }),
+  );
+  const setup = await (await get('/api/g1g2/cadastros', 'operador')).json();
+  assert.equal(setup.categorias.find((c) => c.nome === 'Manutenção IT').papel, 'MANUTENCAO_G1G2');
+  assert.deepEqual(
+    setup.opcoes.papeisCategoria.map((p) => p.valor),
+    ['MANUTENCAO_G1G2'],
+  );
+  for (const [chave, valor] of [
+    ['g1g2.manutencao_pct_padrao', '15'],
+    ['g1g2.manutencao_pct_maximo', '25'],
+  ]) {
+    await approve(await send('POST', `/api/parametros/${chave}/vigencias`, 'operador', { valor, ...vig }));
+  }
+
+  assert.equal((await send('POST', '/api/competencias', 'operador', { mes: month })).status, 200);
+  const entries = async () => (await get(`/api/g1g2/meses/${month}/entradas`, 'operador')).json();
+  let data = await entries();
+  assert.equal(data.manutencaoPctPadrao, '15');
+  const index = data.custos.findIndex((c) => c.manutencao);
+  const row = data.custos[index];
+  assert.equal(row.nome, 'Manutenção IT');
+  const itens = data.custos.map((c) =>
+    c.manutencao ? { categoria: c.categoria, valor: '1.000,00', pctManutencao: '30' } : { categoria: c.categoria, valor: '' },
+  );
+  const refused = await send('PUT', `/api/g1g2/meses/${month}/entradas/custos`, 'operador', { itens, versao: data.versao });
+  assert.equal(refused.status, 400);
+  assert.equal((await refused.json()).campo, `itens.${index}.pctManutencao`);
+
+  itens[index] = { ...itens[index], pctManutencao: '20', justificativaManutencao: 'Serviço maior no G1' };
+  assert.equal((await send('PUT', `/api/g1g2/meses/${month}/entradas/custos`, 'operador', { itens, versao: data.versao })).status, 200);
+  const saved = await database.prisma.custoMes.findFirst({ where: { mes: month, rateio: 'G1G2', categoriaId: row.categoria } });
+  assert.deepEqual([saved.valor, saved.pctManutencao, saved.justificativaManutencao], ['1000', '20', 'Serviço maior no G1']);
+  const others = await database.prisma.custoMes.findMany({ where: { mes: month, rateio: 'G1G2', NOT: { categoriaId: row.categoria } } });
+  assert.ok(others.every((r) => r.pctManutencao === null && r.justificativaManutencao === null));
+  data = await entries();
+  assert.deepEqual(
+    [data.custos[index].valor, data.custos[index].pctManutencao, data.custos[index].justificativaManutencao, data.custos[index].revisar],
+    ['1.000,00', '20', 'Serviço maior no G1', false],
+  );
+});

@@ -56,7 +56,6 @@ export function createE6Routes({ conference, emissions, authorizer }) {
         motivo: d.motivo,
         emitidoEm: d.emitidoEm,
         aprovadoPor: d.aprovadoPor,
-        desatualizado: d.desatualizado,
       })),
     });
   }

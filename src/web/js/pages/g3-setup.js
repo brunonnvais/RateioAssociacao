@@ -67,7 +67,8 @@ function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
   }
 
   if (type === 'categorias' && options.semPapeis) {
-    // E3 (G1+G2): sem papéis nem "entra em A"; a descrição é o texto da categoria no demonstrativo do cliente.
+    // E3 (G1+G2): sem "entra em A"; a descrição é o texto da categoria no demonstrativo do cliente. DA-23: o papel da manutenção
+    // G1/G2 (o lançamento aplica o %).
     return [
       ...common,
       [
@@ -75,6 +76,9 @@ function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
         'Descrição para o cliente (demonstrativo)',
         text('descricaoCliente', item?.descricaoCliente, { maxlength: '80' }),
       ],
+      ...(options.papeisCategoria
+        ? [['papel', 'Papel no cálculo', select(`${prefix}-papel`, [NO_ROLE, ...options.papeisCategoria], item?.papel ?? '')]]
+        : []),
       active,
       ...vigencia,
     ];
@@ -288,13 +292,17 @@ const PAGES = Object.freeze({
         type: 'categorias',
         title: 'Categorias de custo do G1+G2',
         newLabel: 'Nova categoria de custo',
-        hint: 'Todas as categorias que valem no mês somam no total. A descrição é o texto que o cliente vê no demonstrativo.',
-        describe: (category) => [`Descrição para o cliente: ${category.descricaoCliente ?? '—'}`],
+        hint: 'Todas as categorias que valem no mês somam no total. A descrição é o texto que o cliente vê no demonstrativo. A categoria com o papel "Manutenção G1/G2" é lançada com o valor total do serviço e o % do G1/G2 (DA-23).',
+        describe: (category, options) => [
+          `Descrição para o cliente: ${category.descricaoCliente ?? '—'}`,
+          ...(category.papel ? [`Papel: ${labelOf(options.papeisCategoria, category.papel, 'nenhum')}`] : []),
+        ],
         changes: [
           ['nome', 'nome'],
           ['ordem', 'ordem'],
           ['ativo', 'situação'],
           ['descricaoCliente', 'descrição para o cliente'],
+          ['papel', 'papel'],
         ],
       },
     ],

@@ -168,7 +168,7 @@ test('E1-IT-003 MySQL: parâmetro — nova vigência fecha a anterior no mês de
   );
 });
 
-test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fechado recusa ajuste (409); reabertura justificada', async () => {
+test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fechado recusa ajuste (409) e não reabre (DA-69); ajuste no mês seguinte com a referência', async () => {
   const opened = await send('POST', '/api/competencias', 'operador', { mes: '2026-09' });
   assert.equal(opened.status, 200);
   assert.equal((await send('POST', '/api/competencias', 'operador', { mes: '2026-11' })).status, 400, 'só o mês seguinte');
@@ -193,21 +193,35 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
   };
   const refused = await send('POST', `${path}/ajustes`, 'operador', adjustment);
   assert.equal(refused.status, 409);
-  assert.equal((await send('POST', `${path}/reabertura`, 'operador', { justificativa: ' ' })).status, 400);
-  await approve(await send('POST', `${path}/reabertura`, 'operador', { justificativa: 'Nota fiscal corrigida' }));
-  assert.equal(await state(), 'ABERTO');
+  // DA-69: a rota de reabertura não existe mais; o mês continua fechado.
+  const reopen = await send('POST', `${path}/reabertura`, 'operador', { justificativa: 'Nota fiscal corrigida' });
+  assert.ok([404, 405].includes(reopen.status), `reabertura: ${reopen.status}`);
+  assert.equal(await state(), 'FECHADO');
 
-  const added = await send('POST', `${path}/ajustes`, 'operador', adjustment);
-  assert.equal(added.status, 200);
-  const [row] = await query('SELECT `valor_centavos` AS v, `justificativa` AS j FROM `ajustes` WHERE `id` = ?', (await added.json()).id);
-  assert.deepEqual([String(row.v), row.j], ['-15025', 'Crédito fictício']);
-  const detail = await (await get('/api/competencias/2026-09', 'financeiro')).json();
+  // O erro vira ajuste no mês seguinte, com a referência ao mês fechado (só um mês fechado anterior do mesmo rateio).
+  assert.equal((await send('POST', '/api/competencias', 'operador', { mes: '2026-10' })).status, 200);
+  const next = '/api/competencias/2026-10/ABL';
+  const october = await (await get('/api/competencias/2026-10', 'operador')).json();
+  assert.deepEqual(october.rateios.find((r) => r.rateio === 'ABL').mesesReferencia, [{ valor: '2026-09', rotulo: '09/2026' }]);
+  assert.equal((await send('POST', `${next}/ajustes`, 'operador', { ...adjustment, mesReferencia: '2026-10' })).status, 400);
+  const added = await send('POST', `${next}/ajustes`, 'operador', { ...adjustment, mesReferencia: '2026-09' });
+  assert.equal(added.status, 200, JSON.stringify(await added.clone().json()));
+  const [row] = await query(
+    'SELECT `valor_centavos` AS v, `justificativa` AS j, `mes_referencia` AS r FROM `ajustes` WHERE `id` = ?',
+    (await added.json()).id,
+  );
+  assert.deepEqual([String(row.v), row.j, row.r], ['-15025', 'Crédito fictício', '2026-09']);
+  const detail = await (await get('/api/competencias/2026-10', 'financeiro')).json();
   assert.deepEqual(
-    detail.rateios.map((r) => [r.rateio, r.estado]),
+    detail.rateios.find((r) => r.rateio === 'ABL').ajustes.map((a) => a.mesReferencia),
+    ['09/2026'],
+  );
+  assert.deepEqual(
+    (await (await get('/api/competencias/2026-09', 'financeiro')).json()).rateios.map((r) => [r.rateio, r.estado]),
     [
       ['G3', 'ABERTO'],
       ['G1G2', 'ABERTO'],
-      ['ABL', 'ABERTO'],
+      ['ABL', 'FECHADO'],
       ['GERADOR', 'ABERTO'],
       ['LIXO', 'ABERTO'],
     ],

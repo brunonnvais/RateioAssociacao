@@ -1,12 +1,1 @@
-{
-  "E-SEC-1-RA": {
-    "decidedBy": "Bruno (DA-40, 28/10/2026; espelho da E-SEC-1 do PeopleFlow)",
-    "decidedOn": "2026-10-28",
-    "expires": "2026-11-05",
-    "reason": "Mesma dependência do PeopleFlow (Express 5.2.1 → body-parser). A correção foi publicada há menos de 2 semanas (regra das versões). O aviso está neutralizado no nosso código como no PeopleFlow: corpo compactado recusado com 415 (src/server/http/app.js) e leitores de JSON com inflate: false. Em 05/11: atualizar body-parser (e qs) e rodar o CI completo. qs GHSA-6pq8-jhm2-2vcw (moderado, abaixo do corte): o nosso código não chama o qs.",
-    "advisories": [
-      { "package": "body-parser", "id": "GHSA-27r3-jxmh-p828", "severity": "high" },
-      { "package": "qs", "id": "GHSA-6pq8-jhm2-2vcw", "severity": "moderate" }
-    ]
-  }
-}
+{}

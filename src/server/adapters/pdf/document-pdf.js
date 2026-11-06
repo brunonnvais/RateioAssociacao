@@ -1,11 +1,14 @@
 // Desenho do documento ao cliente em PDF (E6; ADR 0005): A4 retrato, uma página, no modelo visual do SIGA — faixa de título,
-// cliente com a identificação, nº de emissão, caixa do valor com o %, caixinhas, seções em tabela, participação e rodapé.
+// cliente com a identificação, nº de emissão, caixa do valor com o %, caixinhas, seções em tabela, participação e rodapé. O
+// orçamento do ABL tem desenho próprio, o do modelo OPS do SIGA (DA-61).
 // Recebe o modelo pronto do núcleo (core/documents) e só desenha. Fontes padrão do PDF (Helvetica): nada de arquivo de fonte.
 import PDFDocument from 'pdfkit';
 import { RODAPE_EMITIDO, RODAPE_PREVIA } from '../../core/documents/document-model.js';
 
 const PAGE = Object.freeze({ width: 595.28, height: 841.89, margin: 40 });
 const COLORS = Object.freeze({ band: '#0F1B2D', accent: '#F28C28', box: '#EAF4FF', line: '#3A5578', text: '#111111', muted: '#555555' });
+/** Cores do orçamento do ABL (modelo OPS do SIGA, DA-61): página branca, cabeçalho da tabela cinza e o nº OPS em destaque. */
+const ORCAMENTO_COLORS = Object.freeze({ ops: '#7B5EA7', rule: '#D9DCE1', head: '#F4F5F7', text: '#1F2329', muted: '#5F6670' });
 /**
  * As fontes padrão do PDF usam a codificação WinAnsi: o que não existe nela some do documento. Os poucos símbolos que os modelos
  * usam e que ficam de fora viram um equivalente que existe (o teste de texto do PDF pegaria o sumiço).
@@ -21,6 +24,138 @@ const sanitized = (value) =>
       : value && typeof value === 'object'
         ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitized(item)]))
         : value;
+
+/** Marca d'água da prévia. */
+function watermark(doc) {
+  doc.save().rotate(-35, { origin: [PAGE.width / 2, PAGE.height / 2] });
+  doc
+    .fillColor(COLORS.accent)
+    .opacity(0.18)
+    .font('Helvetica-Bold')
+    .fontSize(60)
+    .text('PRÉVIA', 0, PAGE.height / 2 - 30, { width: PAGE.width, align: 'center' });
+  doc.restore().opacity(1);
+}
+
+/**
+ * Orçamento do ABL no modelo OPS do SIGA (DA-61, 05/11/2026): título e nº OPS, emissor, data de emissão, destinatário, tabela
+ * do serviço, total, prazo, a frase da % de participação e a assinatura. O nº de emissão do sistema fica no rodapé. Com o
+ * logo (DA-60: o cabeçalho de todos os PDFs), ele vai à esquerda do título.
+ */
+function drawOrcamento(doc, model, { issue, preview, emitidoEm, logo }) {
+  const inner = PAGE.width - PAGE.margin * 2;
+  const left = PAGE.margin;
+  const c = ORCAMENTO_COLORS;
+  const rule = (y, color = c.rule, width = 0.6) =>
+    doc
+      .moveTo(left, y)
+      .lineTo(left + inner, y)
+      .lineWidth(width)
+      .stroke(color);
+  const issued = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short' }).format(emitidoEm);
+
+  let titleX = left;
+  if (logo) {
+    doc.image(logo, left, 36, { fit: [96, 30], align: 'left', valign: 'center' });
+    titleX = left + 106;
+  }
+
+  doc
+    .fillColor(c.text)
+    .font('Helvetica-Bold')
+    .fontSize(16)
+    .text(model.titulo, titleX, 44, { width: inner - 130 - (titleX - left), lineBreak: false, ellipsis: true });
+  doc
+    .fillColor(c.ops)
+    .font('Helvetica')
+    .fontSize(10)
+    .text(model.etiqueta, left + inner - 130, 49, { width: 130, align: 'right' });
+  rule(72);
+
+  let y = 86;
+  const [razao, ...linhas] = model.orcamento.emissor;
+  doc.fillColor(c.text).font('Helvetica-Bold').fontSize(10).text(razao, left, y, { width: inner });
+  doc.fillColor(c.muted).font('Helvetica').fontSize(8.5);
+  for (const line of linhas) doc.text(line, left, doc.y + 1, { width: inner });
+  doc.text(`Data de Emissão: ${issued}`, left, doc.y + 8, { width: inner });
+  y = doc.y + 14;
+  rule(y);
+
+  y += 14;
+  doc.fillColor(c.muted).font('Helvetica-Bold').fontSize(8.5).text('DESTINATÁRIO', left, y);
+  doc
+    .fillColor(c.text)
+    .font('Helvetica-Bold')
+    .fontSize(12)
+    .text(model.cliente, left, doc.y + 2, { width: inner });
+  doc
+    .fillColor(c.muted)
+    .font('Helvetica')
+    .fontSize(8.5)
+    .text(model.orcamento.destinatario, left, doc.y + 2, { width: inner });
+
+  // Tabela do serviço: descrição (quebra linha se longa), qtde, unidade e total.
+  const section = model.secoes[0];
+  const widths = [inner - 230, 60, 60, 110];
+  const offsets = widths.map((_, index) => widths.slice(0, index).reduce((t, w) => t + w, 0));
+  const align = ['left', 'left', 'left', 'right'];
+  y = doc.y + 22;
+  doc.rect(left, y, inner, 22).fill(c.head);
+  doc.fillColor(c.muted).font('Helvetica-Bold').fontSize(8);
+  section.colunas.forEach((label, index) =>
+    doc.text(label.toUpperCase(), left + offsets[index] + 8, y + 7, { width: widths[index] - 16, align: align[index], lineBreak: false }),
+  );
+  y += 30;
+  for (const cells of section.linhas) {
+    doc.font('Helvetica').fontSize(9);
+    const height = Math.max(12, doc.heightOfString(String(cells[0]), { width: widths[0] - 16 }));
+    cells.forEach((cell, index) => {
+      doc
+        .fillColor(c.text)
+        .font(index === 3 ? 'Helvetica-Bold' : 'Helvetica')
+        .fontSize(9)
+        .text(String(cell), left + offsets[index] + 8, y, { width: widths[index] - 16, align: align[index] });
+    });
+    y += height + 8;
+  }
+
+  y += 14;
+  rule(y, c.text, 1.2);
+  y += 12;
+  doc
+    .fillColor(c.text)
+    .font('Helvetica-Bold')
+    .fontSize(11)
+    .text(section.total[0], left, y, { width: inner / 2 });
+  doc.text(section.total[3], left + inner / 2, y, { width: inner / 2, align: 'right' });
+  y = doc.y + 16;
+  doc.fillColor(c.muted).font('Helvetica').fontSize(8.5).text(model.orcamento.prazo, left, y, { width: inner });
+  doc.text(model.orcamento.frase, left, doc.y + 2, { width: inner });
+
+  y = doc.y + 64;
+  doc
+    .moveTo(left, y)
+    .lineTo(left + 250, y)
+    .lineWidth(0.6)
+    .stroke(c.rule);
+  doc
+    .fillColor(c.muted)
+    .font('Helvetica')
+    .fontSize(8.5)
+    .text(model.orcamento.assinatura, left, y + 6);
+
+  if (preview) watermark(doc);
+
+  const footerTop = PAGE.height - PAGE.margin - 24;
+  doc.fillColor(c.muted).font('Helvetica').fontSize(7.5);
+  let footerY = footerTop;
+  for (const line of model.rodape) {
+    doc.text(line, left, footerY, { width: inner, lineBreak: false });
+    footerY += 10;
+  }
+
+  doc.text(`${model.etiqueta} · ${issue} · Página 1 de 1`, left, footerY, { width: inner, align: 'right', lineBreak: false });
+}
 
 /**
  * @param {import('../../core/documents/document-model.js').DocumentModel} model
@@ -47,6 +182,11 @@ export function renderDocumentPdf(
     doc.on('error', reject);
     const inner = PAGE.width - PAGE.margin * 2;
     const issue = preview ? 'PRÉVIA — sem valor de emissão' : `Nº emissão ${numero}${versao > 1 ? `/v${versao}` : ''}`;
+    if (model.orcamento) {
+      drawOrcamento(doc, model, { issue, preview, emitidoEm, logo });
+      doc.end();
+      return;
+    }
 
     // Faixa de título; com logo, ele vai numa placa branca à esquerda (a faixa é escura) e o título encolhe para caber numa linha.
     doc.rect(0, 0, PAGE.width, 78).fill(COLORS.band);
@@ -242,16 +382,7 @@ export function renderDocumentPdf(
     }
 
     // Prévia: marca d'água.
-    if (preview) {
-      doc.save().rotate(-35, { origin: [PAGE.width / 2, PAGE.height / 2] });
-      doc
-        .fillColor(COLORS.accent)
-        .opacity(0.18)
-        .font('Helvetica-Bold')
-        .fontSize(60)
-        .text('PRÉVIA', 0, PAGE.height / 2 - 30, { width: PAGE.width, align: 'center' });
-      doc.restore().opacity(1);
-    }
+    if (preview) watermark(doc);
 
     // Rodapé.
     doc

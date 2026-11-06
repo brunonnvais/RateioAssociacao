@@ -8,12 +8,14 @@ import { ValidationError } from '../core/shared/errors.js';
 import { formatarNumeroPtBr } from '../../shared/numero-ptbr.js';
 import { fromCents, mul, ratio, toFixed } from '../core/money/rational.js';
 import { createRouter, readBody, sendJson } from './route-helpers.js';
+import { G1G2_COST_ROLES } from '../core/g3/setup-catalog.js';
+import { MANUTENCAO_G1G2 } from '../core/g1g2/calculation.js';
 
 const ID = '([A-Za-z0-9-]{1,64})';
 const MONTH = '(\\d{4}-(?:0[1-9]|1[0-2]))';
 const SECTION = '(custos|consumos)';
 const re = (pattern) => new RegExp(`^${pattern}$`);
-const FIELDS = ['nome', 'descricaoCliente', 'ordem', 'ativo', 'inicio', 'justificativa'];
+const FIELDS = ['nome', 'descricaoCliente', 'papel', 'ordem', 'ativo', 'inicio', 'justificativa'];
 const ptbr = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value));
 const reais = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value, { casas: 2 }));
 const exact = (value) => {
@@ -39,7 +41,13 @@ function readVigenciaVersion(body) {
  */
 export function createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients, authorizer }) {
   // ---------------------------------------------------------------- cadastros (categorias)
-  const fieldsOf = (row) => ({ nome: row.nome, ordem: row.ordem, ativo: row.ativo, descricaoCliente: row.descricaoCliente ?? null });
+  const fieldsOf = (row) => ({
+    nome: row.nome,
+    ordem: row.ordem,
+    ativo: row.ativo,
+    descricaoCliente: row.descricaoCliente ?? null,
+    papel: row.papel ?? null,
+  });
   const itemBody = (item) => ({
     id: item.id,
     inicio: item.inicio,
@@ -65,7 +73,8 @@ export function createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients, au
       proximoInicio,
       podeEditar: canEdit,
       categorias: categorias.map(itemBody),
-      opcoes: { semPapeis: true },
+      // Sem "entra em A"; o único papel é o da manutenção G1/G2 (DA-23).
+      opcoes: { semPapeis: true, papeisCategoria: Object.entries(G1G2_COST_ROLES).map(([valor, role]) => ({ valor, rotulo: role.label })) },
     });
   }
 
@@ -106,7 +115,21 @@ export function createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients, au
       mes: data.month,
       versao: data.version,
       podeEditar: data.canEdit,
-      custos: data.setup.categorias.map((c) => ({ categoria: c.id, nome: c.nome, valor: reais(costs.get(c.id)?.valor) })),
+      // DA-23: na manutenção G1/G2, o valor é o total do serviço; o % vem com o lançado ou, em branco, o padrão do mês.
+      manutencaoPctPadrao: ptbr(data.manutencaoPctPadrao),
+      manutencaoPctMaximo: ptbr(data.manutencaoPctMaximo),
+      custos: data.setup.categorias.map((c) => ({
+        categoria: c.id,
+        nome: c.nome,
+        valor: reais(costs.get(c.id)?.valor),
+        manutencao: c.papel === MANUTENCAO_G1G2,
+        pctManutencao: ptbr(costs.get(c.id)?.pctManutencao),
+        // Revisão da E7.2 (M1): o lançado não combina com o papel de agora (o cadastro mudou com o mês aberto).
+        revisar:
+          costs.has(c.id) &&
+          (c.papel === MANUTENCAO_G1G2) !== (costs.get(c.id).pctManutencao !== undefined && costs.get(c.id).pctManutencao !== null),
+        justificativaManutencao: costs.get(c.id)?.justificativaManutencao ?? '',
+      })),
       consumos,
     });
   }

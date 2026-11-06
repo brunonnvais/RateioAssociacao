@@ -93,12 +93,27 @@ test('E6-DOC-002 gerador: letras sorteadas a cada documento, mapa só interno; o
   );
 });
 
-test('E6-DOC-003 lixo: cliente do contrato com as três linhas proporcionais fechando em R$ 3.500,00; cliente com 0% sem documento (DA-18c)', async () => {
+test('E6-DOC-003 lixo: o documento do cliente do contrato tem só o contrato, os ajustes e o total (DA-63); cliente com 0% sem documento (DA-18c)', async () => {
   const env = await createE1World();
+  const operador = env.as('operador');
   await loadLixoFixture(env, fixtureLixo('2026-08'));
-  await env.lixoCalc.calculate(env.as('operador'), '2026-08', 'c');
-  const { snapshot, documents } = await documentsOf(env, '2026-08', 'LIXO');
-  await textsWithoutOthers(
+  const contractId = (await env.registryStore.findClientByShortName('CLI-32')).id;
+  await env.competences.addAdjustment(
+    operador,
+    {
+      mes: '2026-08',
+      rateio: 'LIXO',
+      cliente: contractId,
+      tipo: 'VALOR',
+      valor: '-20,00',
+      justificativa: 'Crédito fictício',
+      mostrar: false,
+    },
+    'c',
+  );
+  await env.lixoCalc.calculate(operador, '2026-08', 'c');
+  const { calc, snapshot, documents } = await documentsOf(env, '2026-08', 'LIXO');
+  const texts = await textsWithoutOthers(
     env,
     documents,
     snapshot.entradas.cadastroClientes.map((c) => c.nome),
@@ -106,15 +121,29 @@ test('E6-DOC-003 lixo: cliente do contrato com as três linhas proporcionais fec
   assert.ok(!documents.some((d) => d.model.cliente === 'CLI-07'), 'CLI-07 (0%) não tem documento');
   const contract = documents.find((d) => d.model.cliente === 'CLI-32');
   const [part] = contract.model.secoes;
-  const cents = part.linhas.map(([, value]) => BigInt(value.replace(/\D/g, '')));
-  assert.equal(
-    cents.reduce((a, b) => a + b, 0n),
-    350000n,
-  );
-  assert.equal(part.total[1], 'R$ 3.500,00');
+  // Uma linha com o contrato; o ajuste manual (mesmo o não mostrado) em linha própria, para a do contrato não mudar.
+  assert.deepEqual(part.linhas, [
+    ['Valor do contrato fixo', 'R$ 3.500,00'],
+    ['Ajuste do mês', 'R$ -20,00'],
+  ]);
+  assert.equal(part.total[1], 'R$ 3.480,00');
+  // O documento inteiro (Bruno, 04/11/2026): só a parte dele — sem os custos do mês, sem o % e sem a participação com letras.
+  assert.equal(contract.model.secoes.length, 1);
+  assert.deepEqual(contract.model.participacao, []);
+  assert.equal(contract.letras, undefined);
+  assert.equal(contract.model.percentual, 'Valor do contrato fixo');
+  const text = texts.get('CLI-32');
+  for (const absent of [/Coleta \(parcela da Via\)/, /custos do mês/i, /Caminhão/, /Participação/i, /do total rateado/, /%/]) {
+    assert.doesNotMatch(text, absent);
+  }
+  // Os demais continuam com (A), (B) e (C), e o saldo do contrato fica com eles, como no cálculo (que não muda).
+  const others = documents.filter((d) => d.model.cliente !== 'CLI-32');
+  assert.ok(others.every((d) => d.model.secoes[0].linhas[2][0] === 'Custos ADM e preservação'));
+  const contractLine = calc.resultado.linhas.find((l) => l.clienteId === contractId);
+  assert.equal(BigInt(contractLine.centavos), 348000n);
 });
 
-test('E6-DOC-004 ABL: orçamento por participante; sem os dados do emissor, a emissão diz o que falta; nenhum outro cliente', async () => {
+test('E6-DOC-004 ABL: orçamento por participante no modelo OPS (DA-61); sem os dados do emissor, diz o que falta; CNPJ só se preenchido; nenhum outro cliente', async () => {
   const env = await createE1World();
   const operador = env.as('operador');
   const { lancamento } = await loadAblFixture(env);
@@ -124,14 +153,32 @@ test('E6-DOC-004 ABL: orçamento por participante; sem os dados do emissor, a em
     (error) => error.code === 'missing-parameter' && /razão social/.test(error.message),
   );
   const vig = { inicio: '2026-09', justificativa: 'Dados do emissor' };
+  const propose = (chave, valor) => env.passThrough(() => env.parameters.proposeValue(operador, { chave, valor, ...vig }, 'c'));
   for (const [chave, valor] of [
     ['emissor.razao_social', 'Associação Fictícia de Teste'],
     ['emissor.endereco', 'Rua de Teste, 100'],
     ['emissor.contato', '(11) 0000-0000'],
-    ['emissor.cnpj', '00.000.000/0001-00'],
   ]) {
-    await env.passThrough(() => env.parameters.proposeValue(operador, { chave, valor, ...vig }, 'c'));
+    await propose(chave, valor);
   }
+
+  // DA-61 (Bruno, 05/11/2026): o CNPJ do emissor é opcional — sem ele o orçamento sai, sem a linha do CNPJ.
+  const withoutCnpj = pdfText(
+    await renderDocumentPdf((await builders(env).ABL({ month: '2026-09' }))[0].model, { preview: true, compress: false }),
+  );
+  assert.doesNotMatch(withoutCnpj, /CNPJ/);
+  for (const piece of [
+    'DESTINATÁRIO',
+    'Grupo/Setor:',
+    'Participação:',
+    'Prazo de Pagamento: a combinar',
+    'Assinatura do Cliente',
+    'Data de Emissão:',
+  ]) {
+    assert.ok(withoutCnpj.includes(piece), piece);
+  }
+  assert.ok(withoutCnpj.includes('Valores deste orçamento já contemplam a % de participação cadastrada para este cliente.'));
+  await propose('emissor.cnpj', '00.000.000/0001-00');
 
   // Os dados do emissor entram antes de fechar: vigência não começa em mês fechado (DA-47), nem para texto de apresentação.
   await env.closeMonth('2026-09', 'ABL');
@@ -144,10 +191,11 @@ test('E6-DOC-004 ABL: orçamento por participante; sem os dados do emissor, a em
   );
   assert.ok(documents.every((d) => d.key === `${d.lancamentoId}_${d.clienteId}` && d.model.etiqueta === 'OPS-2026-0001'));
   const nf = documents.find((d) => d.model.cliente === 'CLI-23');
-  assert.ok(texts.get('CLI-23').includes('Total com imposto'));
+  assert.ok(texts.get('CLI-23').includes('Total com Imposto'));
   assert.ok(texts.get('CLI-23').includes('Associação Fictícia de Teste'));
-  assert.ok(texts.get('CLI-23').includes('00.000.000/0001-00'), 'o CNPJ do emissor no orçamento (QA da E6, parte 2)');
-  assert.equal(nf.model.valorRotulo, 'Total com imposto');
+  assert.ok(texts.get('CLI-23').includes('CNPJ: 00.000.000/0001-00'), 'o CNPJ do emissor no orçamento, quando preenchido');
+  assert.equal(nf.model.valorRotulo, 'Total com Imposto');
+  assert.equal(pdfPages(await renderDocumentPdf(nf.model, { numero: 'RA-2026-000777', compress: false })), 1);
 });
 
 test('E6-DOC-005 logo no cabeçalho (aprovação da E6): o arquivo padrão entra como imagem e o documento segue em uma página; arquivo que não é imagem para a subida', async () => {
@@ -191,4 +239,30 @@ test('QA da E6 (parte 1): o rodapé da prévia diz "prévia do cálculo atual"; 
   const emitted = pdfText(await renderDocumentPdf(documents[0].model, { numero: 'RA-2026-000780', compress: false }));
   assert.ok(preview.includes('Prévia do cálculo atual') && !preview.includes('mês fechado'));
   assert.ok(emitted.includes('a partir do cálculo do mês fechado'));
+});
+
+test('E6-DOC-006 orçamento ABL (DA-61) no limite: descrição e emissor longos, CNPJ só com espaços, prévia e logo — sempre uma página', async () => {
+  const { ablDocument } = await import('../../../src/server/core/documents/abl-document.js');
+  const model = ablDocument({
+    month: '2027-01',
+    lancamento: { numero: 'OPS-2027-0001', descricao: 'Serviço fictício '.repeat(13).slice(0, 200), data: '2027-01-05' },
+    participante: {
+      grupo: 'G'.repeat(40),
+      area: '99999999.99',
+      pctFixo: null,
+      emiteNf: false,
+      valorFinalCentavos: '99999999999',
+      participacao: { exato: '1/3' },
+    },
+    clientName: 'CLI-03 '.repeat(12).slice(0, 80),
+    emissor: { razaoSocial: 'R'.repeat(120), cnpj: '   ', endereco: 'E'.repeat(120), contato: 'C'.repeat(120) },
+  });
+  assert.equal(model.valorRotulo, 'Total', 'sem NF, "Total"');
+  const preview = await renderDocumentPdf(model, { preview: true, compress: false });
+  const emitted = await renderDocumentPdf(model, { numero: 'RA-2027-000001', versao: 2, compress: false, logo: loadDocumentLogo() });
+  for (const pdf of [preview, emitted]) assert.equal(pdfPages(pdf), 1);
+  assert.doesNotMatch(pdfText(preview), /CNPJ/);
+  assert.ok(pdfText(preview).includes('PRÉVIA'));
+  assert.ok(pdfText(emitted).includes('RA-2027-000001/v2'));
+  assert.match(emitted.toString('latin1'), /\/Subtype \/Image/, 'o logo também no orçamento (DA-60)');
 });

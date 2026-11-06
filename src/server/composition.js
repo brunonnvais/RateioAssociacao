@@ -153,6 +153,7 @@ export function composeApp({ prisma, logger, config }) {
     setup: g1g2Setup,
     clients: registryStore,
     competences,
+    parameters,
     ...e1,
   });
   const g1g2Calc = createG1G2CalcService({
@@ -161,6 +162,7 @@ export function composeApp({ prisma, logger, config }) {
     entries: g1g2Entries,
     competences,
     clients: registryStore,
+    parameters,
     ...e1,
   });
   competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
@@ -247,7 +249,13 @@ export function composeApp({ prisma, logger, config }) {
     builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
     render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo }),
     shuffle: cryptoShuffle,
-    spreadsheets: createSpreadsheetBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, abl }),
+    spreadsheets: createSpreadsheetBuilders({
+      clients: registryStore,
+      setups: { G1G2: g1g2Setup },
+      abl,
+      competences,
+      loginOf: (userId) => credentials.findLoginByUserId(userId),
+    }),
     renderSpreadsheet: renderWorkbook,
   });
   approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));

@@ -1,8 +1,8 @@
 // Serviço do cálculo da Energia G3 (docs/planos/e2-energia-g3.md, seção 5; DA-49). Junta o que vale no mês da competência
 // (cadastro do G3 e parâmetros pelas vigências, entradas e ajustes do mês), roda o cálculo puro (calculation.js) e grava o
 // resultado com versão e o HASH das entradas. Calcular não vai para a fila (a revisão é o fechamento, aprovado) e só vale
-// com o G3 aberto ou em conferência. No fechamento aprovado grava a FOTO das entradas e vigências usadas (DA-49): mês
-// reaberto e recalculado sem mudança nas entradas daquele mês dá o mesmo hash e os mesmos centavos.
+// com o G3 aberto ou em conferência. No fechamento aprovado grava a FOTO das entradas e vigências usadas (DA-49): o cálculo
+// de hoje de um mês fechado (que não reabre, DA-69) dá o mesmo hash e os mesmos centavos.
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';

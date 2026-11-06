@@ -1,4 +1,4 @@
-// Diálogo com um campo de texto obrigatório (motivo, justificativa): competência (voltar, reabrir, excluir ajuste) e
+// Diálogo com um campo de texto obrigatório (motivo, justificativa): competência (voltar, excluir ajuste) e
 // parâmetros (cancelar vigência, DA-48). O servidor confere o texto de novo; a mensagem de erro dele aparece no diálogo.
 import { el } from '../dom.js';
 

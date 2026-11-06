@@ -106,7 +106,7 @@ test('E2-IT-001 MySQL (DA-47): imposto que valeu em set/2026 fechado não muda (
     versao: await versao(),
   });
   assert.equal(refused.status, 409);
-  assert.match((await refused.json()).error, /09\/2026.*10\/2026.*reabra o mês/);
+  assert.match((await refused.json()).error, /09\/2026.*10\/2026.*ajuste no mês seguinte.*DA-69/);
 
   await approve(
     await send('PUT', `/api/clientes/${id}`, 'operador', {

@@ -146,7 +146,7 @@ test('ABL-TC-004 exceção e NF exigem justificativa; recusas do cálculo; alter
   assert.equal(next.numero, 'OPS-2026-0002', 'o número do excluído não volta');
 });
 
-test('ABL-TC-005 mês fechado: lançar é recusado (409); a foto guarda os lançamentos e as áreas; reaberto, o mesmo lançamento não muda', async () => {
+test('ABL-TC-005 mês fechado: lançar e alterar são recusados (409); a foto guarda os lançamentos e as áreas; a mudança de outubro não toca setembro', async () => {
   const env = await createE1World();
   const { groups, lancamento } = await loadAblFixture(env);
   const operador = env.as('operador');
@@ -161,7 +161,8 @@ test('ABL-TC-005 mês fechado: lançar é recusado (409); a foto guarda os lanç
   assert.ok(foto.entradas.areas.length > 30);
   assert.ok(foto.entradas.cadastroClientes.some((c) => c.nome === 'CLI-23' && c.fiscal[0].pctImposto === '14.25'));
 
-  // Uma área muda só a partir de outubro; reabrir setembro e regravar sem mudança: nada muda (lê a vigência de setembro).
+  // Uma área muda só a partir de outubro: o lançamento de setembro continua atual (lê a vigência de setembro) e não muda mais
+  // (DA-69: o mês fechado não reabre).
   const cli23 = (await env.ablSetup.list(operador, '2026-09')).areas.find((a) => a.nome === 'CLI-23 · G3');
   await env.passThrough(() =>
     env.ablSetup.save(
@@ -172,10 +173,11 @@ test('ABL-TC-005 mês fechado: lançar é recusado (409); a foto guarda os lanç
       'c',
     ),
   );
-  await env.passThrough(() => env.competences.requestReopen(operador, '2026-09', 'ABL', 'Conferência', 'c'));
-  assert.deepEqual(await env.abl.update(operador, created.id, { ...(await lancamento()), justificativa: 'Conferência' }, 1, 'c'), {
-    unchanged: true,
-  });
+  assert.equal((await env.abl.list(operador, '2026-09')).lancamentos[0].atual, true);
+  await assert.rejects(
+    env.abl.update(operador, created.id, { ...(await lancamento()), justificativa: 'Conferência' }, 1, 'c'),
+    code('closed'),
+  );
 });
 
 test('ABL-TC-006 a fixture do ABL não tem nome real (só CLI-xx, vacância e "Outros")', () => {

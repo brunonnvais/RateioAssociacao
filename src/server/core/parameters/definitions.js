@@ -52,6 +52,17 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   }),
   table('g3.vestiario', 'G3', 'Divisão do Relógio 6 (vestiário)', 'soma-100', { origem: '15:40' }),
   table('g3.vuc', 'G3', 'Divisão das tomadas de carro elétrico (VUC)', 'soma-100', { origem: '15:40' }),
+  // ------------------------------------------------------------------ Energia G1+G2 (13-energia.js; DA-23, Tadeu 04/11/2026)
+  value('g1g2.manutencao_pct_padrao', 'G1G2', 'Manutenção G1/G2: % padrão do lançamento', 'percentual', {
+    min: '0',
+    max: '100',
+    origem: '13:9 ("15% G1/G2"; DA-23)',
+  }),
+  value('g1g2.manutencao_pct_maximo', 'G1G2', 'Manutenção G1/G2: % máximo do lançamento', 'percentual', {
+    min: '0',
+    max: '100',
+    origem: 'DA-23 (limite de 25%, Tadeu)',
+  }),
   // ------------------------------------------------------------------ Rateio por área (18-rateios.js)
   value('abl.tx_adm_padrao', 'ABL', 'Taxa de administração padrão', 'percentual', { min: '0', max: '99.99', origem: '18:158' }),
   // O % fixo do ABL fica no cadastro de áreas, por cliente E grupo, com vigência (E4, DA-21): não é parâmetro.
@@ -114,7 +125,9 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   value('emissor.razao_social', 'ABL', 'Emissor do orçamento: razão social', 'texto', { origem: '18:1085 (E6)' }),
   value('emissor.endereco', 'ABL', 'Emissor do orçamento: endereço', 'texto', { origem: '18:1086 (E6)' }),
   value('emissor.contato', 'ABL', 'Emissor do orçamento: telefone e e-mail de contato', 'texto', { origem: '18:1087 (E6)' }),
-  value('emissor.cnpj', 'ABL', 'Emissor do orçamento: CNPJ', 'texto', { origem: 'QA da E6, parte 2 (Bruno, 02/11/2026)' }),
+  value('emissor.cnpj', 'ABL', 'Emissor do orçamento: CNPJ (opcional: só sai no orçamento se preenchido)', 'texto', {
+    origem: 'QA da E6, parte 2 (Bruno, 02/11/2026); opcional pela DA-61 (05/11/2026)',
+  }),
   // ------------------------------------------------------------------ Conferência (04-sinaleiros-conferencia.js)
   value('conferencia.variacao_max', 'TODOS', 'Variação máxima por cliente antes do alerta', 'percentual', {
     min: '0',

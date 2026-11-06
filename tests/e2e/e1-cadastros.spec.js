@@ -1,10 +1,10 @@
 // E1 no navegador real (Edge), servidor real (RA_ENV=test) e banco de TESTE ra_test_e2e. Os três roteiros do plano da E1:
 // cadastro de cliente → aprovação; nova vigência de parâmetro → aprovação; abrir mês → conferência → fechamento aprovado →
-// ajuste recusado → reabertura com justificativa → ajuste aceito. OPERADOR pede; APROVADOR aprova (DA-41). Clientes
+// ajuste recusado → sem reabertura (DA-69) → ajuste no mês seguinte com a referência ao mês fechado. OPERADOR pede; APROVADOR aprova (DA-41). Clientes
 // FICTÍCIOS (CLI-xx). Sem retry.
 import { test, expect } from '@playwright/test';
 import { openSession } from './e2e-approvals.js';
-import { deleteE2EApprovals } from './e2e-cleanup.js';
+import { deleteE2EApprovals, restoreE2EOpenRateio } from './e2e-cleanup.js';
 
 const errors = new WeakMap();
 const expected = new WeakMap(); // trechos de erro de console esperados no teste (ex.: a recusa pedida de propósito)
@@ -13,6 +13,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.afterAll(async () => {
   await deleteE2EApprovals();
+  await restoreE2EOpenRateio('2026-09', 'ABL'); // DA-69: ver a função
 });
 
 test.beforeEach(async ({ page }) => {
@@ -111,13 +112,12 @@ test('parâmetro: o leitor pt-BR recusa "1.234" na tela; nova vigência de 12,5%
   await approver.close();
 });
 
-test('competência: abrir set/2026 → conferência → fechamento aprovado → ajuste recusado → reabertura justificada → ajuste aceito', async ({
+test('competência: abrir set/2026 → conferência → fechamento aprovado → ajuste recusado → sem reabertura → ajuste em out/2026 corrigindo set/2026', async ({
   page,
   browser,
 }, testInfo) => {
-  // De propósito: o ajuste em mês fechado (409) e a reabertura sem justificativa (400).
+  // De propósito: o ajuste em mês fechado (409).
   expected.get(page).push('(Conflict) http://127.0.0.1:5191/api/competencias/2026-09/ABL/ajustes');
-  expected.get(page).push('(Bad Request) http://127.0.0.1:5191/api/competencias/2026-09/ABL/reabertura');
   const approver = await openSession(browser, 'aprovador.ficticio', testInfo.project.use.baseURL);
   await signIn(page, 'operador.ficticio');
   await page.getByRole('link', { name: 'Competências' }).click();
@@ -151,22 +151,24 @@ test('competência: abrir set/2026 → conferência → fechamento aprovado → 
   });
   expect(refused).toBe(409);
 
-  await abl.getByRole('button', { name: 'Pedir reabertura' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Enviar para aprovação' }).click();
-  await expect(dialog.getByText(/justificativa/i).last()).toBeVisible(); // vazia: recusada, o diálogo continua aberto
-  await dialog.getByLabel('Justificativa').fill('Nota fiscal corrigida (teste)');
-  await dialog.getByRole('button', { name: 'Enviar para aprovação' }).click();
-  await approver.decide(await sentForApproval(page));
+  // DA-69: mês fechado é definitivo — sem botão de reabertura; a tela diz como corrigir.
+  await expect(abl.getByRole('button', { name: /reabertura/i })).toHaveCount(0);
+  await expect(abl.getByText(/Fechado e definitivo/)).toBeVisible();
 
-  await page.goto('/competencias/2026-09');
-  await expect(abl.getByText('Aberto', { exact: true })).toBeVisible();
-  await abl.getByText('Lançar ajuste em Rateio por área (ABL)').click();
-  await abl.getByLabel('Cliente').selectOption({ label: 'CLI-01' });
-  await abl.getByLabel('Valor', { exact: true }).fill('-150,25');
-  await abl.getByLabel('Justificativa').fill('Crédito fictício');
-  await abl.getByRole('button', { name: 'Lançar ajuste' }).click();
+  // O erro de setembro vira ajuste em outubro, com a referência a setembro.
+  await page.goto('/competencias');
+  await page.getByLabel('Mês de competência').fill('2026-10');
+  await page.getByRole('button', { name: 'Abrir mês' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Competência 10/2026');
+  const ablOctober = page.getByRole('region', { name: 'Rateio por área (ABL)' });
+  await ablOctober.getByText('Lançar ajuste em Rateio por área (ABL)').click();
+  await ablOctober.getByLabel('Cliente').selectOption({ label: 'CLI-01' });
+  await ablOctober.getByLabel('Valor', { exact: true }).fill('-150,25');
+  await ablOctober.getByLabel('Justificativa').fill('Crédito fictício de set/2026');
+  await ablOctober.getByLabel('Corrige o mês (fechado)').selectOption({ label: '09/2026' });
+  await ablOctober.getByRole('button', { name: 'Lançar ajuste' }).click();
   await expect(page.getByText('Ajuste lançado e registrado na trilha.')).toBeVisible();
-  await expect(abl.getByText('CLI-01 · R$ -150,25')).toBeVisible();
+  await expect(ablOctober.getByText('CLI-01 · R$ -150,25')).toBeVisible();
+  await expect(ablOctober.getByText('Corrige o mês 09/2026')).toBeVisible();
   await approver.close();
 });

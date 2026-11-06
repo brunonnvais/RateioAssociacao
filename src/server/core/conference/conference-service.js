@@ -151,7 +151,7 @@ export function createConferenceService({ authorizer, competences, clients, para
           codigo: 'fechado-sem-calculo',
           nivel: NIVEIS.ALERTA,
           texto:
-            'Fechado sem cálculo gravado (fechamento de versão antiga, anterior à trava do fechamento, DA-54): não há cálculo para conferir com a foto. Para emitir os documentos, reabra, calcule e feche de novo.',
+            'Fechado sem cálculo gravado (fechamento de versão antiga, anterior à trava do fechamento, DA-54): não há cálculo para conferir com a foto, e o mês fechado não reabre (DA-69). Os documentos deste mês não podem ser emitidos: avise o responsável pelo sistema.',
         });
       } else if (rateio !== 'ABL' && !snapshot.calculoConfere) {
         out.push({ codigo: 'foto-nao-confere', nivel: NIVEIS.ALERTA, texto: 'A foto do fechamento não confere com o cálculo gravado.' });
@@ -164,7 +164,7 @@ export function createConferenceService({ authorizer, competences, clients, para
       out.push({
         codigo: 'mudou-depois-do-fechamento',
         nivel: NIVEIS.ALERTA,
-        texto: `Com os parâmetros e cadastros de hoje o cálculo não fecharia (${firstError.texto}). O mês fechado vale pela foto; para mudar, reabra.`,
+        texto: `Com os parâmetros e cadastros de hoje o cálculo não fecharia (${firstError.texto}). O mês fechado vale pela foto; para corrigir, use um ajuste no mês seguinte, com a referência a este mês (DA-69).`,
       });
     }
 

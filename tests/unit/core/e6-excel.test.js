@@ -68,8 +68,10 @@ function arithmetic(text) {
 /** Lê o arquivo; confere fórmula × valor guardado; devolve a aba, as linhas e quantas fórmulas há. */
 function readBack(buffer) {
   const workbook = XLSX.read(buffer, { type: 'buffer', cellFormula: true });
-  assert.equal(workbook.SheetNames.length, 1);
+  // O rateio e, por último, a aba "Ajustes" (os ajustes do mês um a um; Bruno, 04/11/2026).
+  assert.deepEqual([workbook.SheetNames.length, workbook.SheetNames.at(-1)], [2, 'Ajustes']);
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const ajustes = XLSX.utils.sheet_to_json(workbook.Sheets.Ajustes, { header: 1, raw: true });
   let formulas = 0;
   for (const [address, cell] of Object.entries(sheet)) {
     if (address.startsWith('!') || !cell.f || /^IF\(/.test(cell.f)) continue;
@@ -78,7 +80,7 @@ function readBack(buffer) {
     assert.ok(Math.abs(expected - cell.v) <= 1e-6 * Math.max(1, Math.abs(expected)), `${address} = ${cell.f}: ${expected} ≠ ${cell.v}`);
   }
 
-  return { sheet, rows: XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true }), formulas };
+  return { sheet, rows: XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true }), formulas, ajustes };
 }
 
 /** Soma da coluna "Cobrado (sistema)" nas linhas de cliente (até a linha TOTAL de cada bloco). */

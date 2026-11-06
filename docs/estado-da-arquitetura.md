@@ -17,7 +17,7 @@ de homologação para o TI), branch `feature/e7-homologacao`.
   - login próprio, com o cookie `__Host-` e a sessão revalidada no banco a cada requisição;
   - perfis como dados (ADMIN, OPERADOR, APROVADOR, FINANCEIRO, DIRETORIA), na matriz perfil × módulo × ação;
   - senha provisória sem e-mail (ADR 0004).
-- **Fila de aprovação** (ADR 0003): cadastros, parâmetros, fechamento e reabertura, emissão e reemissão, alteração do
+- **Fila de aprovação** (ADR 0003): cadastros, parâmetros, fechamento (sem reabertura desde a E7.2, DA-69), emissão e reemissão, alteração do
   lançamento ABL. Quem pede não aprova (K06). **Trilha append-only** por trigger, na mesma transação.
 - **Cadastros com vigência** (E1): clientes por código imutável (`CLI-0001`, DA-53), grupos, fiscal, contatos, parâmetros e
   divisões, competências com o estado por rateio (Aberto → Em conferência → Fechado), ajustes com justificativa.
@@ -27,7 +27,7 @@ de homologação para o TI), branch `feature/e7-homologacao`.
   - **gerador e lixo (E5)**: com 500 cenários de propriedade contra o oráculo.
 - **Saídas (E6):**
   - painel de conferência (ERRO bloqueia o fechamento; rateio fechado confere pela foto);
-  - emissão numerada `RA-AAAA-NNNNNN` pela fila, com reemissão v2 e o mês reaberto (DA-62);
+  - emissão numerada `RA-AAAA-NNNNNN` pela fila, com reemissão v2 do mesmo valor; o mês fechado é definitivo e se corrige com ajuste no mês seguinte (DA-69, que substitui a DA-62);
   - PDF de uma página por cliente, sem o nome de outro cliente, com letras sorteadas;
   - Excel interno com fórmulas vivas.
 - **Oráculo do SIGA v39.30** (ADR 0002): o código de cálculo do SIGA como gabarito de teste.

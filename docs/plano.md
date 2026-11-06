@@ -134,7 +134,7 @@ Exemplos de chaves (o catálogo completo entra na E1):
 |---|---|
 | `competencias` | mes (AAAA-MM), unique |
 | `competencia_rateios` | competencia_id, rateio (G3, G1G2, ABL, GERADOR, LIXO), estado (ABERTO, EM_CONFERENCIA, FECHADO), versão. [PROPOSTA DA-32] estado **por rateio**, porque a fatura ENEL e o lixo chegam em datas diferentes |
-| `reaberturas` | competencia_rateio_id, justificativa, approval_request_id |
+| `reaberturas` | competencia_rateio_id, justificativa, approval_request_id — **substituída pela DA-69** (E7.2): o mês fechado não reabre |
 | `g3_espelho_enel` | competencia, linha, quantidade, valor_centavos |
 | `custos_mes` | competencia, categoria_id, valor_centavos (G3 e G1+G2) |
 | `leituras_relogio` | competencia, relogio_id, leitura ou kWh |
@@ -287,7 +287,7 @@ ERRO bloqueia o fechamento; ALERTA e INFO não. "Soma ≠ 100%" vale para todos 
 2. Início: competência atual, estado de cada rateio, sinais de erro e pendências de aprovação.
 3. Clientes: lista, detalhe (grupos, fiscal, códigos, aliases, contatos).
 4. Parâmetros: por rateio, valor vigente, histórico de vigências, nova vigência (pela fila).
-5. Competências: abrir mês, estados por rateio, enviar para conferência, pedir fechamento ou reabertura.
+5. Competências: abrir mês, estados por rateio, enviar para conferência, pedir fechamento (a reabertura saiu na E7.2, DA-69).
 6. Importações: enviar arquivo, prévia, confirmar ou descartar, histórico.
 7. Energia G3: espelho ENEL, custos, relógios, consumos e câmaras, CM % (fonte e prévia dos três modos), resultado, ajustes.
 8. Energia G1+G2: custos, consumos, resultado, ajustes.

@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createE1World } from '../../helpers/e1-world.js';
+import { competencesExecutor } from '../../../src/server/core/competences/competences-service.js';
 import { assertPeriods, covers, effectiveAt, monthInSaoPaulo, nextMonth, previousMonth } from '../../../src/server/core/shared/vigencia.js';
 import { formatCnpj, isValidCnpj } from '../../../src/server/core/registry/cnpj.js';
 import { AccessDeniedError, NotFoundError, StateConflictError, ValidationError } from '../../../src/server/core/shared/errors.js';
@@ -304,7 +305,7 @@ test('E1-TC-031 fechamento recusado com ERRO no painel de conferência (agora e 
   await assert.rejects(env.approve(id), code('conference-errors'));
 });
 
-test('E1-TC-032 reabertura: justificativa obrigatória, pela fila; depois volta a aceitar ajustes', async () => {
+test('DA69-TC-001 mês FECHADO é definitivo: não reabre; o erro vira ajuste no mês seguinte, com a referência ao mês original', async () => {
   const env = await createE1World({ travaDoFechamento: false });
   const { ids } = await env.seedClients(1);
   const operador = env.as('operador');
@@ -312,10 +313,57 @@ test('E1-TC-032 reabertura: justificativa obrigatória, pela fila; depois volta 
   await env.competences.sendToReview(operador, '2026-09', 'ABL', 'c');
   await env.passThrough(() => env.competences.requestClose(operador, '2026-09', 'ABL', 'c'));
   const adjustment = { mes: '2026-09', rateio: 'ABL', cliente: ids[0], tipo: 'VALOR', valor: '-150,25', justificativa: 'Crédito fictício' };
-  await assert.rejects(env.competences.addAdjustment(operador, adjustment, 'c'), code('closed'));
-  await assert.rejects(env.competences.requestReopen(operador, '2026-09', 'ABL', ' ', 'c'), ValidationError);
-  await env.passThrough(() => env.competences.requestReopen(operador, '2026-09', 'ABL', 'Nota fiscal corrigida', 'c'));
-  await env.competences.addAdjustment(operador, adjustment, 'c');
+  await assert.rejects(
+    env.competences.addAdjustment(operador, adjustment, 'c'),
+    (error) => code('closed')(error) && /não reabre \(DA-69\)/.test(error.message),
+  );
+
+  // A reabertura não existe mais; um pedido antigo que tenha ficado na fila não executa.
+  assert.equal(env.competences.requestReopen, undefined);
+  const oldRequest = {
+    requestedBy: 'x',
+    requestedByLogin: 'x',
+    correlationId: 'c',
+    replay: { action: 'requestReopen', args: { month: '2026-09', rateio: 'ABL', reason: 'x' } },
+  };
+  assert.throws(() => competencesExecutor(env.competences)(oldRequest, {}), code('reopen-removed'));
+  assert.equal((await env.competences.get(operador, '2026-09')).competence.rateios.find((r) => r.rateio === 'ABL').estado, 'FECHADO');
+
+  // O mês seguinte: o ajuste pode dizer qual mês fechado ele corrige (só um mês fechado anterior do MESMO rateio).
+  await env.competences.open(operador, '2026-10', 'c');
+  const next = { ...adjustment, mes: '2026-10' };
+  const options = (await env.competences.get(operador, '2026-10')).competence.rateios;
+  assert.deepEqual(options.find((r) => r.rateio === 'ABL').opcoesAjuste.mesesReferencia, ['2026-09']);
+  assert.deepEqual(options.find((r) => r.rateio === 'G3').opcoesAjuste.mesesReferencia, [], 'set/2026 do G3 não foi fechado');
+  for (const mesReferencia of ['2026-10', '2026-11', '2026-08', 'setembro']) {
+    await assert.rejects(
+      env.competences.addAdjustment(operador, { ...next, mesReferencia }, 'c'),
+      code('invalid-reference'),
+      mesReferencia,
+    );
+  }
+  await assert.rejects(
+    env.competences.addAdjustment(operador, { ...next, rateio: 'G3', mesReferencia: '2026-09' }, 'c'),
+    code('invalid-reference'),
+  );
+  await assert.rejects(
+    env.competences.addAdjustment(operador, { ...next, mesReferencia: '2026-09', justificativa: ' ' }, 'c'),
+    ValidationError,
+  );
+  const { id } = await env.competences.addAdjustment(
+    operador,
+    { ...next, mesReferencia: '2026-09', justificativa: 'Leitura de set/2026 corrigida' },
+    'c',
+  );
+  await env.competences.addAdjustment(operador, { ...next, valor: '10,00' }, 'c'); // o ajuste comum continua igual
+  const listed = (await env.competences.get(operador, '2026-10')).competence.rateios.find((r) => r.rateio === 'ABL').ajustes;
+  assert.deepEqual(
+    listed.map((a) => a.mesReferencia),
+    ['2026-09', null],
+  );
+  const { entries } = await env.world.auditStore.listPage({ entityType: 'adjustment', entityId: id, offset: 0, limit: 10 });
+  assert.equal(entries[0].after['Corrige o mês'], '09/2026');
+  assert.equal(entries[0].after.Justificativa, 'Leitura de set/2026 corrigida');
 });
 
 test('E1-TC-033 ajustes: centavos exatos, justificativa, zero recusado, exclusão marca (não apaga) e trilha com a exceção DA-42', async () => {

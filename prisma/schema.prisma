@@ -277,7 +277,7 @@ model Competencia {
   @@map("competencias")
 }
 
-/// Estado de cada rateio da competência (DA-32): ABERTO → EM_CONFERENCIA → FECHADO (aprovado); reabertura pela fila.
+/// Estado de cada rateio da competência (DA-32): ABERTO → EM_CONFERENCIA → FECHADO (aprovado); fechado é definitivo (DA-69).
 model CompetenciaRateio {
   id            String      @id @db.VarChar(36)
   competenciaId String      @map("competencia_id") @db.VarChar(36)
@@ -302,6 +302,8 @@ model Ajuste {
   /// KWH_EXIBICAO: kWh decimal canônico em texto
   kwh                 String?           @db.VarChar(40)
   justificativa       String            @db.VarChar(500)
+  /// DA-69: o mês FECHADO (AAAA-MM) do mesmo rateio que este ajuste corrige; nulo no ajuste comum
+  mesReferencia       String?           @map("mes_referencia") @db.VarChar(7)
   mostrar             Boolean
   criadoPor           String            @map("criado_por") @db.VarChar(36)
   criadoEm            DateTime          @map("criado_em") @db.DateTime(3)
@@ -419,6 +421,10 @@ model CustoMes {
   ordem       Int
   categoriaId String @map("categoria_id") @db.VarChar(36)
   valor       String @db.VarChar(40)
+  /// DA-23 (G1+G2): na categoria de manutenção, o % do G1/G2 (texto canônico) aplicado ao valor total; nulo nas demais
+  pctManutencao           String? @map("pct_manutencao") @db.VarChar(40)
+  /// DA-23: justificativa obrigatória quando o % é diferente do padrão
+  justificativaManutencao String? @map("justificativa_manutencao") @db.VarChar(500)
 
   @@unique([mes, rateio, categoriaId])
   @@map("custos_mes")

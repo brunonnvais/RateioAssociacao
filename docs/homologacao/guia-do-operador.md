@@ -23,7 +23,7 @@ cadastro ou fecha um mês sozinho: **outra pessoa aprova**.
 | Perfil | O que faz |
 |---|---|
 | **Operador** | Lança as contas e leituras do mês, calcula, pede o fechamento e a emissão dos demonstrativos, pede mudanças de cadastro |
-| **Aprovador** | Aprova (ou recusa) os pedidos: cadastros, valores, fechamento, reabertura, emissão |
+| **Aprovador** | Aprova (ou recusa) os pedidos: cadastros, valores, fechamento, emissão (o mês fechado não reabre, DA-69) |
 | **Financeiro** | Consulta os rateios e os cadastros, baixa os demonstrativos e o Excel |
 | **Diretoria** | Consulta os rateios, os cadastros e a trilha (quem fez o quê) |
 | **Administrador** | Cuida dos usuários e dos perfis |
@@ -55,6 +55,37 @@ ajustes do mês e lançar ou excluir um lançamento do ABL. **Alterar** um lanç
 | **Cadastros do G1+G2** | Categorias de custo |
 | **Cadastros do ABL** | Área de cada cliente em cada grupo e o modelo do comunicado (um só ativo) |
 
+**Modelo do comunicado do ABL (sugerido pela Facilities):** em **Cadastros do ABL › Modelo do comunicado › Novo modelo**, cole
+o texto abaixo (os campos entre chaves duplas são trocados pelos valores de cada participante do lançamento):
+
+```text
+Assunto: COMUNICADO VS ANHANGUERA | {{descricao}}
+
+Olá, bom dia,
+
+Informamos que foi realizado(a) {{descricao}}, contemplando todas as etapas técnicas necessárias para garantir o pleno funcionamento das instalações.
+
+Conforme diretrizes operacionais e responsabilidades atribuídas ao condômino, a manutenção preventiva e corretiva das instalações internas, bem como a utilização correta das redes, são essenciais para evitar recorrências e preservar a infraestrutura comum do empreendimento.
+
+Para sua ciência e providências, seguem os dados correspondentes à sua participação no serviço realizado. Solicitamos, por gentileza, a programação do pagamento conforme os prazos habituais.
+
+Cliente: {{cliente}}
+Área (ABL m²): {{area}}
+Participação: {{participacao}}%
+Valor: R$ {{valor}}
+Referente a: {{numOps}} — {{data}}
+
+Permanecemos à disposição para quaisquer esclarecimentos adicionais.
+
+Atenciosamente,
+VS Anhanguera
+Gestão Administrativa Condomínio
+```
+
+**Orçamento do ABL:** sai no modelo do orçamento OPS — emissor, data de emissão, destinatário (grupo, área ou % fixo e
+participação), o serviço, "Total com Imposto", prazo de pagamento e a assinatura do cliente. Os dados do emissor ficam em
+**Parâmetros** (`emissor.*`); o **CNPJ** só aparece se estiver preenchido.
+
 **Vigência:** cada valor vale **a partir de um mês**. Para mudar um valor, crie uma **Nova vigência** a partir do mês em que ele
 passa a valer: o valor antigo continua valendo para os meses anteriores. Uma vigência não pode começar num mês já fechado.
 
@@ -76,7 +107,7 @@ Na competência, abra o rateio:
 | Rateio | Botão | O que lançar (cada parte tem o seu "Gravar") |
 |---|---|---|
 | Energia G3 | **Abrir Energia G3 do mês** | Campos do mês, Espelho da fatura ENEL, Custos do mês, Leituras dos relógios, Consumos e CM % da planilha, Câmaras. A manutenção designada tem o botão **Copiar do mês anterior** (só preenche; você confere e grava) |
-| Energia G1+G2 | **Abrir Energia G1+G2 do mês** | Custos do mês e Consumos (kWh) |
+| Energia G1+G2 | **Abrir Energia G1+G2 do mês** | Custos do mês e Consumos (kWh). Na **manutenção** (categoria com o papel "Manutenção G1/G2"), lance o **valor total do serviço** e confira a **Manutenção G1/G2 (%)**, que já vem com 15%; vai de 0 a 25%, e um % diferente de 15% pede **justificativa** (DA-23) |
 | ABL (área) | **Abrir ABL do mês** | **Novo lançamento**: descrição, data, valor, grupos e participantes. Exceção de pagamento e NF diferente pedem justificativa |
 | Gerador | **Abrir Gerador do mês** | Ocorrências (quedas de energia), com data e hora da queda e do retorno. Mais de 72 horas pede **Confirmo a duração** |
 | Lixo orgânico | **Abrir Lixo orgânico do mês** | Valores do mês (lixo G1/G2, lixo G3, CADRI) |
@@ -103,7 +134,7 @@ Na competência, abra o **Painel de conferência**. Cada rateio tem uma luz:
 
 1. Na competência, clique em **Enviar para conferência** no rateio. Para corrigir algo, **Voltar para lançamento**.
 2. Clique em **Pedir fechamento**. O aprovador vê o resumo e aprova.
-3. **Mês fechado não muda.** Para corrigir, veja a seção 8.
+3. **Mês fechado é definitivo**: não reabre. Para corrigir, veja a seção 8.
 
 No ABL sem nenhum lançamento no mês, o fechamento pede a confirmação "nenhum lançamento neste mês".
 
@@ -114,8 +145,8 @@ No ABL sem nenhum lançamento no mês, o fechamento pede a confirmação "nenhum
 3. Clique em **Pedir a emissão**. Aprovado, cada cliente recebe o seu PDF com número (`RA-2026-000001`, …).
 4. Baixe o PDF de cada cliente na lista "Documentos emitidos". Cada um mostra **só o próprio cliente**: os outros aparecem
    agrupados ou como letras (A, B, C…).
-5. **Baixar o Excel interno**: o rateio inteiro, com todos os clientes e as fórmulas. **É só para uso interno**: não envie a
-   cliente.
+5. **Baixar o Excel interno**: o rateio inteiro, com todos os clientes e as fórmulas, e a aba **Ajustes** (cada ajuste do
+   mês: cliente, valor, justificativa, autor, data e o mês que ele corrige). **É só para uso interno**: não envie a cliente.
 
 ## 7. Ajustes do mês
 
@@ -125,17 +156,22 @@ Na competência, cada rateio aberto tem o quadro de ajuste:
 2. Calcule de novo depois de um ajuste.
 3. Para desfazer, **Excluir ajuste**, com o motivo. Nada se apaga: o ajuste fica marcado como excluído.
 
+No lixo, o ajuste do **cliente do contrato fixo** aparece sempre no demonstrativo dele, em linha própria, mesmo com "Mostrar
+no demonstrativo" desmarcado: o documento dele mostra só o valor do contrato, os ajustes e o total (DA-63).
+
 ## 8. Corrigir depois de fechado
 
-1. Na competência, clique em **Pedir reabertura** no rateio e escreva o motivo. O aprovador aprova.
-2. Corrija as entradas, **Calcular de novo**, confira o painel e feche de novo (seção 6.5).
-3. Em **Demonstrativos**, clique em **Pedir a emissão**:
-   - só o documento do cliente **cujo valor mudou** ganha uma nova versão, com o **mesmo número** (ex.: `RA-2026-000012/v2`);
-   - o anterior fica como **Substituído**;
-   - os demais continuam valendo;
-   - um cliente novo recebe um número novo.
+O mês fechado **não reabre** (decisão do Tadeu, DA-69). Um erro achado depois do fechamento vira **ajuste no mês seguinte**:
 
-Para reemitir um documento sem mudança de valor (ex.: segunda via), use **Reemitir**, com o motivo.
+1. Abra a competência do mês seguinte (ou a que estiver aberta) e o quadro de ajuste do mesmo rateio (seção 7).
+2. Escolha o cliente, o valor (negativo é crédito) e escreva a **justificativa**.
+3. Em **Corrige o mês (fechado)**, escolha o mês do erro. O demonstrativo mostra "Ajuste referente a Set/2026" (se "Mostrar no
+   demonstrativo" estiver marcado), e a trilha guarda a referência.
+4. Calcule de novo, feche e emita o mês seguinte normalmente.
+
+O documento emitido com um erro **de texto** (ex.: segunda via, endereço) se corrige com **Reemitir**, com o motivo: sai uma
+nova versão com o **mesmo número** e o **mesmo valor** (ex.: `RA-2026-000012/v2`), e a anterior fica como **Substituído**. A
+reemissão nunca muda o valor. Os demonstrativos de um mês saem uma vez só: "Pedir a emissão" de novo é recusado.
 
 ## 9. Mensagens comuns
 
@@ -145,7 +181,7 @@ Para reemitir um documento sem mudança de valor (ex.: segunda via), use **Reemi
 | "Quem gerou o pedido não pode aprová-lo" | Outra pessoa precisa aprovar |
 | "… mudaram depois do último cálculo …: calcule de novo antes de fechar" | Clique em **Calcular de novo** e peça o fechamento outra vez |
 | "O painel de conferência tem erro: …" | Abra o **Painel de conferência**, corrija o item vermelho e calcule de novo |
-| "… está fechado: reabra o mês para corrigir" | O mês está fechado. Veja a seção 8 |
+| "… está fechado e não reabre (DA-69): corrija com um ajuste no mês seguinte" | O mês está fechado. Veja a seção 8 |
 | "Já existe uma alteração deste registro esperando aprovação" | Espere a decisão do pedido anterior |
 | "Você não tem permissão para …" | O seu perfil não faz isso. Fale com o administrador |
 | "Origem da requisição não permitida" | Entre pelo endereço exato que o TI passou |
