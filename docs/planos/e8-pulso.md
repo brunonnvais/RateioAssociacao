@@ -50,7 +50,8 @@ O volume antigo fica para o Bruno apagar quando quiser (`docker volume rm rateio
 5. Revisão independente (outro agente) e Trilha A–K em `docs/auditoria/e8.md`.
 6. Aceite do Bruno → merge → tag `checkpoint/e8-approved` → pacote da tag → cópia no OneDrive → push.
 
-## 6. Perguntas ao Bruno
-1. O número dos demonstrativos fica `RA-AAAA-NNNNNN` (o "RA" do rateio) ou passa a outro prefixo?
-2. A grafia é **Pulso** (como nome próprio) nas telas, ou **PULSO** em maiúsculas?
-3. Renomear o repositório no GitHub e a pasta local (hoje `RateioAssociacao`) fica para quando você pedir.
+## 6. Perguntas ao Bruno — respondidas no aceite da E8 (06/11/2026)
+1. Número dos demonstrativos: **fica `RA-AAAA-NNNNNN`** (RA = documento de rateio). Os módulos de Facilities terão prefixos
+   próprios quando emitirem documentos.
+2. Grafia: **"Pulso"** em textos e telas; o logo pode usar PULSO.
+3. Pasta local (`RateioAssociacao`) e repositório no GitHub: **ficam como estão** por enquanto.

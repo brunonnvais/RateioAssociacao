@@ -1,7 +1,10 @@
 # Fase 2 do Pulso — Facilities do Departamento Condomínio (o resto do SIGA)
 
-**Situação:** PROPOSTA — **só o plano, sem código**, aguardando a aprovação do Bruno (decisão do Tadeu de 06/11/2026: o Pulso cobre, além dos 5 rateios, as atividades de Facilities). Nada aqui é decisão. Onde o código é ambíguo, o ponto
-virou pergunta (seção 14), sem palpite.
+**Situação:** **aceito pelo Bruno como direção em 06/11/2026, SEM código ainda** (decisão do Tadeu de 06/11/2026: o Pulso
+cobre, além dos 5 rateios, as atividades de Facilities). Decidido até aqui: G1 e G8 (tudo dentro do Pulso, mesmo login e menu),
+F4 adiada até a resposta da G6 e migração do histórico por módulo, dentro de cada entrega (seção 15). O resto não é decisão:
+onde o código é ambíguo, o ponto virou pergunta (seção 14), sem palpite. A ordem das entregas é ajustada depois da reunião de
+06/11 (seção 0.1).
 **Data:** 06/11/2026.
 **Base de regras:** SIGA v39.30 (`docs/referencia/SIGA_v39.30_codigo-fonte/`, build de 21/10/2026), lido só como especificação
 de regra, nunca como arquitetura. Também foram lidos o relatório de auditoria (`Relatorio_Auditoria_SIGA_v39.30.pdf`), o PMBOK de
@@ -38,9 +41,29 @@ Clientes aparecem como "cliente" e pessoas pelo papel (operador, técnico de cam
    (NL-09).
 5. A leitura encontrou **22 problemas que não estão entre os 41 da auditoria** (seção 11), entre eles a correção de leitura do
    hidrômetro que multiplica valores com casa decimal (NL-01) e dois cálculos diferentes de consumo diário (NL-02).
-6. Proposta de ordem (seção 15): **F1 base comum de Facilities → F2 Cloro → F3 Hidrômetro → F4 Captura em campo (substitui o
-   SIGA Campo e a caixa @SIGA) → F5 ATIVA → F6 ATA → F7 Painel inicial e relatórios → F8 Migração do histórico e desligamento do
-   SIGA**, com a mesma disciplina do rateio (plano → código → testes → revisão independente → Trilha A–K → aprovação do Bruno).
+6. Proposta de ordem (seção 15, a ajustar depois da reunião de 06/11): **F1 base comum de Facilities → F2 Cloro → F3
+   Hidrômetro → F5 ATIVA → F6 ATA → F7 Painel inicial e relatórios**, cada uma com a migração do histórico do seu módulo; a
+   **F4 Captura em campo** (substitui o SIGA Campo e a caixa @SIGA) fica adiada até a resposta da G6. Mesma disciplina do rateio
+   (plano → código → testes → revisão independente → Trilha A–K → aprovação do Bruno).
+
+## 0.1 Perguntas para a reunião de 06/11
+
+Só estas vão para a reunião; as demais da seção 14 ficam para depois. Com as respostas, a ordem das entregas (seção 15) é
+ajustada.
+
+1. **Módulos em uso:** dos módulos do SIGA (Cloro, Hidrômetro/Poços, ATIVA, ATA, Home; e os legados ocultos OPS e Cronograma de
+   Implementação, seção 1), quais são usados hoje, por quem e com que frequência?
+2. **O que é feito fora do SIGA:** que atividades de Facilities do Departamento Condomínio são feitas hoje em planilha, papel,
+   e-mail ou WhatsApp, fora do SIGA, e deveriam entrar no Pulso?
+3. **G2.** Quem usa cada módulo? Há técnico de campo com usuário próprio? Quais perfis novos (como dado) e quais ações (ver,
+   lançar, corrigir, importar, aprovar parâmetro)?
+4. **G3.** O histórico do SIGA (leituras, fotos, base de compras, atas) deve ser migrado? A partir de que data? As fotos antigas
+   também?
+5. **G4.** Correção ou anulação de leitura: basta justificativa + trilha, ou precisa de aprovação de outra pessoa (como os
+   parâmetros)?
+6. **G7.** Por quanto tempo o SIGA e o Pulso convivem nesses módulos, e quem decide o desligamento das caixas @SIGA?
+7. **AT1.** O sistema de compras tem relatório agendado ou API, em vez de Excel manual? Quais são os layouts oficiais das duas
+   planilhas (base RQ/CG e RQs pendentes)? (Mesma situação da DA-28.)
 
 ---
 
@@ -297,7 +320,7 @@ de cloro" (`PMBOK` seções 4 e 8). O código só importa JSON (`03:728`). Pergu
 - **Offline:** se o ponto não tem sinal, uma fila local no celular com envio posterior cria o risco SC-13 de novo; precisa de
   decisão (pergunta SC5).
 - **Transição:** enquanto o SIGA Campo existir, uma importação única e conferida dos arquivos da pasta (com prévia, esquema e
-  hash) para o histórico; depois, as caixas @SIGA são desligadas (F8).
+  hash) para o histórico; depois, as caixas @SIGA são desligadas (na F4, quando a G7 disser quando).
 
 ---
 
@@ -566,6 +589,8 @@ são parâmetro; a proposta é justificativa + trilha (como os ajustes do rateio
 ### Gerais (G)
 - **G1.** Quais módulos entram na fase 2: Cloro, Hidrômetro, ATIVA, ATA? O OPS (ocorrências) e o Cronograma de Implementação,
   descontinuados no SIGA (`03:23-26`), voltam ou ficam de fora?
+  **Respondida pelo Tadeu (06/11/2026): tudo dentro do Pulso, mesmo login e menu.** Quais módulos estão de fato em uso (e,
+  com isso, a OP1) vai para a reunião de 06/11 (seção 0.1).
 - **G2.** Quem usa cada módulo? Há técnico de campo com usuário próprio? Quais perfis novos (como dado) e quais ações (ver,
   lançar, corrigir, importar, aprovar parâmetro)?
 - **G3.** O histórico do SIGA (leituras, fotos, base de compras, atas) deve ser migrado? A partir de que data? As fotos antigas
@@ -578,6 +603,7 @@ são parâmetro; a proposta é justificativa + trilha (como os ajustes do rateio
   captura em campo não substitui o SIGA Campo.
 - **G7.** Por quanto tempo o SIGA e o Pulso convivem nesses módulos, e quem decide o desligamento das caixas @SIGA?
 - **G8.** Esses módulos ficam no Pulso (mesmo login, mesmo menu) ou num sistema separado?
+  **Respondida pelo Tadeu (06/11/2026): no Pulso, mesmo login e mesmo menu.**
 
 ### Cloro (C)
 - **C1.** Qual a base da faixa 0,20–2,00 mg/L (`03:88`): norma, contrato, laudo? É a mesma para todos os pontos? Quem pode mudar,
@@ -663,23 +689,27 @@ código + testes (unitários, integração no MySQL `pulso_test_*`, E2E, aceite 
 rastreabilidade dos 41 → **aprovação explícita do Bruno** → merge → tag `checkpoint/fN-approved`. Toda migration preserva dados
 (DA-50) e tem teste sobre base preenchida. Nenhuma entrega começa sem aprovação da anterior.
 
+**Escolhido pelo Bruno (06/11/2026):** (1) a **migração do histórico é por módulo**: cada entrega F2–F6 traz a importação
+conferida do backup JSON do SIGA do seu módulo (lista permitida de chaves, esquema, contagens e somas conferidas, relatório de
+rejeições, fotos antigas como anexos com hash), com roteiro e pacote de homologação, em vez de uma F8 grande no fim; (2) a **F4
+fica adiada até a resposta da G6**: o Cloro e o Hidrômetro rodam com lançamento na tela pelo operador, e o SIGA Campo continua
+no SIGA até a decisão. A ordem abaixo é ajustada depois da reunião de 06/11 (seção 0.1).
+
 | Entrega | Conteúdo | Depende de | Por que nesta posição |
 |---|---|---|---|
 | **F1 — Base comum de Facilities** | cadastro de locais (pontos de cloro, poços) e medidores com vigência; anexos (ADR: banco × volume, hash, tipo, tamanho, metadados, cópia e restauração); perfis e ações novos como dado; parâmetros de Facilities no catálogo; modelo de "anular com justificativa"; extensão do oráculo (`scripts/oraculo/`) para `03`, `09`, `10`, `19` | G1, G2, G4, G5; ADR de anexos | tudo depois usa ponto por ID, anexo e parâmetro; é o equivalente da E1 |
-| **F2 — Cloro** | lançamento na tela, painel (CL-R6 a R13), alertas, tabela, CSV, faixa com vigência, correção/anulação com trilha | F1; C1–C9 | menor módulo, valor regulatório, valida a base sem depender do campo |
-| **F3 — Hidrômetro / Poços** | leituras, uma regra de consumo diário (H2), virada pelo cadastro do medidor, metas e tarifa com vigência, painel e alertas; aceite contra `hdDailyPoco` (`09:72-102`) como oráculo | F1; H1–H9 | mesmo padrão do Cloro, com mais cálculo; corrige NL-01/02/21 |
-| **F4 — Captura em campo** | página para celular (técnico de campo) para Cloro e Hidrômetro, com foto como anexo; importação única e conferida dos arquivos da pasta @SIGA; fim das caixas por pasta | F2, F3; **G6 (rede)**, SC1–SC7 | maior risco (rede, celular, offline); só faz sentido com os módulos de destino prontos |
-| **F5 — ATIVA** | importação das planilhas do sistema de compras no servidor (esquema, limite, prévia, hash do arquivo), pendências e prazo de atraso, acompanhamento com autor, consulta, texto para WhatsApp | F1; AT1–AT10; reabre A02 | independente do campo, mas depende de layout externo (como a DA-28) e de LGPD |
-| **F6 — ATA** | temas, itens, atualizações com autor, filtros, Excel de acompanhamento, importação do modelo "Table 1" com prévia | F1; AA1–AA6 | baixo risco e baixo acoplamento; pode subir para depois da F2 se o gestor priorizar |
+| **F2 — Cloro** | lançamento na tela, painel (CL-R6 a R13), alertas, tabela, CSV, faixa com vigência, correção/anulação com trilha; migração do histórico do Cloro | F1; C1–C9; G3 | menor módulo, valor regulatório, valida a base sem depender do campo |
+| **F3 — Hidrômetro / Poços** | leituras, uma regra de consumo diário (H2), virada pelo cadastro do medidor, metas e tarifa com vigência, painel e alertas; aceite contra `hdDailyPoco` (`09:72-102`) como oráculo; migração do histórico do Hidrômetro | F1; H1–H9; G3 | mesmo padrão do Cloro, com mais cálculo; corrige NL-01/02/21 |
+| **F4 — Captura em campo (ADIADA até a G6)** | página para celular (técnico de campo) para Cloro e Hidrômetro, com foto como anexo; importação única e conferida dos arquivos da pasta @SIGA; fim das caixas por pasta | F2, F3; **G6 (rede)**, SC1–SC7, G7 | maior risco (rede, celular, offline); só faz sentido com os módulos de destino prontos; entra na ordem quando a G6 for respondida |
+| **F5 — ATIVA** | importação das planilhas do sistema de compras no servidor (esquema, limite, prévia, hash do arquivo), pendências e prazo de atraso, acompanhamento com autor, consulta, texto para WhatsApp; migração da base histórica (AT9) | F1; AT1–AT10; G3; reabre A02 | independente do campo, mas depende de layout externo (como a DA-28) e de LGPD |
+| **F6 — ATA** | temas, itens, atualizações com autor, filtros, Excel de acompanhamento, importação do modelo "Table 1" com prévia; migração do histórico das atas | F1; AA1–AA6; G3 | baixo risco e baixo acoplamento; pode subir para depois da F2 se o gestor priorizar |
 | **F7 — Painel inicial e relatórios** | Home por perfil (cartões dos módulos visíveis), destaques, relatórios consolidados | F2–F6; HM1 | só faz sentido com os módulos prontos |
-| **F8 — Migração do histórico e desligamento** | importação conferida do backup JSON do SIGA por módulo (lista permitida de chaves, esquema, contagens e somas conferidas, relatório de rejeições); fotos antigas como anexos com hash; roteiro com dados reais; pacote de homologação; desligamento das caixas @SIGA | todas; G3, G7, SC7, OP1 | depois de tudo validado; é o equivalente da E7 |
+| ~~F8 — Migração do histórico e desligamento~~ | **retirada (Bruno, 06/11/2026):** a migração vai por módulo, dentro de cada F2–F6; o desligamento de cada módulo no SIGA segue a G7 | — | — |
 
-**Alternativas para o Bruno decidir:**
+**Alternativa ainda aberta (decidir depois da reunião de 06/11):**
 - **ATA antes do Hidrômetro** (F6 → posição 3): entrega valor rápido ao gestor e não depende de nenhuma decisão técnica difícil.
-- **Migração por módulo** (cada F2–F6 já traz a importação do histórico do seu módulo) em vez de uma F8 grande: reduz o risco de
-  uma migração única, mas obriga cada entrega a tratar o backup JSON do SIGA.
-- **F4 adiada** enquanto a G6 não tiver resposta: o Cloro e o Hidrômetro rodam com lançamento na tela pelo operador, e o SIGA
-  Campo continua no SIGA até a decisão.
+
+**Já decididas (Bruno, 06/11/2026):** migração por módulo (no lugar da F8) e F4 adiada até a G6 (ver acima).
 
 **Riscos da fase (para o plano):** rede do celular (G6); layouts do sistema de compras (AT1); dados pessoais em fotos, atas e na
 base de compras (G5, DA-66); armazenamento e cópia das fotos (ADR da F1); segundo mantenedor (DA-67) com um sistema maior.
