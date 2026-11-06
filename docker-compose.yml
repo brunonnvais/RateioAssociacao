@@ -1,6 +1,6 @@
 # MySQL 8.4 local (Development + Teste) do Pulso. Valores vêm do arquivo .env (não versionado); ver .env.example.
 # Porta 3320 só em 127.0.0.1: não conflita com os MySQL de outros projetos desta máquina (o PeopleFlow usa a 3310).
-# Container e volume próprios (rateio-*): nada é compartilhado com outro projeto.
+# Container e volume próprios (pulso-*): nada é compartilhado com outro projeto.
 services:
   mysql:
     # Imagem fixada por digest (a mesma tag 8.4 não muda por baixo).

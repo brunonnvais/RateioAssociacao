@@ -1,7 +1,7 @@
 // Prova do pacote da homologação numa "máquina limpa" simulada (E7), seguindo os passos do roteiro de subida
 // (docs/homologacao/roteiro-de-subida.md): copia o pacote para uma pasta temporária (como o TI recebe), confere o SHA-256 das
 // imagens (passo 1), carrega as imagens SÓ dos arquivos do pacote (2), preenche o .env (3), sobe num projeto do Docker isolado
-// (ra-pacote-teste, volumes vazios) (4), pega a chave da cópia sem mostrá-la (5), faz a cópia e a restauração (6), cria os dois
+// (pulso-pacote-teste, volumes vazios) (4), pega a chave da cópia sem mostrá-la (5), faz a cópia e a restauração (6), cria os dois
 // primeiros administradores e entra (7), troca o logo (8). Com --atualizar-de <pasta de um pacote mais antigo>, instala o
 // antigo primeiro e ATUALIZA para o novo como no passo 9, conferindo que os dados ficam. No fim apaga só o que criou.
 // E7.1: antes, confere que nenhum arquivo de texto do pacote tem CRLF e roda o apêndice Linux do roteiro num container Linux.
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pacote = join(root, 'dist', 'Pulso-homologacao');
-const PROJECT = 'ra-pacote-teste';
+const PROJECT = 'pulso-pacote-teste';
 // A do pacote (8543); --porta usa outra, para um ambiente separado no servidor onde a homologação já ocupa a 8543 (roteiro de
 // teste com dados reais, seção 3). O teste para se a porta estiver ocupada.
 const portArg = process.argv.indexOf('--porta');
@@ -43,7 +43,7 @@ if (busy.split('\n').some((line) => line.includes(`:${PORT}->`) && !line.startsW
   fail(`A porta ${PORT} já está em uso por outro container: o teste não mexe nele. Libere a porta e rode de novo.`);
 }
 
-const work = mkdtempSync(join(tmpdir(), 'ra-maquina-limpa-'));
+const work = mkdtempSync(join(tmpdir(), 'pulso-maquina-limpa-'));
 const dir = join(work, 'Pulso-homologacao');
 const copias = join(work, 'copias');
 const compose = (args, options = {}) =>
@@ -235,7 +235,7 @@ function linuxAppendix(folder) {
 async function up(version = null) {
   compose(['up', '-d'], { stdio: 'inherit' });
   const ambiente = await waitUp(240, version);
-  if (!ambiente) fail('O sistema não respondeu em 4 minutos (veja: docker compose -p ra-pacote-teste logs app).');
+  if (!ambiente) fail('O sistema não respondeu em 4 minutos (veja: docker compose -p pulso-pacote-teste logs app).');
   if (ambiente.ambiente !== 'homologacao' || ambiente.faixa !== 'HOMOLOGAÇÃO') fail(`Ambiente errado: ${JSON.stringify(ambiente)}`);
   ok(`passo 4: HTTPS em ${BASE}: faixa ${ambiente.faixa}, versão ${ambiente.versao}`);
   return ambiente;
@@ -286,7 +286,7 @@ try {
   }
   const env = readFileSync(join(dir, '.env.homolog.exemplo'), 'utf8')
     .replace(/^PULSO_ENDERECO=.*$/m, `PULSO_ENDERECO=${BASE}`)
-    .replace(/^PULSO_BACKUP_PASTA=.*$/m, `PULSO_BACKUP_PASTA=${copias}`); // como o roteiro manda (ex.: D:\copias\rateio)
+    .replace(/^PULSO_BACKUP_PASTA=.*$/m, `PULSO_BACKUP_PASTA=${copias}`); // como o roteiro manda (ex.: D:\copias\pulso)
   writeFileSync(join(dir, '.env'), env);
   publishPort();
   ok('passo 3: .env com PULSO_ENDERECO e PULSO_BACKUP_PASTA (sem nenhuma senha)');

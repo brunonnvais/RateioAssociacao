@@ -100,7 +100,7 @@ after(async () => {
 
 /** Aplica as migrations listadas (prisma migrate deploy numa cópia da pasta só com elas). */
 function migrate(database, names) {
-  const dir = mkdtempSync(join(tmpdir(), 'ra-migracoes-'));
+  const dir = mkdtempSync(join(tmpdir(), 'pulso-migracoes-'));
   try {
     cpSync(join(root, 'prisma', 'schema.prisma'), join(dir, 'schema.prisma'));
     cpSync(join(root, 'prisma', 'migrations', 'migration_lock.toml'), join(dir, 'migrations', 'migration_lock.toml'));

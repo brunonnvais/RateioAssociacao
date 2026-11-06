@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
     healthcheck:
       # a senha vai pelo ambiente (MYSQL_PWD), não pela linha de comando (revisão da E7, B8)
-      test: ['CMD-SHELL', 'MYSQL_PWD="$$(cat /segredos/db_password)" mysql -h127.0.0.1 -ura_app -N -e "SELECT 1" > /dev/null 2>&1']
+      test: ['CMD-SHELL', 'MYSQL_PWD="$$(cat /segredos/db_password)" mysql -h127.0.0.1 -upulso_app -N -e "SELECT 1" > /dev/null 2>&1']
       interval: 5s
       timeout: 5s
       retries: 60

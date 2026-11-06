@@ -40,7 +40,7 @@ export function loadConfig(env = process.env) {
     throw new Error('PULSO_JWT_SECRET deve ter pelo menos 32 caracteres.');
   }
 
-  // Origem pública (ex.: https://rateio.exemplo): com ela, a proteção CSRF compara a origem completa.
+  // Origem pública (ex.: https://pulso.exemplo): com ela, a proteção CSRF compara a origem completa.
   const publicOrigin = env.PULSO_PUBLIC_ORIGIN ? parseOrigin(env.PULSO_PUBLIC_ORIGIN) : null;
   // Homologação e produção rodam atrás do proxy HTTPS — o endereço público é obrigatório e precisa ser https (a proteção de
   // origem compara com ele, não com o cabeçalho Host; revisão da E0, B5).
@@ -65,7 +65,7 @@ function parseOrigin(value) {
   try {
     url = new URL(value);
   } catch {
-    throw new Error('PULSO_PUBLIC_ORIGIN inválida (ex.: https://rateio.exemplo).');
+    throw new Error('PULSO_PUBLIC_ORIGIN inválida (ex.: https://pulso.exemplo).');
   }
 
   if (url.origin !== value.replace(/\/$/, '')) {

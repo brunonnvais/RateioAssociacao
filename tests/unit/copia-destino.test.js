@@ -19,7 +19,7 @@ test('COPIA-TC-001 recusa AppData\\Local\\Temp (qualquer usuário, maiúsculas o
 test('COPIA-TC-002 aceita OneDrive e rede; nome parecido com "Temp" fora dessas pastas não confunde', () => {
   for (const path of [
     String.raw`C:\Users\fulano\OneDrive - Grupo Serbom\TI\Copias\RateioAssociacao`,
-    String.raw`\\servidor-ti\copias\rateio`,
+    String.raw`\\servidor-ti\copias\pulso`,
     String.raw`C:\Users\fulano\AppData\Local\Templates`,
     String.raw`D:\TemporariosAntigos`,
   ]) {

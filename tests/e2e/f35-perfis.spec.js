@@ -181,7 +181,7 @@ test.describe('ADMIN administra perfis', () => {
       await page.goto('/perfis?busca=facilities');
       await expect(page.locator('.pf-grid-table tbody tr')).toHaveCount(1);
       const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV' }).click()]);
-      expect(download.suggestedFilename()).toMatch(/^rateio-perfis-\d{4}-\d{2}-\d{2}\.csv$/);
+      expect(download.suggestedFilename()).toMatch(/^pulso-perfis-\d{4}-\d{2}-\d{2}\.csv$/);
       const bytes = await readFile(await download.path());
       expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
       expect(bytes.subarray(3).toString('utf8')).toBe(

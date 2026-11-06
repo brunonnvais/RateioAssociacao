@@ -28,7 +28,7 @@ const tag = version.replace(/[^A-Za-z0-9._-]/g, '-');
 const appImage = `pulso-homolog:${tag}`;
 
 // cópia limpa do commit (sem arquivos não gravados nem ignorados)
-const work = mkdtempSync(join(tmpdir(), 'ra-pacote-'));
+const work = mkdtempSync(join(tmpdir(), 'pulso-pacote-'));
 try {
   const archive = join(work, 'codigo.tar');
   run('git', ['archive', '--format=tar', '-o', archive, commit]);

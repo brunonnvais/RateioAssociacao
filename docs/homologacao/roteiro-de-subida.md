@@ -20,7 +20,7 @@ pacote (`npm run guias:docx`). Responsável pelo sistema: **Bruno Novais** (TI).
 | T2 | **Nome fixo** na rede interna (ex.: `pulso-homolog`) e **IP fixo** | Endereço de quem testa e do certificado |
 | T3 | **Certificado HTTPS** para esse nome (da autoridade interna da empresa): os arquivos `cert.pem` e `key.pem` | Conexão segura. Sem ele, o sistema gera um certificado próprio e o navegador mostra um aviso |
 | T4 | **Firewall**: entrada **só na TCP 8543**, só da rede interna | Só o HTTPS fica visível |
-| T5 | **Pasta para as cópias de segurança** (local, ex.: `D:\copias\rateio`), incluída no backup da empresa, com guarda de 14 dias | Cópia diária cifrada |
+| T5 | **Pasta para as cópias de segurança** (local, ex.: `D:\copias\pulso`), incluída no backup da empresa, com guarda de 14 dias | Cópia diária cifrada |
 | T6 | **Cofre de senhas** da empresa para guardar a **chave da cópia** | Sem a chave, nenhuma cópia pode ser restaurada |
 | T7 | **Quem administra** a máquina (nomes) | Saber quem pode ver o banco e o `.env` |
 
@@ -70,7 +70,7 @@ Cada comando termina com `Loaded image: ...`.
 2. Preencha **só** estes valores:
    - `PULSO_ENDERECO`: o endereço do sistema, com `https` e a porta 8543. Exemplo: `https://pulso-homolog:8543`. Tem de ser
      **exatamente** o endereço que as pessoas vão digitar.
-   - `PULSO_BACKUP_PASTA`: a pasta das cópias do item T5. Exemplo: `D:\copias\rateio`. A pasta precisa existir.
+   - `PULSO_BACKUP_PASTA`: a pasta das cópias do item T5. Exemplo: `D:\copias\pulso`. A pasta precisa existir.
    - `PULSO_BACKUP_HORA` e `PULSO_BACKUP_DIAS`: já vêm com 02:00 e 14 dias. Mude só se precisar.
 3. Copie o certificado da empresa para a pasta `certificado`, com os nomes **`cert.pem`** (o certificado) e **`key.pem`** (a
    chave).
@@ -218,7 +218,7 @@ completa**, com banco, cópia e administradores próprios, ao lado da primeira:
    - `COMPOSE_PROJECT_NAME=pulso-homologacao-ago` (outro nome: assim nada se mistura com a primeira instalação);
    - `PULSO_PORTA=8643` (outra porta);
    - `PULSO_ENDERECO=https://pulso-homolog:8643` (com a mesma porta);
-   - `PULSO_BACKUP_PASTA` numa pasta **própria** (ex.: `D:\copias\rateio-ago`).
+   - `PULSO_BACKUP_PASTA` numa pasta **própria** (ex.: `D:\copias\pulso-ago`).
 3. Libere no firewall a TCP **8643**, só da rede interna, só enquanto durar o teste.
 4. Os administradores são **pessoas reais** (passo 7). Nenhum usuário fictício.
 5. Terminado o teste, avise o Bruno antes de desligar. Os dados dessa instalação seguem as mesmas regras da primeira.
@@ -238,7 +238,7 @@ O servidor da homologação está em compras (pré-requisito N2). Para não para
 | ☐ | **Disco cifrado** (BitLocker) | A estação pode ser levada |
 | ☐ | **Sem suspensão nem hibernação**, ligada 24 h nos dias de teste (inclusive à noite: a cópia é às 02:00) | O sistema e a cópia param se a estação dormir |
 | ☐ | **Atualizações do Windows** com reinício só fora do horário de teste | Um reinício no meio do teste derruba o sistema |
-| ☐ | **Cópias também fora da estação**: `PULSO_BACKUP_PASTA` numa pasta **local** (ex.: `D:\copias\rateio`; o Docker Desktop não enxerga unidade de rede mapeada nem caminho `\\servidor\pasta`) e uma **tarefa agendada** do Windows, às 03:00, que copia essa pasta para uma pasta de rede incluída no backup da empresa (ex.: `robocopy D:\copias\rateio \\servidor\copias\rateio /E`). Confira no dia seguinte que o arquivo da noite chegou à rede | Se a estação falhar, a cópia sobrevive |
+| ☐ | **Cópias também fora da estação**: `PULSO_BACKUP_PASTA` numa pasta **local** (ex.: `D:\copias\pulso`; o Docker Desktop não enxerga unidade de rede mapeada nem caminho `\\servidor\pasta`) e uma **tarefa agendada** do Windows, às 03:00, que copia essa pasta para uma pasta de rede incluída no backup da empresa (ex.: `robocopy D:\copias\pulso \\servidor\copias\pulso /E`). Confira no dia seguinte que o arquivo da noite chegou à rede | Se a estação falhar, a cópia sobrevive |
 | ☐ | Firewall: entrada **só na TCP 8543**, só da rede interna (como no T4) | Só o HTTPS fica visível |
 | ☐ | Depois de cada reinício: `docker compose ps -a` (passo 4) | Confirma que voltou |
 
@@ -258,7 +258,7 @@ Os passos são os mesmos, com estes comandos no lugar dos do PowerShell (na past
 |---|---|
 | 1. Conferir as imagens | `sha256sum -c SHA256SUMS.txt` (as duas linhas terminam com `OK`) |
 | 2. Carregar | `docker load -i imagens/rateio.tar` e `docker load -i imagens/mysql.tar` |
-| 3. Configurar | `cp .env.homolog.exemplo .env` e `nano .env`. Caminhos no formato do Linux (ex.: `PULSO_BACKUP_PASTA=/srv/copias/rateio`) |
+| 3. Configurar | `cp .env.homolog.exemplo .env` e `nano .env`. Caminhos no formato do Linux (ex.: `PULSO_BACKUP_PASTA=/srv/copias/pulso`) |
 | 7. Primeiros administradores | Antes: `sudo chown 1000:1000 primeiro-acesso && sudo chmod 700 primeiro-acesso` (o sistema roda com o usuário 1000 e grava ali). No comando, a linha continua com `\` no fim, não com o acento grave |
 | 9. Atualizar | **Na pasta do pacote novo**: `find . -mindepth 1 -maxdepth 1 ! -name .env ! -name certificado ! -name logo ! -name primeiro-acesso -exec cp -a -t /opt/pulso/Pulso-homologacao {} +` (copia tudo para a pasta instalada, menos o `.env` e as três pastas; só usa comandos que vêm em qualquer Linux) |
 
