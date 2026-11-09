@@ -284,29 +284,38 @@ const schedulerDigest = (folder) =>
     .digest('hex')
     .slice(0, 12);
 
-/** O resumo do agendador em execução: o da última linha "Cópia de segurança diária…" do log (null se não imprime). */
+/**
+ * O agendador em execução, pelo log: quantas partidas ("Cópia de segurança diária…") o serviço já fez e o resumo da última
+ * (null se ela não imprime o resumo: versão anterior à E8.4).
+ */
 function runningScheduler() {
   const starts = compose(['logs', '--no-log-prefix', 'copia-seguranca'])
     .split('\n')
     .filter((line) => line.startsWith('Cópia de segurança diária'));
-  if (!starts.length) return undefined; // ainda não começou
-  return /Agendador ([0-9a-f]{12})\./.exec(starts.at(-1))?.[1] ?? null;
+  return { starts: starts.length, digest: /Agendador ([0-9a-f]{12})\./.exec(starts.at(-1) ?? '')?.[1] ?? null };
 }
 
-/** E8.4: o agendador em execução é o do script do pacote (espera até 30 s pela linha do log, depois de subir ou reiniciar). */
-async function checkRunningScheduler(folder, label) {
+/**
+ * E8.4: o agendador em execução é o do script do pacote e partiu DEPOIS de `after` partidas (espera até 30 s pela linha do
+ * log). Com o mesmo script nas duas versões, só a partida nova prova que o reinício aconteceu (revisão da E8.4).
+ */
+async function checkRunningScheduler(folder, label, after = 0) {
   const expected = schedulerDigest(folder);
-  let running;
-  for (let tries = 0; tries < 30 && running !== expected; tries += 1) {
+  let running = { starts: 0, digest: null };
+  const good = () => running.starts > after && running.digest === expected;
+  for (let tries = 0; tries < 30 && !good(); tries += 1) {
     running = runningScheduler();
-    if (running !== expected) await new Promise((done) => setTimeout(done, 1000));
+    if (!good()) await new Promise((done) => setTimeout(done, 1000));
   }
 
-  if (running !== expected) {
-    fail(`${label}: o agendador de cópia em execução (${running ?? 'sem resumo: versão anterior'}) não é o do pacote (${expected}).`);
+  if (running.starts <= after) fail(`${label}: o serviço de cópia não partiu de novo (${running.starts} partida(s) no log).`);
+  if (running.digest !== expected) {
+    fail(
+      `${label}: o agendador de cópia em execução (${running.digest ?? 'sem resumo: versão anterior'}) não é o do pacote (${expected}).`,
+    );
   }
 
-  ok(`${label}: o agendador de cópia em execução é o do pacote (${expected})`);
+  ok(`${label}: o agendador de cópia em execução é o do pacote (${expected}), partida nº ${running.starts} do serviço`);
 }
 
 /** E8.4: o comando de reinício do serviço de cópia, como o passo 9 do roteiro do pacote o escreve (o teste roda o que o TI lê). */
@@ -314,7 +323,11 @@ function restartCommand(folder) {
   const roteiro = readFileSync(join(folder, 'roteiro-de-subida.md'), 'utf8');
   const command = /\n\d+\. Reinicie o serviço de cópia:\s*```powershell\s*\n\s*docker compose ([^\n]+)\n/.exec(roteiro)?.[1];
   if (!command) fail('O passo 9 do roteiro do pacote não manda reiniciar o serviço de cópia.');
-  return command.trim().split(/\s+/);
+  const args = command.trim().split(/\s+/);
+  // só o reinício do serviço de cópia roda aqui: um erro de digitação no roteiro (ex.: "down -v") não é executado
+  if (args.join(' ') !== 'restart copia-seguranca')
+    fail(`O passo 9 do roteiro manda "docker compose ${args.join(' ')}" para o serviço de cópia.`);
+  return args;
 }
 
 async function up(version = null) {
@@ -438,13 +451,13 @@ try {
     await up(version);
     const before = runningScheduler();
     ok(
-      before === schedulerDigest(dir)
-        ? 'passo 9.6: depois do up -d, o agendador de cópia já era o novo (o compose recriou o serviço)'
-        : `passo 9.6: depois do up -d, o agendador de cópia em execução ainda é o da versão anterior (${before ?? 'sem resumo'})`,
+      before.digest === schedulerDigest(dir)
+        ? `passo 9.6: depois do up -d, o resumo do agendador em execução já é o do pacote (o script não mudou ou o compose recriou o serviço; ${before.starts} partida(s))`
+        : `passo 9.6: depois do up -d, o agendador de cópia em execução ainda é o da versão anterior (${before.digest ?? 'sem resumo'})`,
     );
     const restart = restartCommand(dir);
     compose(restart, { stdio: 'inherit' });
-    await checkRunningScheduler(dir, `passo 9.7 (docker compose ${restart.join(' ')})`);
+    await checkRunningScheduler(dir, `passo 9.7 (docker compose ${restart.join(' ')})`, before.starts);
     if (version === installed.versao) fail('A versão não mudou: o pacote novo é o mesmo do antigo.');
     if (count('users') !== users) fail('O número de usuários mudou na atualização.');
     if (count('audit_entries') < audit) fail('A trilha perdeu registros na atualização.');

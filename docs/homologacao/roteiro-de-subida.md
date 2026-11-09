@@ -184,8 +184,10 @@ emissões.
    docker compose restart copia-seguranca
    ```
 
-   O `up -d` não reinicia esse serviço (a configuração dele não muda), e ele continuaria rodando o agendador da versão
-   anterior. Confira com `docker compose logs --tail 1 copia-seguranca`: a linha "Cópia de segurança diária…" é de agora.
+   Quando a configuração desse serviço não muda, o `up -d` não o reinicia, e ele continuaria rodando o agendador da versão
+   anterior. Confira com `docker compose logs --timestamps --tail 1 copia-seguranca`: a linha é "Cópia de segurança
+   diária…", com a hora de agora. Se a hora for antiga, ou vier outra mensagem, rode o `restart` de novo; se continuar,
+   mande a linha ao Bruno.
 8. Confira no navegador a versão nova na faixa **HOMOLOGAÇÃO**. É a mesma do `VERSAO.txt` novo.
 
 **Se a atualização falhar** (o `migracao` termina com erro, ou o sistema não sobe):
