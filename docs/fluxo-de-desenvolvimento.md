@@ -20,3 +20,11 @@ Mesmo fluxo do PeopleFlow, adaptado ao Pulso (prompt do projeto, seção 6).
 ## QA
 - Roteiro no navegador com usuários fictícios, também em largura de celular (390 px).
 - Falha intermitente é defeito até prova em contrário.
+
+### Testes instáveis a acompanhar
+Toda falha intermitente entra aqui, com a data e a entrega. **Se a mesma falha voltar em outra entrega, investigar a causa**
+antes de seguir (não basta rodar de novo).
+
+| Desde | Teste | Falha | Situação |
+|---|---|---|---|
+| 09/11/2026 (E8.3) | `tests/unit/http-auth.test.js` | Na 1ª rodada do `npm run ci`, o arquivo falhou ao carregar um módulo: `Error: UNKNOWN: unknown error, lstat 'C:\'` (no `realpathSync` do carregador de módulos do Node, no Windows). Sozinho, 12 de 12; a 2ª rodada inteira passou. A E8.3 não toca nesse arquivo | Acompanhar (1 ocorrência). Suspeitas a conferir se voltar: antivírus ou OneDrive segurando o disco durante o teste, ou o Node 24 no Windows |
