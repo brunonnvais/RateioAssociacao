@@ -5,6 +5,7 @@
 // primeiros administradores e entra (7), troca o logo (8). Com --atualizar-de <pasta de um pacote mais antigo>, instala o
 // antigo primeiro e ATUALIZA para o novo como no passo 9, conferindo que os dados ficam. No fim apaga só o que criou.
 // E7.1: antes, confere que nenhum arquivo de texto do pacote tem CRLF e roda o apêndice Linux do roteiro num container Linux.
+// E8.3: e simula 4 noites do agendador da cópia de segurança (uma cópia por noite, com o relógio atrasado ou adiantado).
 // Uso: npm run pacote:testar [-- --atualizar-de dist/Pulso-homologacao-anterior] [--manter] [--porta 8643]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -253,6 +254,27 @@ function linuxAppendix(folder) {
   ok(`apêndice Linux: os comandos do roteiro rodaram em ${image.split(':')[0]} (Debian), na pasta /opt/pulso/Pulso-homologacao`);
 }
 
+/**
+ * E8.3: o agendador da cópia do PACOTE faz uma cópia por noite com o relógio do container atrasado, adiantado ou exato
+ * (tests/pacote/agendador-copia.sh), na imagem do serviço copia-seguranca do pacote, sem rede.
+ */
+function schedulerTest(folder) {
+  const composeFile = readFileSync(join(folder, 'docker-compose.homolog.yml'), 'utf8');
+  const image = /\n {2}copia-seguranca:\s*\n\s+image: (\S+)/.exec(composeFile)?.[1];
+  if (!image) fail('O compose do pacote não tem a imagem do serviço copia-seguranca.');
+  const result = spawnSync(
+    'docker',
+    [
+      ...['run', '--rm', '--user', '0', '--network', 'none'],
+      ...['-v', `${join(folder, 'backup')}:/backup:ro`, '-v', `${join(root, 'tests', 'pacote')}:/teste:ro`],
+      ...['--entrypoint', 'bash', image, '/teste/agendador-copia.sh'],
+    ],
+    { encoding: 'utf8' },
+  );
+  for (const line of result.stdout.split('\n').filter((l) => l.startsWith('AGENDADOR ✔'))) ok(line.slice(12));
+  if (result.status !== 0) fail(`Agendador da cópia:\n${result.stdout}${result.stderr}`);
+}
+
 async function up(version = null) {
   compose(['up', '-d'], { stdio: 'inherit' });
   const ambiente = await waitUp(240, version);
@@ -305,6 +327,8 @@ try {
   if (!older) {
     step('Caminho do Linux: os comandos do apêndice do roteiro, num container Linux');
     linuxAppendix(pacote);
+    step('Agendador da cópia de segurança: uma cópia por noite com o relógio atrasado, adiantado ou exato');
+    schedulerTest(pacote);
   }
   const env = readFileSync(join(dir, '.env.homolog.exemplo'), 'utf8')
     .replace(/^PULSO_ENDERECO=.*$/m, `PULSO_ENDERECO=${BASE}`)
@@ -353,6 +377,8 @@ try {
     checkAndLoad(pacote);
     step('Caminho do Linux do pacote novo: os comandos do apêndice do roteiro, num container Linux');
     linuxAppendix(pacote);
+    step('Agendador da cópia de segurança do pacote novo');
+    schedulerTest(pacote);
     const keep = new Set(['.env', 'certificado', 'primeiro-acesso', ...(existsSync(join(dir, 'logo')) ? ['logo'] : [])]);
     for (const name of readdirSync(pacote).filter((n) => !keep.has(n))) {
       rmSync(join(dir, name), { recursive: true, force: true });

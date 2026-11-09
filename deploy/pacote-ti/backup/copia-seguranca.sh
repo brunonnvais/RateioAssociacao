@@ -104,21 +104,43 @@ restore_test() {
   echo "RESTAURAÇÃO OK: $(echo "${restored}" | wc -l) tabelas restauradas, ${rows} linhas (o banco em uso tem ${live_rows} agora)."
 }
 
-case "${1:-agendar}" in
-  agora) copy_now ;;
-  testar-restauracao) restore_test ;;
-  agendar)
-    echo "Cópia de segurança diária às ${HOUR} (horário de São Paulo), guardando ${DAYS} dias, em ${DIR}."
-    while true; do
-      now=$(date +%s)
-      next=$(date -d "today ${HOUR}" +%s)
-      [ "${next}" -le "${now}" ] && next=$(date -d "tomorrow ${HOUR}" +%s)
-      sleep $((next - now))
-      copy_now || true # a falha já foi registrada; tenta de novo no dia seguinte
+# Agendador (E8.3). O sleep conta o tempo decorrido, e o relógio do container (na máquina virtual do Docker Desktop) pode andar
+# uns segundos por dia diferente dele: o sleep acordava antes da hora pelo relógio, e o laço antigo, ainda antes da hora "de
+# hoje", fazia uma segunda cópia. Agora: (1) acordou antes da hora pelo relógio, espera o que falta; (2) depois de copiar, a
+# próxima é sempre no DIA SEGUINTE ao da cópia, na hora marcada (nunca "hoje" de novo e nunca pulando um dia).
+# As funções pequenas existem para o teste (tests/pacote/agendador-copia.sh) trocar o relógio e a espera.
+now_epoch() { date +%s; }
+wait_for() { sleep "$1"; }
+slot_on() { date -d "$1 ${HOUR}" +%s; }                                # dia (AAAA-MM-DD) → a hora marcada nesse dia
+day_after() { date -d "@$(($(date -d "$1 12:00" +%s) + 86400))" +%F; } # pelo meio-dia: imune a horário de verão
+
+schedule() {
+  local now next today copy_day
+  now=$(now_epoch)
+  today=$(date -d "@${now}" +%F)
+  next=$(slot_on "${today}")
+  if [ "${next}" -le "${now}" ]; then next=$(slot_on "$(day_after "${today}")"); fi
+  while true; do
+    while now=$(now_epoch) && [ "${now}" -lt "${next}" ]; do
+      wait_for $((next - now)) # se acordar antes da hora pelo relógio, a volta espera o que falta
     done
-    ;;
-  *)
-    echo 'Uso: agendar | agora | testar-restauracao'
-    exit 1
-    ;;
-esac
+    copy_day=$(date -d "@${now}" +%F) # o dia da cópia, pelo relógio do container
+    copy_now || true                  # a falha já foi registrada; tenta de novo no dia seguinte
+    next=$(slot_on "$(day_after "${copy_day}")")
+  done
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  case "${1:-agendar}" in
+    agora) copy_now ;;
+    testar-restauracao) restore_test ;;
+    agendar)
+      echo "Cópia de segurança diária às ${HOUR} (horário de São Paulo), guardando ${DAYS} dias, em ${DIR}."
+      schedule
+      ;;
+    *)
+      echo 'Uso: agendar | agora | testar-restauracao'
+      exit 1
+      ;;
+  esac
+fi
