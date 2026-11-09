@@ -788,6 +788,35 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Contagem dos ícones:** o cabeçalho do sprite diz "46 símbolos", mas o arquivo e o inventório do handoff têm 48. Vale o
   arquivo.
 
+### DA-73 — Aba "Contas" pedida pelo Pedro
+- **Situação:** ABERTA. Pedido do Pedro, repassado pelo Bruno em 09/11/2026. **Sem código** até a resposta do Pedro e a
+  aprovação do Bruno.
+- **Pedido:** uma aba "Contas" no Pulso, "para fazer as contas de que ele precisa". **Não existe no SIGA**, então não há código
+  de referência (a regra geral "vale o SIGA" não se aplica): tudo o que a aba fizer precisa vir dos exemplos do Pedro.
+- **Interpretações possíveis e o que cada uma exige do sistema:**
+
+  | # | Interpretação | O que é | Trilha | Aprovação | O resultado pode virar valor cobrado? | Peso no sistema |
+  |---|---|---|---|---|---|---|
+  | A | **Calculadora / rascunho livre** | Uma folha de contas soltas (números, operações, anotações), como uma calculadora com memória ou um bloco de notas com conta | Não precisa da trilha de negócio (não muda dado oficial); no máximo o registro de que a folha foi criada ou apagada | Não | **Não.** Para virar cobrança, o valor teria de ser digitado de novo na tela do rateio, que tem as próprias travas (painel de conferência, aprovação) | Pequeno: folhas por usuário, sem regra de negócio. Risco: virar uma "planilha paralela" sem conferência, o que o Pulso existe para evitar |
+  | B | **Simulação de rateio antes de lançar** | Rodar o cálculo real de um rateio com valores hipotéticos, sem gravar no mês. Ex.: o orçamento ABL por cliente com um valor estimado; "quanto cada cliente pagaria no G3 se a fatura viesse X" | Não grava dado oficial; a simulação pode ser guardada com autor e data (útil para justificar uma decisão), mas não entra na trilha das competências | Não para simular. **Sim** para transformar a simulação em lançamento: ela vira um pedido comum de alteração do mês, aprovado por outra pessoa (K06) | **Só passando pelo lançamento normal**: a simulação nunca emite PDF ao cliente nem fecha mês; no máximo preenche a tela do lançamento, que segue o fluxo (painel, aprovação, fechamento) | Médio: reaproveita o cálculo de `src/server/core` (o mesmo do mês, sem duplicar regra), com uma tela por rateio ou só para os que o Pedro usar. Os PDFs de simulação, se houver, saem com a marca d'água "SIMULAÇÃO" |
+  | C | **Registro das contas de consumo / faturas** | Lançar as contas que chegam (ENEL, água, gás, lixo, gerador: valor, vencimento, período, nº da fatura, anexo) e acompanhar o que já foi rateado | **Sim**, trilha append-only como qualquer dado oficial | **Sim**, se a conta registrada alimentar o rateio (vira a fonte do valor do mês); se for só controle de pagamento, a definir | **Sim, indiretamente**: a fatura registrada passa a ser a origem do valor rateado (ex.: o espelho ENEL do G3), então precisa das mesmas travas do lançamento | Grande: tabela nova com vigência, anexos (armazenamento, tamanho, tipo), migration com teste sobre base preenchida (DA-50), e a ligação com as competências. Sobrepõe-se em parte ao que o G3 já recebe (espelho ENEL, DA-04) e pode ser assunto da Fase 2 (Facilities), não dos rateios |
+
+- **Combinações:** as três não se excluem. A e B são isoladas do dado oficial; C é dado oficial. Uma entrega pode começar por
+  uma só, conforme os exemplos.
+- **Perguntas para o Pedro:**
+  1. Mande **2 ou 3 exemplos reais** das contas que você faz hoje fora do SIGA (a planilha, o papel ou a foto da conta), dizendo
+     de onde vem cada número e para onde vai o resultado.
+  2. Com que frequência você faz essas contas (todo mês, quando chega uma fatura, quando um cliente pergunta, antes de um
+     orçamento)?
+  3. O resultado da conta **vira valor cobrado** de algum cliente, vira um orçamento enviado, ou é só para você conferir ou
+     responder uma pergunta?
+  4. Alguém precisa ver ou aprovar essas contas depois (Tadeu, Financeiro), ou elas são só suas?
+  5. É conta de um dos 5 rateios (G3, G1+G2, ABL, gerador, lixo) ou de outra coisa (outra conta de consumo, outro serviço)?
+  6. Você precisa guardar a conta para consultar depois (e mostrar como chegou ao número), ou ela pode ser descartada?
+  7. Hoje você usa calculadora, Excel ou outra ferramenta? O que nela falta ou dá trabalho?
+- **Proposta (até a resposta):** nenhuma. A aba não entra em nenhuma entrega até os exemplos. Se os exemplos forem do tipo B,
+  a recomendação é começar pela simulação do orçamento ABL, que reaproveita o cálculo existente e não cria dado oficial.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
