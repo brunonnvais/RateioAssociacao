@@ -271,8 +271,9 @@ function schedulerTest(folder) {
     ],
     { encoding: 'utf8' },
   );
-  for (const line of result.stdout.split('\n').filter((l) => l.startsWith('AGENDADOR ✔'))) ok(line.slice(12));
-  if (result.status !== 0) fail(`Agendador da cópia:\n${result.stdout}${result.stderr}`);
+  if (result.error) fail(`Agendador da cópia: o docker não rodou (${result.error.message}).`);
+  for (const line of (result.stdout ?? '').split('\n').filter((l) => l.startsWith('AGENDADOR ✔'))) ok(line.slice(12));
+  if (result.status !== 0) fail(`Agendador da cópia:\n${result.stdout ?? ''}${result.stderr ?? ''}`);
 }
 
 async function up(version = null) {
@@ -327,7 +328,9 @@ try {
   if (!older) {
     step('Caminho do Linux: os comandos do apêndice do roteiro, num container Linux');
     linuxAppendix(pacote);
-    step('Agendador da cópia de segurança: uma cópia por noite com o relógio atrasado, adiantado ou exato');
+    step(
+      'Agendador da cópia de segurança: uma cópia por noite (relógio atrasado, adiantado, exato, subida na hora, 23:59 com atraso, suspensão longa)',
+    );
     schedulerTest(pacote);
   }
   const env = readFileSync(join(dir, '.env.homolog.exemplo'), 'utf8')

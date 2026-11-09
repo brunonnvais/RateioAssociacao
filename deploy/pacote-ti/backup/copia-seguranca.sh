@@ -107,26 +107,34 @@ restore_test() {
 # Agendador (E8.3). O sleep conta o tempo decorrido, e o relógio do container (na máquina virtual do Docker Desktop) pode andar
 # uns segundos por dia diferente dele: o sleep acordava antes da hora pelo relógio, e o laço antigo, ainda antes da hora "de
 # hoje", fazia uma segunda cópia. Agora: (1) acordou antes da hora pelo relógio, espera o que falta; (2) depois de copiar, a
-# próxima é sempre no DIA SEGUINTE ao da cópia, na hora marcada (nunca "hoje" de novo e nunca pulando um dia).
+# próxima é a do DIA SEGUINTE ao da cópia feita (o dia da hora marcada, não o do relógio depois de um atraso que passou da
+# meia-noite), nunca "hoje" de novo e sem pular um dia; (3) se esse horário já passou (máquina suspensa por dias), a próxima é
+# a primeira hora marcada que ainda vem, sem uma rajada de cópias atrasadas.
 # As funções pequenas existem para o teste (tests/pacote/agendador-copia.sh) trocar o relógio e a espera.
 now_epoch() { date +%s; }
 wait_for() { sleep "$1"; }
 slot_on() { date -d "$1 ${HOUR}" +%s; }                                # dia (AAAA-MM-DD) → a hora marcada nesse dia
 day_after() { date -d "@$(($(date -d "$1 12:00" +%s) + 86400))" +%F; } # pelo meio-dia: imune a horário de verão
 
-schedule() {
-  local now next today copy_day
-  now=$(now_epoch)
+# A primeira hora marcada a partir de agora (inclusive agora: subir na hora marcada copia já).
+upcoming_slot() {
+  local now=$1 today
   today=$(date -d "@${now}" +%F)
-  next=$(slot_on "${today}")
-  if [ "${next}" -le "${now}" ]; then next=$(slot_on "$(day_after "${today}")"); fi
+  if [ "$(slot_on "${today}")" -ge "${now}" ]; then slot_on "${today}"; else slot_on "$(day_after "${today}")"; fi
+}
+
+schedule() {
+  local now next slot_day
+  next=$(upcoming_slot "$(now_epoch)")
   while true; do
     while now=$(now_epoch) && [ "${now}" -lt "${next}" ]; do
       wait_for $((next - now)) # se acordar antes da hora pelo relógio, a volta espera o que falta
     done
-    copy_day=$(date -d "@${now}" +%F) # o dia da cópia, pelo relógio do container
-    copy_now || true                  # a falha já foi registrada; tenta de novo no dia seguinte
-    next=$(slot_on "$(day_after "${copy_day}")")
+    slot_day=$(date -d "@${next}" +%F) # o dia da cópia: o da hora marcada que ela cumpre
+    copy_now || true                   # a falha já foi registrada; tenta de novo no dia seguinte
+    next=$(slot_on "$(day_after "${slot_day}")")
+    now=$(now_epoch)
+    if [ "${next}" -le "${now}" ]; then next=$(upcoming_slot "${now}"); fi # ficou parada mais de um dia
   done
 }
 
