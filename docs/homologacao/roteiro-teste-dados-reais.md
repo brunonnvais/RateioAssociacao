@@ -33,6 +33,19 @@ operador.
   - 06/11/2026: `checkpoint/e8.2-approved` (a marca do Tadeu), pelo passo 9, com cópia e restauração testadas antes e depois.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
+### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
+
+**Nenhum dado real entra na homologação** (cadastro, valores ou lançamento de mês, P2 em diante) antes destes dois itens:
+
+| # | Pré-requisito | Quem confere | Situação |
+|---|---|---|---|
+| H1 | **Cópia fora da estação restaura**: a tarefa de cópia leva os `.enc` para fora da estação, e uma cópia tirada de lá é restaurada com sucesso (testar-restauracao) | Bruno roda o script; o agente confere a restauração | pendente |
+| H2 | **BitLocker ligado** no disco da estação, confirmado pelo TI | TI | pendente |
+
+Ordem combinada para 09/11/2026: (1) primeiro acesso dos dois administradores, com os arquivos de senha apagados em seguida;
+(2) cópia fora da estação e a conferência da H1; (3) criação dos usuários do operador e do aprovador pela tela, com a aprovação
+do outro administrador. Criar usuários não é dado real; o cadastro (P2 em diante) espera a H1 e a H2.
+
 ## 1. Pré-requisitos do negócio
 
 Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. **Resposta do Tadeu em 04/11/2026** (e-mail): a coluna
