@@ -35,11 +35,12 @@ operador.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
 
-**Nenhum dado real entra na homologação** (cadastro, valores ou lançamento de mês, P2 em diante) antes da H1:
+**Nenhum dado real entra na homologação** (cadastro, valores ou lançamento de mês, P2 em diante) antes da H1. **A H1 foi
+conferida em 09/11/2026: o pré-requisito está cumprido.**
 
 | # | Pré-requisito | Quem confere | Situação |
 |---|---|---|---|
-| H1 | **Cópia fora da estação restaura**: a tarefa de cópia leva os `.enc` para fora da estação, e uma cópia tirada de lá é restaurada com sucesso (testar-restauracao) | Bruno roda o script; o agente confere a restauração | pendente — **bloqueia** |
+| H1 | **Cópia fora da estação restaura**: a tarefa de cópia leva os `.enc` para fora da estação, e uma cópia tirada de lá é restaurada com sucesso (testar-restauracao) | Bruno roda o script; o agente confere a restauração | **feito em 09/11/2026**: tarefa diária das 03:00 criada pelo Bruno (cópia para o OneDrive da empresa, só os `.enc`; 10 arquivos chegaram, robocopy sem falha); a cópia mais nova **tirada da pasta do OneDrive** restaurou (testar-restauracao com a pasta de cópias apontando para lá: 42 tabelas, 233 linhas, igual ao banco em uso; SHA-256 igual ao da origem) |
 | H2 | **BitLocker ligado** no disco da estação, confirmado pelo TI | TI | **risco aceito** pelo Bruno, como TI, em 09/11/2026 — **não bloqueia** (abaixo) |
 
 **H2, risco aceito (Bruno, TI, 09/11/2026).** O disco da estação não está cifrado. Motivo: a homologação é provisória até o
@@ -49,7 +50,7 @@ cifrado volta a ser exigência da seção 12 do roteiro de subida, para a estaç
 
 Ordem combinada para 09/11/2026: (1) primeiro acesso dos dois administradores, com os arquivos de senha apagados em seguida;
 (2) cópia fora da estação e a conferência da H1; (3) criação dos usuários do operador e do aprovador pela tela, com a aprovação
-do outro administrador. Criar usuários não é dado real; o cadastro (P2 em diante) espera a H1.
+do outro administrador. Criar usuários não é dado real; o cadastro (P2 em diante) espera a H1 (conferida em 09/11/2026).
 
 ## 1. Pré-requisitos do negócio
 
