@@ -6,6 +6,7 @@
 // antigo primeiro e ATUALIZA para o novo como no passo 9, conferindo que os dados ficam. No fim apaga só o que criou.
 // E7.1: antes, confere que nenhum arquivo de texto do pacote tem CRLF e roda o apêndice Linux do roteiro num container Linux.
 // E8.3: e simula 4 noites do agendador da cópia de segurança (uma cópia por noite, com o relógio atrasado ou adiantado).
+// E8.4: confere pelo log que o agendador em execução é o do pacote (na subida e, no passo 9, depois do reinício do roteiro).
 // Uso: npm run pacote:testar [-- --atualizar-de dist/Pulso-homologacao-anterior] [--manter] [--porta 8643]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -276,6 +277,46 @@ function schedulerTest(folder) {
   if (result.status !== 0) fail(`Agendador da cópia:\n${result.stdout ?? ''}${result.stderr ?? ''}`);
 }
 
+/** E8.4: o resumo (12 caracteres do SHA-256) do script de cópia de um pacote, o mesmo que o agendador imprime ao começar. */
+const schedulerDigest = (folder) =>
+  createHash('sha256')
+    .update(readFileSync(join(folder, 'backup', 'copia-seguranca.sh')))
+    .digest('hex')
+    .slice(0, 12);
+
+/** O resumo do agendador em execução: o da última linha "Cópia de segurança diária…" do log (null se não imprime). */
+function runningScheduler() {
+  const starts = compose(['logs', '--no-log-prefix', 'copia-seguranca'])
+    .split('\n')
+    .filter((line) => line.startsWith('Cópia de segurança diária'));
+  if (!starts.length) return undefined; // ainda não começou
+  return /Agendador ([0-9a-f]{12})\./.exec(starts.at(-1))?.[1] ?? null;
+}
+
+/** E8.4: o agendador em execução é o do script do pacote (espera até 30 s pela linha do log, depois de subir ou reiniciar). */
+async function checkRunningScheduler(folder, label) {
+  const expected = schedulerDigest(folder);
+  let running;
+  for (let tries = 0; tries < 30 && running !== expected; tries += 1) {
+    running = runningScheduler();
+    if (running !== expected) await new Promise((done) => setTimeout(done, 1000));
+  }
+
+  if (running !== expected) {
+    fail(`${label}: o agendador de cópia em execução (${running ?? 'sem resumo: versão anterior'}) não é o do pacote (${expected}).`);
+  }
+
+  ok(`${label}: o agendador de cópia em execução é o do pacote (${expected})`);
+}
+
+/** E8.4: o comando de reinício do serviço de cópia, como o passo 9 do roteiro do pacote o escreve (o teste roda o que o TI lê). */
+function restartCommand(folder) {
+  const roteiro = readFileSync(join(folder, 'roteiro-de-subida.md'), 'utf8');
+  const command = /\n\d+\. Reinicie o serviço de cópia:\s*```powershell\s*\n\s*docker compose ([^\n]+)\n/.exec(roteiro)?.[1];
+  if (!command) fail('O passo 9 do roteiro do pacote não manda reiniciar o serviço de cópia.');
+  return command.trim().split(/\s+/);
+}
+
 async function up(version = null) {
   compose(['up', '-d'], { stdio: 'inherit' });
   const ambiente = await waitUp(240, version);
@@ -343,6 +384,7 @@ try {
   const logs = compose(['logs']);
   if (!/migrations? (have been )?successfully applied|No pending migrations/i.test(logs)) fail('As migrações não aparecem no log.');
   ok('passo 4: migrações aplicadas na subida (log)');
+  if (!older) await checkRunningScheduler(dir, 'passo 4');
   checkAppSecrets();
   const home = await call('GET', '/');
   if (home.status !== 200 || !home.body.includes('Pulso')) fail(`Página inicial: ${home.status}`);
@@ -394,6 +436,15 @@ try {
       .trim()
       .replace(/[^A-Za-z0-9._-]/g, '-');
     await up(version);
+    const before = runningScheduler();
+    ok(
+      before === schedulerDigest(dir)
+        ? 'passo 9.6: depois do up -d, o agendador de cópia já era o novo (o compose recriou o serviço)'
+        : `passo 9.6: depois do up -d, o agendador de cópia em execução ainda é o da versão anterior (${before ?? 'sem resumo'})`,
+    );
+    const restart = restartCommand(dir);
+    compose(restart, { stdio: 'inherit' });
+    await checkRunningScheduler(dir, `passo 9.7 (docker compose ${restart.join(' ')})`);
     if (version === installed.versao) fail('A versão não mudou: o pacote novo é o mesmo do antigo.');
     if (count('users') !== users) fail('O número de usuários mudou na atualização.');
     if (count('audit_entries') < audit) fail('A trilha perdeu registros na atualização.');

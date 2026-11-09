@@ -178,7 +178,15 @@ emissões.
    - Toda atualização do banco é testada antes, sobre uma base com dados, para não perder nada (regra DA-50).
    - A pasta `mysql-init` **só roda na primeira instalação** (com o banco vazio): uma conta ou permissão nova do banco, se um
      dia houver, vem num passo próprio nas notas da versão.
-7. Confira no navegador a versão nova na faixa **HOMOLOGAÇÃO**. É a mesma do `VERSAO.txt` novo.
+7. Reinicie o serviço de cópia:
+
+   ```powershell
+   docker compose restart copia-seguranca
+   ```
+
+   O `up -d` não reinicia esse serviço (a configuração dele não muda), e ele continuaria rodando o agendador da versão
+   anterior. Confira com `docker compose logs --tail 1 copia-seguranca`: a linha "Cópia de segurança diária…" é de agora.
+8. Confira no navegador a versão nova na faixa **HOMOLOGAÇÃO**. É a mesma do `VERSAO.txt` novo.
 
 **Se a atualização falhar** (o `migracao` termina com erro, ou o sistema não sobe):
 1. **Não rode de novo** e não mexa no banco.
