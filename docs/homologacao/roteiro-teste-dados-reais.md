@@ -35,16 +35,21 @@ operador.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
 
-**Nenhum dado real entra na homologação** (cadastro, valores ou lançamento de mês, P2 em diante) antes destes dois itens:
+**Nenhum dado real entra na homologação** (cadastro, valores ou lançamento de mês, P2 em diante) antes da H1:
 
 | # | Pré-requisito | Quem confere | Situação |
 |---|---|---|---|
-| H1 | **Cópia fora da estação restaura**: a tarefa de cópia leva os `.enc` para fora da estação, e uma cópia tirada de lá é restaurada com sucesso (testar-restauracao) | Bruno roda o script; o agente confere a restauração | pendente |
-| H2 | **BitLocker ligado** no disco da estação, confirmado pelo TI | TI | pendente |
+| H1 | **Cópia fora da estação restaura**: a tarefa de cópia leva os `.enc` para fora da estação, e uma cópia tirada de lá é restaurada com sucesso (testar-restauracao) | Bruno roda o script; o agente confere a restauração | pendente — **bloqueia** |
+| H2 | **BitLocker ligado** no disco da estação, confirmado pelo TI | TI | **risco aceito** pelo Bruno, como TI, em 09/11/2026 — **não bloqueia** (abaixo) |
+
+**H2, risco aceito (Bruno, TI, 09/11/2026).** O disco da estação não está cifrado. Motivo: a homologação é provisória até o
+servidor oficial (N2); a estação fica na empresa; o Pulso só abre na rede interna (regra de firewall da porta 8543 restrita à
+sub-rede local); as cópias de segurança são cifradas. **Reavaliar quando a homologação for para o servidor oficial** (o disco
+cifrado volta a ser exigência da seção 12 do roteiro de subida, para a estação, se ela continuar em uso).
 
 Ordem combinada para 09/11/2026: (1) primeiro acesso dos dois administradores, com os arquivos de senha apagados em seguida;
 (2) cópia fora da estação e a conferência da H1; (3) criação dos usuários do operador e do aprovador pela tela, com a aprovação
-do outro administrador. Criar usuários não é dado real; o cadastro (P2 em diante) espera a H1 e a H2.
+do outro administrador. Criar usuários não é dado real; o cadastro (P2 em diante) espera a H1.
 
 ## 1. Pré-requisitos do negócio
 
