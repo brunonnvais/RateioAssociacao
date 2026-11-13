@@ -113,13 +113,26 @@ export function createConferenceService({ authorizer, competences, clients, para
     return [...out, ...(await adjustmentSignals(month, rateio))];
   }
 
-  /** Ajustes ativos do mês, com a justificativa (INFO). */
+  /**
+   * Ajustes ativos do mês, com a justificativa (INFO). Revisão de 07/11/2026 (1.2): num rateio cujo cálculo não usa ajuste (o
+   * ABL, até a DA-74), um ajuste lançado antes da correção é ALERTA: ele não entra em nenhum valor.
+   */
   async function adjustmentSignals(month, rateio) {
+    const applied = competences.adjustmentsApply?.(rateio) ?? true;
     const out = [];
     for (const a of await competences.adjustmentsAt(month, rateio)) {
       const valor =
         a.valorCentavos !== null && a.valorCentavos !== undefined ? reais(a.valorCentavos) : `${formatarNumeroPtBr(a.kwh ?? '0')} kWh`;
-      out.push({ codigo: 'ajuste', nivel: NIVEIS.INFO, texto: `Ajuste de ${valor} para ${await name(a.clienteId)}: ${a.justificativa}` });
+      const texto = `Ajuste de ${valor} para ${await name(a.clienteId)}: ${a.justificativa}`;
+      out.push(
+        applied
+          ? { codigo: 'ajuste', nivel: NIVEIS.INFO, texto }
+          : {
+              codigo: 'ajuste-nao-aplicado',
+              nivel: NIVEIS.ALERTA,
+              texto: `${texto}. NÃO entra no valor: este rateio não usa ajuste (exclua o ajuste ou corrija o lançamento).`,
+            },
+      );
     }
 
     return out;

@@ -415,6 +415,11 @@ export function createCompetencesService({
       adjustmentPolicies.set(rateio, policy);
     },
 
+    /** Revisão de 07/11/2026 (1.2): o cálculo do rateio usa ajuste? (não, no ABL até a DA-74) — para o Excel e o painel. */
+    adjustmentsApply(rateio) {
+      return (adjustmentPolicies.get(rateio)?.tipos ?? ['VALOR']).length > 0;
+    },
+
     /** Composição: a trava do fechamento do rateio — lança 409 ou devolve o resumo que o gestor vê no pedido. */
     registerCloseGuard(rateio, guard) {
       closeGuards.set(rateio, guard);
@@ -445,6 +450,15 @@ export function createCompetencesService({
       const month = input?.mes;
       const rateio = input?.rateio;
       const entry = await service.assertWritable(month, rateio);
+      // Revisão de 07/11/2026 (1.2): um rateio cujo cálculo não usa ajuste (o ABL, até a DA-74) recusa o lançamento, em vez de
+      // aceitar um ajuste que seria aprovado e nunca entraria no valor cobrado.
+      if ((await adjustmentOptions(month, rateio)).tipos.length === 0) {
+        throw new ValidationError(
+          'adjustments-not-applicable',
+          `${rateioLabel(rateio)}: este rateio não aceita ajuste (o valor de cada cliente sai do lançamento). Corrija o lançamento.`,
+          { field: 'rateio' },
+        );
+      }
       const client = typeof input?.cliente === 'string' ? await clients.getClient(input.cliente) : null;
       if (!client) throw new ValidationError('invalid-client', 'Escolha o cliente do ajuste.', { field: 'cliente' });
       if (!Object.hasOwn(ADJUSTMENT_TYPES, input?.tipo))

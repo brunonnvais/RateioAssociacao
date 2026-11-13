@@ -155,20 +155,26 @@ test('competência: abrir set/2026 → conferência → fechamento aprovado → 
   await expect(abl.getByRole('button', { name: /reabertura/i })).toHaveCount(0);
   await expect(abl.getByText(/Fechado e definitivo/)).toBeVisible();
 
-  // O erro de setembro vira ajuste em outubro, com a referência a setembro.
+  // Revisão de 07/11/2026 (1.2): o ABL não aceita ajuste (DA-74) — nem no mês aberto seguinte: sem formulário na tela, e o
+  // servidor recusa (400). O ajuste que corrige um mês fechado (DA-69) segue coberto no unitário DA69-TC-001 (com o lixo).
+  expected.get(page).push('(Bad Request) http://127.0.0.1:5191/api/competencias/2026-10/ABL/ajustes');
   await page.goto('/competencias');
   await page.getByLabel('Mês de competência').fill('2026-10');
   await page.getByRole('button', { name: 'Abrir mês' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Competência 10/2026');
   const ablOctober = page.getByRole('region', { name: 'Rateio por área (ABL)' });
-  await ablOctober.getByText('Lançar ajuste em Rateio por área (ABL)').click();
-  await ablOctober.getByLabel('Cliente').selectOption({ label: 'CLI-01' });
-  await ablOctober.getByLabel('Valor', { exact: true }).fill('-150,25');
-  await ablOctober.getByLabel('Justificativa').fill('Crédito fictício de set/2026');
-  await ablOctober.getByLabel('Corrige o mês (fechado)').selectOption({ label: '09/2026' });
-  await ablOctober.getByRole('button', { name: 'Lançar ajuste' }).click();
-  await expect(page.getByText('Ajuste lançado e registrado na trilha.')).toBeVisible();
-  await expect(ablOctober.getByText('CLI-01 · R$ -150,25')).toBeVisible();
-  await expect(ablOctober.getByText('Corrige o mês 09/2026')).toBeVisible();
+  await expect(ablOctober.getByText('Lançar ajuste em Rateio por área (ABL)')).toHaveCount(0);
+  await expect(page.getByText('Lançar ajuste em Energia G3')).toHaveCount(1); // os outros rateios seguem com o formulário
+  const refusedOpen = await page.evaluate(async () => {
+    const clients = await (await fetch('/api/clientes/opcoes')).json();
+    const response = await fetch('/api/competencias/2026-10/ABL/ajustes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cliente: clients.itens[0].id, tipo: 'VALOR', valor: '-150,25', justificativa: 'x', mostrar: true }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(refusedOpen.status).toBe(400);
+  expect(refusedOpen.body.error).toMatch(/não aceita ajuste/);
   await approver.close();
 });

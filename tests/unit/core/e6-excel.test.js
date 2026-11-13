@@ -66,12 +66,17 @@ function arithmetic(text) {
 }
 
 /** Lê o arquivo; confere fórmula × valor guardado; devolve a aba, as linhas e quantas fórmulas há. */
-function readBack(buffer) {
+function readBack(buffer, rateio) {
   const workbook = XLSX.read(buffer, { type: 'buffer', cellFormula: true });
-  // O rateio e, por último, a aba "Ajustes" (os ajustes do mês um a um; Bruno, 04/11/2026).
-  assert.deepEqual([workbook.SheetNames.length, workbook.SheetNames.at(-1)], [2, 'Ajustes']);
+  // O rateio e, por último, a aba "Ajustes" (os ajustes do mês um a um; Bruno, 04/11/2026). No ABL, que não usa ajuste (revisão
+  // de 07/11/2026, 1.2; DA-74), sem ajuste lançado não há a aba.
+  if (rateio === 'ABL') {
+    assert.equal(workbook.SheetNames.length, 1, workbook.SheetNames.join(', '));
+  } else {
+    assert.deepEqual([workbook.SheetNames.length, workbook.SheetNames.at(-1)], [2, 'Ajustes']);
+  }
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const ajustes = XLSX.utils.sheet_to_json(workbook.Sheets.Ajustes, { header: 1, raw: true });
+  const ajustes = workbook.Sheets.Ajustes ? XLSX.utils.sheet_to_json(workbook.Sheets.Ajustes, { header: 1, raw: true }) : null;
   let formulas = 0;
   for (const [address, cell] of Object.entries(sheet)) {
     if (address.startsWith('!') || !cell.f || /^IF\(/.test(cell.f)) continue;
@@ -107,7 +112,7 @@ async function excelOf(env, month, rateio) {
   const calc = await env.g3CalcStore.latestCalc(month, rateio);
   const snapshot = await env.g3CalcStore.latestSnapshot(month, rateio);
   const file = await env.emissions.spreadsheet(env.as('financeiro'), month, rateio);
-  return { calc, snapshot, file, ...readBack(file.conteudo) };
+  return { calc, snapshot, file, ...readBack(file.conteudo, rateio) };
 }
 
 const allNamesIn = (rows, snapshot) => {

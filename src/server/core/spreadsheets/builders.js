@@ -38,12 +38,16 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
 
   /** Aba "Ajustes" (Bruno, 04/11/2026): os ajustes do mês um a um — cliente, valor, justificativa, autor, data e o mês que corrige. */
   async function adjustmentsSheet(month, rateio, calc) {
+    const adjustments = competences ? await competences.adjustmentsAt(month, rateio) : [];
+    // Revisão de 07/11/2026 (1.2): num rateio cujo cálculo não usa ajuste (o ABL, até a DA-74), a aba só existe se houver ajuste
+    // lançado antes da correção, e diz que ele não entrou em nenhum valor.
+    const applied = competences?.adjustmentsApply?.(rateio) ?? true;
+    if (!applied && adjustments.length === 0) return null;
     // Revisão da E7.2 (B5): no lixo, o ajuste do cliente do contrato sempre aparece no documento dele (DA-63).
     const contract = rateio === 'LIXO' ? calc?.resultado?.linhas?.find((l) => l.papel === 'CONTRATO')?.clienteId : null;
-    const sheet = createSheet('Ajustes', [30, 16, 60, 24, 18, 16, 12]);
-    title(sheet, 'Ajustes manuais do mês', month);
+    const sheet = createSheet(applied ? 'Ajustes' : 'Ajustes (não aplicados)', [30, 16, 60, 24, 18, 16, 12]);
+    title(sheet, applied ? 'Ajustes manuais do mês' : 'Ajustes NÃO APLICADOS: este rateio não usa ajuste; nenhum valor mudou', month);
     sheet.add(['Cliente', 'Valor', 'Justificativa', 'Autor', 'Data', 'Corrige o mês', 'No demonstrativo']);
-    const adjustments = competences ? await competences.adjustmentsAt(month, rateio) : [];
     if (adjustments.length === 0) sheet.add(['Nenhum ajuste neste mês.']);
     for (const a of adjustments) {
       sheet.add([
@@ -67,7 +71,8 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
           rateio,
           async (context) => {
             const model = await build(context);
-            return { ...model, abas: [...model.abas, await adjustmentsSheet(context.month, rateio, context.calc)] };
+            const sheet = await adjustmentsSheet(context.month, rateio, context.calc);
+            return { ...model, abas: sheet ? [...model.abas, sheet] : model.abas };
           },
         ]),
       ),

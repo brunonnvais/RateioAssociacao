@@ -217,6 +217,8 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
       el('p', {}, [`Justificativa: ${adjustment.justificativa}`]),
       ...(adjustment.mesReferencia ? [el('p', {}, [`Corrige o mês ${adjustment.mesReferencia}`])] : []),
       el('p', { class: 'pf-muted' }, [adjustment.mostrar ? 'Aparece no demonstrativo' : 'Não aparece no demonstrativo']),
+      // Revisão de 07/11/2026 (1.2): um ajuste lançado antes num rateio que não usa ajuste (o ABL) não muda nenhum valor.
+      ...(entry.tiposAjuste.length === 0 ? [el('p', {}, [el('strong', {}, ['Não aplicado ao valor: este rateio não usa ajuste.'])])] : []),
     ]);
     if (adjustment.excluido) {
       item.append(el('p', { class: 'pf-muted' }, [`Excluído. Motivo: ${adjustment.motivoExclusao}`]));
@@ -358,7 +360,8 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
                     adjustments.map((a) => adjustmentItem(data, entry, a)),
                   ),
             ]),
-        ...(data.podeAjustar && entry.estado !== 'FECHADO' ? [adjustmentForm(data, entry, clients)] : []),
+        // Revisão de 07/11/2026 (1.2): sem tipo de ajuste (o ABL, até a DA-74), o rateio não tem o formulário.
+        ...(data.podeAjustar && entry.estado !== 'FECHADO' && entry.tiposAjuste.length > 0 ? [adjustmentForm(data, entry, clients)] : []),
       ]);
     });
     // E6: o painel de conferência do mês (ERRO bloqueia o fechamento).

@@ -817,6 +817,23 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Proposta (até a resposta):** nenhuma. A aba não entra em nenhuma entrega até os exemplos. Se os exemplos forem do tipo B,
   a recomendação é começar pela simulação do orçamento ABL, que reaproveita o cálculo existente e não cria dado oficial.
 
+### DA-74 — Como um ajuste deve valer no ABL
+- **Situação:** ABERTA — a definir com o negócio (revisão técnica de 07/11/2026, item 1.2; E9, item 1, 13/11/2026).
+- **Contexto:** o ajuste manual (DA-42) existe para os rateios cujo cálculo o lê (G3, G1+G2, gerador e lixo). O ABL é diferente:
+  o valor de cada cliente sai do **lançamento** (o orçamento com área, % fixo, taxa adm. e NF), e o cálculo e o orçamento do ABL
+  nunca leram ajuste. Até a E9, o sistema aceitava o ajuste no ABL, que era aprovado no fechamento e listado no Excel, sem mudar
+  nenhum valor.
+- **Situação provisória (E9, item 1):** o ABL **não aceita ajuste** (recusa no servidor, sem o formulário na tela). Um ajuste
+  lançado antes da correção aparece como "não aplicado" (ALERTA no painel; aba "Ajustes (não aplicados)" no Excel interno).
+  Para corrigir um valor do ABL, corrige-se o lançamento (pela fila de aprovação, como hoje).
+- **Opções para o negócio:**
+  1. **Documento próprio:** o ajuste do ABL vira um documento à parte para o cliente (crédito ou débito), com número próprio.
+  2. **Linha no orçamento do cliente:** o ajuste entra como linha do orçamento ABL do cliente no mês (antes ou depois do
+     gross-up de imposto e da taxa adm.? — precisa ser dito).
+  3. **Outro lançamento:** um lançamento ABL de correção (com descrição própria) no mês, sem ajuste manual.
+  4. **Manter como está:** o ABL nunca tem ajuste; correções sempre pelo lançamento.
+- **Bloqueia:** só o uso de ajuste no ABL. Nada mais espera esta decisão.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

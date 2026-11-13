@@ -198,11 +198,21 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
   assert.ok([404, 405].includes(reopen.status), `reabertura: ${reopen.status}`);
   assert.equal(await state(), 'FECHADO');
 
-  // O erro vira ajuste no mês seguinte, com a referência ao mês fechado (só um mês fechado anterior do mesmo rateio).
+  // Revisão de 07/11/2026 (1.2): no mês seguinte, o ABL recusa ajuste (DA-74), mesmo com a referência ao mês fechado.
   assert.equal((await send('POST', '/api/competencias', 'operador', { mes: '2026-10' })).status, 200);
-  const next = '/api/competencias/2026-10/ABL';
+  const ablRefused = await send('POST', '/api/competencias/2026-10/ABL/ajustes', 'operador', { ...adjustment, mesReferencia: '2026-09' });
+  assert.equal(ablRefused.status, 400);
+  assert.equal((await ablRefused.json()).codigo, 'adjustments-not-applicable');
+
+  // O erro vira ajuste no mês seguinte, com a referência ao mês fechado (só um mês fechado anterior do mesmo rateio). O exemplo
+  // era o ABL; passa a ser o lixo. Fechar o lixo pela fila pediria o cálculo do mês inteiro, que este teste não monta: o lixo de
+  // set/2026 é marcado FECHADO direto no banco de TESTE — o que se prova aqui é o ajuste com a referência, gravado no MySQL.
+  await database.prisma.$executeRawUnsafe(
+    "UPDATE `competencia_rateios` r JOIN `competencias` c ON c.`id` = r.`competencia_id` SET r.`estado` = 'FECHADO' WHERE c.`mes` = '2026-09' AND r.`rateio` = 'LIXO'",
+  );
+  const next = '/api/competencias/2026-10/LIXO';
   const october = await (await get('/api/competencias/2026-10', 'operador')).json();
-  assert.deepEqual(october.rateios.find((r) => r.rateio === 'ABL').mesesReferencia, [{ valor: '2026-09', rotulo: '09/2026' }]);
+  assert.deepEqual(october.rateios.find((r) => r.rateio === 'LIXO').mesesReferencia, [{ valor: '2026-09', rotulo: '09/2026' }]);
   assert.equal((await send('POST', `${next}/ajustes`, 'operador', { ...adjustment, mesReferencia: '2026-10' })).status, 400);
   const added = await send('POST', `${next}/ajustes`, 'operador', { ...adjustment, mesReferencia: '2026-09' });
   assert.equal(added.status, 200, JSON.stringify(await added.clone().json()));
@@ -213,7 +223,7 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
   assert.deepEqual([String(row.v), row.j, row.r], ['-15025', 'Crédito fictício', '2026-09']);
   const detail = await (await get('/api/competencias/2026-10', 'financeiro')).json();
   assert.deepEqual(
-    detail.rateios.find((r) => r.rateio === 'ABL').ajustes.map((a) => a.mesReferencia),
+    detail.rateios.find((r) => r.rateio === 'LIXO').ajustes.map((a) => a.mesReferencia),
     ['09/2026'],
   );
   assert.deepEqual(
@@ -223,7 +233,7 @@ test('E1-IT-004 MySQL: mês — abrir, conferência, fechamento pela fila; fecha
       ['G1G2', 'ABERTO'],
       ['ABL', 'FECHADO'],
       ['GERADOR', 'ABERTO'],
-      ['LIXO', 'ABERTO'],
+      ['LIXO', 'FECHADO'],
     ],
   );
 });

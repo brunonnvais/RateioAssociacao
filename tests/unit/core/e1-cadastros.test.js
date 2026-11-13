@@ -306,13 +306,21 @@ test('E1-TC-031 fechamento recusado com ERRO no painel de conferência (agora e 
 });
 
 test('DA69-TC-001 mês FECHADO é definitivo: não reabre; o erro vira ajuste no mês seguinte, com a referência ao mês original', async () => {
+  // Revisão de 07/11/2026 (1.2): o exemplo era o ABL; o ABL não aceita mais ajuste (DA-74), então o exemplo passa a ser o lixo.
   const env = await createE1World({ travaDoFechamento: false });
   const { ids } = await env.seedClients(1);
   const operador = env.as('operador');
   await env.competences.open(operador, '2026-09', 'c');
-  await env.competences.sendToReview(operador, '2026-09', 'ABL', 'c');
-  await env.passThrough(() => env.competences.requestClose(operador, '2026-09', 'ABL', 'c'));
-  const adjustment = { mes: '2026-09', rateio: 'ABL', cliente: ids[0], tipo: 'VALOR', valor: '-150,25', justificativa: 'Crédito fictício' };
+  await env.competences.sendToReview(operador, '2026-09', 'LIXO', 'c');
+  await env.passThrough(() => env.competences.requestClose(operador, '2026-09', 'LIXO', 'c'));
+  const adjustment = {
+    mes: '2026-09',
+    rateio: 'LIXO',
+    cliente: ids[0],
+    tipo: 'VALOR',
+    valor: '-150,25',
+    justificativa: 'Crédito fictício',
+  };
   await assert.rejects(
     env.competences.addAdjustment(operador, adjustment, 'c'),
     (error) => code('closed')(error) && /não reabre \(DA-69\)/.test(error.message),
@@ -324,16 +332,16 @@ test('DA69-TC-001 mês FECHADO é definitivo: não reabre; o erro vira ajuste no
     requestedBy: 'x',
     requestedByLogin: 'x',
     correlationId: 'c',
-    replay: { action: 'requestReopen', args: { month: '2026-09', rateio: 'ABL', reason: 'x' } },
+    replay: { action: 'requestReopen', args: { month: '2026-09', rateio: 'LIXO', reason: 'x' } },
   };
   assert.throws(() => competencesExecutor(env.competences)(oldRequest, {}), code('reopen-removed'));
-  assert.equal((await env.competences.get(operador, '2026-09')).competence.rateios.find((r) => r.rateio === 'ABL').estado, 'FECHADO');
+  assert.equal((await env.competences.get(operador, '2026-09')).competence.rateios.find((r) => r.rateio === 'LIXO').estado, 'FECHADO');
 
   // O mês seguinte: o ajuste pode dizer qual mês fechado ele corrige (só um mês fechado anterior do MESMO rateio).
   await env.competences.open(operador, '2026-10', 'c');
   const next = { ...adjustment, mes: '2026-10' };
   const options = (await env.competences.get(operador, '2026-10')).competence.rateios;
-  assert.deepEqual(options.find((r) => r.rateio === 'ABL').opcoesAjuste.mesesReferencia, ['2026-09']);
+  assert.deepEqual(options.find((r) => r.rateio === 'LIXO').opcoesAjuste.mesesReferencia, ['2026-09']);
   assert.deepEqual(options.find((r) => r.rateio === 'G3').opcoesAjuste.mesesReferencia, [], 'set/2026 do G3 não foi fechado');
   for (const mesReferencia of ['2026-10', '2026-11', '2026-08', 'setembro']) {
     await assert.rejects(
@@ -356,7 +364,7 @@ test('DA69-TC-001 mês FECHADO é definitivo: não reabre; o erro vira ajuste no
     'c',
   );
   await env.competences.addAdjustment(operador, { ...next, valor: '10,00' }, 'c'); // o ajuste comum continua igual
-  const listed = (await env.competences.get(operador, '2026-10')).competence.rateios.find((r) => r.rateio === 'ABL').ajustes;
+  const listed = (await env.competences.get(operador, '2026-10')).competence.rateios.find((r) => r.rateio === 'LIXO').ajustes;
   assert.deepEqual(
     listed.map((a) => a.mesReferencia),
     ['2026-09', null],
@@ -424,8 +432,8 @@ test('E1-TC-034 achado A2: com o fechamento pedido, ajuste, exclusão e "voltar"
   await assert.rejects(env.competences.addAdjustment(operador, { ...base, valor: '-50.000,00' }, 'c'), code('pending-close'));
   await assert.rejects(env.competences.removeAdjustment(operador, adjustmentId, 'Mudei de ideia', 'c'), code('pending-close'));
   await assert.rejects(env.competences.backToOpen(operador, '2026-09', 'G3', 'Corrigir', 'c'), code('pending-close'));
-  // Outro rateio do mesmo mês segue livre.
-  await env.competences.addAdjustment(operador, { ...base, rateio: 'ABL', valor: '1' }, 'c');
+  // Outro rateio do mesmo mês segue livre (o lixo; o ABL não aceita ajuste desde a revisão de 07/11/2026, DA-74).
+  await env.competences.addAdjustment(operador, { ...base, rateio: 'LIXO', valor: '1' }, 'c');
 
   await env.approve(requestId);
   const { competence } = await env.competences.get(env.as('diretoria'), '2026-09');

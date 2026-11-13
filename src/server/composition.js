@@ -183,6 +183,8 @@ export function composeApp({ prisma, logger, config }) {
   approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
   // QA da E6 (parte 2): ajustes — o kWh de exibição só vale no G1+G2 (DA-22); no gerador, só os clientes da divisão do mês.
   competences.registerAdjustmentPolicy('G1G2', { tipos: ['VALOR', 'KWH_EXIBICAO'] });
+  // Revisão de 07/11/2026 (1.2): o cálculo e o orçamento do ABL não leem ajustes; até a DA-74, o ABL não aceita ajuste.
+  competences.registerAdjustmentPolicy('ABL', { tipos: [] });
   competences.registerAdjustmentPolicy('GERADOR', {
     tipos: ['VALOR'],
     clientsOf: async (month) => ((await parameters.distributionAt('gerador.clientes', month)) ?? []).map((item) => item.clienteId),
