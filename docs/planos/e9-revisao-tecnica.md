@@ -10,7 +10,7 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 |---|---|---|
 | 1 | 🔴 1.2 ABL: ajuste aprovado nunca entra no valor cobrado | **feito** (d7277a7); DA-74 com a opção 4 provisória |
 | 2 | 🔴 1.1 Um ADMIN burla a dupla aprovação com a senha provisória dos colegas | **feito** (sem as decisões (a) e (b), perguntadas ao Bruno): histórico `password_issuances` (append-only, migração com preenchimento do emissor atual), sentido inverso barrado por 30 dias e transitivo, confirmação da própria senha, avisos, consulta `docs/auditoria/consultas/e9-2-provisoria-x-decisoes.sql`, E0 A1 "mitigado parcialmente" |
-| 3 | 🟠 2.6 Imagem base do Node sem a última correção de segurança | **feito**: `node:24.22.1-bookworm-slim` (segurança de 20/10/2026; construção de 28/10/2026) e openssl `3.0.22-1~deb12u2` (segurança do Debian de 21/10/2026: o `deb12u1` saiu do espelho e a imagem do `main` não montava mais). Pendentes: Node 24.22.3 (segurança de 10/11/2026) a partir de 24/11/2026; MySQL 8.4.13 a conferir a partir de 17/11/2026 |
+| 3 | 🟠 2.6 Imagem base do Node sem a última correção de segurança | **feito**: `node:24.22.1-bookworm-slim` (segurança de 20/10/2026; construção de 28/10/2026) e openssl `3.0.22-1~deb12u2` (segurança do Debian de 21/10/2026: o `deb12u1` saiu do espelho e a imagem do `main` não montava mais). Pendentes: Node 24.22.3 (aviso de segurança de 11/11/2026) a partir de 25/11/2026; MySQL 8.4.13 (versão de 20/10/2026; imagem construída em 03/11/2026) a partir de 17/11/2026 |
 | 4 | 🟠 2.5 Limite de tentativas de login pode bloquear todos (mesmo IP) | **feito** (código e testes): espera progressiva no lugar do bloqueio de 15 min, `PULSO_LOGIN_LIMITE_POR_IP` (0 = desligado), IP no log das falhas. **Falta (Bruno):** conferir no ambiente o IP que chega (roteiro de subida, passo 4.1) |
 | 5 | 🟠 2.7 Alerta de cópia de segurança atrasada (> 26 h) | depois do item 4. **Evidência:** na homologação provisória **não há cópia de 10/11/2026** (há 09/11 15:55 e 16:01, depois 11, 12 e 13/11 às 02:00); o log do serviço mostra três partidas no intervalo — a estação ou o Docker estavam desligados às 02:00 de 10/11, e nada avisou |
 
@@ -18,7 +18,7 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 | # | O quê | Situação |
 |---|---|---|
 | A1 | `qs` 6.16.2 (DA-40), atrasado desde 10/11/2026 | **feito**: `overrides` 6.16.1 → 6.16.2 (publicado em 27/10/2026); DA-40 atualizada |
-| A2 | Rotina de revisão das imagens (resposta ao 2.6), em `docs/`, com as datas conhecidas: MySQL 8.4.13 a partir de 17/11/2026, Node 24.22.3 a partir de 24/11/2026 | **feito**: `docs/homologacao/revisao-das-imagens.md` |
+| A2 | Rotina de revisão das imagens (resposta ao 2.6), em `docs/`, com as datas conhecidas: MySQL 8.4.13 a partir de 17/11/2026, Node 24.22.3 a partir de 24/11/2026 | **feito**: `docs/homologacao/revisao-das-imagens.md`. Ajuste do Bruno (13/11): Node a partir de **25/11** (aviso de segurança de 11/11); MySQL com o digest e a data de construção (03/11) que dão o 17/11 |
 | A3 | Trazer a E8.4 (reinício da cópia) para esta branch depois da aprovação dela, antes da aprovação da E9: o pacote sai com o roteiro e o teste do reinício. Nenhum pacote nem mexida na homologação até lá | aguarda a aprovação da E8.4 |
 
 ## Bloco 2 — antes da produção (jan/2027)

@@ -706,8 +706,14 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   apagada (e guarda o antes e o depois de cada mudança de contato, mostrado mascarado a quem não tem a permissão), e as
   cópias de segurança ficam 14 dias. É também o achado M05 da auditoria do SIGA (exclusão de dado pessoal declarada e não
   aplicada): o sistema novo não tem a exclusão, porque a regra dela ainda não existe.
+- **Atualização (E9, 13/11/2026):** desde o item 4 da revisão técnica, o **log do sistema guarda o IP** de quem erra o
+  login e de quem cai na espera por excesso de tentativas (nunca o login digitado nem a senha). Serve para conferir se o
+  limite por IP funciona e para investigar tentativas de invasão. O IP é dado pessoal. Hoje o log fica no próprio Docker,
+  **sem prazo definido**: não há rotação configurada no pacote, e o log some quando o contêiner é recriado (numa atualização
+  de versão). O **prazo de guarda dos logs** entra nesta decisão, junto com o da trilha e o das cópias.
 - **Perguntas:** qual a base legal (execução de contrato com os clientes? legítimo interesse?); quanto tempo guardar os
-  demonstrativos e a trilha (prazo fiscal?); o que fazer com o contato de um cliente que saiu.
+  demonstrativos e a trilha (prazo fiscal?); o que fazer com o contato de um cliente que saiu; **por quanto tempo guardar os
+  logs** (com o IP das falhas de login).
 
 ### DA-67 — Segundo mantenedor do sistema
 - **Situação:** EM ABERTO (Trilha da E7, item E05). **Decide:** Bruno / Tadeu.

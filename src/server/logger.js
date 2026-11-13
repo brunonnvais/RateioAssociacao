@@ -1,4 +1,5 @@
 // Log estruturado (JSON por linha) com mascaramento: logs nunca contêm dado pessoal, salarial ou segredo (P4, LGPD).
+// Exceção registrada: o IP de origem nas falhas e esperas de login (E9, item 4); o prazo de guarda está na DA-66.
 // [ASSUNÇÃO TÉCNICA TEMPORÁRIA] formato e destino até o padrão da casa (docs/padrao-imobgest-pendente.md).
 
 const SENSITIVE_KEY = /(cpf|e-?mail|sal[aá]ri|remunera|senha|password|passwd|pwd|token|secret|authorization|cookie|nascimento|rg\b)/i;

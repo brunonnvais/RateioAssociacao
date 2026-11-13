@@ -66,8 +66,8 @@ imagem pronta no pacote e não monta nada.
 ## 5. Datas já conhecidas
 | A partir de | O quê | Situação |
 |---|---|---|
-| **17/11/2026** | **MySQL 8.4.13**: conferir as notas da versão e fixar o novo digest (a imagem também precisa ter 2 semanas de construção) | a fazer |
-| **24/11/2026** | **Node 24.22.3** (segurança, 10/11/2026): pode entrar se a imagem do Docker Hub tiver 2 semanas de construção; se a imagem for mais nova, a data anda | a fazer |
+| **17/11/2026** | **MySQL 8.4.13** (versão de 20/10/2026, que já cumpre a regra): a data vem da **construção da imagem** — `mysql:8.4.13`, digest `sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902`, construída em **03/11/2026** (conferido em 13/11/2026 com `docker image inspect`); 03/11 + 14 dias = 17/11. Conferir as notas da versão e fixar esse digest; se o Docker Hub tiver reconstruído a tag até lá, vale a data do digest novo | a fazer |
+| **25/11/2026** | **Node 24.22.3**: o aviso oficial de segurança é de **11/11/2026**, então a data mínima pela regra é 25/11. Só entra se a imagem do Docker Hub também tiver 2 semanas de construção; se a imagem for mais nova, a data anda | a fazer |
 | 01/12/2026 | revisão mensal | a fazer |
 | 19/01/2027 | Critical Patch Update da Oracle (MySQL 8.4) — revisão fora do mês | a fazer |
 
@@ -79,4 +79,4 @@ recentes. É instalação local; a decisão é do Bruno.
 |---|---|---|---|---|
 | 13/11/2026 | Node | 24.19.0 → 24.22.1 (digest `be8204d4…605c`) | 20/10/2026 / 28/10/2026 | E9 (item 3) |
 | 13/11/2026 | openssl (Debian) | 3.0.22-1~deb12u1 → 3.0.22-1~deb12u2 (o deb12u1 saiu do espelho) | 21/10/2026 | E9 (item 3) |
-| 13/11/2026 | MySQL | 8.4.11 mantido (8.4.13 só a partir de 17/11/2026) | — | E9 (item 3) |
+| 13/11/2026 | MySQL | 8.4.11 mantido (8.4.13 só a partir de 17/11/2026: imagem `a81d0439…0902` construída em 03/11/2026) | 20/10/2026 / 03/11/2026 | E9 (item 3) |
