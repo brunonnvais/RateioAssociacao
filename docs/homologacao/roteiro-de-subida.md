@@ -72,6 +72,7 @@ Cada comando termina com `Loaded image: ...`.
      **exatamente** o endereço que as pessoas vão digitar.
    - `PULSO_BACKUP_PASTA`: a pasta das cópias do item T5. Exemplo: `D:\copias\pulso`. A pasta precisa existir.
    - `PULSO_BACKUP_HORA` e `PULSO_BACKUP_DIAS`: já vêm com 02:00 e 14 dias. Mude só se precisar.
+   - `PULSO_BACKUP_ALERTA_HORAS`: já vem com 26 (o alerta de cópia atrasada do passo 6.1). Mude só se o Bruno pedir.
    - `PULSO_LOGIN_LIMITE_POR_IP`: já vem com 30. **Não mude agora**: o valor certo sai da conferência do passo 4.1.
 3. Copie o certificado da empresa para a pasta `certificado`, com os nomes **`cert.pem`** (o certificado) e **`key.pem`** (a
    chave).
@@ -139,6 +140,39 @@ docker compose run --rm testar-restauracao
 - O segundo restaura a cópia mais nova num banco temporário, confere e apaga o temporário. Ele termina **sem erro**.
 - Avise o Bruno com a data e a hora do teste. **Só depois** disso o sistema recebe dados reais.
 - A cópia automática roda todo dia no `PULSO_BACKUP_HORA` e guarda `PULSO_BACKUP_DIAS` dias.
+
+### 6.1 Alerta de cópia atrasada (mais de 26 h sem cópia)
+
+Uma cópia que não acontece não aparece em lugar nenhum por conta própria. Em 10/11/2026 a estação ou o Docker estavam
+desligados às 02:00, e ninguém soube. Por isso há duas conferências:
+
+1. **Dentro do sistema:** o serviço de cópia grava, na pasta das cópias, o arquivo **`pulso-copia-status.txt`**, atualizado
+   a cada hora e a cada cópia. A primeira linha diz a situação:
+   - `situacao=OK`: há cópia com menos de 26 h;
+   - `situacao=ATRASADA`: nenhuma cópia nas últimas 26 h;
+   - `situacao=SEM_COPIA`: a pasta não tem nenhuma cópia;
+   - `situacao=FALHA`: a última tentativa de cópia falhou.
+
+   A mudança de situação também vai para o log: `docker compose logs copia-seguranca`. Esse arquivo vai junto para a rede
+   na cópia das 03:00 (seção 12).
+2. **De fora do Docker** (o que pega a estação ou o Docker desligados, quando nada lá dentro roda): o script
+   **`backup\conferir-copia.ps1`** olha a data das próprias cópias na **pasta de rede** para onde elas vão (seção 12):
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\backup\conferir-copia.ps1 -Pasta \\servidor\copias\pulso
+   ```
+
+   Ele escreve uma linha e termina com um código:
+   - **0 (OK)**: há cópia com menos de 26 h e a última tentativa não falhou;
+   - **1 (ALERTA)**: nenhuma cópia com menos de 26 h, a pasta sem cópias, ou a última tentativa falhou;
+   - **2 (ERRO)**: não conseguiu ler a pasta. Também é alerta.
+
+   O TI liga esse código ao **monitoramento** que já usa, ou a uma **tarefa agendada** de hora em hora, de preferência
+   **numa outra máquina** que enxergue a pasta de rede (o servidor de arquivos, por exemplo). Só o
+   `conferir-copia.ps1` vai para essa máquina; nada mais do pacote (nem o `.env`, nem a chave). Quem recebe o alerta é combinado com o Bruno.
+3. **Teste do alerta** (uma vez, depois do passo 6): rode o comando do item 2 e confira `OK` e o código 0
+   (`$LASTEXITCODE`). Depois rode com `-LimiteHoras 1` às 03:30 ou mais tarde (a cópia é das 02:00) e confira `ALERTA` e o
+   código 1: é o que o monitoramento vai receber.
 
 ## 7. Os dois primeiros administradores (com a equipe do Pulso)
 
@@ -223,6 +257,7 @@ emissões.
 | O navegador avisa do certificado | Falta o `cert.pem`/`key.pem` da empresa (passo 3) ou o `PULSO_ENDERECO` não bate com o nome do certificado |
 | "Origem da requisição não permitida" | O endereço digitado é diferente do `PULSO_ENDERECO`. Use exatamente o do `.env` |
 | A cópia diária não aparece na pasta | `docker compose logs copia-seguranca`. Confira se a pasta do `PULSO_BACKUP_PASTA` existe |
+| Alerta de cópia atrasada (`pulso-copia-status.txt` diferente de `OK`, ou o `conferir-copia.ps1` terminou com 1 ou 2) | Confira se a estação e o Docker estão ligados (`docker compose ps -a`) e veja `docker compose logs copia-seguranca --timestamps --tail 50`. Faça uma cópia na hora: `docker compose run --rm copia-agora`. Se a cópia existe na estação mas não na rede, confira a tarefa agendada das 03:00 (seção 12). Avise o Bruno |
 | Restaurar uma cópia de verdade | Só com o Bruno: precisa da chave do cofre (passo 5) |
 
 **Nunca:**
@@ -262,6 +297,7 @@ O servidor da homologação está em compras (pré-requisito N2). Para não para
 | ☐ | **Sem suspensão nem hibernação**, ligada 24 h nos dias de teste (inclusive à noite: a cópia é às 02:00) | O sistema e a cópia param se a estação dormir |
 | ☐ | **Atualizações do Windows** com reinício só fora do horário de teste | Um reinício no meio do teste derruba o sistema |
 | ☐ | **Cópias também fora da estação**: `PULSO_BACKUP_PASTA` numa pasta **local** (ex.: `D:\copias\pulso`; o Docker Desktop não enxerga unidade de rede mapeada nem caminho `\\servidor\pasta`) e uma **tarefa agendada** do Windows, às 03:00, que copia essa pasta para uma pasta de rede incluída no backup da empresa (ex.: `robocopy D:\copias\pulso \\servidor\copias\pulso /E`). Confira no dia seguinte que o arquivo da noite chegou à rede | Se a estação falhar, a cópia sobrevive |
+| ☐ | **Alerta de cópia atrasada** (passo 6.1): o `conferir-copia.ps1` rodando de hora em hora **numa outra máquina**, apontado para a pasta de rede, com o código de saída ligado ao monitoramento do TI. Teste do alerta feito | Se a estação ou o Docker estiverem desligados às 02:00, alguém fica sabendo (em 10/11/2026 ninguém soube) |
 | ☐ | Firewall: entrada **só na TCP 8543**, só da rede interna (como no T4) | Só o HTTPS fica visível |
 | ☐ | Depois de cada reinício: `docker compose ps -a` (passo 4) | Confirma que voltou |
 | ☐ | **Conferir o IP que chega** (passo 4.1). No Docker Desktop, o mais provável é todas as máquinas chegarem com o mesmo IP | Senão, poucas senhas erradas de alguém fazem todos esperarem |

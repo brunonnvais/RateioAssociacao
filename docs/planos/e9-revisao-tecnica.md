@@ -12,7 +12,7 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 | 2 | 🔴 1.1 Um ADMIN burla a dupla aprovação com a senha provisória dos colegas | **feito** (sem as decisões (a) e (b), perguntadas ao Bruno): histórico `password_issuances` (append-only, migração com preenchimento do emissor atual), sentido inverso barrado por 30 dias e transitivo, confirmação da própria senha, avisos, consulta `docs/auditoria/consultas/e9-2-provisoria-x-decisoes.sql`, E0 A1 "mitigado parcialmente" |
 | 3 | 🟠 2.6 Imagem base do Node sem a última correção de segurança | **feito**: `node:24.22.1-bookworm-slim` (segurança de 20/10/2026; construção de 28/10/2026) e openssl `3.0.22-1~deb12u2` (segurança do Debian de 21/10/2026: o `deb12u1` saiu do espelho e a imagem do `main` não montava mais). Pendentes: Node 24.22.3 (aviso de segurança de 11/11/2026) a partir de 25/11/2026; MySQL 8.4.13 (versão de 20/10/2026; imagem construída em 03/11/2026) a partir de 17/11/2026 |
 | 4 | 🟠 2.5 Limite de tentativas de login pode bloquear todos (mesmo IP) | **feito** (código e testes): espera progressiva no lugar do bloqueio de 15 min, `PULSO_LOGIN_LIMITE_POR_IP` (0 = desligado), IP no log das falhas. **Falta (Bruno):** conferir no ambiente o IP que chega (roteiro de subida, passo 4.1) |
-| 5 | 🟠 2.7 Alerta de cópia de segurança atrasada (> 26 h) | depois do item 4. **Evidência:** na homologação provisória **não há cópia de 10/11/2026** (há 09/11 15:55 e 16:01, depois 11, 12 e 13/11 às 02:00); o log do serviço mostra três partidas no intervalo — a estação ou o Docker estavam desligados às 02:00 de 10/11, e nada avisou |
+| 5 | 🟠 2.7 Alerta de cópia de segurança atrasada (> 26 h) | **feito** (código e testes): `pulso-copia-status.txt` reavaliado a cada hora e `conferir-copia.ps1` (de fora do Docker, na pasta de rede). **Falta (Bruno/TI):** quem recebe o alerta. **Evidência:** na homologação provisória **não há cópia de 10/11/2026** (há 09/11 15:55 e 16:01, depois 11, 12 e 13/11 às 02:00); o log do serviço mostra três partidas no intervalo — a estação ou o Docker estavam desligados às 02:00 de 10/11, e nada avisou |
 
 ## Acréscimos à E9 (Bruno, 13/11/2026)
 | # | O quê | Situação |
@@ -79,3 +79,40 @@ conta espera de qualquer IP), E9-LOGIN-HTTP-001 (IP de cada máquina no log, sem
 (porta 5191) saiu no meio, sem mensagem, e 30 testes falharam por "Não foi possível conectar ao servidor"; a execução levou
 11 min em vez de ~3. Repetido duas vezes com a saída do servidor visível (`DEBUG=pw:webserver`): 60/60. Fica como
 **instabilidade a acompanhar**, como a do `http-auth.test.js` (E8.3); se voltar, investigar com o log do servidor.
+**Bruno (13/11/2026):** se a instabilidade do E2E aparecer de novo, **parar e investigar antes de qualquer pacote**.
+
+## Item 5 — alerta de cópia de segurança atrasada (2.7)
+
+**Diagnóstico (confirmado):** `deploy/pacote-ti/backup/copia-seguranca.sh` só escrevia a falha no log do container, e o
+agendador só acordava na hora da cópia. Pior: com a estação ou o Docker desligados às 02:00 nada roda, nada falha e nada
+avisa. Foi o caso de 10/11/2026 (sem cópia; o log mostra novas partidas do serviço, que esperam a próxima hora marcada).
+O sistema não envia e-mail (DA-29); o item admite "e-mail ou arquivo de status monitorável": ficou o arquivo, mais uma
+conferência de fora do Docker.
+
+**Correção:**
+- `copia-seguranca.sh`: grava **`pulso-copia-status.txt`** na pasta das cópias (linhas `chave=valor`; `situacao` = `OK`,
+  `ATRASADA`, `SEM_COPIA` ou `FALHA`; a cópia mais nova e a última tentativa; só nomes de arquivo e horários), na partida do
+  agendador, **a cada hora** enquanto espera e depois de cada cópia (inclusive a do `copia-agora`). Gravação atômica; se a pasta
+  não aceitar, avisa no log e o agendador segue. O log recebe uma linha só quando a situação muda. Limite em
+  `PULSO_BACKUP_ALERTA_HORAS` (padrão 26, validado como `HORA` e `DIAS`). A linha do `echo` do agendador, que a E8.4 altera,
+  não foi tocada (a junção da E8.4 não conflita).
+- `deploy/pacote-ti/backup/conferir-copia.ps1` (novo, PowerShell 5.1, UTF-8 com BOM): confere **de fora** a data das próprias
+  cópias na **pasta de rede** (a do robocopy das 03:00): sai 0 (OK), 1 (ALERTA: nada com menos de 26 h, pasta vazia ou última
+  tentativa com `FALHA`) ou 2 (pasta ilegível). Lê a pasta e o limite do `.env` ou de `-Pasta`/`-LimiteHoras`. Pega também a
+  estação desligada e a cópia que não chegou à rede.
+- Compose (`copia-seguranca` e `copia-agora`) e `.env.homolog.exemplo` com `PULSO_BACKUP_ALERTA_HORAS=26`.
+- Roteiro de subida: variável no passo 3; **passo 6.1** (status, conferência de fora e teste do alerta); linha na tabela de
+  problemas; item na lista da estação Windows. Guia `.docx` regerado.
+- Quem **recebe** o alerta (monitoramento do TI ou tarefa agendada em outra máquina, e para quem vai) fica com o Bruno e o TI.
+
+**Testes:**
+- `tests/pacote/alerta-copia.sh` (novo, roda na imagem do MySQL do pacote, chamado pelo `agendador-copia.sh`): pasta vazia,
+  2 h, exatamente 26 h (OK), 26 h e 1 s (ATRASADA), a mais nova é a que vale, FALHA que se mantém até a próxima cópia boa, log só
+  na mudança, limite configurável e inválido, pasta sem gravação, e **o caso de 10/11** (reinício às 10:00 → ATRASADA na hora;
+  cópia das 02:00 de 11/11 → OK). Prova de que o teste falha: com o limite em 30 h, quatro cenas falham.
+- `tests/pacote/agendador-copia.sh`: as cenas da E8.3 iguais (espera máxima de 30 dias) e uma nova acordando a cada hora com o
+  relógio 2 min/dia atrasado: uma cópia por noite.
+- `tests/integration/copia-seguranca-agendador.test.js` (novo): roda os dois na imagem do compose; **o teste do agendador
+  entra no CI** (antes só no `pacote:testar`).
+- `tests/unit/e9-conferir-copia.test.js` (novo): o `.ps1` de verdade no PowerShell (BOM; OK/ALERTA/ERRO; a mais nova; `.parcial`
+  não conta; FALHA no status; leitura do `.env`).

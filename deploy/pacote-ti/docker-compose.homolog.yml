@@ -98,6 +98,7 @@ services:
     environment:
       PULSO_BACKUP_HORA: ${PULSO_BACKUP_HORA:-02:00}
       PULSO_BACKUP_DIAS: ${PULSO_BACKUP_DIAS:-14}
+      PULSO_BACKUP_ALERTA_HORAS: ${PULSO_BACKUP_ALERTA_HORAS:-26}
     volumes:
       - ${PULSO_BACKUP_PASTA:?preencha PULSO_BACKUP_PASTA no .env}:/copias
       - segredos-copia:/segredos:ro
@@ -135,6 +136,7 @@ services:
     command: ['agora']
     environment:
       PULSO_BACKUP_DIAS: ${PULSO_BACKUP_DIAS:-14}
+      PULSO_BACKUP_ALERTA_HORAS: ${PULSO_BACKUP_ALERTA_HORAS:-26}
     volumes:
       - ${PULSO_BACKUP_PASTA:?preencha PULSO_BACKUP_PASTA no .env}:/copias
       - segredos-copia:/segredos:ro
