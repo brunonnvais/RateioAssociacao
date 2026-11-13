@@ -55,6 +55,21 @@ export function createAccountService({ credentials, clock = () => new Date(), au
   }
 
   return Object.freeze({
+    /**
+     * E9 (revisão de 07/11/2026, 1.1): confirma a senha da própria pessoa logada antes de uma ação sensível (gerar a senha
+     * provisória de outra pessoa). O mesmo limite de tentativas da troca de senha, por usuário.
+     */
+    async confirmPassword(identity, current) {
+      const account = identity?.userId ? await credentials.findAccount(identity.userId) : null;
+      if (!account || account.active !== true) throw new AccessDeniedError();
+      if (limiter && !limiter.tryAcquire(account.userId)) throw new TooManyAttemptsError(limiter.retryAfterSeconds(account.userId));
+      if (!(await verifyPassword(typeof current === 'string' ? current : '', account.passwordHash))) {
+        throw new ValidationError('wrong-password', 'A sua senha não confere.', { field: 'senhaAtual' });
+      }
+
+      limiter?.reset(account.userId);
+    },
+
     /** Troca pela própria pessoa logada: exige a senha atual. */
     async changePassword(identity, { current, next, correlationId }) {
       const account = identity?.userId ? await credentials.findAccount(identity.userId) : null;

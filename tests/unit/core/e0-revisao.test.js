@@ -5,7 +5,7 @@
 //   B2: a troca de senha tem limite de tentativas por usuário.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApprovalWorld } from '../../helpers/approval-world.js';
+import { createApprovalWorld, SENHA_DE_CONFIRMACAO } from '../../helpers/approval-world.js';
 import { USERS } from '../../helpers/access-world.js';
 import {
   LAST_ADMIN_MESSAGE,
@@ -125,7 +125,7 @@ async function adminCreatedWithPassword(env, email, issuer) {
     env.usersService.create(env.as('admin'), { email, profileIds: [env.world.profileIds.get('ADMIN')] }, 'c-criar'),
   );
   const userId = (await approve(env, 'admin2', id)).result.entityId;
-  const issued = await env.usersService.issueTemporaryPassword(env.as(issuer), userId, 'c-senha');
+  const issued = await env.usersService.issueTemporaryPassword(env.as(issuer), userId, 'c-senha', { senhaAtual: SENHA_DE_CONFIRMACAO });
   return { userId, identity: { userId, login: email }, temporary: issued.temporaryPassword };
 }
 
@@ -165,15 +165,21 @@ test('A1-TC-001 quem teve a senha gerada por X nunca decide pedidos de X (nem de
   assert.equal((await approve(env, 'admin2', fromAdmin)).status, 'approved');
 });
 
-test('A1-TC-002 a provisória nova registra o novo emissor (a anterior deixa de valer para a regra)', async () => {
+// E9 (revisão técnica de 07/11/2026, 1.1): antes, a provisória nova apagava o emissor anterior da regra (só o último ficava).
+// Com o histórico, quem gerou QUALQUER provisória da pessoa continua barrado — os dois emissores.
+test('A1-TC-002 (E9) a provisória nova não apaga o emissor anterior: os dois ficam barrados (histórico)', async () => {
   const env = await createApprovalWorld();
   const novo = await adminCreatedWithPassword(env, 'troca.emissor@empresa.example', 'admin');
-  await env.usersService.issueTemporaryPassword(env.as('admin2'), novo.userId, 'c2');
+  await env.usersService.issueTemporaryPassword(env.as('admin2'), novo.userId, 'c2', { senhaAtual: SENHA_DE_CONFIRMACAO });
   assert.equal((await env.credentials.findAccount(novo.userId)).passwordIssuedBy, USERS.admin2.id);
+  assert.deepEqual(
+    (await env.credentials.issuancesFor(novo.userId)).map((row) => row.issuedBy),
+    [USERS.admin.id, USERS.admin2.id],
+  );
   const fromAdmin = await submit(() =>
     env.access.setMember(env.as('admin'), env.world.profileIds.get('DIRETORIA'), USERS.operador.id, true, 'c'),
   );
-  assert.equal((await env.approvals.get(novo.identity, fromAdmin)).canDecide, true);
+  assert.equal((await env.approvals.get(novo.identity, fromAdmin)).canDecide, false);
   const fromAdmin2 = await submit(() =>
     env.access.setMember(env.as('admin2'), env.world.profileIds.get('FINANCEIRO'), USERS.operador.id, true, 'c'),
   );

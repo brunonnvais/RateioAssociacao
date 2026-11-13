@@ -818,7 +818,12 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   a recomendação é começar pela simulação do orçamento ABL, que reaproveita o cálculo existente e não cria dado oficial.
 
 ### DA-74 — Como um ajuste deve valer no ABL
-- **Situação:** ABERTA — a definir com o negócio (revisão técnica de 07/11/2026, item 1.2; E9, item 1, 13/11/2026).
+- **Situação:** ABERTA, com a **opção 4 como PROVISÓRIA** (Bruno, 13/11/2026). A decisão final fica entre a **opção 1**
+  (documento próprio) e a **opção 2** (linha no orçamento) e depende do **fiscal**: o ajuste precisa sair na mesma NF do cliente?
+  O Bruno leva a pergunta a Facilities e ao fiscal. (Revisão técnica de 07/11/2026, item 1.2; E9, item 1.)
+- **Conflito com a DA-69 (registrado pelo Bruno em 13/11/2026):** a DA-69 diz que o erro de um mês fechado vira ajuste no mês
+  seguinte. Sem ajuste no ABL (opção 4), **um cliente cobrado a mais num mês fechado do ABL não tem como receber o crédito**
+  pelo sistema. Enquanto a opção 4 valer, esse caso fica sem caminho no Pulso e precisa ser tratado fora dele, com registro.
 - **Contexto:** o ajuste manual (DA-42) existe para os rateios cujo cálculo o lê (G3, G1+G2, gerador e lixo). O ABL é diferente:
   o valor de cada cliente sai do **lançamento** (o orçamento com área, % fixo, taxa adm. e NF), e o cálculo e o orçamento do ABL
   nunca leram ajuste. Até a E9, o sistema aceitava o ajuste no ABL, que era aprovado no fechamento e listado no Excel, sem mudar

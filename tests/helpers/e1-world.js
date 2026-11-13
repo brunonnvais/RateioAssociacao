@@ -51,8 +51,13 @@ import { calculateLixo } from '../../src/server/core/lixo/calculation.js';
  * travaDoFechamento: false só nos testes sobre OUTRA proteção do mês fechado (cadastro, entradas, vigências), que fecham
  * meses sem cálculo; a trava (QA da E4, defeito 1) tem os testes próprios em e4-qa-fechamento.test.js.
  */
-export async function createE1World({ clock = () => new Date('2026-10-15T12:00:00.000Z'), conference, travaDoFechamento = true } = {}) {
-  const env = await createApprovalWorld();
+export async function createE1World({
+  clock = () => new Date('2026-10-15T12:00:00.000Z'),
+  conference,
+  travaDoFechamento = true,
+  approvalClock = undefined, // E9 (1.1): o relógio da fila, para os testes da janela da senha provisória
+} = {}) {
+  const env = await createApprovalWorld(approvalClock ? { approvalClock } : {});
   const { world, approvals, gate } = env;
   const registryStore = world.track(createMemoryRegistryStore());
   const parameterStore = world.track(createMemoryParameterStore());

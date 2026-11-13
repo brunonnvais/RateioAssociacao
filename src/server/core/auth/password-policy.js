@@ -7,6 +7,12 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, verifyPassword } from './pass
 export const PASSWORD_HISTORY_SIZE = 5;
 export const PASSWORD_MAX_AGE_DAYS = 90;
 export const TEMPORARY_PASSWORD_HOURS = 24; // P-95
+/**
+ * E9 (revisão técnica de 07/11/2026, 1.1; o "ex.: 30 dias" do pedido do Bruno, 13/11/2026): por quantos dias depois de gerar a
+ * senha provisória de alguém o administrador NÃO decide os pedidos feitos com o usuário dessa pessoa (ele viu a senha e poderia
+ * ter entrado como ela), e por quantos dias a geração aparece no aviso aos outros administradores.
+ */
+export const TEMPORARY_PASSWORD_WATCH_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -8,11 +8,11 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 ## Bloco 1 — imediato
 | # | Item da revisão | Situação |
 |---|---|---|
-| 1 | 🔴 1.2 ABL: ajuste aprovado nunca entra no valor cobrado | **em andamento** (abaixo) |
-| 2 | 🔴 1.1 Um ADMIN burla a dupla aprovação com a senha provisória dos colegas | depois do item 1 |
+| 1 | 🔴 1.2 ABL: ajuste aprovado nunca entra no valor cobrado | **feito** (d7277a7); DA-74 com a opção 4 provisória |
+| 2 | 🔴 1.1 Um ADMIN burla a dupla aprovação com a senha provisória dos colegas | **feito** (sem as decisões (a) e (b), perguntadas ao Bruno): histórico `password_issuances` (append-only, migração com preenchimento do emissor atual), sentido inverso barrado por 30 dias e transitivo, confirmação da própria senha, avisos, consulta `docs/auditoria/consultas/e9-2-provisoria-x-decisoes.sql`, E0 A1 "mitigado parcialmente" |
 | 3 | 🟠 2.6 Imagem base do Node sem a última correção de segurança | depois do item 2 |
 | 4 | 🟠 2.5 Limite de tentativas de login pode bloquear todos (mesmo IP) | depois do item 3 |
-| 5 | 🟠 2.7 Alerta de cópia de segurança atrasada (> 26 h) | depois do item 4 |
+| 5 | 🟠 2.7 Alerta de cópia de segurança atrasada (> 26 h) | depois do item 4. **Evidência:** na homologação provisória **não há cópia de 10/11/2026** (há 09/11 15:55 e 16:01, depois 11, 12 e 13/11 às 02:00); o log do serviço mostra três partidas no intervalo — a estação ou o Docker estavam desligados às 02:00 de 10/11, e nada avisou |
 
 ## Bloco 2 — antes da produção (jan/2027)
 Itens 6 a 11 (lixo sem valores, item do G3 fora do cadastro, segregação de funções, certificado do proxy, testes, rascunho de

@@ -4,6 +4,7 @@
 import { el } from './dom.js';
 import { stateView } from './components/state.js';
 import { createStatusRegion } from './components/form-status.js';
+import { passwordIssuanceNotice } from './components/password-notice.js';
 import { documentTitle, LOGIN_PATH, resolveRoute } from './routes.js';
 import { fetchCurrentUser, logout, SESSION_CHECK_EVENT } from './api.js';
 import { loginPage } from './pages/login.js';
@@ -39,6 +40,7 @@ const pages = {
     el('p', { class: 'pf-muted' }, [
       'Energia G3, Energia G1+G2, rateio por área (ABL), gerador e lixo orgânico: cadastros com vigência, entradas e cálculo do mês, painel de conferência e demonstrativos em PDF e Excel, a partir de Competências.',
     ]),
+    passwordIssuanceNotice(context.user), // E9 (revisão de 07/11/2026, 1.1): só para quem gera senha provisória
   ],
   profiles: (_route, context) => profilesPage(context),
   profileNew: (_route, context) => profileFormPage(context),

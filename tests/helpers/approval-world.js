@@ -8,6 +8,10 @@ import { createMemoryApprovalStore } from '../../src/server/adapters/memory/memo
 import { createMemoryCredentialStore } from '../../src/server/adapters/memory/memory-credential-store.js';
 import { createUserAdminService, userAdminExecutor } from '../../src/server/core/users/user-admin-service.js';
 import { sequentialIds } from './synthetic.js';
+import { ValidationError } from '../../src/server/core/shared/errors.js';
+
+/** E9 (1.1): o que o teste digita como a própria senha ao gerar uma provisória nesta fila (os fictícios não têm senha). */
+export const SENHA_DE_CONFIRMACAO = 'confirmo-a-minha-senha';
 
 /**
  * @param {{ now?: () => Date, approvalClock?: () => Date, randomInt?: (max: number) => number }} [options]
@@ -31,6 +35,7 @@ export async function createApprovalWorld({
     isActive: async (userId) => (await world.store.getUser(userId))?.active === true,
     // revisão da E0 (A1): quem gerou a senha provisória (como o user-directory da composição)
     passwordIssuedBy: async (userId) => (await credentials.findAccount(userId))?.passwordIssuedBy ?? null,
+    issuancesFor: async (userId) => credentials.issuancesFor(userId), // E9 (1.1): o histórico, como o user-directory
   };
   const approvals = createApprovalService({
     store: approvalStore,
@@ -52,6 +57,10 @@ export async function createApprovalWorld({
     clock: now,
     newId: sequentialIds('usuario'),
     ...(randomInt ? { randomInt } : {}),
+    // E9 (1.1): os fictícios desta fila não têm senha; a confirmação de quem gera é o valor de teste SENHA_DE_CONFIRMACAO.
+    confirmPassword: async (_identity, typed) => {
+      if (typed !== SENHA_DE_CONFIRMACAO) throw new ValidationError('wrong-password', 'A sua senha não confere.', { field: 'senhaAtual' });
+    },
   });
   approvals.registerExecutor('users', userAdminExecutor(usersService));
 

@@ -91,16 +91,26 @@ export function composeApp({ prisma, logger, config }) {
 
   // Relógio das regras de senha (90 dias, validade da provisória). Sempre o real: não há data simulada no Pulso.
   const passwordClock = () => new Date();
-  const userService = createUserAdminService({ accessStore, credentials, authorizer, gate, audit, transaction, clock: passwordClock });
-  approvals.registerExecutor('users', userAdminExecutor(userService));
   // A troca de senha altera o cadastro do usuário: vai para a trilha (sem a senha nem o hash).
   const accountService = createAccountService({
     credentials,
     clock: passwordClock,
     audit,
     transaction,
-    limiter: createAttemptLimiter({ maxAttempts: 5 }), // senha atual errada na troca: por usuário
+    limiter: createAttemptLimiter({ maxAttempts: 5 }), // senha atual errada na troca (e na confirmação, E9): por usuário
   });
+  const userService = createUserAdminService({
+    accessStore,
+    credentials,
+    authorizer,
+    gate,
+    audit,
+    transaction,
+    clock: passwordClock,
+    // E9 (revisão de 07/11/2026, 1.1): quem gera a senha provisória de outra pessoa confirma a própria senha antes.
+    confirmPassword: (identity, password) => accountService.confirmPassword(identity, password),
+  });
+  approvals.registerExecutor('users', userAdminExecutor(userService));
 
   // E1: cadastros, parâmetros com vigência e competência. Gravações pela mesma fila (cadastro, parametros, competencia).
   const registryStore = createPrismaRegistryStore(context);

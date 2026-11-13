@@ -42,7 +42,7 @@ async function createUser({ get, send, decide }, email, profileCode = 'OPERADOR'
 /** Cria o usuário e gera a senha provisória (admin2). */
 async function createUserWithTemporary(ctx, email, profileCode) {
   const user = await createUser(ctx, email, profileCode);
-  const issued = await ctx.send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin2');
+  const issued = await ctx.send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin2', { senhaAtual: ctx.password });
   assert.equal(issued.status, 200);
   return { ...user, temporary: (await issued.json()).senhaProvisoria };
 }
@@ -149,9 +149,9 @@ test('USR-TC-043 DA-39 senha provisória: outro ADMIN gera; aparece uma vez (só
       const { base, get, send, world, lines } = ctx;
       const user = await createUser(ctx, 'provisoria@empresa.example');
       // Só quem edita usuários gera; o próprio usuário fictício operador não.
-      assert.equal((await send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'operador')).status, 403);
+      assert.equal((await send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'operador', { senhaAtual: ctx.password })).status, 403);
       const before = clock.now().getTime();
-      const issued = await send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin');
+      const issued = await send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin', { senhaAtual: ctx.password });
       assert.equal(issued.status, 200);
       const body = await issued.json();
       assert.deepEqual(Object.keys(body).sort(), ['email', 'senhaProvisoria', 'validade']);
@@ -192,16 +192,16 @@ test('USR-TC-044 DA-39: ninguém gera para si mesmo; usuário inativo ou inexist
   await withAppServer(
     async (ctx) => {
       const { base, get, send, decide } = ctx;
-      const self = await send('POST', `/api/usuarios/${USERS.admin.id}/senha-provisoria`, 'admin');
+      const self = await send('POST', `/api/usuarios/${USERS.admin.id}/senha-provisoria`, 'admin', { senhaAtual: ctx.password });
       assert.deepEqual([self.status, (await self.json()).codigo], [400, 'self-issue']);
       const selfDetail = await (await get(`/api/usuarios/${USERS.admin.id}`, 'admin')).json();
       assert.equal(selfDetail.podeGerarSenha, false); // o botão nem aparece para si mesmo
-      assert.equal((await send('POST', '/api/usuarios/nao-existe/senha-provisoria', 'admin')).status, 404);
+      assert.equal((await send('POST', '/api/usuarios/nao-existe/senha-provisoria', 'admin', { senhaAtual: ctx.password })).status, 404);
 
       const user = await createUserWithTemporary(ctx, 'trocada@empresa.example');
       const first = await loginAs(base, user.email, user.temporary);
       assert.equal(first.status, 204);
-      const again = await send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin');
+      const again = await send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin', { senhaAtual: ctx.password });
       const fresh = (await again.json()).senhaProvisoria;
       assert.notEqual(fresh, user.temporary);
       assert.equal((await call(base, first.cookie, 'GET', '/api/usuarios/me')).status, 401); // a sessão com a anterior caiu
@@ -212,7 +212,7 @@ test('USR-TC-044 DA-39: ninguém gera para si mesmo; usuário inativo ou inexist
       const off = await send('PUT', `/api/usuarios/${user.id}/situacao`, 'admin', { ativo: false });
       assert.equal(off.status, 202);
       assert.equal((await decide('admin2', (await off.json()).aprovacao)).status, 200);
-      const inactive = await send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin');
+      const inactive = await send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin', { senhaAtual: ctx.password });
       assert.deepEqual([inactive.status, (await inactive.json()).codigo], [400, 'inactive-user']);
       assert.equal((await (await get(`/api/usuarios/${user.id}`, 'admin')).json()).podeGerarSenha, false);
     },
@@ -275,7 +275,7 @@ test('USR-TC-046 provisória vencida (24 h): a senha certa responde "provisoria-
       const wrong = await loginAs(base, user.email, 'Outra-Senha-2026!');
       assert.deepEqual([wrong.status, wrong.body], [401, { error: 'Usuário ou senha inválidos.' }]);
       // Outro ADMIN gera uma nova, que vale.
-      const again = await ctx.send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin');
+      const again = await ctx.send('POST', `/api/usuarios/${user.id}/senha-provisoria`, 'admin', { senhaAtual: ctx.password });
       assert.equal((await loginAs(base, user.email, (await again.json()).senhaProvisoria)).status, 204);
     },
     { queue: true, passwordNow: clock.now },
@@ -426,7 +426,8 @@ test('USR-TC-052 revisão da E0 (A1, B1) pela API: quem teve a senha gerada pelo
       });
       await decide('admin2', (await sent.json()).aprovacao);
       const id = (await (await get('/api/usuarios?busca=novo.admin', 'admin')).json()).itens[0].id;
-      const temporary = (await (await send('POST', `/api/usuarios/${id}/senha-provisoria`, 'admin')).json()).senhaProvisoria;
+      const temporary = (await (await send('POST', `/api/usuarios/${id}/senha-provisoria`, 'admin', { senhaAtual: ctx.password })).json())
+        .senhaProvisoria;
       const first = await loginAs(base, 'novo.admin@empresa.example', temporary);
       const changed = await call(base, first.cookie, 'POST', '/api/senha', { senhaAtual: temporary, novaSenha: 'Novo-Admin-2026!' });
       const novo = changed.headers.getSetCookie()[0].split(';')[0];

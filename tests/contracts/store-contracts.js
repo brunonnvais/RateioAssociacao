@@ -254,6 +254,34 @@ export function defineCredentialContracts(label, createStores) {
     }
   });
 
+  // E9 (revisão técnica de 07/11/2026, 1.1): o histórico de quem gerou cada senha provisória. Ids únicos por execução: o histórico
+  // é append-only no MySQL (a limpeza entre os testes não o apaga).
+  test(`[${label}] credenciais (E9): histórico de quem gerou as senhas provisórias, por usuário e desde uma data`, async () => {
+    const { credentials, cleanup } = await createStores();
+    const run = Math.random().toString(36).slice(2, 10);
+    const [ana, bia, caio] = ['ana', 'bia', 'caio'].map((name) => `e9-${name}-${run}`);
+    try {
+      await credentials.recordIssuance({ id: `i1-${run}`, userId: ana, issuedBy: bia, issuedAt: '2026-10-01T10:00:00.000Z' });
+      await credentials.recordIssuance({ id: `i2-${run}`, userId: ana, issuedBy: caio, issuedAt: '2026-10-20T10:00:00.000Z' });
+      await credentials.recordIssuance({ id: `i3-${run}`, userId: bia, issuedBy: caio, issuedAt: '2026-10-10T10:00:00.000Z' });
+      assert.deepEqual(await credentials.issuancesFor(ana), [
+        { userId: ana, issuedBy: bia, issuedAt: '2026-10-01T10:00:00.000Z' },
+        { userId: ana, issuedBy: caio, issuedAt: '2026-10-20T10:00:00.000Z' },
+      ]);
+      assert.deepEqual(await credentials.issuancesFor(`e9-ninguem-${run}`), []);
+      const since = (await credentials.issuancesSince('2026-10-10T10:00:00.000Z')).filter((row) => row.userId.endsWith(run));
+      assert.deepEqual(
+        since.map((row) => [row.userId, row.issuedBy, row.issuedAt]),
+        [
+          [ana, caio, '2026-10-20T10:00:00.000Z'],
+          [bia, caio, '2026-10-10T10:00:00.000Z'],
+        ],
+      );
+    } finally {
+      await cleanup?.();
+    }
+  });
+
   test(`[${label}] credenciais (DA-39): usuário sem senha tem login ocupado mas não entra; senha provisória, histórico e data da troca`, async () => {
     const { access, credentials, cleanup } = await createStores();
     try {

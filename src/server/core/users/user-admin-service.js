@@ -11,7 +11,7 @@ import { defineGrid, parseGridQuery, projectRow } from '../grid/grid.js';
 import { countMatching, pageOf } from '../grid/in-memory.js';
 import { LOGIN_MAX_LENGTH, normalizeLogin } from '../auth/authentication-service.js';
 import { hashPassword } from '../auth/password.js';
-import { TEMPORARY_PASSWORD_HOURS, generateTemporaryPassword } from '../auth/password-policy.js';
+import { TEMPORARY_PASSWORD_HOURS, TEMPORARY_PASSWORD_WATCH_DAYS, generateTemporaryPassword } from '../auth/password-policy.js';
 
 const MODULE = 'users';
 const ACCESS_ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'access' })] });
@@ -54,8 +54,10 @@ const passwordState = (account) => (!account.passwordHash ? 'none' : account.mus
 
 /**
  * @param {{ accessStore: object, credentials: object, authorizer: object, gate: object, audit: object, transaction?: Function,
- *           clock?: () => Date, newId?: () => string, randomInt?: (max: number) => number }} deps
+ *           clock?: () => Date, newId?: () => string, randomInt?: (max: number) => number,
+ *           confirmPassword: (identity: object, password: string) => Promise<void> }} deps
  *   clock — relógio das regras de senha (validade da provisória); a trilha usa o relógio real.
+ *   confirmPassword — confere a senha de quem gera a provisória (E9, revisão de 07/11/2026, 1.1).
  */
 export function createUserAdminService({
   accessStore,
@@ -67,7 +69,9 @@ export function createUserAdminService({
   clock = () => new Date(),
   newId = randomUUID,
   randomInt = cryptoRandomInt,
+  confirmPassword,
 }) {
+  if (typeof confirmPassword !== 'function') throw new TypeError('createUserAdminService exige confirmPassword (E9, 1.1).');
   const write = (identity, change, persist) =>
     applyChange(
       { gate, audit, transaction },
@@ -248,9 +252,11 @@ export function createUserAdminService({
      * DA-39: gera uma senha provisória NOVA (a anterior deixa de valer) e a devolve UMA vez para quem gerou entregar à pessoa.
      * Direto, sem a fila: entrega de credencial a um usuário cujo acesso já foi aprovado (como o reenvio de acesso do
      * PeopleFlow, U-1). Ninguém gera para si mesmo. Senha, sessão e trilha (nunca a senha) na mesma transação.
+     * E9 (revisão de 07/11/2026, 1.1): quem gera confirma a PRÓPRIA senha antes (senhaAtual), e a geração entra no histórico
+     * (password_issuances), que a fila de aprovação usa para barrar quem viu a senha de decidir os pedidos da pessoa.
      * @returns {Promise<{ id: string, login: string, temporaryPassword: string, expiresAt: string }>}
      */
-    async issueTemporaryPassword(identity, userId, correlationId) {
+    async issueTemporaryPassword(identity, userId, correlationId, { senhaAtual } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
       if (userId === identity.userId) {
         throw new ValidationError(
@@ -259,8 +265,10 @@ export function createUserAdminService({
         );
       }
 
+      await confirmPassword(identity, senhaAtual);
+      const issuedAt = clock();
       const temporary = generateTemporaryPassword(randomInt);
-      const expiresAt = new Date(clock().getTime() + TEMPORARY_PASSWORD_HOURS * 3_600_000).toISOString();
+      const expiresAt = new Date(issuedAt.getTime() + TEMPORARY_PASSWORD_HOURS * 3_600_000).toISOString();
       const passwordHash = await hashPassword(temporary);
       const login = await transaction(async () => {
         const user = await requireUser(userId);
@@ -276,6 +284,7 @@ export function createUserAdminService({
           // Revisão da E0 (A1): quem gerou viu a senha. Este usuário nunca decide pedidos de quem gerou (approval-service).
           passwordIssuedBy: identity.userId,
         });
+        await credentials.recordIssuance({ id: newId(), userId, issuedBy: identity.userId, issuedAt: issuedAt.toISOString() });
         await credentials.bumpSessionVersion(userId); // sessão aberta com a senha anterior cai
         await audit.record({
           actorUserId: identity.userId,
@@ -290,6 +299,27 @@ export function createUserAdminService({
         return account.login;
       });
       return { id: userId, login, temporaryPassword: temporary, expiresAt };
+    },
+
+    /**
+     * E9 (revisão de 07/11/2026, 1.1): aviso aos administradores — as senhas provisórias geradas nos últimos
+     * TEMPORARY_PASSWORD_WATCH_DAYS dias, com quem gerou (as do próprio administrador vêm marcadas).
+     * @returns {Promise<Array<{ usuario: string, geradaPor: string, em: string, porVoce: boolean }>>}
+     */
+    async recentIssuances(identity) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const since = new Date(clock().getTime() - TEMPORARY_PASSWORD_WATCH_DAYS * 86_400_000).toISOString();
+      const out = [];
+      for (const row of await credentials.issuancesSince(since)) {
+        out.push({
+          usuario: (await credentials.findLoginByUserId(row.userId)) ?? '(usuário removido)',
+          geradaPor: (await credentials.findLoginByUserId(row.issuedBy)) ?? '(usuário removido)',
+          em: row.issuedAt,
+          porVoce: row.issuedBy === identity.userId,
+        });
+      }
+
+      return out;
     },
   });
 }

@@ -110,10 +110,17 @@ export function createUserRoutes({ userService, authorizer, logger }) {
   }
 
   /** DA-39: a senha provisória vai só nesta resposta (a tela mostra uma vez); nunca no log nem na trilha. */
-  async function issuePassword(_request, response, identity, id) {
-    const result = await userService.issueTemporaryPassword(identity, id, response.locals.correlationId);
+  async function issuePassword(request, response, identity, id) {
+    // E9 (revisão de 07/11/2026, 1.1): quem gera confirma a própria senha (no corpo; nunca no log).
+    const body = await readBody(request, response);
+    onlyFields(body, ['senhaAtual']);
+    const result = await userService.issueTemporaryPassword(identity, id, response.locals.correlationId, { senhaAtual: body.senhaAtual });
     logger.info('Usuários: senha provisória gerada.', { userId: identity.userId, para: id, correlationId: response.locals.correlationId });
     sendJson(response, 200, { email: result.login, senhaProvisoria: result.temporaryPassword, validade: result.expiresAt });
+  }
+
+  async function recentIssuances(_request, response, identity) {
+    sendJson(response, 200, { itens: await userService.recentIssuances(identity) });
   }
 
   async function create(request, response, identity) {
@@ -138,6 +145,8 @@ export function createUserRoutes({ userService, authorizer, logger }) {
     if (path === '/api/usuarios')
       return read ? [list, null, 'users', 'view'] : method === 'POST' ? [create, null, 'users', 'create'] : null;
     if (path === '/api/usuarios/perfis') return read ? [profiles, null, 'users', 'create'] : null;
+    // E9 (revisão de 07/11/2026, 1.1): o aviso aos administradores (senhas provisórias geradas nos últimos dias).
+    if (path === '/api/usuarios/senhas-provisorias-recentes') return read ? [recentIssuances, null, 'users', 'edit'] : null;
     const parts = path.split('/'); // ['', 'api', 'usuarios', id, sub?]
     if (parts.length < 4 || parts.length > 5 || parts[1] !== 'api' || parts[2] !== 'usuarios' || !ID_PATTERN.test(parts[3])) return null;
     if (parts[3] === 'me') return null; // /api/usuarios/me é do login
