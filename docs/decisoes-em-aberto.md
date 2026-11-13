@@ -839,6 +839,30 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   4. **Manter como está:** o ABL nunca tem ajuste; correções sempre pelo lançamento.
 - **Bloqueia:** só o uso de ajuste no ABL. Nada mais espera esta decisão.
 
+### DA-75 — Como a senha provisória chega à pessoa
+- **Situação:** ABERTA, com direção definida (Bruno, 13/11/2026; revisão técnica de 07/11/2026, item 1.1; E9, item 2).
+- **Contexto:** a senha provisória (DA-39) aparece uma vez na tela de quem gera, que a entrega à pessoa. Quem gera vê a senha.
+  A E9 (item 2) barrou o uso disso contra a dupla aprovação: histórico de emissores, quem gerou não decide os pedidos da pessoa
+  por 30 dias (também em cadeia), confirmação da própria senha antes de gerar e avisos à pessoa e aos outros administradores.
+- **Até a produção (decidido):** **opção 1** — continua pela tela de quem gera, com as proteções da E9.
+- **Alvo (direção):** **opção 3** — nenhum administrador vê a senha:
+  - no **servidor definitivo** (N2), a senha vai para um arquivo numa pasta protegida do servidor (como a `primeiro-acesso` da
+    instalação), que só a pessoa responsável pela entrega lê;
+  - quando houver envio de e-mail (**DA-29**), a senha vai direto para a pessoa.
+- **Junto com:** a ida para o servidor oficial (N2 do roteiro de dados reais). Não entra antes.
+- **Opção descartada por ora:** 2 (gerar pela fila): quem aprova passaria a ver a senha; não resolve o problema.
+
+### DA-76 — Quem aprova pedidos de acesso (separar de quem administra usuários)
+- **Situação:** ABERTA — direção aceita, **não aplicada** (Bruno, 13/11/2026; revisão técnica de 07/11/2026, item 1.1).
+- **Direção:** quem tem **Usuários × editar** (gera senha provisória, cria e inativa usuários) **não tem nenhuma permissão de
+  aprovação** (`approvals-*`). Hoje o perfil ADMIN tem `approvals-access × aprovar` (as outras `approvals-*` ele já não tem).
+- **Por que não aplicar agora:** o sistema exige **dois aprovadores de acesso ativos** (revisão da E0, M1). Tirar a permissão
+  do ADMIN sem outras duas pessoas com ela trava a administração de usuários e perfis.
+- **Pergunta:** **quem serão os dois aprovadores de acesso**, fora do TI?
+- **Sugestão:** um perfil oficial novo, **"Aprovador de acesso"**, só com `approvals-access × aprovar` (e ver usuários e perfis
+  para decidir), dado a duas pessoas fora do TI; depois disso, sai `approvals-access` do ADMIN (pela fila, com a trilha).
+- **Até lá:** o ADMIN **mantém** `approvals-access × aprovar`.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
