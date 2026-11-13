@@ -369,6 +369,9 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Detalhe e riscos:** ADR 0004.
 
 ### DA-40 — Exceção do `npm audit` herdada do PeopleFlow
+- **Atualização (E9, 13/11/2026, pedido do Bruno):** o qs passou a **6.16.2** em `overrides` (publicado em 27/10/2026, 17 dias;
+  estava previsto para 10/11 e atrasou). O 6.17.x não entrou: o pedido foi o 6.16.2. **Avisar o Bruno para atualizar o
+  PeopleFlow** também.
 - **Situação:** **FEITA em 05/11/2026** (E7.2). O body-parser **2.4.0** (publicado em 22/10/2026, 2 semanas em 05/11) e o qs
   **6.16.1** (14/10/2026; o 6.16.2 e o 6.17.x ainda não têm 2 semanas) entram com versão exata em `overrides` (package.json).
   O `npm audit` não traz mais o aviso do body-parser nem o do qs, e a exceção E-SEC-1-RA **saiu** de

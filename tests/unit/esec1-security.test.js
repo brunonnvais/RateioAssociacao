@@ -90,13 +90,13 @@ test('E-SEC1-TC-005 npm audit com exceção: passa só antes do vencimento (05/1
   assert.deepEqual(evaluateAudit(moderate, exceptions, '2026-10-26').failures, []);
 });
 
-test('DA-40 (05/11/2026): body-parser 2.4.0 e qs 6.16.1 com versão exata; a exceção E-SEC-1-RA saiu do arquivo', () => {
+test('DA-40 (05/11/2026; qs 6.16.2 na E9, 13/11/2026): body-parser 2.4.0 e qs 6.16.2 com versão exata; a exceção E-SEC-1-RA saiu do arquivo', () => {
   const exceptions = JSON.parse(readFileSync(new URL('../../security/audit-exceptions.json', import.meta.url), 'utf8'));
   assert.equal(exceptions['E-SEC-1-RA'], undefined);
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.overrides['body-parser'], '2.4.0');
-  assert.equal(pkg.overrides.qs, '6.16.1');
+  assert.equal(pkg.overrides.qs, '6.16.2');
   const lock = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'));
   assert.equal(lock.packages['node_modules/body-parser'].version, '2.4.0');
-  assert.equal(lock.packages['node_modules/qs'].version, '6.16.1');
+  assert.equal(lock.packages['node_modules/qs'].version, '6.16.2');
 });
