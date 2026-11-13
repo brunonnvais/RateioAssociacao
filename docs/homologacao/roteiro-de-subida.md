@@ -72,6 +72,7 @@ Cada comando termina com `Loaded image: ...`.
      **exatamente** o endereço que as pessoas vão digitar.
    - `PULSO_BACKUP_PASTA`: a pasta das cópias do item T5. Exemplo: `D:\copias\pulso`. A pasta precisa existir.
    - `PULSO_BACKUP_HORA` e `PULSO_BACKUP_DIAS`: já vêm com 02:00 e 14 dias. Mude só se precisar.
+   - `PULSO_LOGIN_LIMITE_POR_IP`: já vem com 30. **Não mude agora**: o valor certo sai da conferência do passo 4.1.
 3. Copie o certificado da empresa para a pasta `certificado`, com os nomes **`cert.pem`** (o certificado) e **`key.pem`** (a
    chave).
 4. **Não** escreva senhas no `.env`: não há campo para elas.
@@ -94,6 +95,28 @@ docker compose ps -a
 - Abra no navegador o endereço do `PULSO_ENDERECO`. A tela de login aparece com a faixa **HOMOLOGAÇÃO** e a versão do pacote
   (a mesma do `VERSAO.txt`).
 - Se não subir, veja o motivo com `docker compose logs migracao app` e o passo 10.
+
+### 4.1 Conferir o IP que chega ao sistema (uma vez, com o Bruno)
+
+Senhas erradas demais fazem o sistema pedir uma **espera crescente** (1 s, 2 s, 4 s… até 1 min), contada por usuário e
+também por IP. Em algumas instalações (Docker Desktop no Windows, por exemplo) **todas as máquinas chegam com o mesmo IP**; aí
+o limite por IP não identifica ninguém e precisa ser desligado. Para saber:
+
+1. Em duas máquinas **diferentes** da rede, veja o IP de cada uma (`ipconfig`, linha "Endereço IPv4") e anote.
+2. Em cada uma, abra o endereço do sistema e entre com uma senha **errada de propósito**, uma vez.
+3. No servidor, na pasta do pacote:
+
+   ```powershell
+   docker compose logs app --since 15m | Select-String 'Login recusado'
+   ```
+
+   Cada linha traz `"ip":"..."` (o log não traz o usuário digitado nem a senha).
+4. Compare:
+   - **Aparecem os IPs anotados, um em cada linha:** está certo. Deixe `PULSO_LOGIN_LIMITE_POR_IP=30`.
+   - **As duas linhas trazem o mesmo IP**, que não é o de nenhuma das máquinas (ex.: `172.…`, `192.168.65.…`): o IP não é
+     confiável. No `.env`, ponha `PULSO_LOGIN_LIMITE_POR_IP=0` e rode `docker compose up -d`. O limite por usuário continua.
+     Avise o Bruno: a solução definitiva é o servidor Linux com Docker Engine, a porta em modo host, ou o HTTPS num proxy da
+     própria máquina que repasse o IP real.
 
 ## 5. Guardar a chave da cópia de segurança
 
@@ -241,6 +264,7 @@ O servidor da homologação está em compras (pré-requisito N2). Para não para
 | ☐ | **Cópias também fora da estação**: `PULSO_BACKUP_PASTA` numa pasta **local** (ex.: `D:\copias\pulso`; o Docker Desktop não enxerga unidade de rede mapeada nem caminho `\\servidor\pasta`) e uma **tarefa agendada** do Windows, às 03:00, que copia essa pasta para uma pasta de rede incluída no backup da empresa (ex.: `robocopy D:\copias\pulso \\servidor\copias\pulso /E`). Confira no dia seguinte que o arquivo da noite chegou à rede | Se a estação falhar, a cópia sobrevive |
 | ☐ | Firewall: entrada **só na TCP 8543**, só da rede interna (como no T4) | Só o HTTPS fica visível |
 | ☐ | Depois de cada reinício: `docker compose ps -a` (passo 4) | Confirma que voltou |
+| ☐ | **Conferir o IP que chega** (passo 4.1). No Docker Desktop, o mais provável é todas as máquinas chegarem com o mesmo IP | Senão, poucas senhas erradas de alguém fazem todos esperarem |
 
 Todas as regras do início deste guia continuam valendo (cópia testada antes de dado real, nenhuma senha em e-mail ou chat).
 

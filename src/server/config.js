@@ -54,7 +54,11 @@ export function loadConfig(env = process.env) {
   // De quem aceitar X-Forwarded-For (IP real do cliente atrás do proxy). Padrão: só do próprio servidor (loopback).
   const trustProxy = env.PULSO_TRUST_PROXY || 'loopback';
 
-  const auth = Object.freeze({ jwtSecret, sessionMinutes: 30, maxSessionHours: 10, publicOrigin });
+  // E9 (revisão técnica de 07/11/2026, 2.5): falhas de login vindas de um mesmo IP (qualquer usuário) antes de começar a
+  // espera progressiva. 0 = limite por IP desligado — para quando o IP que chega não identifica a pessoa (ex.: Docker Desktop
+  // no Windows, em que todos chegam com o mesmo endereço). O limite por usuário continua valendo sempre.
+  const loginLimitPerIp = parseLoginLimitPerIp(env.PULSO_LOGIN_LIMITE_POR_IP);
+  const auth = Object.freeze({ jwtSecret, sessionMinutes: 30, maxSessionHours: 10, publicOrigin, loginLimitPerIp });
   // Opcional: outro logo para o cabeçalho dos PDFs (padrão: src/server/assets/logo-documentos.png).
   const documentLogo = env.PULSO_LOGO_DOCUMENTOS || null;
   return Object.freeze({ environment, port, bindHost, database, auth, trustProxy, version, documentLogo });
@@ -73,6 +77,17 @@ function parseOrigin(value) {
   }
 
   return url.origin;
+}
+
+/** Padrão 30 (o valor de antes da E9); 0 desliga; inteiro de 0 a 10000. */
+function parseLoginLimitPerIp(value) {
+  if (value === undefined || value.trim() === '') return 30;
+  const limit = Number(value.trim());
+  if (!Number.isInteger(limit) || limit < 0 || limit > 10_000) {
+    throw new Error('PULSO_LOGIN_LIMITE_POR_IP inválido: use um número inteiro de 0 (desligado) a 10000 (padrão 30).');
+  }
+
+  return limit;
 }
 
 function parsePort(value, name) {

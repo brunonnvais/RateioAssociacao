@@ -48,6 +48,8 @@ services:
       PULSO_HTTP_PORT: '5190'
       PULSO_BIND_HOST: 0.0.0.0
       PULSO_TRUST_PROXY: uniquelocal
+      # E9 (2.5): falhas de login por IP antes da espera progressiva; 0 = desligado (todos chegam com o mesmo IP).
+      PULSO_LOGIN_LIMITE_POR_IP: ${PULSO_LOGIN_LIMITE_POR_IP:-30}
       PULSO_PUBLIC_ORIGIN: ${PULSO_ENDERECO:?preencha PULSO_ENDERECO no .env}
       PULSO_DB_HOST: mysql
       PULSO_DB_PORT: '3306'

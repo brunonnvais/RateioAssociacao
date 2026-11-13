@@ -7,6 +7,7 @@ import { createPrismaAuditStore } from './adapters/prisma/prisma-audit-store.js'
 import { createPrismaApprovalStore } from './adapters/prisma/prisma-approval-store.js';
 import { createJwtSessions } from './adapters/auth/jwt-sessions.js';
 import { createAttemptLimiter } from './core/auth/attempt-limiter.js';
+import { createDisabledLimiter, createProgressiveDelay } from './core/auth/progressive-delay.js';
 import { createAuthenticationService } from './core/auth/authentication-service.js';
 import { createCurrentUserReader } from './core/auth/current-user.js';
 import { createAccountService } from './core/auth/account-service.js';
@@ -67,7 +68,8 @@ import { calculateLixo } from './core/lixo/calculation.js';
 /**
  * @param {{ prisma: object, logger: object,
  *           config: { environment: string, version?: string|null, trustProxy: string, documentLogo?: string|null,
- *                     auth: { jwtSecret: string, sessionMinutes: number, maxSessionHours: number, publicOrigin: string|null } } }} deps
+ *                     auth: { jwtSecret: string, sessionMinutes: number, maxSessionHours: number, publicOrigin: string|null,
+ *                             loginLimitPerIp?: number } } }} deps
  */
 export function composeApp({ prisma, logger, config }) {
   const context = createPrismaContext(prisma);
@@ -309,8 +311,12 @@ export function composeApp({ prisma, logger, config }) {
     auth: {
       service: createAuthenticationService({
         credentials,
-        accountLimiter: createAttemptLimiter({ maxAttempts: 5 }), // por origem + login
-        originLimiter: createAttemptLimiter({ maxAttempts: 30 }), // por origem, qualquer login
+        // E9 (revisão técnica de 07/11/2026, 2.5): espera progressiva em vez de bloqueio de 15 min.
+        accountLimiter: createProgressiveDelay({ freeAttempts: 5 }), // por origem + login (só login, com o limite por IP desligado)
+        originLimiter:
+          config.auth.loginLimitPerIp === 0
+            ? createDisabledLimiter() // PULSO_LOGIN_LIMITE_POR_IP=0: o IP não identifica a pessoa
+            : createProgressiveDelay({ freeAttempts: config.auth.loginLimitPerIp ?? 30 }), // por origem, qualquer login
         clock: passwordClock,
       }),
       sessions: createJwtSessions({
