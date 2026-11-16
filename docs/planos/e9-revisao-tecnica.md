@@ -116,3 +116,26 @@ conferência de fora do Docker.
   entra no CI** (antes só no `pacote:testar`).
 - `tests/unit/e9-conferir-copia.test.js` (novo): o `.ps1` de verdade no PowerShell (BOM; OK/ALERTA/ERRO; a mais nova; `.parcial`
   não conta; FALHA no status; leitura do `.env`).
+
+## Instabilidade do E2E (16/11/2026, investigada como pedido)
+
+**Ocorrência:** no CI do commit da v39.45 (987d35a), o servidor do E2E (porta 5191) **travou** (o teste do CSV de perfis
+estourou 30 s) e depois **sumiu** (`ERR_CONNECTION_RESET`, depois `ERR_CONNECTION_REFUSED`): 10 falhas, 9,3 min. Numa rodada
+de diagnóstico logo depois, caiu de novo, sem travar antes, entre os testes 25 e 26: 24 falhas. As duas foram por volta das
+09:50 (horário de Brasília); a de 13/11 tinha o mesmo sintoma.
+
+**Descartado:**
+- erro de JavaScript no servidor: nenhuma linha no stderr, que o Playwright mostra;
+- queda nativa (motor do Prisma): nenhum evento do `node.exe` no log de Aplicativos do Windows;
+- servidor de desenvolvimento (`npm run dev`): não estava no ar em 13/11 nem em 16/11;
+- teste que encerra o servidor: nenhum;
+- pipe de saída cheio (no Windows a escrita num pipe é síncrona): o Playwright lê o stdout e o stderr o tempo todo;
+- Ctrl+C no console vindo de comandos em paralelo: com comandos rodando durante o E2E, nada caiu.
+
+**Sem queda nas rodadas seguintes:** 17 rodadas seguidas verdes (13 com um invólucro que registra o código de saída do
+servidor, 4 com a configuração original) e o `npm run ci` completo de novo: verde (unitários 436, integração 64, E2E 60).
+
+**Situação:** intermitente, ligada ao momento e não ao código desta entrega; causa **não identificada**. Proposta (não
+aplicada, aguarda o Bruno): o E2E sobe o servidor por um invólucro versionado que grava, em `logs/` (fora do Git), a saída do
+servidor e **como ele terminou** (código de saída e sinal). Assim a próxima queda traz a causa: `taskkill /F` dá 1, queda
+nativa dá `0xC…`, encerramento pedido dá 0 com "Encerrando.".
