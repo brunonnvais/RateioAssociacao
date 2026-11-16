@@ -112,6 +112,18 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Situação:** ABERTA. **Decide:** Pedro/TI. **Bloqueia:** nenhuma.
 - **Contexto:** o PMBOK homologa a v39.27; o código entregue é a v39.30 (achado M01).
 - **Proposta:** as regras e o oráculo usam a v39.30. Os valores CT06/CT07 do PMBOK continuam como gabarito, e a v39.30 os reproduz.
+- **Atualização (16/11/2026):** a referência passa a ser o **SIGA v39.45**, congelado pelo Pedro em **15/11/2026**. A cópia
+  fica fora do Git: `docs/referencia/SIGA_v39.45.html`, SHA-256 `08017acc…e329cd`.
+  - A comparação v39.30 → v39.45 **não encontrou mudança nos cálculos** de gerador, lixo, G1/G2, ABL/rateios e sinaleiros.
+  - No **G3**, as únicas mudanças são:
+    - (a) um **patch forçado** com os custos e a RS de out/2026 (`G3RS_FORCAR = { '2026-10': 'v39.42' }`);
+    - (b) o **card e o relatório de importação da planilha G3**;
+    - (c) os rótulos **"cat — descrição"** no Excel.
+  - **Consequência:**
+    - as regras do Pulso e o oráculo (`tests/oraculo/`, extraído da v39.30) continuam valendo, sem mudança de cálculo;
+    - **out/2026 do G3** fica como caso de conferência pendente, até chegar a planilha do Pedro
+      (`docs/auditoria/siga-41-rastreabilidade.md`, seção "v39.45");
+    - a importação da planilha G3 entra no inventário da Fase 2 como candidata (`docs/planos/fase2-facilities.md`).
 
 ### DA-03 — Relógios de outros clientes no PDF G3
 - **Situação:** DECIDIDA (Tadeu, 04/11/2026): proposta aceita, relógios **agrupados**. **Decide:** gestor da área. **Bloqueia:** E6.
