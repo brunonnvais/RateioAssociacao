@@ -6,7 +6,7 @@ import { stateView } from './components/state.js';
 import { createStatusRegion } from './components/form-status.js';
 import { passwordIssuanceNotice } from './components/password-notice.js';
 import { documentTitle, LOGIN_PATH, resolveRoute } from './routes.js';
-import { fetchCurrentUser, logout, SESSION_CHECK_EVENT } from './api.js';
+import { fetchCurrentUser, logout, SESSION_CHECK_EVENT, SESSION_ENDED_EVENT } from './api.js';
 import { loginPage } from './pages/login.js';
 import { profilesPage, profileDetailPage, profileFormPage } from './pages/profiles.js';
 import { approvalDetailPage, approvalsPage } from './pages/approvals.js';
@@ -267,7 +267,12 @@ function refreshSession() {
   sessionRefresh ??= (async () => {
     try {
       const fresh = await fetchCurrentUser();
-      const changed = fresh?.login !== currentUser?.login;
+      if (!fresh) {
+        endSession(); // 401 na releitura: o mesmo tratador único das outras chamadas
+        return;
+      }
+
+      const changed = fresh.login !== currentUser?.login;
       currentUser = fresh;
       if (changed) render();
       else renderUser();
@@ -284,6 +289,21 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refreshSession();
 });
 window.addEventListener(SESSION_CHECK_EVENT, () => refreshSession());
+
+/**
+ * E9 (16/11/2026, decisão do Bruno): tratador ÚNICO de "a sessão acabou" (401 de qualquer chamada ou da releitura do
+ * menu). Uma ação só: ir para o login, sem recarregar. Protegido contra disparo duplo: depois do primeiro, não há usuário
+ * na tela e os 401 seguintes (chamadas em paralelo) não navegam de novo. Antes, um 401 recarregava a página e o outro
+ * redesenhava o login, e as duas navegações corriam juntas (b5-usuarios, teste 4, em 16/11).
+ */
+function endSession() {
+  if (!sessionChecked || !currentUser) return;
+  currentUser = null;
+  // Mesma regra do render(): só caminho interno volta depois do login.
+  returnTo = /^\/(?!\/)/.test(window.location.pathname) ? window.location.pathname + window.location.search : '/';
+  navigate(LOGIN_PATH, { replace: true, focus: false });
+}
+window.addEventListener(SESSION_ENDED_EVENT, () => endSession());
 
 /**
  * Verifica a sessão no servidor e mostra a tela pedida (ou o login).

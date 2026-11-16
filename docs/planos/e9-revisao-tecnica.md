@@ -20,6 +20,8 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 | A1 | `qs` 6.16.2 (DA-40), atrasado desde 10/11/2026 | **feito**: `overrides` 6.16.1 → 6.16.2 (publicado em 27/10/2026); DA-40 atualizada |
 | A2 | Rotina de revisão das imagens (resposta ao 2.6), em `docs/`, com as datas conhecidas: MySQL 8.4.13 a partir de 17/11/2026, Node 24.22.3 a partir de 24/11/2026 | **feito**: `docs/homologacao/revisao-das-imagens.md`. Ajuste do Bruno (13/11): Node a partir de **25/11** (aviso de segurança de 11/11); MySQL com o digest e a data de construção (03/11) que dão o 17/11 |
 | A3 | Trazer a E8.4 (reinício da cópia) para esta branch depois da aprovação dela, antes da aprovação da E9: o pacote sai com o roteiro e o teste do reinício. Nenhum pacote nem mexida na homologação até lá | aguarda a aprovação da E8.4 |
+| A4 | Revisar `eslint` 10.15.0 (corrige o `minimatch`, GHSA-g3hv-75wg-m249; risco aceito R-E9-1 em `docs/auditoria/e9.md`): publicado em 13/11/2026, pode entrar **a partir de 27/11/2026** (regra das duas semanas) | **a revisar em 27/11/2026** (Bruno, 16/11/2026) |
+| A5 | Sessão encerrada tratada uma vez só no front (Bruno, 16/11/2026): ir para o login, sem recarregar, protegido contra disparo duplo | **feito**: ver "Sessão encerrada: um tratador só" |
 
 ## Bloco 2 — antes da produção (jan/2027)
 Itens 6 a 11 (lixo sem valores, item do G3 fora do cadastro, segregação de funções, certificado do proxy, testes, rascunho de
@@ -179,3 +181,35 @@ nativa dá `0xC…`, encerramento pedido dá 0 com "Encerrando.".
   (o registro do invólucro mostra o encerramento normal): corrida entre dois tratamentos de 401 no front, registrada em
   `docs/fluxo-de-desenvolvimento.md` ("Testes instáveis a acompanhar"); correção no front proposta, não aplicada. 2ª rodada:
   verde (unitários 440, integração 64, E2E 60, audit ok com 1 aviso conhecido, o R-E9-1 de `docs/auditoria/e9.md`).
+
+## Sessão encerrada: um tratador só (Bruno, 16/11/2026)
+- **Antes:** um 401 de chamada da API recarregava a página (`api.js`, `location.reload()`) e a releitura do menu (`app.js`,
+  `refreshSession`) redesenhava o login (`replaceState`); com as duas chamadas em paralelo, as duas navegações corriam juntas
+  (`b5-usuarios`, teste 4, em 16/11: o `goto('/login')` do teste abortado pelo recarregamento).
+- **Agora:** `api.js` só avisa (`SESSION_ENDED_EVENT`) e o `app.js` tem um tratador único, `endSession()`: uma ação, ir
+  para o login com `replaceState`, **sem recarregar**; guarda o endereço para voltar depois do login (a mesma regra de antes).
+  Protegido contra disparo duplo: depois do primeiro não há usuário na tela, e os 401 seguintes não navegam de novo. O 403
+  "troca-de-senha" continua recarregando (a troca de senha não é sessão encerrada), também uma vez só.
+- **Teste:** `tests/e2e/e9-sessao-encerrada.spec.js` (E9-SESSAO-001): toda a API passa a responder 401 e as duas chamadas da
+  navegação são soltas juntas; confere **uma** navegação para `/login`, nenhuma recarga, a tela de login usável e a volta à
+  tela de antes ao entrar de novo. Contra o front antigo, o teste **falha** ("sem recarregar a página").
+- **`b5-usuarios`, teste 4:** sai de "Testes instáveis a acompanhar" só depois de **5 rodadas verdes seguidas** do E2E.
+
+## Tarefas agendadas de outros projetos (16/11/2026, só leitura; nada alterado, desativado ou executado)
+- **"Cadence - Homologacao 3200"** (no logon e a cada 10 min, usuário comum): `subir-homologacao.ps1` do Cadence. Testa
+  `http://localhost:3200/entrar`; se não responde, garante o container `cadence-postgres` e **sobe** um servidor Node
+  (`pnpm exec next start -p 3200`, janela oculta). **Não encerra processo nenhum**: sem `taskkill`, `Stop-Process`,
+  `node.exe` pelo nome nem encerramento por porta.
+- **"PeopleFlow homologacao - monitor 8443"** (a cada 5 min): `verificar-8443.ps1`, um `curl` em
+  `https://localhost:8443/health/live` que grava só as falhas. **Não encerra processo nenhum.**
+- **Cruzamento com as quedas (logs dos dois projetos, só leitura):**
+  - **16/11:** o log do Cadence registra "porta 3200 sem resposta; subindo" às **09:49:27 e 09:49:31** e "no ar" às 09:50:22:
+    o servidor Node do Cadence **também tinha caído** no mesmo minuto da queda do E2E (resultado às 09:50). A execução das
+    09:48:49 levou 38 s só para dar a porta como sem resposta (o teste tem limite de 4 s) e 93 s no total (o normal é 4 a 6 s).
+  - **13/11:** nenhuma subida do Cadence perto das 13:17 (só 09:33, 09:58 e 16:49); a execução das 13:18:49 levou 25 s (porta
+    respondendo, mas devagar).
+  - O monitor do PeopleFlow não registrou falha em 13/11 nem perto das 09:50 de 16/11 (só 10:54 de 16/11).
+- **Leitura:** em 16/11 caíram **dois servidores Node de projetos diferentes** no mesmo minuto, e a máquina respondia devagar
+  em localhost nas duas datas. Isso aponta para causa **de fora do Pulso**, na estação (algo que derrubou ou travou processos
+  Node, ou a máquina parada por alguns segundos), e não para as tarefas agendadas, que só testam e sobem. Causa ainda não
+  identificada; o invólucro registra a próxima.
