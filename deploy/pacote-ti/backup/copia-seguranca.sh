@@ -217,7 +217,8 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     agora) copy_now ;;
     testar-restauracao) restore_test ;;
     agendar)
-      echo "Cópia de segurança diária às ${HOUR} (horário de São Paulo), guardando ${DAYS} dias, em ${DIR}."
+      # o resumo do script lido agora: confere, pelo log, que o agendador em execução é o da versão instalada (passo 9)
+      echo "Cópia de segurança diária às ${HOUR} (horário de São Paulo), guardando ${DAYS} dias, em ${DIR}. Agendador $(sha256sum "$0" | cut -c1-12)."
       schedule
       ;;
     *)
