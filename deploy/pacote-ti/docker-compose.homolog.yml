@@ -6,6 +6,8 @@
 name: pulso-homologacao
 
 x-app-image: &app-image pulso-homolog:__VERSAO__
+# O ambiente, num lugar só: o app e o proxy HTTPS leem o mesmo (em production, o proxy exige o certificado da empresa).
+x-ambiente: &ambiente homologacao
 
 services:
   segredos:
@@ -43,7 +45,7 @@ services:
     image: *app-image
     command: ['node', 'pacote/migrar.mjs']
     environment: &app-env
-      PULSO_ENV: homologacao
+      PULSO_ENV: *ambiente
       PULSO_VERSION: __VERSAO__
       PULSO_HTTP_PORT: '5190'
       PULSO_BIND_HOST: 0.0.0.0
@@ -82,6 +84,7 @@ services:
     user: root # só para ler o certificado da empresa (0600); o proxy passa ao usuário comum antes de aceitar conexões
     environment:
       PULSO_PUBLIC_ORIGIN: ${PULSO_ENDERECO:?preencha PULSO_ENDERECO no .env}
+      PULSO_ENV: *ambiente # o mesmo do app (x-ambiente); em production, exige o certificado da empresa
     ports:
       - '${PULSO_PORTA:-8543}:8543'
     volumes:

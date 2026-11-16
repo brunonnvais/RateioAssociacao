@@ -10,6 +10,7 @@ import {
 import { createRegistryService, registryExecutor } from '../../src/server/core/registry/registry-service.js';
 import { createParametersService, parametersExecutor } from '../../src/server/core/parameters/parameters-service.js';
 import { competencesExecutor, createCompetencesService, listClosedMonths } from '../../src/server/core/competences/competences-service.js';
+import { createMonthAuthors } from '../../src/server/core/competences/month-authors.js';
 import { PendingApprovalError } from '../../src/server/core/shared/errors.js';
 import {
   createMemoryG3CalcStore,
@@ -76,6 +77,12 @@ export async function createE1World({
     clients: registryStore,
     newId: sequentialIds('comp'),
     pendingByLock: (lockKey) => env.approvalStore.findPendingByLock(lockKey),
+    // E9, item 8 (revisão técnica, 2.1): quem lançou (pela trilha) ou ajustou o mês vai no pedido de fechamento.
+    monthAuthors: createMonthAuthors({
+      auditReader: world.audit,
+      ablStore: { listByMonth: (month) => ablStore.listByMonth(month) }, // criado mais abaixo; lido só no pedido
+      loginOf: (id) => env.credentials.findLoginByUserId(id),
+    }),
     ...(conference ? { conference } : {}),
   });
   approvals.registerExecutor('competences', competencesExecutor(competences));
@@ -89,12 +96,23 @@ export async function createE1World({
   approvals.registerExecutor('parameters', parametersExecutor(parameters));
   // E2: cadastros do G3, pela mesma fila (aprovação de cadastro).
   const g3SetupStore = world.track(createMemoryG3SetupStore());
+  // Revisão técnica de 07/11/2026 (2.3): o pedido de inativação mostra o valor lançado (como na composição).
+  const postedIn = (storeOf, sections) => async (kind, itemId, month) => {
+    const section = sections[kind];
+    if (!section) return null;
+    return (await storeOf().listSection(section.name, month)).find((row) => row[section.key] === itemId) ?? null;
+  };
   const g3Setup = createG3SetupService({
     ...deps,
     store: g3SetupStore,
     clients: registryStore,
     competences,
     newId: sequentialIds('g3'),
+    postedValue: postedIn(() => g3EntriesStore, {
+      linha: { name: 'espelho', key: 'linhaId' },
+      categoria: { name: 'custos', key: 'categoriaId' },
+      relogio: { name: 'relogios', key: 'relogioId' },
+    }),
   });
   approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
   const g3EntriesStore = world.track(createMemoryG3EntriesStore());
@@ -120,6 +138,7 @@ export async function createE1World({
     clients: registryStore,
     competences,
     newId: sequentialIds('g12'),
+    postedValue: postedIn(() => g1g2EntriesStore, { categoria: { name: 'custos', key: 'categoriaId' } }),
   });
   approvals.registerExecutor('g1g2-setup', g3SetupExecutor(g1g2Setup));
   const g1g2EntriesStore = world.track(createMemoryG1G2EntriesStore());

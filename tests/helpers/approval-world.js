@@ -36,6 +36,7 @@ export async function createApprovalWorld({
     // revisão da E0 (A1): quem gerou a senha provisória (como o user-directory da composição)
     passwordIssuedBy: async (userId) => (await credentials.findAccount(userId))?.passwordIssuedBy ?? null,
     issuancesFor: async (userId) => credentials.issuancesFor(userId), // E9 (1.1): o histórico, como o user-directory
+    profileIdsOf: async (userId) => (await world.store.getUser(userId))?.profileIds ?? [], // E9 (revisão independente, 5)
   };
   const approvals = createApprovalService({
     store: approvalStore,

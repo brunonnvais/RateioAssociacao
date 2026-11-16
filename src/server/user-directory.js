@@ -18,6 +18,11 @@ export function createUserDirectory({ accessStore, credentials }) {
     async issuancesFor(userId) {
       return typeof userId === 'string' && credentials.issuancesFor ? credentials.issuancesFor(userId) : [];
     },
+    /** Revisão independente da E9 (5): os perfis da pessoa AGORA (quem entrou no perfil depois do pedido também não decide). */
+    async profileIdsOf(userId) {
+      const user = typeof userId === 'string' ? await accessStore.getUser(userId) : null;
+      return user?.profileIds ?? [];
+    },
     async isActive(userId) {
       const user = typeof userId === 'string' ? await accessStore.getUser(userId) : null;
       return user?.active === true;

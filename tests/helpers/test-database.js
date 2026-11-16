@@ -53,6 +53,8 @@ export async function createTestDatabase() {
   return {
     name,
     prisma,
+    /** URL do banco descartável (só para ferramentas do Prisma no teste, ex.: migrate diff; nunca impressa). */
+    url: databaseUrl(database),
     /** Conexão SQL direta (para provar proteções no banco, ex.: triggers). */
     sql: () => mysql.createConnection({ ...credentials, database: name }),
     async drop() {

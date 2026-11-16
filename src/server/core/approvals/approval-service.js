@@ -84,10 +84,20 @@ export function createApprovalService({
 
   const fromStored = (stored) => ({ ...stored, ...stored.payload, payload: undefined });
   const toStored = (request) => {
-    const { before, after, replay, steps, result, events, affectedUserId, ...rest } = request;
+    const { before, after, replay, steps, result, events, affectedUserId, affectedUserIds, affectedProfileId, ...rest } = request;
     return {
       ...rest,
-      payload: { before, after, replay, steps, result: result ?? null, events: events ?? [], affectedUserId: affectedUserId ?? null },
+      payload: {
+        before,
+        after,
+        replay,
+        steps,
+        result: result ?? null,
+        events: events ?? [],
+        affectedUserId: affectedUserId ?? null,
+        affectedUserIds: affectedUserIds ?? [],
+        affectedProfileId: affectedProfileId ?? null,
+      },
     };
   };
 
@@ -128,6 +138,16 @@ export function createApprovalService({
   async function blockedReason(identity, request) {
     if (request.affectedUserId && request.affectedUserId === identity.userId) {
       return 'Você é a pessoa afetada por este pedido: outra pessoa precisa decidir.';
+    }
+
+    // Revisão técnica de 07/11/2026 (2.1): permissões ou situação de um perfil do qual você faz parte.
+    // Revisão independente da E9 (5): e quem entrou no perfil DEPOIS do pedido também (a lista gravada é a do momento do pedido).
+    const inProfileNow =
+      request.affectedProfileId && users.profileIdsOf
+        ? (await users.profileIdsOf(identity.userId)).includes(request.affectedProfileId)
+        : false;
+    if (request.affectedUserIds?.includes(identity.userId) || inProfileNow) {
+      return 'Você está no perfil afetado por este pedido: outra pessoa precisa decidir.';
     }
 
     const now = clock().toISOString();
@@ -324,6 +344,8 @@ export function createApprovalService({
         result: null,
         events: [],
         affectedUserId: proposal.affectedUserId ?? null,
+        affectedUserIds: proposal.affectedUserIds ?? [],
+        affectedProfileId: proposal.affectedProfileId ?? null,
       };
 
       await transaction(async () => {

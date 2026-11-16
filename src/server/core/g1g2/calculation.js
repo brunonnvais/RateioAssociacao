@@ -168,13 +168,16 @@ export function calculateG1G2({ setup, entries, ajustes, ordemClientes, params =
     avisos.push({ codigo: 'categoria-sem-valor', nivel: 'INFO', texto: `Categoria "${category.nome}" sem valor no mês (conta zero).` });
   }
 
-  const ignored = entries.custos.filter((row) => !setup.categorias.some((c) => c.id === row.categoriaId));
+  // Revisão independente da E9 (6): valor zerado de propósito não conta (como no G3); no painel isto é ERRO.
+  const ignored = entries.custos
+    .filter((row) => !setup.categorias.some((c) => c.id === row.categoriaId))
+    .filter((row) => !isZero(costOfRow(row)));
   if (ignored.length > 0) {
     const value = sum(ignored.map(costOfRow));
     avisos.push({
       codigo: 'custo-fora-do-cadastro',
       nivel: 'AVISO',
-      texto: `R$ ${formatarNumeroPtBr(toFixed(value, 2), { casas: 2 })} lançados em categorias que não valem mais no mês ficaram fora do total.`,
+      texto: `R$ ${formatarNumeroPtBr(toFixed(value, 2), { casas: 2 })} lançados em categorias que não valem mais no mês ficaram fora do total. Regrave os custos (o lançamento sai) ou zere o valor de propósito.`,
     });
   }
 

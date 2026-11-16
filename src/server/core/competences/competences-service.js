@@ -46,6 +46,9 @@ export const NO_CONFERENCE = Object.freeze({ errorsOf: async () => [] });
  *           pendingByLock?: (lockKey: string) => Promise<object|null> }} deps
  *   pendingByLock: o pedido pendente da fila com essa trava (a composição liga à fila; sem ela, nenhum).
  */
+/** Campo do pedido de fechamento com quem lançou ou ajustou o mês (revisão técnica de 07/11/2026, 2.1). */
+export const AUTHORS_FIELD = 'Quem lançou ou ajustou o mês (quem decide não deveria ser um deles)';
+
 export function createCompetencesService({
   store,
   clients,
@@ -57,6 +60,7 @@ export function createCompetencesService({
   clock = () => new Date(),
   conference = NO_CONFERENCE,
   pendingByLock = async () => null,
+  monthAuthors = null,
 }) {
   const write = (identity, change, persist) =>
     applyChange({ gate, audit, transaction }, { actorUserId: identity.userId, actorLogin: identity.login, ...change }, persist);
@@ -327,6 +331,13 @@ export function createCompetencesService({
       const before = stateSnapshot(month, rateio, 'EM_CONFERENCIA');
       // O gestor vê no pedido todos os ajustes do mês (DA-42: a revisão dos ajustes é o fechamento).
       const after = { ...stateSnapshot(month, rateio, 'FECHADO'), ...summary, 'Ajustes do mês': await adjustmentsText(entry) };
+      // Revisão técnica de 07/11/2026 (2.1): quem lançou ou ajustou o mês vai no pedido, para quem decide ver se é autor (SINAL,
+      // não recusa: recusar depende da resposta do negócio sobre o gestor lançar — DA-78).
+      if (monthAuthors) {
+        const adjustmentAuthors = (await store.listAdjustments(entry.id)).filter((a) => !a.excluidoEm).map((a) => a.criadoPor);
+        const authors = await monthAuthors(month, rateio, adjustmentAuthors.filter(Boolean));
+        after[AUTHORS_FIELD] = authors.length > 0 ? authors.join(', ') : 'Ninguém registrado';
+      }
       return write(
         identity,
         {

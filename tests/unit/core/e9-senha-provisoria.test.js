@@ -16,6 +16,23 @@ const daysAfter = (days) => new Date(new Date(ISSUED).getTime() + days * 86_400_
 const confirm = { senhaAtual: SENHA_DE_CONFIRMACAO };
 const BLOCKED_REVERSE = /Você gerou a senha provisória de quem fez este pedido/;
 
+/**
+ * E9, item 8 (segregação, DA-41): quem administra usuários não aprova cobrança, nem somando perfis — o autorizador nega. O
+ * cenário que o histórico de emissores ainda cobre é o da TROCA DE FUNÇÃO: a pessoa gerou a senha quando administrava e, dentro
+ * da janela, passou a decidir parâmetros (o perfil perde a administração e ganha a aprovação).
+ */
+async function becomesApprover(env, code = 'ADMIN') {
+  const profileId = env.world.profileIds.get(code);
+  for (const [module, action] of [
+    ['users', 'edit'],
+    ['access-profiles', 'edit'],
+    ['approvals-access', 'approve'],
+  ]) {
+    await env.world.store.removeGrant({ profileId, module, action });
+  }
+  await env.world.store.addGrant({ profileId, module: 'approvals-parameters', action: 'approve' });
+}
+
 /** Um pedido de parâmetro feito com o usuário do operador (o que o administrador faria entrando com a senha que viu). */
 async function parameterRequest(env) {
   return env.submit(() =>
@@ -30,10 +47,9 @@ async function parameterRequest(env) {
 test('E9-SENHA-001 o ADMIN gera a provisória do operador, pede como operador e tenta aprovar como gestor: barrado; outro gestor aprova', async () => {
   let now = daysAfter(0);
   const env = await createE1World({ approvalClock: () => now });
-  // O administrador também é gestor (decide parâmetros): o cenário da revisão.
-  await env.world.store.addGrant({ profileId: env.world.profileIds.get('ADMIN'), module: 'approvals-parameters', action: 'approve' });
-
   await env.usersService.issueTemporaryPassword(env.as('admin'), USERS.operador.id, 'c', confirm);
+  // O administrador passa a gestor (decide parâmetros) dentro da janela: o cenário da revisão que a segregação não cobre.
+  await becomesApprover(env);
   now = daysAfter(1);
   const id = await parameterRequest(env);
 
@@ -52,8 +68,8 @@ test('E9-SENHA-001 o ADMIN gera a provisória do operador, pede como operador e 
 test(`E9-SENHA-002 a janela: pedido feito ${TEMPORARY_PASSWORD_WATCH_DAYS} dias depois da geração ainda barra; depois disso, não`, async () => {
   let now = daysAfter(TEMPORARY_PASSWORD_WATCH_DAYS);
   const env = await createE1World({ approvalClock: () => now });
-  await env.world.store.addGrant({ profileId: env.world.profileIds.get('ADMIN'), module: 'approvals-parameters', action: 'approve' });
   await env.usersService.issueTemporaryPassword(env.as('admin'), USERS.operador.id, 'c', confirm);
+  await becomesApprover(env);
 
   const inside = await parameterRequest(env); // exatamente no limite da janela
   assert.equal((await env.approvals.get(env.as('admin'), inside)).canDecide, false);
@@ -67,11 +83,9 @@ test(`E9-SENHA-002 a janela: pedido feito ${TEMPORARY_PASSWORD_WATCH_DAYS} dias 
 test('E9-SENHA-003 transitivo: o ADMIN gera a senha do ADMIN2, que gera a do operador — os dois ficam barrados nos pedidos do operador', async () => {
   const now = daysAfter(2);
   const env = await createE1World({ approvalClock: () => now });
-  for (const code of ['ADMIN']) {
-    await env.world.store.addGrant({ profileId: env.world.profileIds.get(code), module: 'approvals-parameters', action: 'approve' });
-  }
   await env.usersService.issueTemporaryPassword(env.as('admin'), USERS.admin2.id, 'c', confirm);
   await env.usersService.issueTemporaryPassword(env.as('admin2'), USERS.operador.id, 'c', confirm);
+  await becomesApprover(env); // os dois administradores passam a gestores
   const id = await parameterRequest(env);
   for (const who of ['admin', 'admin2']) {
     await assert.rejects(env.approvals.approve(env.as(who), id, { version: 1, correlationId: 'c' }), BLOCKED_REVERSE, who);

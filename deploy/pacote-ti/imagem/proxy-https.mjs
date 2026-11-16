@@ -2,18 +2,34 @@
 // HTTPS da homologação na porta 8543 (a única publicada). Certificado do TI em certificado/cert.pem e key.pem; sem
 // eles, gera um AUTOASSINADO para o endereço do .env (o navegador avisa até o TI instalar um certificado da empresa) e o gera
 // de novo se o endereço mudar. Encaminha ao app na rede interna do Docker, com o IP do cliente (X-Forwarded-For) e o esquema.
+// Revisão técnica de 07/11/2026 (3.7): em produção (PULSO_ENV=production) não sobe com autoassinado (certificado-politica.mjs).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { isIP } from 'node:net';
 import { createServer } from 'node:https';
 import { request } from 'node:http';
+import { certificatePolicy } from './certificado-politica.mjs';
 
 const OWN = { cert: '/certificado/cert.pem', key: '/certificado/key.pem' };
 const GENERATED = { cert: '/certificado-gerado/cert.pem', key: '/certificado-gerado/key.pem', host: '/certificado-gerado/endereco.txt' };
 const host = new URL(process.env.PULSO_PUBLIC_ORIGIN ?? 'https://localhost:8543').hostname.replace(/^\[|\]$/g, '');
 
+const ownExists = existsSync(OWN.cert) && existsSync(OWN.key);
+let decision;
+try {
+  decision = certificatePolicy({ ownExists, ownCertPem: ownExists ? readFileSync(OWN.cert) : null });
+} catch (error) {
+  decision = { refuse: `Não foi possível ler o certificado em "certificado" (${error.code}). Confira cert.pem e key.pem e reinicie.` };
+}
+
+if (decision.refuse) {
+  console.error(decision.refuse);
+  setTimeout(() => process.exit(1), 60_000); // espera 1 min antes de sair (o Docker tenta de novo), sem laço apressado
+  await new Promise(() => {});
+}
+
 let files = OWN;
-if (!existsSync(OWN.cert) || !existsSync(OWN.key)) {
+if (decision.use === 'generate') {
   files = GENERATED;
   const previous = existsSync(GENERATED.host) ? readFileSync(GENERATED.host, 'utf8').trim() : null;
   if (!existsSync(GENERATED.cert) || previous !== host) {

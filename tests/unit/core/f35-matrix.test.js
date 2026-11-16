@@ -223,26 +223,30 @@ test('F35-TC-037 ativar/inativar sem mudança não grava; perfil inativo perde o
 test('F35-TC-038 pessoas do perfil: incluir e tirar; ninguém fica sem perfil; não tira o último administrador; toda mudança vai à etapa "access"', async () => {
   const world = await createAccessWorld();
   const admin = world.identity('admin');
-  const aprovador = world.profileIds.get('APROVADOR');
-  // O APROVADOR também aprova pedidos de acesso: tirar um ADMIN não derruba a fila abaixo de dois aprovadores (M1).
+  // E9 (segregação, DA-41): o perfil "outro" é a DIRETORIA — os ADMIN entram nele mais abaixo, e no APROVADOR não podem
+  // (administrar acesso × aprovar cobrança, somando perfis). A DIRETORIA também aprova pedidos de acesso: tirar um ADMIN não
+  // derruba a fila abaixo de dois aprovadores (M1).
+  const aprovador = world.profileIds.get('DIRETORIA');
   await world.store.addGrant({ profileId: aprovador, module: 'approvals-access', action: 'approve' });
   const members = await service(world, { users: { loginOf: async (id) => `${id}@login` } }).listMembers(admin, aprovador);
   assert.deepEqual(
     members.members.map((item) => item.userId),
-    [USERS.aprovador.id],
+    [USERS.diretoria.id],
   );
   assert.equal(members.candidates.length, 5);
 
   await service(world).setMember(admin, aprovador, USERS.operador.id, true, 'c1');
   assert.ok((await world.store.getUser(USERS.operador.id)).profileIds.includes(aprovador));
   assert.deepEqual(await service(world).setMember(admin, aprovador, USERS.operador.id, true, 'c2'), { unchanged: true });
-  await assert.rejects(service(world).setMember(admin, aprovador, USERS.aprovador.id, false, 'c3'), { code: 'last-group' });
+  await assert.rejects(service(world).setMember(admin, aprovador, USERS.diretoria.id, false, 'c3'), { code: 'last-group' });
   await assert.rejects(service(world).setMember(admin, aprovador, 'nao-existe', true, 'c4'), { code: 'invalid-user' });
   // Tirar os dois ADMIN do perfil ADMIN: o segundo é recusado (ninguém mais administra).
   const adminProfile = world.profileIds.get('ADMIN');
   await service(world).setMember(admin, aprovador, USERS.admin2.id, true, 'c5');
+  // Incluir a si mesmo num perfil com aprovação de acesso (restrita desde a E9) é recusado: quem inclui é o ADMIN2.
+  await assert.rejects(service(world).setMember(admin, aprovador, USERS.admin.id, true, 'c7'), { code: 'self-restricted-grant' });
+  await service(world).setMember(world.identity('admin2'), aprovador, USERS.admin.id, true, 'c7');
   await service(world).setMember(admin, adminProfile, USERS.admin2.id, false, 'c6');
-  await service(world).setMember(admin, aprovador, USERS.admin.id, true, 'c7');
   await assert.rejects(service(world).setMember(admin, adminProfile, USERS.admin.id, false, 'c8'), { code: 'last-administrator' });
 
   const trail = await world.audit.list({ entityType: 'profile', entityId: aprovador });

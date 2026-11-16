@@ -21,6 +21,23 @@ Mesmo fluxo do PeopleFlow, adaptado ao Pulso (prompt do projeto, seção 6).
 - Roteiro no navegador com usuários fictícios, também em largura de celular (390 px).
 - Falha intermitente é defeito até prova em contrário.
 
+### O que o `npm run ci` roda (E9, revisão técnica de 07/11/2026, 3.13)
+- `npm run test:cobertura`: os testes rápidos (unitários, oráculo e aceite) com **medição de cobertura** de `src/` pelo próprio
+  `node --test`. Pisos: linhas 95%, ramos 85%, funções 92% (em 16/11/2026: 96,85%, 88,16% e 94,01%); abaixo disso o CI falha.
+  `npm run test:unit` continua existindo, sem a medição, para rodar rápido.
+- `npm run test:integration`: MySQL real, inclusive a **concorrência** (`e9-concorrencia.test.js`: dois "Calcular" juntos; aprovar
+  o fechamento × gravar entrada) e o **drift** (`e9-drift-schema.test.js`: `prisma migrate diff` entre as migrations aplicadas e o
+  `prisma/schema.prisma` precisa sair 0).
+- `npm run test:e2e`: Playwright com o **Edge instalado** (canal `msedge`, padrão). Numa máquina sem o Edge (ex.: um runner Linux de
+  CI), use o Chromium do Playwright:
+
+  ```powershell
+  npx playwright install chromium
+  $env:PULSO_E2E_CHANNEL = 'chromium'; npm run test:e2e
+  ```
+
+  O servidor do E2E sobe pelo invólucro `tests/e2e/servidor-e2e.js`, que grava em `logs/e2e/` (fora do Git) como ele terminou.
+
 ### Testes instáveis a acompanhar
 Toda falha intermitente entra aqui, com a data e a entrega. **Se a mesma falha voltar em outra entrega, investigar a causa**
 antes de seguir (não basta rodar de novo).

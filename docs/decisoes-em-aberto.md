@@ -883,6 +883,11 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Sugestão:** um perfil oficial novo, **"Aprovador de acesso"**, só com `approvals-access × aprovar` (e ver usuários e perfis
   para decidir), dado a duas pessoas fora do TI; depois disso, sai `approvals-access` do ADMIN (pela fila, com a trilha).
 - **Até lá:** o ADMIN **mantém** `approvals-access × aprovar`.
+- **Atualização (E9, item 8, 16/11/2026):** quem está num perfil não decide pedidos que mudam as permissões ou a situação desse
+  perfil. Enquanto só os ADMIN aprovarem pedidos de acesso, **mudar a matriz do perfil ADMIN (ou dar uma permissão avulsa a ele)
+  é recusado já no pedido**, com a mensagem "Ninguém fora do perfil ADMIN pode aprovar este pedido…". Antes dessa recusa, o
+  pedido ficaria preso na fila e travaria o perfil. Incluir ou tirar uma pessoa do ADMIN continua possível, porque o afetado é
+  só a pessoa. Os dois aprovadores de acesso fora do TI desta DA resolvem também isso.
 
 ### DA-77 — Quem recebe o alerta de cópia de segurança atrasada
 - **Situação:** DECIDIDA (Bruno, 16/11/2026; revisão técnica de 07/11/2026, item 2.7; E9, item 5).
@@ -891,6 +896,18 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   contra a pasta de rede e sai 0/1/2 (roteiro de subida, passo 6.1). Quem olha e age quando sai ATRASADA, SEM_COPIA ou FALHA é
   o Bruno; o meio (monitoramento do TI ou tarefa de hora em hora noutra máquina) é o do passo 6.1.
 - **Fica fora do repositório:** o contato do destinatário (nome e e-mail só na configuração do monitoramento, nunca no Git).
+
+### DA-78 — O gestor lança valores ou ajustes no mês?
+- **Situação:** ABERTA — pergunta ao negócio (revisão técnica de 07/11/2026, item 2.1; E9, item 8, 16/11/2026).
+- **Já imposto pelo código (DA-41):** quem aprova cobrança (cadastro, parâmetros, fechamento, emissão) não administra acesso
+  (perfis, usuários, aprovações de acesso), nem somando perfis. As aprovações não se dão a si mesmo, e quem está num perfil não
+  decide pedidos sobre ele.
+- **Feito como sinal:** o pedido de fechamento mostra "Quem lançou ou ajustou o mês". Quem decide vê se é um deles, mas o
+  sistema **não recusa**.
+- **Pergunta:** o gestor (APROVADOR) **nunca** lança? Se for isso:
+  - a segregação ganha também `approvals-competence × aprovar` contra `competences × editar` e `adjustments × criar`;
+  - o fechamento passa a **recusar** quem lançou ou ajustou o mês, em vez de só mostrar.
+- **Se o gestor às vezes lança:** fica o sinal, e o pedido daquele mês precisa de outro aprovador.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

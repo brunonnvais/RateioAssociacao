@@ -289,7 +289,7 @@ test('F35-TC-014 portão recusando: perfil não é criado nem auditado', async (
   assert.equal((await world.audit.list()).length, 0);
 });
 
-test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acesso) + E1 (cadastros, parâmetros, competência, ajustes e as três aprovações) + E2 (cadastros do G3); sem segregação nem permissão restrita ainda', () => {
+test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acesso) + E1 (cadastros, parâmetros, competência, ajustes e as três aprovações) + E2 (cadastros do G3); segregação da DA-41 e aprovações restritas (E9)', () => {
   const byFeature = (feature) => Object.keys(MODULES).filter((key) => MODULES[key].feature === feature);
   assert.deepEqual(byFeature('E0'), ['access-profiles', 'users', 'audit', 'approvals-access']);
   assert.deepEqual(byFeature('E1'), [
@@ -309,8 +309,15 @@ test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acess
   assert.deepEqual(byFeature('E6'), ['demonstrativos', 'approvals-emission']);
   assert.equal(Object.keys(MODULES).length, 22, 'nenhum módulo sem entrega');
 
-  assert.deepEqual(SEGREGATION_RULES, []);
-  assert.equal(SELF_GRANT_FORBIDDEN.size, 0);
+  // E9, item 8 (revisão técnica de 07/11/2026, 2.1; DA-41): as quatro aprovações de cobrança × administrar acesso.
+  const business = ['approvals-registry', 'approvals-parameters', 'approvals-competence', 'approvals-emission'];
+  assert.deepEqual(
+    SEGREGATION_RULES.map((rule) => `${rule.module}:${rule.action} × ${rule.conflict.module}:${rule.conflict.action}`).sort(),
+    business
+      .flatMap((module) => ['access-profiles:edit', 'users:edit', 'approvals-access:approve'].map((c) => `${module}:approve × ${c}`))
+      .sort(),
+  );
+  assert.deepEqual([...SELF_GRANT_FORBIDDEN].sort(), ['approvals-access|approve', ...business.map((m) => `${m}|approve`)].sort());
   // Toda permissão inicial está na matriz do catálogo.
   for (const grant of INITIAL_GRANTS) {
     assert.ok(MODULES[grant.module].actions.includes(grant.action), `${grant.profile} × ${grant.module} × ${grant.action}`);

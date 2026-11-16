@@ -13,8 +13,16 @@ import { RATEIOS } from '../shared/rateios.js';
 export const NIVEIS = Object.freeze({ ERRO: 'ERRO', ALERTA: 'ALERTA', INFO: 'INFO' });
 const ORDER = Object.freeze({ ERRO: 0, ALERTA: 1, INFO: 2 });
 const reais = (cents) => `R$ ${formatarNumeroPtBr(toFixed(fromCents(cents), 2), { casas: 2 })}`;
-/** Avisos do cálculo → nível do painel (plano 3.8: categoria zerada é ALERTA, embora o cálculo do G1+G2 a dê como INFO). */
-const NIVEL_DO_AVISO = Object.freeze({ 'categoria-sem-valor': NIVEIS.ALERTA });
+/**
+ * Avisos do cálculo → nível do painel (plano 3.8: categoria zerada é ALERTA, embora o cálculo do G1+G2 a dê como INFO).
+ * Revisão técnica de 07/11/2026 (2.3): valor lançado em item fora do cadastro do mês é ERRO no G3 e no G1+G2 — bloqueia o
+ * fechamento até regravar a seção ou zerar o valor de propósito.
+ */
+const NIVEL_DO_AVISO = Object.freeze({
+  'categoria-sem-valor': NIVEIS.ALERTA,
+  'item-fora-do-cadastro': NIVEIS.ERRO,
+  'custo-fora-do-cadastro': NIVEIS.ERRO,
+});
 const levelOf = (aviso) => NIVEL_DO_AVISO[aviso.codigo] ?? (aviso.nivel === 'INFO' ? NIVEIS.INFO : NIVEIS.ALERTA);
 
 /**

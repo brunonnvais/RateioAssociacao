@@ -1,5 +1,6 @@
 // Administração de perfis e permissões (dados, sem código novo). Base: PeopleFlow F35. Toda escrita: autorização + fila de
 // aprovação (K06: quem pede não aprova) + trilha, na mesma transação. Usuários (login, senha, perfis): core/users.
+import { personSegregationMessage, personViolation } from './segregation.js';
 import { randomUUID } from 'node:crypto';
 import {
   ACTIONS,
@@ -23,6 +24,8 @@ const permissionLabel = ({ module, action }) => `${MODULES[module].label} — ${
 /** Duas permissões que a segregação de funções do catálogo não deixa no mesmo perfil. */
 export const segregationMessage = (rule) =>
   `"${permissionLabel(rule)}" e "${permissionLabel(rule.conflict)}" não podem ficar no mesmo perfil (segregação de funções).`;
+
+export { personSegregationMessage } from './segregation.js';
 
 export { LAST_ADMIN_MESSAGE, MIN_APPROVERS_MESSAGE } from './access-invariants.js';
 /** Permissões marcadas no catálogo (selfGrantForbidden) que quem administra perfis não dá a um perfil do qual faz parte. */
@@ -108,6 +111,49 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
     if (actor?.profileIds?.includes(profileId)) {
       throw new ValidationError('self-restricted-grant', SELF_GRANT_MESSAGE, { field: 'permissoes' });
     }
+  }
+
+  /** Quem está no perfil (ids): os membros são afetados por mudanças nas permissões ou na situação dele. */
+  async function memberIdsOf(profileId) {
+    return (await store.listUsers()).filter((user) => user.profileIds.includes(profileId)).map((user) => user.id);
+  }
+
+  /**
+   * Revisão técnica de 07/11/2026 (2.1): a segregação de funções vale para a PESSOA, somando os perfis ativos dela — não só
+   * dentro de um perfil. `change` é o que o pedido faria no perfil: as permissões novas (grants), a situação (active) ou a
+   * entrada de uma pessoa (addUserId, conferida só ela).
+   */
+  async function assertPeopleSegregated(profileId, { grants = null, active = null, addUserId = null } = {}) {
+    // Revisão independente da E9 (2): ao incluir, a pessoa conta mesmo inativa (reativada depois, somaria as duas).
+    const people = (await store.listUsers()).filter((user) =>
+      addUserId ? user.id === addUserId : user.active !== false && user.profileIds.includes(profileId),
+    );
+    for (const user of people) {
+      const violation = await personViolation(store, [...user.profileIds, profileId], { profileId, grants, active });
+      if (violation) {
+        const who = (await loginOf(user.id)) ?? 'uma pessoa do perfil';
+        throw new ValidationError('segregation', personSegregationMessage(violation, who), { field: 'permissoes' });
+      }
+    }
+  }
+
+  /**
+   * Revisão independente da E9 (1): quem está no perfil não decide pedidos sobre ele. Sem nenhum aprovador de acesso ATIVO fora
+   * do perfil (e diferente de quem pede), o pedido ficaria pendente para sempre e travaria o perfil (a trava profile:<id>):
+   * recusa já no pedido. Hoje é o caso do perfil ADMIN enquanto só ele aprova acesso (DA-76).
+   */
+  async function assertSomeoneOutsideCanDecide(identity, profile) {
+    if (gate.kind !== 'approval-queue') return; // sem fila (portões de teste e o provisório), a mudança vale na hora
+    for (const user of await store.listUsers()) {
+      if (user.active === false || user.id === identity.userId || user.profileIds.includes(profile.id)) continue;
+      if (await authorizer.can({ userId: user.id }, 'approvals-access', 'approve')) return;
+    }
+
+    throw new ValidationError(
+      'no-outside-approver',
+      `Ninguém fora do perfil ${profile.code} pode aprovar este pedido (quem está no perfil não decide pedidos sobre ele). Antes, dê "Aprovações de acesso" a alguém que não esteja nele (DA-76).`,
+      { field: 'perfil' },
+    );
   }
 
   /** Permissões do perfil que estão na matriz (as demais, se existirem, não são mexidas pela tela). */
@@ -220,6 +266,9 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
         await assertAdministratorRemains({ profileOverride: { id: profileId, active: false } });
       }
 
+      if (active === true) await assertPeopleSegregated(profileId, { active: true }); // reativar soma as permissões dele
+      if (!approval) await assertSomeoneOutsideCanDecide(identity, before);
+
       // reativar um perfil com permissão restrita dá a permissão a quem está nele
       const reactivatesRestricted = active === true && (await store.findGrants([profileId])).some(isRestrictedGrant);
       if (reactivatesRestricted) await assertNotSelfRestrictedGrant(identity, profileId, await store.findGrants([profileId]));
@@ -232,6 +281,8 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
         after: { code: after.code, name: after.name, active: after.active },
         routing: ACCESS_ROUTING,
         replay: { action: 'setProfileActive', args: { profileId, active: active === true, expectedVersion } },
+        affectedUserIds: await memberIdsOf(profileId),
+        affectedProfileId: profileId, // revisão técnica (2.1): quem está no perfil não decide
       };
       return write(
         identity,
@@ -282,6 +333,9 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
         throw new ValidationError('segregation', segregationMessage(violation), { field: 'permissoes' });
       }
 
+      // Revisão técnica de 07/11/2026 (2.1): e somando os outros perfis de cada pessoa do perfil.
+      if (before.active !== false) await assertPeopleSegregated(profileId, { grants: [...wanted.values()] });
+
       const current = new Map((await matrixGrantsOf(profileId)).map((grant) => [grantKey(grant), grant]));
       const toGrant = [...wanted.keys()].filter((key) => !current.has(key)).map((key) => wanted.get(key));
       const toRevoke = [...current.keys()].filter((key) => !wanted.has(key)).map((key) => current.get(key));
@@ -294,6 +348,8 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
       if (toRevoke.length > 0) {
         await assertAdministratorRemains({ removedGrants: toRevoke });
       }
+
+      if (!approval) await assertSomeoneOutsideCanDecide(identity, before); // depois das regras do administrador (mensagem mais útil)
 
       // b1: a matriz inteira é UM pedido (um só "de → para"). Aprovado, cada permissão vira um item da trilha, como antes.
       if (!approval) {
@@ -312,6 +368,8 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
             after: { permissions: [...wanted.keys()].sort() },
             routing: ACCESS_ROUTING,
             replay: { action: 'saveMatrix', args: { profileId, desired, expectedVersion } },
+            affectedUserIds: await memberIdsOf(profileId),
+            affectedProfileId: profileId, // revisão técnica (2.1): quem está no perfil não decide
           },
         });
       }
@@ -377,6 +435,9 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
         throw new ValidationError('self-restricted-grant', SELF_GRANT_MESSAGE, { field: 'usuario' });
       }
 
+      // Revisão técnica de 07/11/2026 (2.1): entrar no perfil não pode juntar, na pessoa, permissões segregadas.
+      if (member === true && profile.active !== false) await assertPeopleSegregated(profileId, { addUserId: userId });
+
       const profileIds = member === true ? [...user.profileIds, profileId] : user.profileIds.filter((id) => id !== profileId);
       if (member !== true) {
         if (profileIds.length === 0) {
@@ -414,7 +475,17 @@ export function createAccessAdminService({ store, authorizer, gate, audit, trans
       const profile = await requireProfile(profileId);
       const grant = { profileId, module, action };
       await assertNotSelfRestrictedGrant(identity, profileId, [grant]);
-      const proposal = singleGrantProposal(profile, grant, true);
+      // Revisão técnica de 07/11/2026 (2.1): a permissão avulsa também passa pela segregação (no perfil e somando perfis).
+      const withGrant = [...(await store.findGrants([profileId])), grant];
+      const violation = segregationViolation(withGrant.map((g) => `${g.module}:${g.action}`));
+      if (violation) throw new ValidationError('segregation', segregationMessage(violation), { field: 'permissoes' });
+      if (profile.active !== false) await assertPeopleSegregated(profileId, { grants: withGrant });
+      if (!approval) await assertSomeoneOutsideCanDecide(identity, profile);
+      const proposal = {
+        ...singleGrantProposal(profile, grant, true),
+        affectedUserIds: await memberIdsOf(profileId),
+        affectedProfileId: profileId,
+      };
       return write(
         identity,
         { operation: 'grant', entityType: 'profile', entityId: profileId, correlationId, proposal, approval },

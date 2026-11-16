@@ -6,6 +6,7 @@
 import { randomInt as cryptoRandomInt, randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
 import { accessInvariantProblem } from '../access/access-invariants.js';
+import { personSegregationMessage, personViolation } from '../access/segregation.js';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { defineGrid, parseGridQuery, projectRow } from '../grid/grid.js';
 import { countMatching, pageOf } from '../grid/in-memory.js';
@@ -182,6 +183,11 @@ export function createUserAdminService({
       }
 
       if (errors.length > 0) throw new ValidationError(errors[0].code, errors[0].message, { field: errors[0].field, errors });
+      // Revisão independente da E9 (2): criar já com perfis que somam permissões segregadas (DA-41) é recusado.
+      const createViolation = await personViolation(accessStore, ids);
+      if (createViolation) {
+        throw new ValidationError('segregation', personSegregationMessage(createViolation, login), { field: 'perfis' });
+      }
 
       const after = { login, profiles: profiles.map((profile) => profile.code).sort(), active: true };
       const id = newId();
@@ -220,6 +226,13 @@ export function createUserAdminService({
       }
 
       const account = await credentials.findAccount(userId);
+      // Revisão independente da E9 (2): reativar não devolve a alguém a soma de permissões segregadas (DA-41).
+      const reactivation = active === true ? await personViolation(accessStore, user.profileIds) : null;
+      if (reactivation) {
+        throw new ValidationError('segregation', personSegregationMessage(reactivation, account?.login ?? 'a pessoa'), {
+          field: 'perfis',
+        });
+      }
       const before = await snapshotOf(user, account);
       const after = { ...before, active: active === true };
       return write(

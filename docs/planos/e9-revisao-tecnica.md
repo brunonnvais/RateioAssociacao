@@ -19,13 +19,26 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 |---|---|---|
 | A1 | `qs` 6.16.2 (DA-40), atrasado desde 10/11/2026 | **feito**: `overrides` 6.16.1 → 6.16.2 (publicado em 27/10/2026); DA-40 atualizada |
 | A2 | Rotina de revisão das imagens (resposta ao 2.6), em `docs/`, com as datas conhecidas: MySQL 8.4.13 a partir de 17/11/2026, Node 24.22.3 a partir de 24/11/2026 | **feito**: `docs/homologacao/revisao-das-imagens.md`. Ajuste do Bruno (13/11): Node a partir de **25/11** (aviso de segurança de 11/11); MySQL com o digest e a data de construção (03/11) que dão o 17/11 |
-| A3 | Trazer a E8.4 (reinício da cópia) para esta branch depois da aprovação dela, antes da aprovação da E9: o pacote sai com o roteiro e o teste do reinício. Nenhum pacote nem mexida na homologação até lá | aguarda a aprovação da E8.4 |
+| A3 | Trazer a E8.4 (reinício da cópia) para esta branch depois da aprovação dela, antes da aprovação da E9: o pacote sai com o roteiro e o teste do reinício. Nenhum pacote nem mexida na homologação até lá | **feito** (16/11/2026, E8.4 aprovada pelo Bruno): merge 72178fb. Conflito só no guia .docx (gerado de novo). Ajuste de encaixe: o passo 7 da atualização confere as **3** últimas linhas do log, porque o alerta da E9 pode gravar a situação da cópia logo depois da linha de partida |
 | A4 | Revisar `eslint` 10.15.0 (corrige o `minimatch`, GHSA-g3hv-75wg-m249; risco aceito R-E9-1 em `docs/auditoria/e9.md`): publicado em 13/11/2026, pode entrar **a partir de 27/11/2026** (regra das duas semanas) | **a revisar em 27/11/2026** (Bruno, 16/11/2026) |
 | A5 | Sessão encerrada tratada uma vez só no front (Bruno, 16/11/2026): ir para o login, sem recarregar, protegido contra disparo duplo | **feito**: ver "Sessão encerrada: um tratador só" |
 
 ## Bloco 2 — antes da produção (jan/2027)
-Itens 6 a 11 (lixo sem valores, item do G3 fora do cadastro, segregação de funções, certificado do proxy, testes, rascunho de
-pipeline): planejados item a item quando o bloco 1 terminar.
+| # | Item da revisão | Situação |
+|---|---|---|
+| 6 | 🟠 2.2 Lixo calcula sem os valores do mês | **aguarda o Bruno** (16/11/2026): ele confere na tela Parâmetros da homologação se o P4 / `conferencia.variacao_max` está preenchido. O item inteiro espera, inclusive o teste de aceite "lixo sem valores" do item 10 |
+| 7 | 🟠 2.3 G3: valor em item fora do cadastro some sem aviso | **feito**: ver "Item 7" |
+| 8 | 🟠 2.1 Segregação de funções não imposta pelo código | **feito** o que a DA-41 já decidiu; "o gestor lança?" virou a **DA-78** (aberta). Ver "Item 8" |
+| 9 | 🟡 3.7 Certificado autoassinado como padrão do proxy | **feito**: em produção o proxy não sobe sem o certificado da empresa nem com autoassinado. **Lembrete:** até lá, distribuir o autoassinado da homologação como confiável por GPO |
+| 10 | 🟡 3.13 Testes | **feito**, menos o aceite do lixo (item 6): ver "Item 10" |
+| 11 | 🟠 2.9 Sem CI independente nem Git corporativo | **feito** o rascunho: `docs/ci/pipeline-rascunho.yml` (inativo; nada de infraestrutura) |
+
+## Agendado para a E10 (fora da E9; Bruno, 16/11/2026)
+| # | O quê | A partir de |
+|---|---|---|
+| E10-1 | MySQL 8.4.13: conferir as notas da versão e fixar o novo digest (`docker-compose.yml`, `deploy/pacote-ti/docker-compose.homolog.yml`, `scripts/montar-pacote-ti.js`), pela rotina de `docs/homologacao/revisao-das-imagens.md` | **17/11/2026** |
+| E10-2 | Node 24.22.3 (aviso de segurança de 11/11/2026): imagem base do `Dockerfile` com o novo digest | **25/11/2026** |
+| E10-3 | `eslint` 10.15.0 (corrige o `minimatch`, R-E9-1), item A4 | **27/11/2026** |
 
 ## Item 1 — ABL não aceita ajuste (até a decisão do negócio)
 **Diagnóstico conferido:**
@@ -214,3 +227,109 @@ nativa dá `0xC…`, encerramento pedido dá 0 com "Encerrando.".
   em localhost nas duas datas. Isso aponta para causa **de fora do Pulso**, na estação (algo que derrubou ou travou processos
   Node, ou a máquina parada por alguns segundos), e não para as tarefas agendadas, que só testam e sobem. Causa ainda não
   identificada; o invólucro registra a próxima.
+
+## Item 7 — G3: valor lançado em item que saiu do cadastro (2.3)
+- **Diagnóstico conferido:** `calculateG3` lê só os itens do cadastro do mês (`setupAt`). Espelho, custo ou leitura de um item
+  inativado ou fora da vigência ficava fora do cálculo **sem aviso**. O G1+G2 já avisava (`custo-fora-do-cadastro`), mas como
+  ALERTA, que não bloqueia.
+- **Correção:**
+  - o cálculo do G3 avisa por seção (`item-fora-do-cadastro`: espelho, custos, relógios), com quantos itens e o valor. Valor
+    zero não avisa ("zerar de propósito");
+  - o painel dá **ERRO** no G3 e no G1+G2, o que bloqueia o fechamento;
+  - o texto diz o que fazer: regravar a seção (o lançamento sai) ou zerar o valor de propósito;
+  - o pedido de inativação de um item (G3 e G1+G2) mostra "Valor já lançado (sai do cálculo)", mês a mês, do início da
+    inativação até o mês atual, ou "Nenhum".
+- **Testes:** `tests/unit/core/e9-item-fora-do-cadastro.test.js` (E9-G3-FORA-001 a 004) e o aceite ACEITE-E9-2.3.
+
+## Item 8 — segregação de funções (2.1)
+- **Diagnóstico conferido:** `SEGREGATION_RULES` e `SELF_GRANT_FORBIDDEN` vazios. O `grant` avulso não passava pela
+  segregação, e a soma de perfis da pessoa não era conferida em nenhum caminho.
+- **Correção:**
+  - **catálogo:** as quatro aprovações de cobrança (cadastro, parâmetros, fechamento, emissão) com `segregatedFrom` em
+    `access-profiles × editar`, `users × editar` e `approvals-access × aprovar` (DA-41). As cinco aprovações são
+    `selfGrantForbidden`;
+  - **pessoa:** a matriz, a permissão avulsa, entrar num perfil e reativar um perfil conferem a soma dos perfis ativos de cada
+    pessoa (`personSegregationMessage`);
+  - **afetados:** em `saveMatrix`, `grant` e `setProfileActive`, os membros do perfil são afetados e não decidem o pedido;
+  - **fechamento:** o pedido mostra "Quem lançou ou ajustou o mês" (pela trilha das entradas e dos lançamentos do ABL, mais os
+    autores dos ajustes). É **sinal**: recusar depende da DA-78.
+- **Efeito na base que já existe (importante para a homologação):** o autorizador já negava, em tempo de execução, a permissão
+  protegida a quem também tem a permissão em conflito. Com as regras no catálogo, quem **hoje** acumula uma aprovação de cobrança
+  com a administração de acesso **perde a aprovação de cobrança** ao instalar a E9 (a administração continua).
+  - Consulta somente leitura para conferir antes: `docs/auditoria/consultas/e9-8-segregacao.sql` (no banco de desenvolvimento,
+    0 linhas).
+  - Também: mudar a matriz do perfil ADMIN ou inativá-lo passa a precisar de um aprovador de acesso fora do ADMIN (DA-76).
+- **Testes:** `tests/unit/core/e9-segregacao.test.js` (E9-SEG-001 a 006). Ajustados os que montavam um ADMIN que também é
+  gestor:
+  - E9-SENHA-001 a 003 passam a cobrir a troca de função dentro da janela;
+  - F35-TC-015 (catálogo);
+  - F35-TC-038 (usa a DIRETORIA como o outro perfil).
+
+## Item 9 — certificado do proxy (3.7)
+- `deploy/pacote-ti/imagem/certificado-politica.mjs`:
+  - na homologação, nada muda (sem certificado do TI, gera o autoassinado);
+  - em produção (`PULSO_ENV=production`), o proxy **não sobe** sem `cert.pem`/`key.pem` na pasta `certificado`, nem com um
+    certificado autoassinado, nem com um arquivo inválido. Mostra a mensagem, espera 1 min e sai, sem laço.
+- O compose do pacote passa `PULSO_ENV: homologacao` ao serviço `https`.
+- **Testes:** `tests/unit/e9-certificado-proxy.test.js` (certificados gerados na hora pelo openssl, numa pasta temporária;
+  nada no Git).
+
+## Item 10 — testes (3.13)
+- **Aceite:** `tests/aceite/e9-revisao-aceite.test.js`:
+  - 1.2 (ABL recusa ajuste);
+  - 2.3 (item do G3 inativado);
+  - 2.4, **comportamento atual** (crédito maior que a conta trava o fechamento; a regra é do negócio).
+  - O aceite do lixo (2.2) espera o item 6.
+- **Concorrência real no MySQL:** `tests/integration/e9-concorrencia.test.js`:
+  - dois "Calcular" juntos: na rodada, 200 + 409, versões sem repetição, o mesmo hash;
+  - aprovar o fechamento × gravar uma entrada: nunca os dois passam. Na rodada, o fechamento passou e a entrada levou 409 pela
+    pendência; fechado, a foto confere.
+- **Cobertura:** `npm run test:cobertura` (`node --test --experimental-test-coverage`, só `src/`), que entra no `npm run ci` no
+  lugar do `test:unit`.
+  - Pisos: linhas 95%, ramos 85%, funções 92%.
+  - Medido em 16/11/2026: 96,85%, 88,16% e 94,01%.
+- **Chromium no E2E:** `PULSO_E2E_CHANNEL=chromium`, documentado em `docs/fluxo-de-desenvolvimento.md`.
+- **Drift:** `tests/integration/e9-drift-schema.test.js` (`prisma migrate diff --exit-code` entre as migrations aplicadas e o
+  schema). Prova: um campo novo no schema, sem migration, faz o teste falhar e mostrar o `ALTER TABLE` que falta.
+
+## Item 11 — rascunho do pipeline (2.9)
+- `docs/ci/pipeline-rascunho.yml` (sintaxe GitHub Actions; fora de `.github/workflows` para não rodar).
+- Runner Linux, Node 24.22.1 exato, MySQL 8.4 pelo digest do `docker-compose.yml` (os usuários separados de dev e teste) e o
+  `npm run ci` com o E2E no Chromium.
+- Na tag `checkpoint/*-approved`: monta o pacote e publica com o `SHA256SUMS.txt` no resumo.
+- Checklist de ativação no cabeçalho: segredos só do CI e ações fixadas por SHA.
+
+## Quedas do E2E: memória da estação (16/11/2026, só leitura; nada alterado)
+- **Eventos 2004 (pouca memória virtual), 41 e 6008:** nenhum nas janelas 13/11 13:05–13:25 e 16/11 09:40–10:00.
+  - Nos últimos 30 dias, o 2004 de pouca memória (Resource-Exhaustion-Detector) aconteceu **três vezes**: 30/10 14:56,
+    05/11 08:59 e 09/11 17:48. Os outros 2004 do período são "Wake up reason", de outro provedor.
+  - Nos três, os maiores consumidores foram sempre `vmmemWSL` (6,8 a 8,4 GB), `vmmem` (4,3 GB) e `dwm.exe` (2,0 a 2,3 GB).
+- **Os 6 relatórios de erro do núcleo:**
+  - todos são **LiveKernelEvent** (códigos 193, 1b8 e 1a8, com despejos `WATCHDOG`);
+  - os arquivos são de **19/10, 28/10, 29/10 e 06/11**: relatórios antigos que estavam na fila do Windows e foram **reenviados**
+    às 13:09 de 13/11 e às 09:46 de 16/11;
+  - não são eventos daqueles momentos. A "coincidência" registrada antes não vale.
+- **Memória agora:**
+  - 15,7 GB no total; 97% em uso (disponível 340–470 MB em 10 s de amostra);
+  - memória confirmada 55 de 63,7 GB (86%).
+  - Docker/WSL: `vmmemWSL` com 8,0 GB privados, `vmmem` 4,1 GB e o Docker Desktop ~0,6 GB. Não há `.wslconfig`, então o WSL usa
+    até metade da RAM.
+  - Node de outros projetos: Cadence com 5 processos (~1,0 GB privados); os demais `node.exe` (VS Code, Claude Code e
+    ferramentas) somam ~1,8 GB privados.
+- **Leitura:** a estação trabalha no limite da memória; o WSL/Docker ocupa ~12 GB entre os projetos. Em 16/11 caíram dois Node
+  de projetos diferentes no mesmo minuto. Pouca memória é a hipótese mais forte, mas **sem evento 2004 nas janelas** não está
+  provada. O invólucro do E2E registra a próxima queda.
+
+## Revisão independente dos itens 7 a 11 (outro agente, 16/11/2026)
+Revisão só de leitura de `git diff main...HEAD` com o que ainda não estava commitado: 1 Alto, 2 Médios e 4 Baixos; nenhum
+Crítico. Todos tratados:
+
+| # | Severidade | Achado | Tratamento |
+|---|---|---|---|
+| 1 | Alto | Pedido sobre o perfil ADMIN (matriz, permissão avulsa, situação) não teria quem decidisse — todos os aprovadores de acesso estão nele — e ficaria preso, travando o perfil | **Corrigido:** com a fila, o pedido é recusado na hora (`no-outside-approver`) se não houver aprovador de acesso ativo fora do perfil e diferente de quem pede. Teste E9-SEG-007; DA-76 atualizada. O E2E do CSV de perfis passou a dar "Aprovações de acesso" ao FINANCEIRO para decidir as mudanças no ADMIN, e devolve tudo no fim |
+| 2 | Médio | Criar usuário já com perfis segregados, ou reativar quem acumula, não passava pela segregação | **Corrigido:** `src/server/core/access/segregation.js` (a soma dos perfis ativos) usada também em `create` e em `setActive(true)`. Incluir pessoa inativa num perfil já era recusado ("Escolha um usuário ativo"). Teste E9-SEG-008 |
+| 3 | Médio | O E9-CONC-002 não provava a corrida (com o pedido já na fila, a gravação é sempre recusada) | **Corrigido:** a corrida é entre **pedir** o fechamento e gravar a entrada, e depois a aprovação. Se a entrada mudou, o mês não pode fechar; se fechou, a foto confere. Na rodada: a entrada gravou e o pedido levou 409 |
+| 4 | Baixo | A lógica de "quem lançou o mês" estava copiada no ambiente de teste, e a da composição (com o ABL) não tinha teste | **Corrigido:** `src/server/core/competences/month-authors.js`, a mesma na composição e no teste. Teste E9-SEG-009 com o ramo do ABL e a ordem pt-BR |
+| 5 | Baixo | Os afetados eram só os membros no momento do pedido | **Corrigido:** o pedido guarda o perfil; na decisão, quem está no perfil **agora** também não decide. Teste E9-SEG-010 |
+| 6 | Baixo | No G1+G2 o ERRO aparecia mesmo com o valor zerado (a mensagem diz que zerar resolve) | **Corrigido:** o G1+G2 ignora o valor zero, como o G3 |
+| 7 | Baixo | O ambiente do proxy estava escrito à mão, separado do app | **Corrigido:** uma âncora só no compose (`x-ambiente`), lida pelo app, pela migração e pelo proxy. O E9-CERT-003 confere |
