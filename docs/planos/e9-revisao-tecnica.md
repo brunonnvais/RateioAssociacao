@@ -193,7 +193,8 @@ nativa dá `0xC…`, encerramento pedido dá 0 com "Encerrando.".
 - **Teste:** `tests/e2e/e9-sessao-encerrada.spec.js` (E9-SESSAO-001): toda a API passa a responder 401 e as duas chamadas da
   navegação são soltas juntas; confere **uma** navegação para `/login`, nenhuma recarga, a tela de login usável e a volta à
   tela de antes ao entrar de novo. Contra o front antigo, o teste **falha** ("sem recarregar a página").
-- **`b5-usuarios`, teste 4:** sai de "Testes instáveis a acompanhar" só depois de **5 rodadas verdes seguidas** do E2E.
+- **`b5-usuarios`, teste 4:** saiu de "Testes instáveis a acompanhar" depois de **5 rodadas verdes seguidas** do E2E em
+  16/11/2026 (o `npm run ci` e mais 4 rodadas completas, 61 de 61 cada; nenhuma queda do servidor nos registros do invólucro).
 
 ## Tarefas agendadas de outros projetos (16/11/2026, só leitura; nada alterado, desativado ou executado)
 - **"Cadence - Homologacao 3200"** (no logon e a cada 10 min, usuário comum): `subir-homologacao.ps1` do Cadence. Testa
