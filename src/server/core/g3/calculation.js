@@ -251,6 +251,31 @@ export function calculateG3({ params, setup, entries, ajustes, ordemClientes }) 
     avisos.push({ codigo: 'relogio-sem-leitura', nivel: 'AVISO', texto: `Relógio "${meter.meter.nome}" sem leitura no mês: valor zero.` });
   }
 
+  // Revisão técnica de 07/11/2026 (2.3): valor lançado em item que não vale no mês (inativado ou fora da vigência) fica fora do
+  // cálculo — antes, em silêncio. No painel é ERRO (conference-service): regravar a seção (o lançamento sai) ou zerar o valor.
+  const outside = (rows, key, items, amountOf) =>
+    rows.filter((row) => !items.some((item) => item.id === row[key])).filter((row) => amountOf(row).some((value) => !isZero(value)));
+  const outsideSections = [
+    [
+      'Espelho da fatura ENEL',
+      outside(entries.espelho, 'linhaId', setup.linhas, (r) => [dec(r.valor), dec(r.quantidade)]),
+      (r) => dec(r.valor),
+      'reais',
+    ],
+    ['Custos', outside(entries.custos, 'categoriaId', setup.categorias, (r) => [dec(r.valor)]), (r) => dec(r.valor), 'reais'],
+    ['Relógios', outside(entries.relogios, 'relogioId', setup.relogios, (r) => [dec(r.valor)]), (r) => dec(r.valor), 'leitura'],
+  ];
+  for (const [section, rows, amount, unit] of outsideSections.filter(([, rows]) => rows.length > 0)) {
+    const total = sum(rows.map(amount));
+    const shown = unit === 'reais' ? brl(total) : `leitura somada ${formatarNumeroPtBr(toFixed(total, 4))}`;
+    avisos.push({
+      codigo: 'item-fora-do-cadastro',
+      nivel: 'AVISO',
+      secao: section,
+      texto: `${section}: ${rows.length === 1 ? '1 item' : `${rows.length} itens`} fora do cadastro do mês (inativado ou fora da vigência) com valor lançado (${shown}), que ficou fora do cálculo. Regrave a seção (o lançamento sai) ou zere o valor de propósito.`,
+    });
+  }
+
   // Revisão independente da E2 (B2, B3 e sugestões): situações que o SIGA calcula em silêncio; aqui ficam como AVISO.
   const warn = (codigo, texto, extra = {}) => avisos.push({ codigo, nivel: 'AVISO', texto, ...extra });
   if (params.mlFonte === 'DO_MES' && !positive(mlMes)) {

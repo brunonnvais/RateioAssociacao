@@ -94,3 +94,28 @@ falhar.
 
 **Os 6 Críticos estão evitados, todos com teste.** Os três em aberto são um Alto de organização (A12), um Médio de LGPD (M05,
 que depende da regra de guarda de dados pessoais) e um Baixo de código (B06).
+
+## v39.45
+
+**Referência atualizada em 16/11/2026 (DA-02):** o SIGA de referência passa a ser a **v39.45**, congelada pelo Pedro em
+15/11/2026. A cópia fica fora do Git: `docs/referencia/SIGA_v39.45.html`, SHA-256 `08017acc…e329cd`. Os 41 achados acima
+são do relatório da v39.30, e a contagem deles não muda.
+
+**O que mudou de v39.30 para v39.45:**
+- **Gerador, lixo, G1/G2, ABL/rateios e sinaleiros:** nenhuma mudança nos cálculos.
+- **G3:** só três mudanças:
+
+| # | Mudança no G3 | Efeito no Pulso |
+|---|---|---|
+| a | Patch forçado com os custos e a RS de out/2026 (`G3RS_FORCAR = { '2026-10': 'v39.42' }`) | Nenhum no cálculo, que continua o da v39.30 (oráculo). Os números de out/2026 no SIGA vêm desse patch, e não de um cálculo novo: **out/2026 do G3 é caso de conferência pendente** (abaixo) |
+| b | Card e relatório de importação da planilha G3 | O Pulso não importa planilha (A02, "não se aplica"). Fica como candidata na Fase 2 (`docs/planos/fase2-facilities.md`). Se entrar, **o A02 deixa de ser "não se aplica"** e precisa de tratamento e teste |
+| c | Rótulos "cat — descrição" no Excel | Só apresentação; nenhum efeito no valor. Ajustar o Excel interno do Pulso, se for o caso, é pedido à parte |
+
+**Caso de conferência pendente:**
+
+| Caso | Situação | Aguarda |
+|---|---|---|
+| G3 out/2026: comparar o resultado do Pulso com os custos e a RS forçados na v39.45 | **pendente** | a planilha do Pedro |
+
+Quando a planilha chegar, os dados reais ficam só na homologação. No repositório entram, no máximo, o resultado da
+conferência e um caso com códigos `CLI-xx` (DA-35).

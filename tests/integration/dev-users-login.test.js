@@ -169,3 +169,49 @@ test('DEV-USERS-TC-004 banco de dev antigo (semeado na E0, sem aprovador/finance
     await old.drop();
   }
 });
+
+test('E9-LOGIN-IT-001 composição real: PULSO_LOGIN_LIMITE_POR_IP=0 desliga o limite por IP; o padrão (30) faz esperar 1 s, sem bloqueio de 15 min', async () => {
+  const lines = [];
+  const startWith = async (loginLimitPerIp) => {
+    const app = composeApp({
+      prisma: database.prisma,
+      logger: createLogger({ sink: (line) => lines.push(line) }),
+      config: {
+        environment: 'test',
+        trustProxy: 'loopback',
+        auth: { jwtSecret: randomBytes(32).toString('hex'), sessionMinutes: 30, maxSessionHours: 10, publicOrigin: null, loginLimitPerIp },
+      },
+    });
+    const instance = createServer(app);
+    await new Promise((resolve) => instance.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${instance.address().port}`;
+    const post = (body) =>
+      fetch(`${url}/api/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: url },
+        body: JSON.stringify(body),
+      });
+    return { post, close: () => new Promise((resolve) => instance.close(resolve)) };
+  };
+  const { login } = FICTITIOUS_USERS[0];
+
+  for (const [limit, expected] of [
+    [0, 204], // desligado: 30 falhas no mesmo IP não fazem ninguém esperar
+    [undefined, 429], // padrão (30): depois de 30 falhas, a próxima tentativa do IP espera 1 s
+  ]) {
+    const instance = await startWith(limit);
+    try {
+      for (let n = 0; n < 30; n += 1) {
+        assert.equal((await instance.post({ login: `nao.existe${n}`, password: `${password}x` })).status, 401);
+      }
+
+      const response = await instance.post({ login, password });
+      assert.equal(response.status, expected, `limite ${limit}`);
+      if (expected === 429) assert.equal(response.headers.get('retry-after'), '1');
+    } finally {
+      await instance.close();
+    }
+  }
+
+  assert.ok(lines.filter((line) => line.includes('"Login recusado."')).every((line) => JSON.parse(line).ip === '127.0.0.1'));
+});

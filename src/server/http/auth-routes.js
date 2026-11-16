@@ -122,22 +122,30 @@ export function createAuthMiddleware({
     }
 
     const { login: userLogin, password } = request.body ?? {};
+    // request.ip: IP do cliente; atrás do proxy reverso, vem do X-Forwarded-For só se o proxy for confiável (trust proxy).
+    // E9 (revisão técnica de 07/11/2026, 2.5 e 3.10): o IP vai no log das falhas — para investigar tentativas e para conferir
+    // no ambiente se cada máquina chega com o seu IP (se todos chegam com o mesmo, PULSO_LOGIN_LIMITE_POR_IP=0). Nunca o
+    // login digitado nem a senha.
+    const ip = request.ip ?? 'desconhecido';
     try {
-      // request.ip: IP do cliente; atrás do proxy reverso, vem do X-Forwarded-For só se o proxy for confiável (trust proxy).
-      const { userId, sessionVersion } = await service.login({ login: userLogin, password, clientKey: request.ip ?? 'desconhecido' });
+      const { userId, sessionVersion } = await service.login({ login: userLogin, password, clientKey: ip });
       setSession(response, { userId, sessionVersion });
       logger.info('Login realizado.', { userId, correlationId: response.locals.correlationId });
       response.status(204).end();
     } catch (error) {
       if (error instanceof TooManyAttemptsError) {
-        logger.warn('Login bloqueado por excesso de tentativas.', { correlationId: response.locals.correlationId });
+        logger.warn('Login em espera por excesso de tentativas.', {
+          ip,
+          esperaSegundos: error.retryAfterSeconds ?? 60,
+          correlationId: response.locals.correlationId,
+        });
         response.set('Retry-After', String(error.retryAfterSeconds ?? 60)); // segundos até liberar
         sendJson(response, 429, { error: error.message });
       } else if (error instanceof ProvisionalPasswordExpiredError) {
-        logger.info('Login recusado: senha provisória vencida.', { correlationId: response.locals.correlationId });
+        logger.info('Login recusado: senha provisória vencida.', { ip, correlationId: response.locals.correlationId });
         sendJson(response, 401, { error: error.message, codigo: 'provisoria-vencida' });
       } else if (error instanceof AuthenticationError) {
-        logger.info('Login recusado.', { correlationId: response.locals.correlationId });
+        logger.info('Login recusado.', { ip, correlationId: response.locals.correlationId });
         sendJson(response, 401, { error: error.message });
       } else {
         throw error;

@@ -7,6 +7,7 @@ import { createPrismaAuditStore } from './adapters/prisma/prisma-audit-store.js'
 import { createPrismaApprovalStore } from './adapters/prisma/prisma-approval-store.js';
 import { createJwtSessions } from './adapters/auth/jwt-sessions.js';
 import { createAttemptLimiter } from './core/auth/attempt-limiter.js';
+import { createDisabledLimiter, createProgressiveDelay } from './core/auth/progressive-delay.js';
 import { createAuthenticationService } from './core/auth/authentication-service.js';
 import { createCurrentUserReader } from './core/auth/current-user.js';
 import { createAccountService } from './core/auth/account-service.js';
@@ -15,6 +16,7 @@ import { accessAdminExecutor, createAccessAdminService } from './core/access/acc
 import { createProfileListService } from './core/access/profile-list.js';
 import { createProfileHistoryService } from './core/access/profile-history.js';
 import { createAuditTrail } from './core/audit/audit-trail.js';
+import { createMonthAuthors } from './core/competences/month-authors.js';
 import { createApprovalService } from './core/approvals/approval-service.js';
 import { createApprovalQueueGate } from './core/approvals/approval-queue-gate.js';
 import { createApprovalListService } from './core/approvals/approval-list-service.js';
@@ -67,7 +69,8 @@ import { calculateLixo } from './core/lixo/calculation.js';
 /**
  * @param {{ prisma: object, logger: object,
  *           config: { environment: string, version?: string|null, trustProxy: string, documentLogo?: string|null,
- *                     auth: { jwtSecret: string, sessionMinutes: number, maxSessionHours: number, publicOrigin: string|null } } }} deps
+ *                     auth: { jwtSecret: string, sessionMinutes: number, maxSessionHours: number, publicOrigin: string|null,
+ *                             loginLimitPerIp?: number } } }} deps
  */
 export function composeApp({ prisma, logger, config }) {
   const context = createPrismaContext(prisma);
@@ -91,21 +94,32 @@ export function composeApp({ prisma, logger, config }) {
 
   // Relógio das regras de senha (90 dias, validade da provisória). Sempre o real: não há data simulada no Pulso.
   const passwordClock = () => new Date();
-  const userService = createUserAdminService({ accessStore, credentials, authorizer, gate, audit, transaction, clock: passwordClock });
-  approvals.registerExecutor('users', userAdminExecutor(userService));
   // A troca de senha altera o cadastro do usuário: vai para a trilha (sem a senha nem o hash).
   const accountService = createAccountService({
     credentials,
     clock: passwordClock,
     audit,
     transaction,
-    limiter: createAttemptLimiter({ maxAttempts: 5 }), // senha atual errada na troca: por usuário
+    limiter: createAttemptLimiter({ maxAttempts: 5 }), // senha atual errada na troca (e na confirmação, E9): por usuário
   });
+  const userService = createUserAdminService({
+    accessStore,
+    credentials,
+    authorizer,
+    gate,
+    audit,
+    transaction,
+    clock: passwordClock,
+    // E9 (revisão de 07/11/2026, 1.1): quem gera a senha provisória de outra pessoa confirma a própria senha antes.
+    confirmPassword: (identity, password) => accountService.confirmPassword(identity, password),
+  });
+  approvals.registerExecutor('users', userAdminExecutor(userService));
 
   // E1: cadastros, parâmetros com vigência e competência. Gravações pela mesma fila (cadastro, parametros, competencia).
   const registryStore = createPrismaRegistryStore(context);
   const e1 = { authorizer, gate, audit, transaction };
   const competenceStore = createPrismaCompetenceStore(context);
+  const ablStore = createPrismaAblStore(context); // também lido no pedido de fechamento (quem lançou o ABL do mês)
   // DA-47: o cadastro do cliente não reescreve mês fechado (os meses vêm da competência).
   const registry = createRegistryService({ store: registryStore, closedMonths: () => listClosedMonths(competenceStore), ...e1 });
   approvals.registerExecutor('clients', registryExecutor(registry));
@@ -114,6 +128,8 @@ export function composeApp({ prisma, logger, config }) {
     clients: registryStore,
     // Fechamento pendente congela os ajustes do rateio (DA-42, achado A2 da revisão).
     pendingByLock: (lockKey) => approvalStore.findPendingByLock(lockKey),
+    // Revisão técnica de 07/11/2026 (2.1): quem lançou o mês (pela trilha) e quem ajustou vão no pedido de fechamento.
+    monthAuthors: createMonthAuthors({ auditReader, ablStore, loginOf: (id) => credentials.findLoginByUserId(id) }),
     ...e1,
   });
   approvals.registerExecutor('competences', competencesExecutor(competences));
@@ -122,11 +138,30 @@ export function composeApp({ prisma, logger, config }) {
   approvals.registerExecutor('parameters', parametersExecutor(parameters));
   // E2: estrutura do G3 (espelho, custos, relógios), pela fila de cadastro, com vigência que não cobre mês fechado (DA-49).
   const g3SetupStore = createPrismaG3SetupStore(context); // cadastros com vigência de todos os rateios (por rateio)
-  const g3Setup = createG3SetupService({ store: g3SetupStore, clients: registryStore, competences, ...e1 });
+  // Revisão técnica de 07/11/2026 (2.3): o pedido de inativação de um item mostra o valor já lançado nele (lido do store dos
+  // lançamentos, sem passar pelo serviço deles, que depende do cadastro).
+  const g3EntriesStore = createPrismaG3EntriesStore(context);
+  const g1g2EntriesStore = createPrismaG1G2EntriesStore(context);
+  const postedIn = (entriesStore, sections) => async (kind, itemId, month) => {
+    const section = sections[kind];
+    if (!section) return null;
+    return (await entriesStore.listSection(section.name, month)).find((row) => row[section.key] === itemId) ?? null;
+  };
+  const g3Setup = createG3SetupService({
+    store: g3SetupStore,
+    clients: registryStore,
+    competences,
+    postedValue: postedIn(g3EntriesStore, {
+      linha: { name: 'espelho', key: 'linhaId' },
+      categoria: { name: 'custos', key: 'categoriaId' },
+      relogio: { name: 'relogios', key: 'relogioId' },
+    }),
+    ...e1,
+  });
   approvals.registerExecutor('g3-setup', g3SetupExecutor(g3Setup));
   // Entradas do mês do G3: sem fila, só com o G3 do mês aberto ou em conferência (a revisão é o fechamento aprovado).
   const g3Entries = createG3EntriesService({
-    store: createPrismaG3EntriesStore(context),
+    store: g3EntriesStore,
     setup: g3Setup,
     clients: registryStore,
     competences,
@@ -146,10 +181,17 @@ export function composeApp({ prisma, logger, config }) {
   competences.registerCloseHook('G3', (month, actor) => g3Calc.snapshotOnClose(month, actor));
   competences.registerCloseGuard('G3', (month) => g3Calc.closeCheck(month));
   // E3: Energia G1+G2 — categorias no cadastro por rateio (fila), entradas e cálculo sem fila, foto no fechamento.
-  const g1g2Setup = createSetupService({ rateio: 'G1G2', store: g3SetupStore, clients: registryStore, competences, ...e1 });
+  const g1g2Setup = createSetupService({
+    rateio: 'G1G2',
+    store: g3SetupStore,
+    clients: registryStore,
+    competences,
+    postedValue: postedIn(g1g2EntriesStore, { categoria: { name: 'custos', key: 'categoriaId' } }),
+    ...e1,
+  });
   approvals.registerExecutor('g1g2-setup', g3SetupExecutor(g1g2Setup));
   const g1g2Entries = createG1G2EntriesService({
-    store: createPrismaG1G2EntriesStore(context),
+    store: g1g2EntriesStore,
     setup: g1g2Setup,
     clients: registryStore,
     competences,
@@ -171,7 +213,7 @@ export function composeApp({ prisma, logger, config }) {
   const ablSetup = createSetupService({ rateio: 'ABL', store: g3SetupStore, clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
   const abl = createAblLancamentosService({
-    store: createPrismaAblStore(context),
+    store: ablStore,
     snapshots: g3CalcStore,
     setup: ablSetup,
     clients: registryStore,
@@ -183,6 +225,8 @@ export function composeApp({ prisma, logger, config }) {
   approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
   // QA da E6 (parte 2): ajustes — o kWh de exibição só vale no G1+G2 (DA-22); no gerador, só os clientes da divisão do mês.
   competences.registerAdjustmentPolicy('G1G2', { tipos: ['VALOR', 'KWH_EXIBICAO'] });
+  // Revisão de 07/11/2026 (1.2): o cálculo e o orçamento do ABL não leem ajustes; até a DA-74, o ABL não aceita ajuste.
+  competences.registerAdjustmentPolicy('ABL', { tipos: [] });
   competences.registerAdjustmentPolicy('GERADOR', {
     tipos: ['VALOR'],
     clientsOf: async (month) => ((await parameters.distributionAt('gerador.clientes', month)) ?? []).map((item) => item.clienteId),
@@ -297,8 +341,12 @@ export function composeApp({ prisma, logger, config }) {
     auth: {
       service: createAuthenticationService({
         credentials,
-        accountLimiter: createAttemptLimiter({ maxAttempts: 5 }), // por origem + login
-        originLimiter: createAttemptLimiter({ maxAttempts: 30 }), // por origem, qualquer login
+        // E9 (revisão técnica de 07/11/2026, 2.5): espera progressiva em vez de bloqueio de 15 min.
+        accountLimiter: createProgressiveDelay({ freeAttempts: 5 }), // por origem + login (só login, com o limite por IP desligado)
+        originLimiter:
+          config.auth.loginLimitPerIp === 0
+            ? createDisabledLimiter() // PULSO_LOGIN_LIMITE_POR_IP=0: o IP não identifica a pessoa
+            : createProgressiveDelay({ freeAttempts: config.auth.loginLimitPerIp ?? 30 }), // por origem, qualquer login
         clock: passwordClock,
       }),
       sessions: createJwtSessions({

@@ -103,5 +103,25 @@ export function createPrismaCredentialStore({ db }) {
       });
       if (count === 0) throw new TypeError('Usuário sem login.');
     },
+
+    /** E9 (revisão de 07/11/2026, 1.1): registra quem gerou a senha provisória (histórico append-only). */
+    async recordIssuance({ id, userId, issuedBy, issuedAt }) {
+      await db().passwordIssuance.create({ data: { id, userId, issuedBy, issuedAt: new Date(issuedAt) } });
+    },
+
+    /** Todas as gerações de senha provisória para o usuário, da mais antiga à mais nova. */
+    async issuancesFor(userId) {
+      const rows = await db().passwordIssuance.findMany({ where: { userId }, orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }] });
+      return rows.map((row) => ({ userId: row.userId, issuedBy: row.issuedBy, issuedAt: iso(row.issuedAt) }));
+    },
+
+    /** As gerações desde a data dada (ISO), da mais nova à mais antiga — para o aviso aos administradores. */
+    async issuancesSince(since) {
+      const rows = await db().passwordIssuance.findMany({
+        where: { issuedAt: { gte: new Date(since) } },
+        orderBy: [{ issuedAt: 'desc' }, { id: 'asc' }],
+      });
+      return rows.map((row) => ({ userId: row.userId, issuedBy: row.issuedBy, issuedAt: iso(row.issuedAt) }));
+    },
   });
 }

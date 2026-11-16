@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "test": "npm run test:unit",
     "test:unit": "node --test \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\" \"tests/aceite/*.test.js\"",
+    "test:cobertura": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=92 \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\" \"tests/aceite/*.test.js\"",
     "test:integration": "node scripts/prisma-generate-if-needed.js && node --env-file-if-exists=.env --test \"tests/integration/**/*.test.js\"",
     "test:e2e": "playwright test",
     "secrets:scan": "node scripts/secret-scan.js",
@@ -30,7 +31,7 @@
     "pacote:testar": "node scripts/testar-pacote-ti.js",
     "guias:docx": "node scripts/gerar-guias-docx.js",
     "repo:copia": "node --env-file-if-exists=.env scripts/copia-repositorio.js",
-    "ci": "npm run lint && npm run format:check && npm run secrets:scan && npm run test:unit && npm run test:integration && npm run test:e2e && npm run audit",
+    "ci": "npm run lint && npm run format:check && npm run secrets:scan && npm run test:cobertura && npm run test:integration && npm run test:e2e && npm run audit",
     "marca:gerar": "node scripts/gerar-marca.js"
   },
   "devDependencies": {
@@ -53,7 +54,7 @@
     "body-parser": "2.4.0",
     "deepmerge-ts": "8.0.2",
     "effect": "3.22.2",
-    "qs": "6.16.1",
+    "qs": "6.16.2",
     "tslib": "2.8.1"
   },
   "allowScripts": {

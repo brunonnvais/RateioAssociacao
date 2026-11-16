@@ -16,7 +16,7 @@ pacote (`npm run guias:docx`). Responsável pelo sistema: **Bruno Novais** (TI).
 
 | # | O que | Para quê |
 |---|---|---|
-| T1 | **Servidor ou máquina** dedicada (enquanto o servidor não chega, veja a **seção 12**, "Homologação provisória numa estação Windows"), ligada 24 h nos dias de teste, 4 núcleos, 8 GB de RAM, 40 GB livres, **sem suspensão automática**. **Preferível: Linux com Docker Engine e Docker Compose v2**, que sobe sozinho como serviço (comandos no apêndice "Linux"). Com **Windows 10/11 Pro e Docker Desktop**: o Docker Desktop só sobe **depois que alguém entra no Windows**, então é preciso marcar "Start Docker Desktop when you sign in" e deixar a sessão do usuário de serviço **sempre aberta** (ou com entrada automática). Sem isso, depois de um reinício o sistema e a cópia das 02:00 ficam parados. O Docker Desktop não roda em Windows Server | Rodar o sistema |
+| T1 | **Servidor ou máquina** dedicada (enquanto o servidor não chega, veja a **seção 12**, "Homologação provisória numa estação Windows"), ligada 24 h nos dias de teste, 4 núcleos, **no mínimo 16 GB de RAM no total, sendo pelo menos 8 GB livres para o Pulso** (ver a **seção 13**), 40 GB livres, **sem suspensão automática**. **Preferível: Linux com Docker Engine e Docker Compose v2**, que sobe sozinho como serviço (comandos no apêndice "Linux"). Com **Windows 10/11 Pro e Docker Desktop**: o Docker Desktop só sobe **depois que alguém entra no Windows**, então é preciso marcar "Start Docker Desktop when you sign in" e deixar a sessão do usuário de serviço **sempre aberta** (ou com entrada automática). Sem isso, depois de um reinício o sistema e a cópia das 02:00 ficam parados. O Docker Desktop não roda em Windows Server | Rodar o sistema |
 | T2 | **Nome fixo** na rede interna (ex.: `pulso-homolog`) e **IP fixo** | Endereço de quem testa e do certificado |
 | T3 | **Certificado HTTPS** para esse nome (da autoridade interna da empresa): os arquivos `cert.pem` e `key.pem` | Conexão segura. Sem ele, o sistema gera um certificado próprio e o navegador mostra um aviso |
 | T4 | **Firewall**: entrada **só na TCP 8543**, só da rede interna | Só o HTTPS fica visível |
@@ -72,6 +72,8 @@ Cada comando termina com `Loaded image: ...`.
      **exatamente** o endereço que as pessoas vão digitar.
    - `PULSO_BACKUP_PASTA`: a pasta das cópias do item T5. Exemplo: `D:\copias\pulso`. A pasta precisa existir.
    - `PULSO_BACKUP_HORA` e `PULSO_BACKUP_DIAS`: já vêm com 02:00 e 14 dias. Mude só se precisar.
+   - `PULSO_BACKUP_ALERTA_HORAS`: já vem com 26 (o alerta de cópia atrasada do passo 6.1). Mude só se o Bruno pedir.
+   - `PULSO_LOGIN_LIMITE_POR_IP`: já vem com 30. **Não mude agora**: o valor certo sai da conferência do passo 4.1.
 3. Copie o certificado da empresa para a pasta `certificado`, com os nomes **`cert.pem`** (o certificado) e **`key.pem`** (a
    chave).
 4. **Não** escreva senhas no `.env`: não há campo para elas.
@@ -95,6 +97,28 @@ docker compose ps -a
   (a mesma do `VERSAO.txt`).
 - Se não subir, veja o motivo com `docker compose logs migracao app` e o passo 10.
 
+### 4.1 Conferir o IP que chega ao sistema (uma vez, com o Bruno)
+
+Senhas erradas demais fazem o sistema pedir uma **espera crescente** (1 s, 2 s, 4 s… até 1 min), contada por usuário e
+também por IP. Em algumas instalações (Docker Desktop no Windows, por exemplo) **todas as máquinas chegam com o mesmo IP**; aí
+o limite por IP não identifica ninguém e precisa ser desligado. Para saber:
+
+1. Em duas máquinas **diferentes** da rede, veja o IP de cada uma (`ipconfig`, linha "Endereço IPv4") e anote.
+2. Em cada uma, abra o endereço do sistema e entre com uma senha **errada de propósito**, uma vez.
+3. No servidor, na pasta do pacote:
+
+   ```powershell
+   docker compose logs app --since 15m | Select-String 'Login recusado'
+   ```
+
+   Cada linha traz `"ip":"..."` (o log não traz o usuário digitado nem a senha).
+4. Compare:
+   - **Aparecem os IPs anotados, um em cada linha:** está certo. Deixe `PULSO_LOGIN_LIMITE_POR_IP=30`.
+   - **As duas linhas trazem o mesmo IP**, que não é o de nenhuma das máquinas (ex.: `172.…`, `192.168.65.…`): o IP não é
+     confiável. No `.env`, ponha `PULSO_LOGIN_LIMITE_POR_IP=0` e rode `docker compose up -d`. O limite por usuário continua.
+     Avise o Bruno: a solução definitiva é o servidor Linux com Docker Engine, a porta em modo host, ou o HTTPS num proxy da
+     própria máquina que repasse o IP real.
+
 ## 5. Guardar a chave da cópia de segurança
 
 ```powershell
@@ -116,6 +140,39 @@ docker compose run --rm testar-restauracao
 - O segundo restaura a cópia mais nova num banco temporário, confere e apaga o temporário. Ele termina **sem erro**.
 - Avise o Bruno com a data e a hora do teste. **Só depois** disso o sistema recebe dados reais.
 - A cópia automática roda todo dia no `PULSO_BACKUP_HORA` e guarda `PULSO_BACKUP_DIAS` dias.
+
+### 6.1 Alerta de cópia atrasada (mais de 26 h sem cópia)
+
+Uma cópia que não acontece não aparece em lugar nenhum por conta própria. Em 10/11/2026 a estação ou o Docker estavam
+desligados às 02:00, e ninguém soube. Por isso há duas conferências:
+
+1. **Dentro do sistema:** o serviço de cópia grava, na pasta das cópias, o arquivo **`pulso-copia-status.txt`**, atualizado
+   a cada hora e a cada cópia. A primeira linha diz a situação:
+   - `situacao=OK`: há cópia com menos de 26 h;
+   - `situacao=ATRASADA`: nenhuma cópia nas últimas 26 h;
+   - `situacao=SEM_COPIA`: a pasta não tem nenhuma cópia;
+   - `situacao=FALHA`: a última tentativa de cópia falhou.
+
+   A mudança de situação também vai para o log: `docker compose logs copia-seguranca`. Esse arquivo vai junto para a rede
+   na cópia das 03:00 (seção 12).
+2. **De fora do Docker** (o que pega a estação ou o Docker desligados, quando nada lá dentro roda): o script
+   **`backup\conferir-copia.ps1`** olha a data das próprias cópias na **pasta de rede** para onde elas vão (seção 12):
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\backup\conferir-copia.ps1 -Pasta \\servidor\copias\pulso
+   ```
+
+   Ele escreve uma linha e termina com um código:
+   - **0 (OK)**: há cópia com menos de 26 h e a última tentativa não falhou;
+   - **1 (ALERTA)**: nenhuma cópia com menos de 26 h, a pasta sem cópias, ou a última tentativa falhou;
+   - **2 (ERRO)**: não conseguiu ler a pasta. Também é alerta.
+
+   O TI liga esse código ao **monitoramento** que já usa, ou a uma **tarefa agendada** de hora em hora, de preferência
+   **numa outra máquina** que enxergue a pasta de rede (o servidor de arquivos, por exemplo). Só o
+   `conferir-copia.ps1` vai para essa máquina; nada mais do pacote (nem o `.env`, nem a chave). Quem recebe o alerta é combinado com o Bruno.
+3. **Teste do alerta** (uma vez, depois do passo 6): rode o comando do item 2 e confira `OK` e o código 0
+   (`$LASTEXITCODE`). Depois rode com `-LimiteHoras 1` às 03:30 ou mais tarde (a cópia é das 02:00) e confira `ALERTA` e o
+   código 1: é o que o monitoramento vai receber.
 
 ## 7. Os dois primeiros administradores (com a equipe do Pulso)
 
@@ -178,7 +235,18 @@ emissões.
    - Toda atualização do banco é testada antes, sobre uma base com dados, para não perder nada (regra DA-50).
    - A pasta `mysql-init` **só roda na primeira instalação** (com o banco vazio): uma conta ou permissão nova do banco, se um
      dia houver, vem num passo próprio nas notas da versão.
-7. Confira no navegador a versão nova na faixa **HOMOLOGAÇÃO**. É a mesma do `VERSAO.txt` novo.
+7. Reinicie o serviço de cópia:
+
+   ```powershell
+   docker compose restart copia-seguranca
+   ```
+
+   Quando a configuração desse serviço não muda, o `up -d` não o reinicia, e ele continuaria rodando o agendador da versão
+   anterior. Confira com `docker compose logs --timestamps --tail 3 copia-seguranca`: uma das linhas é "Cópia de segurança
+   diária…", com a hora de agora. Logo depois dela pode vir a situação da cópia (por exemplo "Cópia em dia…", do alerta do
+   passo 6.1): é normal. Se a linha "Cópia de segurança diária…" não aparecer ou tiver hora antiga, rode o `restart` de novo;
+   se continuar, mande as linhas ao Bruno.
+8. Confira no navegador a versão nova na faixa **HOMOLOGAÇÃO**. É a mesma do `VERSAO.txt` novo.
 
 **Se a atualização falhar** (o `migracao` termina com erro, ou o sistema não sobe):
 1. **Não rode de novo** e não mexa no banco.
@@ -200,6 +268,7 @@ emissões.
 | O navegador avisa do certificado | Falta o `cert.pem`/`key.pem` da empresa (passo 3) ou o `PULSO_ENDERECO` não bate com o nome do certificado |
 | "Origem da requisição não permitida" | O endereço digitado é diferente do `PULSO_ENDERECO`. Use exatamente o do `.env` |
 | A cópia diária não aparece na pasta | `docker compose logs copia-seguranca`. Confira se a pasta do `PULSO_BACKUP_PASTA` existe |
+| Alerta de cópia atrasada (`pulso-copia-status.txt` diferente de `OK`, ou o `conferir-copia.ps1` terminou com 1 ou 2) | Confira se a estação e o Docker estão ligados (`docker compose ps -a`) e veja `docker compose logs copia-seguranca --timestamps --tail 50`. Faça uma cópia na hora: `docker compose run --rm copia-agora`. Se a cópia existe na estação mas não na rede, confira a tarefa agendada das 03:00 (seção 12). Avise o Bruno |
 | Restaurar uma cópia de verdade | Só com o Bruno: precisa da chave do cofre (passo 5) |
 
 **Nunca:**
@@ -239,8 +308,10 @@ O servidor da homologação está em compras (pré-requisito N2). Para não para
 | ☐ | **Sem suspensão nem hibernação**, ligada 24 h nos dias de teste (inclusive à noite: a cópia é às 02:00) | O sistema e a cópia param se a estação dormir |
 | ☐ | **Atualizações do Windows** com reinício só fora do horário de teste | Um reinício no meio do teste derruba o sistema |
 | ☐ | **Cópias também fora da estação**: `PULSO_BACKUP_PASTA` numa pasta **local** (ex.: `D:\copias\pulso`; o Docker Desktop não enxerga unidade de rede mapeada nem caminho `\\servidor\pasta`) e uma **tarefa agendada** do Windows, às 03:00, que copia essa pasta para uma pasta de rede incluída no backup da empresa (ex.: `robocopy D:\copias\pulso \\servidor\copias\pulso /E`). Confira no dia seguinte que o arquivo da noite chegou à rede | Se a estação falhar, a cópia sobrevive |
+| ☐ | **Alerta de cópia atrasada** (passo 6.1): o `conferir-copia.ps1` rodando de hora em hora **numa outra máquina**, apontado para a pasta de rede, com o código de saída ligado ao monitoramento do TI. Teste do alerta feito | Se a estação ou o Docker estiverem desligados às 02:00, alguém fica sabendo (em 10/11/2026 ninguém soube) |
 | ☐ | Firewall: entrada **só na TCP 8543**, só da rede interna (como no T4) | Só o HTTPS fica visível |
 | ☐ | Depois de cada reinício: `docker compose ps -a` (passo 4) | Confirma que voltou |
+| ☐ | **Conferir o IP que chega** (passo 4.1). No Docker Desktop, o mais provável é todas as máquinas chegarem com o mesmo IP | Senão, poucas senhas erradas de alguém fazem todos esperarem |
 
 Todas as regras do início deste guia continuam valendo (cópia testada antes de dado real, nenhuma senha em e-mail ou chat).
 
@@ -248,6 +319,19 @@ Todas as regras do início deste guia continuam valendo (cópia testada antes de
 cópia de segurança, restaurada **com o Bruno** (que tem a chave do cofre); se não, o teste recomeça no servidor. A decisão é do
 Bruno, na hora. Depois, a estação é desligada do teste: `docker compose stop`, e o Bruno combina com o TI o que fazer com o
 disco.
+
+## 13. Requisitos do servidor de produção
+
+O que o TI prepara para a **produção** (prevista para jan/2027). Vale também para o servidor da homologação, quando ele chegar.
+
+| ✓ | Requisito | Por quê |
+|---|---|---|
+| ☐ | **Servidor ou máquina virtual dedicada ao Pulso**, sem dividir com outras homologações ou sistemas | Outro sistema na mesma máquina disputa memória e processador com o Pulso, e uma falha dele derruba os dois |
+| ☐ | **No mínimo 16 GB de RAM no total, sendo pelo menos 8 GB livres para o Pulso** (Docker, MySQL e a aplicação Node), além do que o sistema operacional usa | Medição de 16/11/2026 na estação da homologação provisória: **97% da memória em uso** (15,7 GB no total, com 340 a 470 MB livres), o **WSL/Docker ocupando cerca de 12 GB** com as homologações de vários sistemas, e **três avisos de pouca memória** do Windows (evento 2004) em 30 dias. Nesse período, o servidor de teste do Pulso caiu sem mensagem três vezes (13/11 e duas em 16/11) |
+| ☐ | **Certificado HTTPS da empresa** (ou da autoridade certificadora interna): `cert.pem` e `key.pem` na pasta `certificado` | Em produção, o proxy **não sobe** sem ele, nem com um certificado autoassinado; mostra a mensagem e espera 1 minuto antes de tentar de novo |
+
+Os outros itens da seção 0 (nome e IP fixos, firewall só na 8543, pasta das cópias no backup da empresa, cofre da chave, quem
+administra a máquina) continuam valendo. **Preferível:** Linux com Docker Engine (apêndice), que sobe sozinho como serviço.
 
 ## Apêndice: Linux (Docker Engine)
 

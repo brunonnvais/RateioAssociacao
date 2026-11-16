@@ -20,13 +20,19 @@ export class ProvisionalPasswordExpiredError extends DomainError {
   }
 }
 
-/** Tentativas demais em pouco tempo. */
+/** Tentativas demais em pouco tempo (E9: a espera é progressiva, em segundos; a mensagem diz quanto). */
 export class TooManyAttemptsError extends DomainError {
   /** @param {number} retryAfterSeconds segundos até liberar (vai no cabeçalho Retry-After) */
   constructor(retryAfterSeconds) {
-    super('too-many-attempts', 'Muitas tentativas. Aguarde alguns minutos e tente novamente.');
+    super('too-many-attempts', tooManyAttemptsMessage(retryAfterSeconds));
     this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+function tooManyAttemptsMessage(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return 'Muitas tentativas. Aguarde alguns instantes e tente novamente.';
+  if (seconds < 120) return `Muitas tentativas seguidas. Aguarde ${seconds} segundo${seconds === 1 ? '' : 's'} e tente novamente.`;
+  return `Muitas tentativas. Aguarde ${Math.ceil(seconds / 60)} minutos e tente novamente.`;
 }
 
 /** Login normalizado: Unicode NFC, sem espaços nas pontas, minúsculas. */
@@ -41,9 +47,12 @@ const getDummyHash = () => (dummyHash ??= hashPassword(randomBytes(32).toString(
 
 /**
  * Dois limites, contados ANTES de qualquer espera (requisições simultâneas não escapam):
- * - origem + login (protege uma conta contra tentativas de uma origem);
+ * - por conta: origem + login (protege uma conta contra tentativas de uma origem);
  * - só a origem (protege contra tentar muitos logins diferentes a partir da mesma origem).
- * O limite NÃO é só pelo login: senão qualquer pessoa bloquearia a conta de outra (negação de serviço).
+ * E9 (revisão técnica de 07/11/2026, 2.5): os dois são de ATRASO PROGRESSIVO (progressive-delay.js), não de bloqueio de
+ * 15 min. Com o limite por origem desligado (PULSO_LOGIN_LIMITE_POR_IP=0, quando o IP que chega é o mesmo para todos), a
+ * chave da conta passa a ser só o login: a origem não identifica ninguém, e a espera (no máximo 1 min) é o que protege a
+ * conta — quem tenta a senha de outra pessoa consegue, no pior caso, fazê-la esperar até 1 min, nunca trancá-la.
  *   clock — relógio das regras de senha (b5; data simulada só em desenvolvimento/teste).
  * @param {{ credentials: { findByLogin(login: string): Promise<{ userId: string, passwordHash: string, active: boolean, sessionVersion?: number }|null> },
  *           accountLimiter: ReturnType<typeof import('./attempt-limiter.js').createAttemptLimiter>,
@@ -59,7 +68,8 @@ export function createAuthenticationService({ credentials, accountLimiter, origi
       const normalized = normalizeLogin(login);
       const tooLong = normalized.length > LOGIN_MAX_LENGTH;
       // Login longo demais nunca vira chave (memória); conta só para a origem.
-      const accountKey = `${clientKey}|${tooLong ? '' : normalized}`;
+      const loginKey = tooLong ? '' : normalized;
+      const accountKey = originLimiter.disabled ? `login|${loginKey}` : `${clientKey}|${loginKey}`;
       if (!originLimiter.tryAcquire(clientKey)) {
         throw new TooManyAttemptsError(originLimiter.retryAfterSeconds(clientKey));
       }

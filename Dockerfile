@@ -1,12 +1,15 @@
 # Imagem do Pulso para a homologação (pacote do TI; base: PeopleFlow A11). Node 24 fixo por digest, só
 # dependências de produção, usuário sem root. O openssl (fixo) é a biblioteca que o Prisma usa e gera o certificado
 # autoassinado do proxy. Montada por scripts/montar-pacote-ti.js a partir da tag aprovada; o TI recebe a imagem pronta.
-FROM node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df
+# E9 (revisão técnica de 07/11/2026, 2.6): 24.22.1 = correção de segurança do Node de 20/10/2026; construção da imagem de
+# 28/10/2026 (as duas com mais de 2 semanas). A 24.22.3 (segurança, 10/11/2026) só pode entrar a partir de 24/11/2026.
+FROM node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
 
 # Versões fixas: se o espelho do Debian trocar o pacote numa atualização de segurança, a montagem falha e o pino é atualizado
-# por nós (o TI recebe a imagem pronta, não constrói).
+# por nós (o TI recebe a imagem pronta, não constrói). E9 (13/11/2026): openssl 3.0.22-1~deb12u1 saiu do espelho; entrou a
+# atualização de segurança do Debian 3.0.22-1~deb12u2 (LTS, 21/10/2026, mais de 2 semanas).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl=3.0.22-1~deb12u1 ca-certificates=20250419~deb12u2 \
+  && apt-get install -y --no-install-recommends openssl=3.0.22-1~deb12u2 ca-certificates=20250419~deb12u2 \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

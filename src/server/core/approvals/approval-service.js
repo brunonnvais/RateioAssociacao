@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { AccessDeniedError, NotFoundError, PendingChangeExistsError, ValidationError } from '../shared/errors.js';
 import { caseInsensitiveKey, normalizeText } from '../shared/values.js';
+import { TEMPORARY_PASSWORD_WATCH_DAYS } from '../auth/password-policy.js';
 
 /** Permissão que decide cada tipo de etapa. Novas etapas entram com as entregas que as usam. */
 export const STEP_PERMISSIONS = Object.freeze({
@@ -45,7 +46,8 @@ const UNDECIDED = Object.freeze({ decision: null, decidedBy: null, decidedByLogi
  * @param {{
  *   store: { insert(request: object): Promise<void>, get(id: string): Promise<object|null>, update(request: object, expectedVersion: number): Promise<void>,
  *            findPendingByLock(lockKey: string): Promise<object|null>, list(filter?: { status?: string, requestedBy?: string }): Promise<object[]> },
- *   users: { loginOf(userId: string): Promise<string|null>, passwordIssuedBy?(userId: string): Promise<string|null> },
+ *   users: { loginOf(userId: string): Promise<string|null>, passwordIssuedBy?(userId: string): Promise<string|null>,
+ *            issuancesFor?(userId: string): Promise<Array<{ issuedBy: string, issuedAt: string }>> },
  *   authorizer: { can(identity: object, module: string, action: string): Promise<boolean> },
  *   audit: { record(entry: object): Promise<object> }, transaction?: Function, clock?: () => Date, newId?: () => string,
  * }} deps
@@ -82,27 +84,88 @@ export function createApprovalService({
 
   const fromStored = (stored) => ({ ...stored, ...stored.payload, payload: undefined });
   const toStored = (request) => {
-    const { before, after, replay, steps, result, events, affectedUserId, ...rest } = request;
+    const { before, after, replay, steps, result, events, affectedUserId, affectedUserIds, affectedProfileId, ...rest } = request;
     return {
       ...rest,
-      payload: { before, after, replay, steps, result: result ?? null, events: events ?? [], affectedUserId: affectedUserId ?? null },
+      payload: {
+        before,
+        after,
+        replay,
+        steps,
+        result: result ?? null,
+        events: events ?? [],
+        affectedUserId: affectedUserId ?? null,
+        affectedUserIds: affectedUserIds ?? [],
+        affectedProfileId: affectedProfileId ?? null,
+      },
     };
   };
+
+  const issuancesOf = async (userId) => (users.issuancesFor ? users.issuancesFor(userId) : []);
+  const isoMinusDays = (iso, days) => new Date(new Date(iso).getTime() - days * 86_400_000).toISOString();
+
+  /**
+   * E9 (revisão de 07/11/2026, 1.1): quem pode ter entrado com o usuário de `userId` — quem gerou uma senha provisória dele
+   * dentro da janela [since, until] e, de forma TRANSITIVA, quem gerou a senha de quem gerou (entrando como essa pessoa, dava
+   * para gerar a senha seguinte), também dentro da janela.
+   */
+  async function possibleImpersonators(userId, since, until) {
+    const found = new Set();
+    const queue = [userId];
+    while (queue.length > 0) {
+      const current = queue.shift();
+      for (const row of await issuancesOf(current)) {
+        if (row.issuedAt < since || row.issuedAt > until) continue;
+        if (row.issuedBy === userId || found.has(row.issuedBy)) continue;
+        found.add(row.issuedBy);
+        queue.push(row.issuedBy);
+      }
+    }
+
+    return found;
+  }
 
   /**
    * Por que esta pessoa não pode decidir este pedido, além de ser quem pediu (revisão independente da E0):
    *   - B1: ela é a pessoa afetada (incluída/tirada de um perfil, inativada/reativada);
    *   - A1: a senha provisória do usuário dela foi gerada por quem pediu — quem gerou viu a senha e poderia aprovar o próprio
-   *     pedido entrando com ela. Vale para sempre (quem gerou pode ter feito a troca obrigatória no lugar da pessoa).
+   *     pedido entrando com ela. Vale para sempre (quem gerou pode ter feito a troca obrigatória no lugar da pessoa). E9: com o
+   *     histórico inteiro (não só o último emissor) e, nos últimos TEMPORARY_PASSWORD_WATCH_DAYS dias, de forma transitiva;
+   *   - E9 (revisão de 07/11/2026, 1.1): o SENTIDO INVERSO — a senha provisória de quem pediu foi gerada por quem decide (direta ou
+   *     transitivamente) nos TEMPORARY_PASSWORD_WATCH_DAYS dias antes do pedido: quem decide pode ter feito o pedido entrando
+   *     com o usuário da outra pessoa.
    */
   async function blockedReason(identity, request) {
     if (request.affectedUserId && request.affectedUserId === identity.userId) {
       return 'Você é a pessoa afetada por este pedido: outra pessoa precisa decidir.';
     }
 
+    // Revisão técnica de 07/11/2026 (2.1): permissões ou situação de um perfil do qual você faz parte.
+    // Revisão independente da E9 (5): e quem entrou no perfil DEPOIS do pedido também (a lista gravada é a do momento do pedido).
+    const inProfileNow =
+      request.affectedProfileId && users.profileIdsOf
+        ? (await users.profileIdsOf(identity.userId)).includes(request.affectedProfileId)
+        : false;
+    if (request.affectedUserIds?.includes(identity.userId) || inProfileNow) {
+      return 'Você está no perfil afetado por este pedido: outra pessoa precisa decidir.';
+    }
+
+    const now = clock().toISOString();
     const issuer = users.passwordIssuedBy ? await users.passwordIssuedBy(identity.userId) : null;
-    if (issuer && issuer === request.requestedBy) {
+    const everIssuedByRequester = (await issuancesOf(identity.userId)).some((row) => row.issuedBy === request.requestedBy);
+    const deciderImpersonators = await possibleImpersonators(identity.userId, isoMinusDays(now, TEMPORARY_PASSWORD_WATCH_DAYS), now);
+    if ((issuer && issuer === request.requestedBy) || everIssuedByRequester || deciderImpersonators.has(request.requestedBy)) {
       return 'A senha provisória do seu usuário foi gerada por quem fez este pedido: outra pessoa precisa decidir.';
+    }
+
+    const requestedAt = request.requestedAt ?? now;
+    const requesterImpersonators = await possibleImpersonators(
+      request.requestedBy,
+      isoMinusDays(requestedAt, TEMPORARY_PASSWORD_WATCH_DAYS),
+      requestedAt,
+    );
+    if (requesterImpersonators.has(identity.userId)) {
+      return `Você gerou a senha provisória de quem fez este pedido (ou de alguém na cadeia) nos ${TEMPORARY_PASSWORD_WATCH_DAYS} dias antes do pedido: outra pessoa precisa decidir.`;
     }
 
     return null;
@@ -281,6 +344,8 @@ export function createApprovalService({
         result: null,
         events: [],
         affectedUserId: proposal.affectedUserId ?? null,
+        affectedUserIds: proposal.affectedUserIds ?? [],
+        affectedProfileId: proposal.affectedProfileId ?? null,
       };
 
       await transaction(async () => {

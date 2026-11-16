@@ -91,7 +91,10 @@ const reason = (value, what) => {
 /**
  * @param {{ rateio?: 'G3'|'G1G2', store: object, clients: { getClient(id: string): Promise<object|null> },
  *           competences: { closedFrom(month: string, rateios: string[]): Promise<string|null>, lastClosed(rateio: string): Promise<string|null> },
- *           authorizer: object, gate: object, audit: object, transaction?: Function, newId?: () => string, clock?: () => Date }} deps
+ *           authorizer: object, gate: object, audit: object, transaction?: Function, newId?: () => string, clock?: () => Date,
+ *           postedValue?: (kind: string, itemId: string, month: string) => Promise<{ valor: string|null, quantidade?: string|null }|null> }} deps
+ *   postedValue: o lançamento do item no mês (revisão técnica de 07/11/2026, 2.3: o pedido de inativação mostra o valor já
+ *   lançado). Sem ele (ABL e testes antigos), o pedido diz que não há lançamento a mostrar.
  */
 export function createSetupService({
   rateio = 'G3',
@@ -104,6 +107,7 @@ export function createSetupService({
   transaction = (work) => work(),
   newId = randomUUID,
   clock = () => new Date(),
+  postedValue = async () => null,
 }) {
   const config = RATEIO_SETUP[rateio];
   if (!config) throw new TypeError(`Rateio sem cadastro: ${rateio}`);
@@ -372,6 +376,27 @@ export function createSetupService({
     return closed && nextMonth(closed) > today ? nextMonth(closed) : today;
   }
 
+  /**
+   * Revisão técnica de 07/11/2026 (2.3): na inativação, o que já foi lançado no item do início da inativação até o mês atual
+   * (um lançamento que sai do cálculo quando o pedido for aprovado; o painel o mostra como ERRO até regravar ou zerar).
+   */
+  async function postedSummary(kind, itemId, start) {
+    const today = monthInSaoPaulo(clock());
+    const parts = [];
+    for (let month = start, steps = 0; month <= today && steps < 24; month = nextMonth(month), steps += 1) {
+      const row = await postedValue(kind, itemId, month);
+      const values = [row?.valor, row?.quantidade].filter((value) => value !== null && value !== undefined);
+      if (values.length === 0 || values.every((value) => Number(value) === 0)) continue;
+      const shown =
+        kind === 'relogio'
+          ? `leitura ${formatarNumeroPtBr(row.valor)}`
+          : `${row.quantidade !== null && row.quantidade !== undefined ? `${formatarNumeroPtBr(row.quantidade)} · ` : ''}R$ ${formatarNumeroPtBr(row.valor ?? '0', { casas: 2 })}`;
+      parts.push(`${monthLabel(month)}: ${shown}`);
+    }
+
+    return parts.length > 0 ? parts.join('; ') : 'Nenhum';
+  }
+
   const service = Object.freeze({
     /**
      * Os três cadastros: cada item com a vigência que vale no mês (ou a última, se ainda não começou) e todas as vigências,
@@ -435,7 +460,12 @@ export function createSetupService({
       const vigenciaId = newId();
       const shown = (snap, row) => (snap ? { ...snap, Vigência: period(row) } : null);
       const auditBefore = shown(before, latest ?? {});
-      const auditAfter = { ...shown(after, { inicio: start, fim: null }), Justificativa: why };
+      const inactivating = Boolean(latest?.ativo) && !item.ativo;
+      const auditAfter = {
+        ...shown(after, { inicio: start, fim: null }),
+        ...(inactivating ? { 'Valor já lançado (sai do cálculo)': await postedSummary(kind, itemId, start) } : {}),
+        Justificativa: why,
+      };
       return write(
         identity,
         {

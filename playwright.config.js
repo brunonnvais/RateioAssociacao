@@ -3,8 +3,10 @@
 // segredo de sessão aleatório por execução. O setup global cria os usuários fictícios com senha aleatória da execução.
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 import { E2E_DATABASE } from './tests/e2e/e2e-database.js';
+import { logDirectory, logFileName } from './tests/e2e/servidor-e2e-log.js';
 
 if (existsSync('.env')) {
   process.loadEnvFile('.env');
@@ -13,9 +15,13 @@ if (existsSync('.env')) {
 // Porta própria do E2E (o app de desenvolvimento usa a 5190): os dois podem estar no ar ao mesmo tempo.
 const port = Number(process.env.PULSO_E2E_PORT ?? 5191);
 
+// Registro do servidor desta execução (logs/e2e/, fora do Git): calculado uma vez e herdado pelos workers e pelo teardown.
+process.env.PULSO_E2E_LOG_FILE ??= join(logDirectory(), logFileName());
+
 export default defineConfig({
   testDir: 'tests/e2e',
   globalSetup: './tests/e2e/global-setup.js',
+  globalTeardown: './tests/e2e/global-teardown.js',
   fullyParallel: false,
   workers: 1,
   retries: 0, // um clique = um clique: falha intermitente aparece, nunca é mascarada
@@ -27,7 +33,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'node src/server/index.js',
+    // Invólucro (E9, 16/11/2026): sobe src/server/index.js sem mudar nada nele e registra como o servidor terminou.
+    command: 'node tests/e2e/servidor-e2e.js',
     url: `http://127.0.0.1:${port}/health/live`,
     reuseExistingServer: false,
     env: {
@@ -43,6 +50,7 @@ export default defineConfig({
       PULSO_PUBLIC_ORIGIN: '',
       PULSO_VERSION: '',
       PULSO_LOG_LEVEL: 'warn',
+      PULSO_E2E_LOG_FILE: process.env.PULSO_E2E_LOG_FILE,
     },
   },
 });

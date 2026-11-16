@@ -106,10 +106,15 @@ test('USR-IT-050 MySQL: criar pela fila (o criador não aprova) → sem senha �
       admin2,
       'POST',
       `/api/usuarios/${(await query('SELECT `id` FROM `users` WHERE `login` = ?', 'admin2.ficticio'))[0].id}/senha-provisoria`,
+      { senhaAtual: password },
     );
     assert.deepEqual([self.status, (await self.json()).codigo], [400, 'self-issue']);
+    // E9 (1.1): com a senha de quem gera errada, nada é gerado nem entra no histórico.
+    const wrong = await call(admin2, 'POST', `/api/usuarios/${created.id}/senha-provisoria`, { senhaAtual: 'nao-e-a-senha' });
+    assert.deepEqual([wrong.status, (await wrong.json()).codigo], [400, 'wrong-password']);
+    assert.equal((await query('SELECT COUNT(*) AS n FROM `password_issuances` WHERE `user_id` = ?', created.id))[0].n, 0n);
     const issuedAt = Date.now();
-    const issued = await call(admin2, 'POST', `/api/usuarios/${created.id}/senha-provisoria`);
+    const issued = await call(admin2, 'POST', `/api/usuarios/${created.id}/senha-provisoria`, { senhaAtual: password });
     assert.equal(issued.status, 200);
     const { email, senhaProvisoria: temporary, validade } = await issued.json();
     assert.equal(email, 'integracao@empresa.example');
@@ -131,6 +136,16 @@ test('USR-IT-050 MySQL: criar pela fila (o criador não aprova) → sem senha �
       created.id,
     );
     assert.deepEqual([trail.actor, trail.exception], ['admin2.ficticio', 'DA-39']);
+    // E9 (1.1): a geração entra no histórico (quem gerou e quando), no MySQL.
+    const history = await query(
+      'SELECT u.`login` AS por, p.`issued_at` AS em FROM `password_issuances` p JOIN `users` u ON u.`id` = p.`issued_by` WHERE p.`user_id` = ?',
+      created.id,
+    );
+    assert.deepEqual(
+      history.map((h) => h.por),
+      ['admin2.ficticio'],
+    );
+    assert.ok(Math.abs(history[0].em.getTime() - issuedAt) < 60_000);
 
     // 1º acesso: só troca de senha; depois navega.
     const first = await login('integracao@empresa.example', temporary);
@@ -157,7 +172,7 @@ test('USR-IT-050 MySQL: criar pela fila (o criador não aprova) → sem senha �
     assert.equal((await decide(admin2, (await off.json()).aprovacao)).status, 200);
     assert.equal((await call(fresh, 'GET', '/api/usuarios/me')).status, 401);
     assert.equal((await login('integracao@empresa.example', 'Acesso-Novo-2026!')).status, 401);
-    const inactive = await call(admin, 'POST', `/api/usuarios/${created.id}/senha-provisoria`);
+    const inactive = await call(admin, 'POST', `/api/usuarios/${created.id}/senha-provisoria`, { senhaAtual: password });
     assert.deepEqual([inactive.status, (await inactive.json()).codigo], [400, 'inactive-user']);
   });
 });
@@ -195,7 +210,7 @@ test('USR-IT-052 MySQL, revisão da E0 (A1): users.password_issued_by grava quem
     );
     assert.equal(created.issuer, null); // sem senha ainda
 
-    const issued = await call(admin, 'POST', `/api/usuarios/${created.id}/senha-provisoria`);
+    const issued = await call(admin, 'POST', `/api/usuarios/${created.id}/senha-provisoria`, { senhaAtual: password });
     const temporary = (await issued.json()).senhaProvisoria;
     assert.equal((await query('SELECT `password_issued_by` AS issuer FROM `users` WHERE `id` = ?', created.id))[0].issuer, adminId);
     const first = await login('novo.admin@empresa.example', temporary);

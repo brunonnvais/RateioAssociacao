@@ -199,4 +199,12 @@ export async function populateAllRateios(api) {
       motivo: 'Segunda via (teste de migração)',
     }),
   );
+
+  // E9 (revisão de 07/11/2026, 1.1): uma senha provisória gerada (o histórico password_issuances e users.password_issued_by com
+  // dado, para o teste das migrations seguintes). Para a diretoria, que a população não usa mais.
+  if (api.adminPassword) {
+    const busca = await (await get('/api/usuarios?busca=diretoria.ficticio', 'admin')).json();
+    const issued = await send('POST', `/api/usuarios/${busca.itens[0].id}/senha-provisoria`, 'admin', { senhaAtual: api.adminPassword });
+    assert.equal(issued.status, 200, `senha provisória: ${issued.status} ${await issued.clone().text()}`);
+  }
 }

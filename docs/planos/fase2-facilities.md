@@ -82,6 +82,18 @@ ajustada.
 | OPS (ocorrências) | **descontinuado e oculto**, mas executa e grava semente na carga | `html/02` (1.861 linhas) | `01`, `02:207-602` | `ocorrencias` (fora do backup) | operador, equipe de manutenção |
 | Cronograma de Implementação | **descontinuado e oculto** | `html/09:46-…` | `20:1-359` | `cronograma_items` (fora do backup) | gestor |
 
+**Acréscimos da v39.45 (16/11/2026, DA-02).** A referência passou a ser a v39.45, congelada pelo Pedro em 15/11/2026. Os
+módulos abaixo só estão **registrados**: sem levantamento, sem estimativa e sem lugar na ordem das entregas, que continua
+dependendo de aprovação.
+
+| Módulo | Situação | Observação |
+|---|---|---|
+| Importação da planilha G3 (card e relatório de importação) | na v39.45 | **Candidata a F-extra.** Ligada ao rateio G3 da Fase 1. Se entrar, o achado A02 da auditoria ("não se aplica") passa a valer (`docs/auditoria/siga-41-rastreabilidade.md`, seção "v39.45") |
+| GMP | a levantar | — |
+| Operação / OPR | a levantar | — |
+| Painel BI | a levantar | — |
+| TV | a levantar | — |
+
 O menu tem 8 botões (`html/00:17-27`): HOME, CLORO, HIDRÔMETRO, ATIVA, ENERGIA, RATEIOS, ATA, CONFIG. OPS e Cronograma são
 escondidos à força em `03:23-26`. A frase de acessibilidade do topo ainda descreve o SIGA como painel de "ordens de serviço,
 materiais, avisos e agendamentos" (`html/00:3`), ou seja, o OPS foi o núcleo original.

@@ -88,6 +88,7 @@ before(async () => {
           body: JSON.stringify(body),
         }),
       approve: async (sent) => approveSent(base, sent, [await cookieOf('aprovador')]),
+      adminPassword: password, // E9 (1.1): o administrador confirma a própria senha ao gerar a provisória
     });
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -197,6 +198,25 @@ for (const name of MIGRATIONS.slice(MIGRATIONS.indexOf(FIRST_TESTED))) {
       for (const trigger of triggersBefore) assert.ok(triggersAfter.includes(trigger), `o gatilho ${trigger} sumiu depois de ${name}`);
 
       assert.deepEqual(await fingerprint(sql, target, copied), was, `dados mudaram ao aplicar ${name}`);
+
+      // E9 (revisão de 07/11/2026, 1.1): o emissor que já estava em users.password_issued_by entra no histórico, uma linha por
+      // usuário, com a hora igual ou depois da geração (validade − 24 h).
+      if (name === '20261113120000_e9_historico_senha_provisoria') {
+        const [issuers] = await sql.query(
+          `SELECT id, password_issued_by AS por, temporary_password_expires_at AS validade FROM \`${target}\`.users WHERE password_issued_by IS NOT NULL ORDER BY id`,
+        );
+        const [history] = await sql.query(
+          `SELECT user_id AS id, issued_by AS por, issued_at AS em FROM \`${target}\`.password_issuances ORDER BY user_id`,
+        );
+        assert.ok(issuers.length > 0, 'a base preenchida tem uma senha provisória gerada (popular-base.js)');
+        assert.deepEqual(
+          history.map(({ id, por }) => [id, por]),
+          issuers.map(({ id, por }) => [id, por]),
+        );
+        for (const [index, row] of history.entries()) {
+          if (issuers[index].validade) assert.equal(row.em.getTime(), issuers[index].validade.getTime() - 24 * 3_600_000);
+        }
+      }
     } finally {
       await sql.query(`DROP DATABASE IF EXISTS \`${target}\``);
       await sql.end();

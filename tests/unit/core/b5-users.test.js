@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
-import { createApprovalWorld } from '../../helpers/approval-world.js';
+import { createApprovalWorld, SENHA_DE_CONFIRMACAO } from '../../helpers/approval-world.js';
 import { USERS } from '../../helpers/access-world.js';
 import {
   assertStrongPassword,
@@ -269,7 +269,9 @@ test('B5-TC-020 trocar a senha: confere a atual; recusa fraca e igual às 5 últ
 test('B5-TC-030 DA-39 senha provisória: gerada por outro ADMIN, devolvida uma vez; vale 24 h; troca obrigatória; nunca no pedido nem na trilha', async () => {
   const env = await setup();
   const userId = await createApprovedUser(env, 'provisoria@empresa.example');
-  const issued = await env.usersService.issueTemporaryPassword(env.as('admin2'), userId, 'corr-senha');
+  const issued = await env.usersService.issueTemporaryPassword(env.as('admin2'), userId, 'corr-senha', {
+    senhaAtual: SENHA_DE_CONFIRMACAO,
+  });
   assert.deepEqual(
     [issued.id, issued.login, issued.expiresAt, issued.temporaryPassword.length],
     [userId, 'provisoria@empresa.example', '2026-10-16T12:00:00.000Z', 16],
@@ -310,19 +312,31 @@ test('B5-TC-030 DA-39 senha provisória: gerada por outro ADMIN, devolvida uma v
 
 test('B5-TC-031 DA-39: ninguém gera para si mesmo; só quem edita usuários; usuário inativo ou inexistente recusado', async () => {
   const env = await setup();
-  await assert.rejects(env.usersService.issueTemporaryPassword(env.as('admin'), env.as('admin').userId, 'c'), {
-    code: 'self-issue',
-    message: 'Você não pode gerar senha provisória para o seu próprio usuário: peça a outro administrador.',
-  });
+  await assert.rejects(
+    env.usersService.issueTemporaryPassword(env.as('admin'), env.as('admin').userId, 'c', { senhaAtual: SENHA_DE_CONFIRMACAO }),
+    {
+      code: 'self-issue',
+      message: 'Você não pode gerar senha provisória para o seu próprio usuário: peça a outro administrador.',
+    },
+  );
   assert.equal((await env.usersService.get(env.as('admin'), env.as('admin').userId)).canIssuePassword, false);
   for (const key of ['operador', 'aprovador', 'financeiro', 'diretoria']) {
-    await assert.rejects(env.usersService.issueTemporaryPassword(env.as(key), env.as('admin').userId, 'c'), AccessDeniedError, key);
+    await assert.rejects(
+      env.usersService.issueTemporaryPassword(env.as(key), env.as('admin').userId, 'c', { senhaAtual: SENHA_DE_CONFIRMACAO }),
+      AccessDeniedError,
+      key,
+    );
   }
 
-  await assert.rejects(env.usersService.issueTemporaryPassword(env.as('admin'), 'nao-existe', 'c'), NotFoundError);
+  await assert.rejects(
+    env.usersService.issueTemporaryPassword(env.as('admin'), 'nao-existe', 'c', { senhaAtual: SENHA_DE_CONFIRMACAO }),
+    NotFoundError,
+  );
   const userId = await createApprovedUser(env, 'inativo@empresa.example');
   await decide(env, 'admin2', await submit(() => env.usersService.setActive(env.as('admin'), userId, false, 'c')));
-  await assert.rejects(env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c'), { code: 'inactive-user' });
+  await assert.rejects(env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c', { senhaAtual: SENHA_DE_CONFIRMACAO }), {
+    code: 'inactive-user',
+  });
   assert.equal((await env.usersService.get(env.as('admin'), userId)).canIssuePassword, false);
   assert.equal((await env.credentials.findAccount(userId)).passwordHash, null); // nada gravado
 });
@@ -330,9 +344,9 @@ test('B5-TC-031 DA-39: ninguém gera para si mesmo; só quem edita usuários; us
 test('B5-TC-032 DA-39: nova provisória invalida a anterior e as sessões; provisória vencida (25 h) não entra; a senha definitiva vai para o histórico', async () => {
   const env = await setup();
   const userId = await createApprovedUser(env, 'renovar@empresa.example');
-  const first = await env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c1');
+  const first = await env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c1', { senhaAtual: SENHA_DE_CONFIRMACAO });
   const version = (await env.credentials.getSessionState(userId)).sessionVersion;
-  const second = await env.usersService.issueTemporaryPassword(env.as('admin2'), userId, 'c2');
+  const second = await env.usersService.issueTemporaryPassword(env.as('admin2'), userId, 'c2', { senhaAtual: SENHA_DE_CONFIRMACAO });
   assert.notEqual(second.temporaryPassword, first.temporaryPassword);
   assert.equal((await env.credentials.getSessionState(userId)).sessionVersion, version + 1); // sessão com a anterior cai
   await assert.rejects(
@@ -349,9 +363,9 @@ test('B5-TC-032 DA-39: nova provisória invalida a anterior e as sessões; provi
   await assert.rejects(env.auth.login({ login: 'renovar@empresa.example', password: wrongPassword, clientKey: 'ip' }), AuthenticationError);
 
   // Quem já tinha senha definitiva e esqueceu: a provisória nova guarda a anterior no histórico (não pode voltar a ela já).
-  const third = await env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c3');
+  const third = await env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c3', { senhaAtual: SENHA_DE_CONFIRMACAO });
   await env.accounts.changePassword({ userId }, { current: third.temporaryPassword, next: 'Definitiva-Um-2026!' });
-  const fourth = await env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c4');
+  const fourth = await env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c4', { senhaAtual: SENHA_DE_CONFIRMACAO });
   await assert.rejects(env.accounts.changePassword({ userId }, { current: fourth.temporaryPassword, next: 'Definitiva-Um-2026!' }), {
     code: 'reused-password',
   });
@@ -370,7 +384,7 @@ test('B5-TC-033 DA-39: a senha gerada usa o sorteio injetado (criptográfico na 
   );
   const { version } = await env.approvalStore.get(id);
   const userId = (await env.approvals.approve(env.as('admin2'), id, { version, correlationId: 'c' })).result.entityId;
-  const issued = await env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c');
+  const issued = await env.usersService.issueTemporaryPassword(env.as('admin'), userId, 'c', { senhaAtual: SENHA_DE_CONFIRMACAO });
   assert.ok(calls >= 16);
   assert.match(issued.temporaryPassword, /[A-Z]/);
   assert.match(issued.temporaryPassword, /[a-z]/);

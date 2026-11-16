@@ -175,8 +175,22 @@ test.describe('ADMIN administra perfis', () => {
     }
   });
 
-  test('CSV da lista de perfis (F-07): baixa com BOM e ";"; sem "exportar" o botão some e a API dá 403', async ({ page }) => {
+  test('CSV da lista de perfis (F-07): baixa com BOM e ";"; sem "exportar" o botão some e a API dá 403', async ({
+    page,
+    browser,
+  }, testInfo) => {
     const original = await profileByCode(page, 'ADMIN');
+    // E9 (revisão independente, achado 1; DA-76): quem está no ADMIN não decide pedidos sobre o ADMIN, e sem um aprovador de
+    // acesso fora dele o pedido é recusado na hora. O teste monta o que a DA-76 pede: o FINANCEIRO ganha "Aprovações de acesso"
+    // (o ADMIN2, fora do FINANCEIRO, aprova) e a pessoa do FINANCEIRO decide as mudanças no ADMIN. Tudo volta no fim.
+    const financeiro = await profileByCode(page, 'FINANCEIRO');
+    const toFinanceiro = await api(page, 'PUT', `/api/perfis/${financeiro.id}/permissoes`, {
+      permissoes: [...granted(financeiro), { modulo: 'approvals-access', acao: 'approve' }],
+      versao: financeiro.versao,
+    });
+    expect(toFinanceiro.status).toBe(202);
+    await approver.decide(toFinanceiro.body.aprovacao);
+    const outside = await openSession(browser, 'financeiro.ficticio', testInfo.project.use.baseURL);
     try {
       await page.goto('/perfis?busca=facilities');
       await expect(page.locator('.pf-grid-table tbody tr')).toHaveCount(1);
@@ -191,14 +205,22 @@ test.describe('ADMIN administra perfis', () => {
       const withoutExport = granted(original).filter((item) => !(item.modulo === 'access-profiles' && item.acao === 'export'));
       const sent = await api(page, 'PUT', `/api/perfis/${original.id}/permissoes`, { permissoes: withoutExport, versao: original.versao });
       expect(sent.status).toBe(202);
-      await approver.decide(sent.body.aprovacao);
+      await outside.decide(sent.body.aprovacao);
       await page.goto('/perfis');
       await expect(page.locator('.pf-grid-table tbody tr').first()).toBeVisible();
       await expect(page.getByRole('button', { name: 'CSV' })).toHaveCount(0);
       expected.get(page).push('status of 403');
       expect((await api(page, 'GET', '/api/perfis/exportar.csv')).status).toBe(403);
     } finally {
-      await restore(page, 'ADMIN', original);
+      // A volta do ADMIN também é decidida por quem está fora dele; depois, o FINANCEIRO volta ao original (o ADMIN2 decide).
+      const current = await profileByCode(page, 'ADMIN');
+      const back = await api(page, 'PUT', `/api/perfis/${current.id}/permissoes`, {
+        permissoes: granted(original),
+        versao: current.versao,
+      });
+      if (back.status === 202) await outside.decide(back.body.aprovacao);
+      await outside.close();
+      await restore(page, 'FINANCEIRO', financeiro);
     }
   });
 

@@ -12,6 +12,17 @@ export const ACTIONS = Object.freeze({
 });
 
 /**
+ * DA-41 (Bruno, 29/10/2026) imposta pelo código (revisão técnica de 07/11/2026, 2.1): quem aprova cobrança (cadastro,
+ * parâmetros, fechamento, emissão) não administra acesso — nem perfis, nem usuários, nem aprova pedidos de acesso. Vale no
+ * mesmo perfil e somando os perfis da pessoa (access-admin-service). As aprovações também não se dão a si mesmo.
+ */
+const BUSINESS_APPROVAL_SEGREGATION = Object.freeze([
+  Object.freeze({ module: 'access-profiles', action: 'edit' }),
+  Object.freeze({ module: 'users', action: 'edit' }),
+  Object.freeze({ module: 'approvals-access', action: 'approve' }),
+]);
+
+/**
  * Módulos protegidos. [DECISÃO TÉCNICA] um módulo por funcionalidade. actions: as ações que algum caso de uso USA de fato (a
  * matriz da tela de perfis mostra só essas). Os módulos dos rateios entram com as entregas que os criam (E1 em diante).
  */
@@ -28,6 +39,7 @@ export const MODULES = Object.freeze({
     label: 'Aprovações de acesso (usuários e perfis)',
     feature: 'E0',
     actions: Object.freeze(['approve']),
+    selfGrantForbidden: true, // revisão técnica de 07/11/2026 (2.1): permissão de aprovação
   }),
   // E1: cadastros por ID (plano 2.2), parâmetros com vigência (2.3) e competência por rateio (2.4).
   clients: Object.freeze({ label: 'Clientes e grupos', feature: 'E1', actions: Object.freeze(['view', 'create', 'edit', 'export']) }),
@@ -73,17 +85,29 @@ export const MODULES = Object.freeze({
     label: 'Aprovações de cadastro (clientes e grupos)',
     feature: 'E1',
     actions: Object.freeze(['approve']),
+    segregatedFrom: BUSINESS_APPROVAL_SEGREGATION,
+    selfGrantForbidden: true,
   }),
-  'approvals-parameters': Object.freeze({ label: 'Aprovações de parâmetros', feature: 'E1', actions: Object.freeze(['approve']) }),
+  'approvals-parameters': Object.freeze({
+    label: 'Aprovações de parâmetros',
+    feature: 'E1',
+    actions: Object.freeze(['approve']),
+    segregatedFrom: BUSINESS_APPROVAL_SEGREGATION,
+    selfGrantForbidden: true,
+  }),
   'approvals-competence': Object.freeze({
     label: 'Aprovações de fechamento do mês',
     feature: 'E1',
     actions: Object.freeze(['approve']),
+    segregatedFrom: BUSINESS_APPROVAL_SEGREGATION,
+    selfGrantForbidden: true,
   }),
   'approvals-emission': Object.freeze({
     label: 'Aprovações de emissão de demonstrativos',
     feature: 'E6',
     actions: Object.freeze(['approve']),
+    segregatedFrom: BUSINESS_APPROVAL_SEGREGATION,
+    selfGrantForbidden: true,
   }),
 });
 
@@ -102,7 +126,7 @@ export const PERMISSION_MATRIX = Object.freeze(
 
 /**
  * Segregação de funções: permissões que não podem ficar com a mesma pessoa (nem no mesmo perfil, nem somando perfis).
- * Regra do catálogo (segregatedFrom), nunca por nome de perfil. Nenhuma regra ainda.
+ * Regra do catálogo (segregatedFrom), nunca por nome de perfil. Desde a E9: as aprovações de cobrança × administrar acesso (DA-41).
  * @returns {{ module: string, action: string, conflict: { module: string, action: string } }[]}
  */
 export const SEGREGATION_RULES = Object.freeze(

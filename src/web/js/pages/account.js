@@ -100,9 +100,19 @@ export function changePasswordPage({ user, navigate }) {
     showErrors(status, body, { senhaAtual: current.input, novaSenha: next.input });
   });
 
+  // E9 (revisão de 07/11/2026, 1.1): quem gerou a senha provisória e quando — se a pessoa não pediu, ela avisa.
+  const issued = reason === 'provisoria' && user?.senhaProvisoria ? user.senhaProvisoria : null;
+  const issuedNote = issued
+    ? [
+        el('p', { class: 'pf-d10', role: 'note', id: 'pf-senha-gerada-por' }, [
+          `A sua senha provisória foi gerada por ${issued.geradaPor} em ${new Date(issued.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}. Se você não pediu uma senha nova, não continue: avise o TI.`,
+        ]),
+      ]
+    : [];
   return [
     el('h1', {}, [reason ? 'Troque a sua senha' : 'Trocar a senha']),
     el('p', reason ? { class: 'pf-d10', role: 'note' } : { class: 'pf-muted' }, [intro]),
+    ...issuedNote,
     status.node,
     form,
   ];

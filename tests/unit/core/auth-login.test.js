@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { assertPasswordPolicy, hashPassword, verifyPassword } from '../../../src/server/core/auth/password.js';
-import { createAttemptLimiter } from '../../../src/server/core/auth/attempt-limiter.js';
+import { createDisabledLimiter, createProgressiveDelay } from '../../../src/server/core/auth/progressive-delay.js';
 import {
   AuthenticationError,
   TooManyAttemptsError,
@@ -15,8 +15,8 @@ import { createMemoryCredentialStore } from '../../../src/server/adapters/memory
 const newPassword = () => `Senha-${randomBytes(9).toString('base64url')}`;
 
 async function setup({
-  accountLimiter = createAttemptLimiter({ maxAttempts: 5 }),
-  originLimiter = createAttemptLimiter({ maxAttempts: 30 }),
+  accountLimiter = createProgressiveDelay({ freeAttempts: 5 }),
+  originLimiter = createProgressiveDelay({ freeAttempts: 30 }),
 } = {}) {
   const accessStore = createMemoryAccessStore();
   await accessStore.insertProfile({ id: 'p1', systemKey: null, code: 'OPERADOR', name: 'Operador', active: true, version: 1 });
@@ -67,20 +67,101 @@ test('AUTH-TC-003 falha genérica: senha errada, usuário inexistente e usuário
   }
 });
 
-test('AUTH-TC-004 limite: 5 falhas bloqueiam a combinação origem+login, inclusive com a senha certa; sucesso zera', async () => {
+test('AUTH-TC-004 limite (E9: espera progressiva): depois de 5 falhas, a origem+login espera, inclusive com a senha certa; passada a espera entra e o sucesso zera', async () => {
   let now = new Date('2026-10-08T12:00:00Z');
-  const accountLimiter = createAttemptLimiter({ maxAttempts: 5, windowMs: 15 * 60_000, clock: () => now });
+  const accountLimiter = createProgressiveDelay({ freeAttempts: 5, windowMs: 15 * 60_000, clock: () => now });
   const { service, password } = await setup({ accountLimiter });
   for (let i = 0; i < 5; i += 1) {
     await assert.rejects(service.login({ login: 'operador.ficticio', password: newPassword(), clientKey: 'ip1' }), AuthenticationError);
   }
 
-  await assert.rejects(service.login({ login: 'operador.ficticio', password, clientKey: 'ip1' }), TooManyAttemptsError);
+  await assert.rejects(service.login({ login: 'operador.ficticio', password, clientKey: 'ip1' }), (error) => {
+    assert.ok(error instanceof TooManyAttemptsError);
+    assert.equal(error.retryAfterSeconds, 1, 'espera de 1 s, não de 15 min');
+    assert.equal(error.message, 'Muitas tentativas seguidas. Aguarde 1 segundo e tente novamente.');
+    return true;
+  });
   // Outra origem não é afetada.
   assert.deepEqual(await service.login({ login: 'operador.ficticio', password, clientKey: 'ip2' }), { userId: 'u1', sessionVersion: 0 });
-  // Passada a janela, volta a aceitar; o sucesso zera as falhas.
-  now = new Date(now.getTime() + 15 * 60_000 + 1);
+  // Passada a espera (1 s), a senha certa entra; o sucesso zera as falhas.
+  now = new Date(now.getTime() + 1000);
   assert.deepEqual(await service.login({ login: 'operador.ficticio', password, clientKey: 'ip1' }), { userId: 'u1', sessionVersion: 0 });
+  await assert.rejects(service.login({ login: 'operador.ficticio', password: newPassword(), clientKey: 'ip1' }), AuthenticationError);
+});
+
+test('E9-LOGIN-001 espera progressiva: 1 s, 2 s, 4 s… dobrando até o teto de 1 min; nunca o bloqueio de 15 min', async () => {
+  let now = new Date('2026-11-13T12:00:00Z');
+  const accountLimiter = createProgressiveDelay({ freeAttempts: 5, clock: () => now });
+  const { service } = await setup({ accountLimiter });
+  const wrong = () => service.login({ login: 'operador.ficticio', password: newPassword(), clientKey: 'ip1' });
+  for (let i = 0; i < 5; i += 1) await assert.rejects(wrong(), AuthenticationError);
+
+  const waits = [];
+  for (let i = 0; i < 9; i += 1) {
+    // pedida antes da hora: recusada na hora (429), com a espera que falta
+    await assert.rejects(wrong(), (error) => error instanceof TooManyAttemptsError && waits.push(error.retryAfterSeconds) > 0);
+    now = new Date(now.getTime() + waits.at(-1) * 1000);
+    await assert.rejects(wrong(), AuthenticationError); // esperou: a tentativa é avaliada
+  }
+
+  assert.deepEqual(waits, [1, 2, 4, 8, 16, 32, 60, 60, 60]);
+  // A espera conta da última tentativa: chegar 1 s antes ainda é recusado, com 1 s de espera.
+  now = new Date(now.getTime() + 59_000);
+  await assert.rejects(wrong(), (error) => error instanceof TooManyAttemptsError && error.retryAfterSeconds === 1);
+  // 15 min sem tentativas: volta ao começo (5 livres).
+  now = new Date(now.getTime() + 15 * 60_000);
+  for (let i = 0; i < 5; i += 1) await assert.rejects(wrong(), AuthenticationError);
+  await assert.rejects(wrong(), TooManyAttemptsError);
+});
+
+test('E9-LOGIN-002 todos com o mesmo IP (Docker Desktop): 30 falhas de terceiros fazem esperar segundos, não trancam todos por 15 min', async () => {
+  let now = new Date('2026-11-13T12:00:00Z');
+  const clock = () => now;
+  const { service, password } = await setup({
+    accountLimiter: createProgressiveDelay({ freeAttempts: 5, clock }),
+    originLimiter: createProgressiveDelay({ freeAttempts: 30, clock }),
+  });
+  const shared = '192.168.65.1';
+  for (let n = 0; n < 30; n += 1) {
+    await assert.rejects(service.login({ login: `outro${n}.ficticio`, password: newPassword(), clientKey: shared }), AuthenticationError);
+  }
+
+  await assert.rejects(service.login({ login: 'operador.ficticio', password, clientKey: shared }), (error) => {
+    assert.ok(error instanceof TooManyAttemptsError);
+    assert.equal(error.retryAfterSeconds, 1);
+    return true;
+  });
+  now = new Date(now.getTime() + 1000);
+  assert.deepEqual(await service.login({ login: 'operador.ficticio', password, clientKey: shared }), { userId: 'u1', sessionVersion: 0 });
+});
+
+test('E9-LOGIN-003 limite por IP desligado (PULSO_LOGIN_LIMITE_POR_IP=0): o IP não conta; o limite por usuário vale de qualquer IP', async () => {
+  let now = new Date('2026-11-13T12:00:00Z');
+  const accountLimiter = createProgressiveDelay({ freeAttempts: 5, clock: () => now });
+  const { service, password } = await setup({ accountLimiter, originLimiter: createDisabledLimiter() });
+  // 40 falhas (mais que o padrão de 30) em logins diferentes pelo mesmo IP: ninguém espera por causa do IP.
+  for (let n = 0; n < 40; n += 1) {
+    await assert.rejects(
+      service.login({ login: `outro${n}.ficticio`, password: newPassword(), clientKey: 'ip-unico' }),
+      AuthenticationError,
+    );
+  }
+
+  assert.deepEqual(await service.login({ login: 'operador.ficticio', password, clientKey: 'ip-unico' }), {
+    userId: 'u1',
+    sessionVersion: 0,
+  });
+  // Sem IP confiável, a chave da conta é só o login: trocar de IP não escapa da espera.
+  for (let n = 0; n < 5; n += 1) {
+    await assert.rejects(service.login({ login: 'operador.ficticio', password: newPassword(), clientKey: `ip-${n}` }), AuthenticationError);
+  }
+
+  await assert.rejects(service.login({ login: 'operador.ficticio', password, clientKey: 'ip-outro' }), TooManyAttemptsError);
+  now = new Date(now.getTime() + 1000);
+  assert.deepEqual(await service.login({ login: 'operador.ficticio', password, clientKey: 'ip-outro' }), {
+    userId: 'u1',
+    sessionVersion: 0,
+  });
 });
 
 test('AUTH-TC-005 credenciais: login único entre usuários; redefinir troca o login do próprio usuário', async () => {
@@ -105,7 +186,7 @@ test('AUTH-TC-006 tentativas simultâneas não escapam do limite (contadas antes
 });
 
 test('AUTH-TC-007 limite por origem cobre muitos logins diferentes; outra origem não bloqueia a conta de ninguém', async () => {
-  const { service, password } = await setup({ originLimiter: createAttemptLimiter({ maxAttempts: 10 }) });
+  const { service, password } = await setup({ originLimiter: createProgressiveDelay({ freeAttempts: 10 }) });
   for (let i = 0; i < 10; i += 1) {
     await assert.rejects(
       service.login({ login: `usuario${i}.ficticio`, password: newPassword(), clientKey: 'ip-atacante' }),
@@ -129,8 +210,8 @@ test('AUTH-TC-007 limite por origem cobre muitos logins diferentes; outra origem
 });
 
 test('AUTH-TC-008 memória limitada: login longo não vira chave; acima do teto, as chaves mais antigas saem', async () => {
-  const accountLimiter = createAttemptLimiter({ maxAttempts: 5, maxKeys: 50 });
-  const { service } = await setup({ accountLimiter, originLimiter: createAttemptLimiter({ maxAttempts: 10_000 }) });
+  const accountLimiter = createProgressiveDelay({ freeAttempts: 5, maxKeys: 50 });
+  const { service } = await setup({ accountLimiter, originLimiter: createProgressiveDelay({ freeAttempts: 10_000 }) });
   for (let i = 0; i < 200; i += 1) {
     // Todos os logins longos caem na MESMA chave da origem: depois de 5, ficam bloqueados (429).
     await assert.rejects(

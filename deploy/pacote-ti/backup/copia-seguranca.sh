@@ -7,6 +7,9 @@
 #                         Apaga o temporário. Nada de dado aparece: só nomes de tabelas e contagens.
 # Cópia: mysqldump (consistente, sem travar) → gzip → AES-256 (openssl, chave do volume interno "segredos") em /copias, que é
 # a pasta indicada pelo TI no .env. Uma cópia que falha NUNCA ganha o nome final nem apaga as antigas.
+# Alerta (E9, item 5): o arquivo pulso-copia-status.txt, na mesma pasta, diz a cada hora se há cópia com menos de
+# PULSO_BACKUP_ALERTA_HORAS (padrão 26). Com a estação ou o Docker desligados nada aqui roda: quem confere de fora é o
+# conferir-copia.ps1 (pela idade das próprias cópias, não deste arquivo).
 set -euo pipefail
 export TZ=America/Sao_Paulo
 export MYSQL_PWD
@@ -18,6 +21,9 @@ KEY=/segredos/backup_key
 CLIENT=(-h mysql -u pulso_backup)
 HOUR="${PULSO_BACKUP_HORA:-02:00}"
 DAYS="${PULSO_BACKUP_DIAS:-14}"
+ALERT_HOURS="${PULSO_BACKUP_ALERTA_HORAS:-26}"
+STATUS="${DIR}/pulso-copia-status.txt"
+CHECK_EVERY=3600 # o agendador reavalia o status a cada hora enquanto espera a próxima cópia
 
 if ! [[ "${HOUR}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
   echo "PULSO_BACKUP_HORA inválida no .env (use HH:MM, ex.: 02:00). Corrija e rode: docker compose up -d"
@@ -31,6 +37,68 @@ if ! [[ "${DAYS}" =~ ^[1-9][0-9]{0,2}$ ]]; then
   exit 1
 fi
 
+if ! [[ "${ALERT_HOURS}" =~ ^[1-9][0-9]{0,2}$ ]]; then
+  echo "PULSO_BACKUP_ALERTA_HORAS inválido no .env (use um número de horas, ex.: 26). Corrija e rode: docker compose up -d"
+  sleep 3600
+  exit 1
+fi
+
+# Status da cópia (E9, item 5), em ${STATUS}: linhas "chave=valor", sem dado do banco (só nomes de arquivo e horários).
+#   situacao   OK | ATRASADA (a cópia mais nova tem mais de ALERT_HOURS) | SEM_COPIA | FALHA (a última tentativa falhou)
+# write_status OK|FALHA registra uma tentativa; sem argumento só reavalia (mantém a última tentativa já registrada).
+# Nunca derruba o agendador: se a pasta não aceitar a gravação, avisa no log e segue.
+status_field() { sed -n "s/^$1=//p" "${STATUS}" 2>/dev/null | head -1 || true; }
+
+write_status() {
+  local result=${1:-} now attempt_at previous latest latest_at age_h situation message
+  now=$(now_epoch)
+  previous=$(status_field situacao)
+  if [ -n "${result}" ]; then
+    attempt_at=$(date -d "@${now}" '+%FT%T%:z')
+  else
+    result=$(status_field ultima_tentativa_resultado)
+    attempt_at=$(status_field ultima_tentativa_em)
+  fi
+  latest=$(ls -1t "${DIR}"/pulso_homolog-*.sql.gz.enc 2>/dev/null | head -1 || true)
+  if [ -z "${latest}" ]; then
+    situation=SEM_COPIA
+    message="ALERTA: nenhuma cópia de segurança na pasta."
+  else
+    latest_at=$(date -r "${latest}" +%s)
+    age_h=$(((now - latest_at) / 3600))
+    if [ $((now - latest_at)) -gt $((ALERT_HOURS * 3600)) ]; then
+      situation=ATRASADA
+      message="ALERTA: nenhuma cópia de segurança nas últimas ${ALERT_HOURS} h (a mais nova tem ${age_h} h)."
+    elif [ "${result}" = FALHA ]; then
+      situation=FALHA
+      message="ALERTA: a última tentativa de cópia falhou (veja: docker compose logs copia-seguranca). A mais nova tem ${age_h} h."
+    else
+      situation=OK
+      message="Cópia em dia: a mais nova tem ${age_h} h."
+    fi
+  fi
+  if {
+    echo "situacao=${situation}"
+    echo "mensagem=${message}"
+    echo "verificado_em=$(date -d "@${now}" '+%FT%T%:z')"
+    echo "limite_horas=${ALERT_HOURS}"
+    echo "copia_mais_nova=$(basename "${latest:-nenhuma}")"
+    echo "copia_mais_nova_em=$([ -n "${latest}" ] && date -d "@${latest_at}" '+%FT%T%:z' || echo '')"
+    echo "ultima_tentativa_em=${attempt_at}"
+    echo "ultima_tentativa_resultado=${result}"
+  } > "${STATUS}.tmp" 2>/dev/null && mv -f "${STATUS}.tmp" "${STATUS}" 2>/dev/null; then
+    :
+  else
+    rm -f "${STATUS}.tmp" 2>/dev/null || true
+    echo "$(date -d "@${now}" '+%d/%m/%Y %H:%M') FALHA ao gravar ${STATUS} (a pasta das cópias aceita gravação?)."
+  fi
+  # no log, só quando a situação muda (o arquivo é reescrito a cada hora)
+  if [ "${situation}" != "${previous}" ]; then
+    echo "$(date -d "@${now}" '+%d/%m/%Y %H:%M') ${message}"
+  fi
+  return 0
+}
+
 copy_now() {
   local name partial
   name="${DIR}/pulso_homolog-$(date +%Y%m%d-%H%M%S).sql.gz.enc"
@@ -41,6 +109,7 @@ copy_now() {
     | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:${KEY}" -out "${partial}"; then
     rm -f "${partial}"
     echo "$(date '+%d/%m/%Y %H:%M') FALHA na cópia de segurança (veja as linhas acima). As cópias anteriores foram mantidas."
+    write_status FALHA
     return 1
   fi
 
@@ -48,12 +117,14 @@ copy_now() {
   if ! mv "${partial}" "${name}"; then
     rm -f "${partial}"
     echo "$(date '+%d/%m/%Y %H:%M') FALHA ao gravar a cópia de segurança na pasta. As cópias anteriores foram mantidas."
+    write_status FALHA
     return 1
   fi
 
   find "${DIR}" -name 'pulso_homolog-*.sql.gz.enc' -mtime "+${DAYS}" -delete
   find "${DIR}" -name 'pulso_homolog-*.parcial' -mmin +60 -delete # sobra de uma cópia interrompida
   echo "$(date '+%d/%m/%Y %H:%M') cópia de segurança gravada: $(basename "${name}") ($(du -h "${name}" | cut -f1))"
+  write_status OK
 }
 
 tables_of() { # banco → nomes das tabelas, em ordem
@@ -126,9 +197,12 @@ upcoming_slot() {
 schedule() {
   local now next slot_day
   next=$(upcoming_slot "$(now_epoch)")
+  write_status # ao começar: uma estação que ficou desligada aparece como ATRASADA já na subida
   while true; do
     while now=$(now_epoch) && [ "${now}" -lt "${next}" ]; do
-      wait_for $((next - now)) # se acordar antes da hora pelo relógio, a volta espera o que falta
+      # se acordar antes da hora pelo relógio, a volta espera o que falta; no máximo CHECK_EVERY por vez, para o status
+      wait_for $((next - now < CHECK_EVERY ? next - now : CHECK_EVERY))
+      write_status
     done
     slot_day=$(date -d "@${next}" +%F) # o dia da cópia: o da hora marcada que ela cumpre
     copy_now || true                   # a falha já foi registrada; tenta de novo no dia seguinte
@@ -143,7 +217,8 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     agora) copy_now ;;
     testar-restauracao) restore_test ;;
     agendar)
-      echo "Cópia de segurança diária às ${HOUR} (horário de São Paulo), guardando ${DAYS} dias, em ${DIR}."
+      # o resumo do script lido agora: confere, pelo log, que o agendador em execução é o da versão instalada (passo 9)
+      echo "Cópia de segurança diária às ${HOUR} (horário de São Paulo), guardando ${DAYS} dias, em ${DIR}. Agendador $(sha256sum "$0" | cut -c1-12)."
       schedule
       ;;
     *)

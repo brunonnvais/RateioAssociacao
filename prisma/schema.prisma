@@ -33,6 +33,19 @@ model User {
   @@map("users")
 }
 
+/// E9 (revisão de 07/11/2026, 1.1): histórico de quem gerou cada senha provisória; append-only (gatilhos na migration). A fila
+/// de aprovação barra quem viu a senha de outra pessoa de decidir os pedidos dela.
+model PasswordIssuance {
+  id       String   @id @db.VarChar(36)
+  userId   String   @map("user_id") @db.VarChar(36)
+  issuedBy String   @map("issued_by") @db.VarChar(36)
+  issuedAt DateTime @map("issued_at") @db.DateTime(3)
+
+  @@index([userId])
+  @@index([issuedBy])
+  @@map("password_issuances")
+}
+
 /// Perfil é dado. systemKey: identidade técnica estável e única dos perfis oficiais do seed (imutável, trigger).
 model Profile {
   id        String        @id @db.VarChar(36)

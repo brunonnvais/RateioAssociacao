@@ -13,8 +13,16 @@ import { RATEIOS } from '../shared/rateios.js';
 export const NIVEIS = Object.freeze({ ERRO: 'ERRO', ALERTA: 'ALERTA', INFO: 'INFO' });
 const ORDER = Object.freeze({ ERRO: 0, ALERTA: 1, INFO: 2 });
 const reais = (cents) => `R$ ${formatarNumeroPtBr(toFixed(fromCents(cents), 2), { casas: 2 })}`;
-/** Avisos do cálculo → nível do painel (plano 3.8: categoria zerada é ALERTA, embora o cálculo do G1+G2 a dê como INFO). */
-const NIVEL_DO_AVISO = Object.freeze({ 'categoria-sem-valor': NIVEIS.ALERTA });
+/**
+ * Avisos do cálculo → nível do painel (plano 3.8: categoria zerada é ALERTA, embora o cálculo do G1+G2 a dê como INFO).
+ * Revisão técnica de 07/11/2026 (2.3): valor lançado em item fora do cadastro do mês é ERRO no G3 e no G1+G2 — bloqueia o
+ * fechamento até regravar a seção ou zerar o valor de propósito.
+ */
+const NIVEL_DO_AVISO = Object.freeze({
+  'categoria-sem-valor': NIVEIS.ALERTA,
+  'item-fora-do-cadastro': NIVEIS.ERRO,
+  'custo-fora-do-cadastro': NIVEIS.ERRO,
+});
 const levelOf = (aviso) => NIVEL_DO_AVISO[aviso.codigo] ?? (aviso.nivel === 'INFO' ? NIVEIS.INFO : NIVEIS.ALERTA);
 
 /**
@@ -113,13 +121,26 @@ export function createConferenceService({ authorizer, competences, clients, para
     return [...out, ...(await adjustmentSignals(month, rateio))];
   }
 
-  /** Ajustes ativos do mês, com a justificativa (INFO). */
+  /**
+   * Ajustes ativos do mês, com a justificativa (INFO). Revisão de 07/11/2026 (1.2): num rateio cujo cálculo não usa ajuste (o
+   * ABL, até a DA-74), um ajuste lançado antes da correção é ALERTA: ele não entra em nenhum valor.
+   */
   async function adjustmentSignals(month, rateio) {
+    const applied = competences.adjustmentsApply?.(rateio) ?? true;
     const out = [];
     for (const a of await competences.adjustmentsAt(month, rateio)) {
       const valor =
         a.valorCentavos !== null && a.valorCentavos !== undefined ? reais(a.valorCentavos) : `${formatarNumeroPtBr(a.kwh ?? '0')} kWh`;
-      out.push({ codigo: 'ajuste', nivel: NIVEIS.INFO, texto: `Ajuste de ${valor} para ${await name(a.clienteId)}: ${a.justificativa}` });
+      const texto = `Ajuste de ${valor} para ${await name(a.clienteId)}: ${a.justificativa}`;
+      out.push(
+        applied
+          ? { codigo: 'ajuste', nivel: NIVEIS.INFO, texto }
+          : {
+              codigo: 'ajuste-nao-aplicado',
+              nivel: NIVEIS.ALERTA,
+              texto: `${texto}. NÃO entra no valor: este rateio não usa ajuste (exclua o ajuste ou corrija o lançamento).`,
+            },
+      );
     }
 
     return out;

@@ -4,15 +4,31 @@
 export const SESSION_CHECK_EVENT = 'ra:conferir-sessao';
 
 /**
- * b5: a sessão acabou (401: inativado, senha trocada em outro lugar, expirou) ou a senha precisa ser trocada (403
- * "troca-de-senha": provisória ou 90 dias, inclusive no meio do uso). Recarrega: o app relê a sessão e leva ao login ou
- * à troca de senha. As rotas da porta de entrada respondem por conta própria (a tela mostra a mensagem).
- * @returns {boolean} true quando a tela vai recarregar (quem chamou não precisa mostrar nada)
+ * E9 (16/11/2026): a sessão acabou (401). O app trata uma vez só, num tratador único (app.js, endSession): vai para o
+ * login sem recarregar; os outros 401 da mesma tela (chamadas em paralelo, a releitura do menu) não navegam de novo.
  */
+export const SESSION_ENDED_EVENT = 'ra:sessao-encerrada';
+
+/**
+ * b5: a sessão acabou (401: inativado, senha trocada em outro lugar, expirou) → evento SESSION_ENDED_EVENT (o app leva ao
+ * login). A senha precisa ser trocada (403 "troca-de-senha": provisória ou 90 dias, inclusive no meio do uso) → recarrega,
+ * uma vez só: o app relê a sessão e leva à troca de senha. As rotas da porta de entrada respondem por conta própria (a
+ * tela mostra a mensagem).
+ * @returns {boolean} true quando a tela vai sair (quem chamou não precisa mostrar nada)
+ */
+let reloading = false;
 export function handleSessionSignal(path, status, body) {
   if (/^\/api\/(login|senha\b)/.test(path)) return false;
-  if (status === 401 || (status === 403 && body?.codigo === 'troca-de-senha')) {
-    window.location.reload();
+  if (status === 401) {
+    window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT));
+    return true;
+  }
+
+  if (status === 403 && body?.codigo === 'troca-de-senha') {
+    if (!reloading) {
+      reloading = true;
+      window.location.reload();
+    }
     return true;
   }
 

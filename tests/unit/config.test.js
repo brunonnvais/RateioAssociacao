@@ -99,3 +99,14 @@ test('revisão da E0 (B5): produção também exige PULSO_PUBLIC_ORIGIN com http
   // Desenvolvimento e teste continuam sem exigir (comparam com o Host).
   assert.equal(loadConfig({ PULSO_ENV: 'development', PULSO_DB_NAME: 'pulso_dev' }).auth.publicOrigin, null);
 });
+
+test('E9-LOGIN-CFG-001 PULSO_LOGIN_LIMITE_POR_IP: padrão 30; 0 desliga; valor inválido falha cedo', () => {
+  const base = { PULSO_ENV: 'test', PULSO_DB_NAME: 'pulso_test' };
+  assert.equal(loadConfig(base).auth.loginLimitPerIp, 30);
+  assert.equal(loadConfig({ ...base, PULSO_LOGIN_LIMITE_POR_IP: '' }).auth.loginLimitPerIp, 30);
+  assert.equal(loadConfig({ ...base, PULSO_LOGIN_LIMITE_POR_IP: '0' }).auth.loginLimitPerIp, 0);
+  assert.equal(loadConfig({ ...base, PULSO_LOGIN_LIMITE_POR_IP: ' 50 ' }).auth.loginLimitPerIp, 50);
+  for (const value of ['-1', '2.5', 'desligado', '10001']) {
+    assert.throws(() => loadConfig({ ...base, PULSO_LOGIN_LIMITE_POR_IP: value }), /PULSO_LOGIN_LIMITE_POR_IP inválido/);
+  }
+});

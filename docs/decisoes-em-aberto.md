@@ -112,6 +112,18 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Situação:** ABERTA. **Decide:** Pedro/TI. **Bloqueia:** nenhuma.
 - **Contexto:** o PMBOK homologa a v39.27; o código entregue é a v39.30 (achado M01).
 - **Proposta:** as regras e o oráculo usam a v39.30. Os valores CT06/CT07 do PMBOK continuam como gabarito, e a v39.30 os reproduz.
+- **Atualização (16/11/2026):** a referência passa a ser o **SIGA v39.45**, congelado pelo Pedro em **15/11/2026**. A cópia
+  fica fora do Git: `docs/referencia/SIGA_v39.45.html`, SHA-256 `08017acc…e329cd`.
+  - A comparação v39.30 → v39.45 **não encontrou mudança nos cálculos** de gerador, lixo, G1/G2, ABL/rateios e sinaleiros.
+  - No **G3**, as únicas mudanças são:
+    - (a) um **patch forçado** com os custos e a RS de out/2026 (`G3RS_FORCAR = { '2026-10': 'v39.42' }`);
+    - (b) o **card e o relatório de importação da planilha G3**;
+    - (c) os rótulos **"cat — descrição"** no Excel.
+  - **Consequência:**
+    - as regras do Pulso e o oráculo (`tests/oraculo/`, extraído da v39.30) continuam valendo, sem mudança de cálculo;
+    - **out/2026 do G3** fica como caso de conferência pendente, até chegar a planilha do Pedro
+      (`docs/auditoria/siga-41-rastreabilidade.md`, seção "v39.45");
+    - a importação da planilha G3 entra no inventário da Fase 2 como candidata (`docs/planos/fase2-facilities.md`).
 
 ### DA-03 — Relógios de outros clientes no PDF G3
 - **Situação:** DECIDIDA (Tadeu, 04/11/2026): proposta aceita, relógios **agrupados**. **Decide:** gestor da área. **Bloqueia:** E6.
@@ -369,6 +381,9 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Detalhe e riscos:** ADR 0004.
 
 ### DA-40 — Exceção do `npm audit` herdada do PeopleFlow
+- **Atualização (E9, 13/11/2026, pedido do Bruno):** o qs passou a **6.16.2** em `overrides` (publicado em 27/10/2026, 17 dias;
+  estava previsto para 10/11 e atrasou). O 6.17.x não entrou: o pedido foi o 6.16.2. **Avisar o Bruno para atualizar o
+  PeopleFlow** também.
 - **Situação:** **FEITA em 05/11/2026** (E7.2). O body-parser **2.4.0** (publicado em 22/10/2026, 2 semanas em 05/11) e o qs
   **6.16.1** (14/10/2026; o 6.16.2 e o 6.17.x ainda não têm 2 semanas) entram com versão exata em `overrides` (package.json).
   O `npm audit` não traz mais o aviso do body-parser nem o do qs, e a exceção E-SEC-1-RA **saiu** de
@@ -703,8 +718,14 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   apagada (e guarda o antes e o depois de cada mudança de contato, mostrado mascarado a quem não tem a permissão), e as
   cópias de segurança ficam 14 dias. É também o achado M05 da auditoria do SIGA (exclusão de dado pessoal declarada e não
   aplicada): o sistema novo não tem a exclusão, porque a regra dela ainda não existe.
+- **Atualização (E9, 13/11/2026):** desde o item 4 da revisão técnica, o **log do sistema guarda o IP** de quem erra o
+  login e de quem cai na espera por excesso de tentativas (nunca o login digitado nem a senha). Serve para conferir se o
+  limite por IP funciona e para investigar tentativas de invasão. O IP é dado pessoal. Hoje o log fica no próprio Docker,
+  **sem prazo definido**: não há rotação configurada no pacote, e o log some quando o contêiner é recriado (numa atualização
+  de versão). O **prazo de guarda dos logs** entra nesta decisão, junto com o da trilha e o das cópias.
 - **Perguntas:** qual a base legal (execução de contrato com os clientes? legítimo interesse?); quanto tempo guardar os
-  demonstrativos e a trilha (prazo fiscal?); o que fazer com o contato de um cliente que saiu.
+  demonstrativos e a trilha (prazo fiscal?); o que fazer com o contato de um cliente que saiu; **por quanto tempo guardar os
+  logs** (com o IP das falhas de login).
 
 ### DA-67 — Segundo mantenedor do sistema
 - **Situação:** EM ABERTO (Trilha da E7, item E05). **Decide:** Bruno / Tadeu.
@@ -816,6 +837,77 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   7. Hoje você usa calculadora, Excel ou outra ferramenta? O que nela falta ou dá trabalho?
 - **Proposta (até a resposta):** nenhuma. A aba não entra em nenhuma entrega até os exemplos. Se os exemplos forem do tipo B,
   a recomendação é começar pela simulação do orçamento ABL, que reaproveita o cálculo existente e não cria dado oficial.
+
+### DA-74 — Como um ajuste deve valer no ABL
+- **Situação:** ABERTA, com a **opção 4 como PROVISÓRIA** (Bruno, 13/11/2026). A decisão final fica entre a **opção 1**
+  (documento próprio) e a **opção 2** (linha no orçamento) e depende do **fiscal**: o ajuste precisa sair na mesma NF do cliente?
+  O Bruno leva a pergunta a Facilities e ao fiscal. (Revisão técnica de 07/11/2026, item 1.2; E9, item 1.)
+- **Conflito com a DA-69 (registrado pelo Bruno em 13/11/2026):** a DA-69 diz que o erro de um mês fechado vira ajuste no mês
+  seguinte. Sem ajuste no ABL (opção 4), **um cliente cobrado a mais num mês fechado do ABL não tem como receber o crédito**
+  pelo sistema. Enquanto a opção 4 valer, esse caso fica sem caminho no Pulso e precisa ser tratado fora dele, com registro.
+- **Contexto:** o ajuste manual (DA-42) existe para os rateios cujo cálculo o lê (G3, G1+G2, gerador e lixo). O ABL é diferente:
+  o valor de cada cliente sai do **lançamento** (o orçamento com área, % fixo, taxa adm. e NF), e o cálculo e o orçamento do ABL
+  nunca leram ajuste. Até a E9, o sistema aceitava o ajuste no ABL, que era aprovado no fechamento e listado no Excel, sem mudar
+  nenhum valor.
+- **Situação provisória (E9, item 1):** o ABL **não aceita ajuste** (recusa no servidor, sem o formulário na tela). Um ajuste
+  lançado antes da correção aparece como "não aplicado" (ALERTA no painel; aba "Ajustes (não aplicados)" no Excel interno).
+  Para corrigir um valor do ABL, corrige-se o lançamento (pela fila de aprovação, como hoje).
+- **Opções para o negócio:**
+  1. **Documento próprio:** o ajuste do ABL vira um documento à parte para o cliente (crédito ou débito), com número próprio.
+  2. **Linha no orçamento do cliente:** o ajuste entra como linha do orçamento ABL do cliente no mês (antes ou depois do
+     gross-up de imposto e da taxa adm.? — precisa ser dito).
+  3. **Outro lançamento:** um lançamento ABL de correção (com descrição própria) no mês, sem ajuste manual.
+  4. **Manter como está:** o ABL nunca tem ajuste; correções sempre pelo lançamento.
+- **Bloqueia:** só o uso de ajuste no ABL. Nada mais espera esta decisão.
+
+### DA-75 — Como a senha provisória chega à pessoa
+- **Situação:** ABERTA, com direção definida (Bruno, 13/11/2026; revisão técnica de 07/11/2026, item 1.1; E9, item 2).
+- **Contexto:** a senha provisória (DA-39) aparece uma vez na tela de quem gera, que a entrega à pessoa. Quem gera vê a senha.
+  A E9 (item 2) barrou o uso disso contra a dupla aprovação: histórico de emissores, quem gerou não decide os pedidos da pessoa
+  por 30 dias (também em cadeia), confirmação da própria senha antes de gerar e avisos à pessoa e aos outros administradores.
+- **Até a produção (decidido):** **opção 1** — continua pela tela de quem gera, com as proteções da E9.
+- **Alvo (direção):** **opção 3** — nenhum administrador vê a senha:
+  - no **servidor definitivo** (N2), a senha vai para um arquivo numa pasta protegida do servidor (como a `primeiro-acesso` da
+    instalação), que só a pessoa responsável pela entrega lê;
+  - quando houver envio de e-mail (**DA-29**), a senha vai direto para a pessoa.
+- **Junto com:** a ida para o servidor oficial (N2 do roteiro de dados reais). Não entra antes.
+- **Opção descartada por ora:** 2 (gerar pela fila): quem aprova passaria a ver a senha; não resolve o problema.
+
+### DA-76 — Quem aprova pedidos de acesso (separar de quem administra usuários)
+- **Situação:** ABERTA — direção aceita, **não aplicada** (Bruno, 13/11/2026; revisão técnica de 07/11/2026, item 1.1).
+- **Direção:** quem tem **Usuários × editar** (gera senha provisória, cria e inativa usuários) **não tem nenhuma permissão de
+  aprovação** (`approvals-*`). Hoje o perfil ADMIN tem `approvals-access × aprovar` (as outras `approvals-*` ele já não tem).
+- **Por que não aplicar agora:** o sistema exige **dois aprovadores de acesso ativos** (revisão da E0, M1). Tirar a permissão
+  do ADMIN sem outras duas pessoas com ela trava a administração de usuários e perfis.
+- **Pergunta:** **quem serão os dois aprovadores de acesso**, fora do TI?
+- **Sugestão:** um perfil oficial novo, **"Aprovador de acesso"**, só com `approvals-access × aprovar` (e ver usuários e perfis
+  para decidir), dado a duas pessoas fora do TI; depois disso, sai `approvals-access` do ADMIN (pela fila, com a trilha).
+- **Até lá:** o ADMIN **mantém** `approvals-access × aprovar`.
+- **Atualização (E9, item 8, 16/11/2026):** quem está num perfil não decide pedidos que mudam as permissões ou a situação desse
+  perfil. Enquanto só os ADMIN aprovarem pedidos de acesso, **mudar a matriz do perfil ADMIN (ou dar uma permissão avulsa a ele)
+  é recusado já no pedido**, com a mensagem "Ninguém fora do perfil ADMIN pode aprovar este pedido…". Antes dessa recusa, o
+  pedido ficaria preso na fila e travaria o perfil. Incluir ou tirar uma pessoa do ADMIN continua possível, porque o afetado é
+  só a pessoa. Os dois aprovadores de acesso fora do TI desta DA resolvem também isso.
+
+### DA-77 — Quem recebe o alerta de cópia de segurança atrasada
+- **Situação:** DECIDIDA (Bruno, 16/11/2026; revisão técnica de 07/11/2026, item 2.7; E9, item 5).
+- **Decisão:** o destinatário do alerta é o **Bruno (TI)**. O Pulso não manda e-mail (DA-29): o alerta é o
+  `pulso-copia-status.txt` (OK, ATRASADA acima de 26 h, SEM_COPIA, FALHA) e o `conferir-copia.ps1`, que roda fora do Docker
+  contra a pasta de rede e sai 0/1/2 (roteiro de subida, passo 6.1). Quem olha e age quando sai ATRASADA, SEM_COPIA ou FALHA é
+  o Bruno; o meio (monitoramento do TI ou tarefa de hora em hora noutra máquina) é o do passo 6.1.
+- **Fica fora do repositório:** o contato do destinatário (nome e e-mail só na configuração do monitoramento, nunca no Git).
+
+### DA-78 — O gestor lança valores ou ajustes no mês?
+- **Situação:** ABERTA — pergunta ao negócio (revisão técnica de 07/11/2026, item 2.1; E9, item 8, 16/11/2026).
+- **Já imposto pelo código (DA-41):** quem aprova cobrança (cadastro, parâmetros, fechamento, emissão) não administra acesso
+  (perfis, usuários, aprovações de acesso), nem somando perfis. As aprovações não se dão a si mesmo, e quem está num perfil não
+  decide pedidos sobre ele.
+- **Feito como sinal:** o pedido de fechamento mostra "Quem lançou ou ajustou o mês". Quem decide vê se é um deles, mas o
+  sistema **não recusa**.
+- **Pergunta:** o gestor (APROVADOR) **nunca** lança? Se for isso:
+  - a segregação ganha também `approvals-competence × aprovar` contra `competences × editar` e `adjustments × criar`;
+  - o fechamento passa a **recusar** quem lançou ou ajustou o mês, em vez de só mostrar.
+- **Se o gestor às vezes lança:** fica o sinal, e o pedido daquele mês precisa de outro aprovador.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.

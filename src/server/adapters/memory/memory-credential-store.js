@@ -9,6 +9,7 @@ import { ValidationError } from '../../core/shared/errors.js';
 export function createMemoryCredentialStore({ accessStore, clock = () => new Date() }) {
   const accounts = new Map(); // userId → conta (login, hash, situação da senha, vínculo)
   const sessionVersions = new Map();
+  const issuances = new Map(); // E9 (revisão de 07/11/2026, 1.1): id → geração de senha provisória (append-only)
   const versionOf = (userId) => sessionVersions.get(userId) ?? 0;
   const byLogin = (login) => [...accounts.entries()].find(([, account]) => account.login === login);
   const view = (userId, account, user) => ({
@@ -25,7 +26,7 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
   });
 
   return Object.freeze({
-    ...transactional([accounts, sessionVersions]),
+    ...transactional([accounts, sessionVersions, issuances]),
 
     /** Login em uso, com ou sem senha (o usuário recém-aprovado nasce sem senha, DA-39). */
     async isLoginTaken(login) {
@@ -104,6 +105,28 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
         temporaryPasswordExpiresAt: temporaryPasswordExpiresAt ?? null,
         ...(passwordIssuedBy !== undefined ? { passwordIssuedBy } : {}),
       });
+    },
+
+    /** E9 (revisão de 07/11/2026, 1.1): registra quem gerou a senha provisória (histórico append-only). */
+    async recordIssuance({ id, userId, issuedBy, issuedAt }) {
+      if (issuances.has(id)) throw new TypeError('Geração de senha já registrada.');
+      issuances.set(id, { id, userId, issuedBy, issuedAt });
+    },
+
+    /** Todas as gerações de senha provisória para o usuário, da mais antiga à mais nova. */
+    async issuancesFor(userId) {
+      return [...issuances.values()]
+        .filter((row) => row.userId === userId)
+        .sort((a, b) => a.issuedAt.localeCompare(b.issuedAt) || a.id.localeCompare(b.id))
+        .map(({ userId: user, issuedBy, issuedAt }) => ({ userId: user, issuedBy, issuedAt }));
+    },
+
+    /** As gerações desde a data dada (ISO), da mais nova à mais antiga — para o aviso aos administradores. */
+    async issuancesSince(since) {
+      return [...issuances.values()]
+        .filter((row) => row.issuedAt >= since)
+        .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt) || a.id.localeCompare(b.id))
+        .map(({ userId, issuedBy, issuedAt }) => ({ userId, issuedBy, issuedAt }));
     },
   });
 }

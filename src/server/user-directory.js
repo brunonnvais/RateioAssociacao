@@ -14,6 +14,15 @@ export function createUserDirectory({ accessStore, credentials }) {
       const account = typeof userId === 'string' ? await credentials.findAccount(userId) : null;
       return account?.passwordIssuedBy ?? null;
     },
+    /** E9 (revisão de 07/11/2026, 1.1): o histórico de quem gerou as senhas provisórias do usuário. */
+    async issuancesFor(userId) {
+      return typeof userId === 'string' && credentials.issuancesFor ? credentials.issuancesFor(userId) : [];
+    },
+    /** Revisão independente da E9 (5): os perfis da pessoa AGORA (quem entrou no perfil depois do pedido também não decide). */
+    async profileIdsOf(userId) {
+      const user = typeof userId === 'string' ? await accessStore.getUser(userId) : null;
+      return user?.profileIds ?? [];
+    },
     async isActive(userId) {
       const user = typeof userId === 'string' ? await accessStore.getUser(userId) : null;
       return user?.active === true;

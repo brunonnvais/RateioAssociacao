@@ -8,7 +8,7 @@ import { createApp } from '../../src/server/http/app.js';
 import { createLogger } from '../../src/server/logger.js';
 import { createJwtSessions } from '../../src/server/adapters/auth/jwt-sessions.js';
 import { hashPassword } from '../../src/server/core/auth/password.js';
-import { createAttemptLimiter } from '../../src/server/core/auth/attempt-limiter.js';
+import { createProgressiveDelay } from '../../src/server/core/auth/progressive-delay.js';
 import { createAuthenticationService } from '../../src/server/core/auth/authentication-service.js';
 import { createCurrentUserReader } from '../../src/server/core/auth/current-user.js';
 import { createAuthorizer, unionOfActiveProfiles } from '../../src/server/core/access/authorizer.js';
@@ -38,8 +38,8 @@ async function withAuthServer(run, { clock = () => new Date() } = {}) {
     auth: {
       service: createAuthenticationService({
         credentials,
-        accountLimiter: createAttemptLimiter({ maxAttempts: 5, clock }),
-        originLimiter: createAttemptLimiter({ maxAttempts: 30, clock }),
+        accountLimiter: createProgressiveDelay({ freeAttempts: 5, clock }), // como na composição (E9)
+        originLimiter: createProgressiveDelay({ freeAttempts: 30, clock }),
       }),
       sessions,
       sessionState: credentials,
@@ -96,6 +96,7 @@ test('HTTP-AUTH-TC-002 /api/usuarios/me: 401 sem sessão; 200 com login e perfis
       login: 'operador.ficticio',
       profiles: [{ code: 'OPERADOR', name: 'Operador (Facilities)' }],
       permissions: [],
+      senhaProvisoria: null, // E9 (1.1): sem provisória pendente, sem o aviso de quem a gerou
       trocaDeSenha: null, // nada a trocar
     });
     assert.ok(!JSON.stringify(body).includes('scrypt'));
@@ -264,7 +265,7 @@ test('HTTP-AUTH-TC-011 usuário inativado: sessão não é renovada nem reconhec
   );
 });
 
-test('HTTP-AUTH-TC-012 limite sequencial: a 5ª tentativa errada ainda é 401, a 6ª é 429 com Retry-After; libera após a janela', async () => {
+test('HTTP-AUTH-TC-012 limite sequencial (E9: espera progressiva): a 5ª errada ainda é 401; a 6ª imediata é 429 com Retry-After de 1 s e a mensagem com a espera; depois dobra', async () => {
   let now = new Date('2026-10-08T12:00:00Z');
   await withAuthServer(
     async ({ post, password }) => {
@@ -275,13 +276,46 @@ test('HTTP-AUTH-TC-012 limite sequencial: a 5ª tentativa errada ainda é 401, a
 
       const sixth = await post('/api/login', { login: 'qa.limite', password: wrong });
       assert.equal(sixth.status, 429);
-      assert.equal(sixth.headers.get('retry-after'), '900', '15 min desde a 1ª tentativa');
-      now = new Date(now.getTime() + 5 * 60_000);
-      assert.equal((await post('/api/login', { login: 'qa.limite', password: wrong })).headers.get('retry-after'), '600');
+      assert.equal(sixth.headers.get('retry-after'), '1', 'espera de 1 s, não de 15 min');
+      assert.equal((await sixth.json()).error, 'Muitas tentativas seguidas. Aguarde 1 segundo e tente novamente.');
+      now = new Date(now.getTime() + 1000);
+      assert.equal((await post('/api/login', { login: 'qa.limite', password: wrong })).status, 401, 'esperou: avaliada');
+      assert.equal((await post('/api/login', { login: 'qa.limite', password: wrong })).headers.get('retry-after'), '2', 'a espera dobra');
       // Outro login da mesma origem segue com o próprio limite.
       assert.equal((await post('/api/login', { login: 'qa.outro', password: wrong })).status, 401);
-      now = new Date(now.getTime() + 10 * 60_000 + 1000);
-      assert.equal((await post('/api/login', { login: 'qa.limite', password: wrong })).status, 401, 'janela vencida: volta a avaliar');
+      // Com a senha certa, depois da espera, entra.
+      now = new Date(now.getTime() + 2000);
+      assert.equal((await post('/api/login', { login: 'operador.ficticio', password })).status, 204);
+    },
+    { clock: () => now },
+  );
+});
+
+test('E9-LOGIN-HTTP-001 o log das falhas e da espera traz o IP de cada máquina (via proxy confiável), nunca o login digitado nem a senha', async () => {
+  const now = new Date('2026-11-13T12:00:00Z');
+  await withAuthServer(
+    async ({ post, password, lines }) => {
+      const wrong = `${password}x`;
+      const fromA = { 'x-forwarded-for': '10.100.2.71' }; // máquina A (o proxy repassa o IP do cliente)
+      const fromB = { 'x-forwarded-for': '10.100.2.72' }; // máquina B
+      assert.equal((await post('/api/login', { login: 'operador.ficticio', password: wrong }, fromA)).status, 401);
+      assert.equal((await post('/api/login', { login: 'operador.ficticio', password: wrong }, fromB)).status, 401);
+      for (let i = 0; i < 4; i += 1) await post('/api/login', { login: 'operador.ficticio', password: wrong }, fromA);
+      assert.equal((await post('/api/login', { login: 'operador.ficticio', password }, fromA)).status, 429);
+      // A máquina B tem o próprio limite (a origem é confiável): entra com a senha certa.
+      assert.equal((await post('/api/login', { login: 'operador.ficticio', password }, fromB)).status, 204);
+
+      const entries = lines.map((line) => JSON.parse(line));
+      const refused = entries.filter((entry) => entry.message === 'Login recusado.');
+      assert.deepEqual(
+        refused.map((entry) => entry.ip),
+        ['10.100.2.71', '10.100.2.72', '10.100.2.71', '10.100.2.71', '10.100.2.71', '10.100.2.71'],
+      );
+      const waiting = entries.find((entry) => entry.message === 'Login em espera por excesso de tentativas.');
+      assert.equal(waiting.ip, '10.100.2.71');
+      assert.equal(waiting.esperaSegundos, 1);
+      const log = lines.join('\n');
+      assert.ok(!log.includes(password) && !log.includes('operador.ficticio'), 'sem senha nem login no log');
     },
     { clock: () => now },
   );

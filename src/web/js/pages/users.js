@@ -123,13 +123,38 @@ export function userDetailPage(id, { navigate, takeFlash }) {
     const open = el('button', { type: 'button', class: 'pf-button' }, ['Gerar senha provisória']);
     const confirm = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Gerar']);
     const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar']);
+    // E9 (revisão de 07/11/2026, 1.1): quem gera confirma a própria senha; o erro aparece no diálogo, que fica aberto.
+    const own = el('input', {
+      id: 'pf-usuario-senha-propria',
+      type: 'password',
+      autocomplete: 'current-password',
+      maxlength: '200',
+      'aria-describedby': 'pf-usuario-senha-propria-erro',
+    });
+    const ownError = el('p', { id: 'pf-usuario-senha-propria-erro', class: 'pf-field-error', hidden: '' });
     const ask = el('dialog', { class: 'pf-dialog', 'aria-labelledby': 'pf-usuario-senha-titulo' }, [
       el('h2', { id: 'pf-usuario-senha-titulo' }, [`Gerar senha provisória para ${data.email}?`]),
       el('p', {}, [
         'A senha aparece uma única vez, para você entregar à pessoa (pessoalmente ou por um canal seguro). Vale 24 horas e a troca é obrigatória no primeiro acesso. A senha anterior deixa de valer. A geração fica registrada na trilha (sem a senha).',
       ]),
+      el('p', {}, [
+        'Como você vê a senha, pelos próximos 30 dias você não decide os pedidos feitos com o usuário dessa pessoa, e os outros administradores são avisados da geração.',
+      ]),
+      el('div', { class: 'pf-field' }, [el('label', { for: 'pf-usuario-senha-propria' }, ['A sua senha (para confirmar)']), own, ownError]),
       el('div', { class: 'pf-dialog-actions' }, [cancel, confirm]),
     ]);
+    const showOwnError = (message) => {
+      ownError.textContent = message;
+      ownError.hidden = false;
+      own.setAttribute('aria-invalid', 'true');
+      own.focus();
+    };
+    const clearOwn = () => {
+      own.value = '';
+      ownError.textContent = '';
+      ownError.hidden = true;
+      own.removeAttribute('aria-invalid');
+    };
     const shown = el('output', { class: 'pf-temporary-password', id: 'pf-senha-provisoria' });
     const done = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Já anotei, fechar']);
     const result = el('dialog', { class: 'pf-dialog', 'aria-labelledby': 'pf-usuario-senha-gerada' }, [
@@ -140,10 +165,12 @@ export function userDetailPage(id, { navigate, takeFlash }) {
       el('div', { class: 'pf-dialog-actions' }, [done]),
     ]);
     open.addEventListener('click', () => {
+      clearOwn();
       ask.showModal();
-      cancel.focus();
+      own.focus();
     });
     cancel.addEventListener('click', () => ask.close());
+    ask.addEventListener('close', clearOwn); // a senha digitada não fica na página
     done.addEventListener('click', () => result.close());
     // Fechou: a senha sai da página e a tela recarrega (a situação da senha muda para "Provisória").
     result.addEventListener('close', () => {
@@ -152,11 +179,23 @@ export function userDetailPage(id, { navigate, takeFlash }) {
     });
     confirm.addEventListener('click', async () => {
       if (confirm.disabled) return;
+      if (own.value === '') {
+        showOwnError('Digite a sua senha para confirmar.');
+        return;
+      }
+
       confirm.disabled = true;
-      ask.close();
       status.clear();
-      const { status: code, body: answer } = await requestJson('POST', `/api/usuarios/${encodeURIComponent(id)}/senha-provisoria`);
+      const { status: code, body: answer } = await requestJson('POST', `/api/usuarios/${encodeURIComponent(id)}/senha-provisoria`, {
+        senhaAtual: own.value,
+      });
       confirm.disabled = false;
+      if (code === 400 && answer?.campo === 'senhaAtual') {
+        showOwnError(answer.error ?? 'A sua senha não confere.');
+        return;
+      }
+
+      ask.close();
       if (code === 200) {
         // QA da E0: a situação da senha muda já, com o diálogo ainda aberto (não espera fechar e recarregar).
         passwordField.textContent = PASSWORD_LABELS.provisoria;

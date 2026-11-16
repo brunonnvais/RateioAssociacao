@@ -36,7 +36,14 @@ export function filesInScannedDirs(dirs = IGNORED_DIRS_SCANNED) {
 
 /** Modelo do .env do pacote do TI e as únicas variáveis que podem vir preenchidas (padrões, nunca segredos). */
 const HOMOLOG_ENV_TEMPLATE = 'deploy/pacote-ti/.env.homolog.exemplo';
-const TEMPLATE_DEFAULTS = new Set(['COMPOSE_FILE', 'PULSO_BACKUP_HORA', 'PULSO_BACKUP_DIAS', 'PULSO_PORTA']);
+const TEMPLATE_DEFAULTS = new Set([
+  'COMPOSE_FILE',
+  'PULSO_BACKUP_HORA',
+  'PULSO_BACKUP_DIAS',
+  'PULSO_BACKUP_ALERTA_HORAS',
+  'PULSO_PORTA',
+  'PULSO_LOGIN_LIMITE_POR_IP',
+]);
 
 function listFiles() {
   const output = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' });

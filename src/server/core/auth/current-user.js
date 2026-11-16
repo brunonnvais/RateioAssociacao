@@ -23,6 +23,12 @@ export function createCurrentUserReader({ accessStore, credentials, authorizer }
       .filter((profile) => profile.active === true)
       .map(({ code, name }) => ({ code, name }))
       .sort((a, b) => a.code.localeCompare(b.code));
-    return { id: user.id, login, profiles, permissions: await authorizer.permissionsOf({ userId }) };
+    // E9 (revisão de 07/11/2026, 1.1): enquanto a troca da senha provisória está pendente, a pessoa vê quem a gerou e quando.
+    const account = credentials.findAccount ? await credentials.findAccount(userId) : null;
+    const last = account?.mustChangePassword && credentials.issuancesFor ? (await credentials.issuancesFor(userId)).at(-1) : null;
+    const senhaProvisoria = last
+      ? { geradaPor: (await credentials.findLoginByUserId(last.issuedBy)) ?? '(usuário removido)', em: last.issuedAt }
+      : null;
+    return { id: user.id, login, profiles, permissions: await authorizer.permissionsOf({ userId }), senhaProvisoria };
   };
 }

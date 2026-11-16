@@ -56,8 +56,6 @@ export async function withAppServer(
   const deps = { authorizer: world.authorizer, gate, audit: world.audit, transaction: world.transaction };
   const adminService = createAccessAdminService({ ...deps, store: world.store, users });
   approvals.registerExecutor('access-profiles', accessAdminExecutor(adminService));
-  const userService = createUserAdminService({ ...deps, accessStore: world.store, credentials, clock: passwordNow });
-  approvals.registerExecutor('users', userAdminExecutor(userService));
   const accountService = createAccountService({
     credentials,
     clock: passwordNow,
@@ -65,6 +63,14 @@ export async function withAppServer(
     transaction: world.transaction,
     limiter: createAttemptLimiter({ maxAttempts: 5 }), // como na composição (revisão da E0, B2)
   });
+  const userService = createUserAdminService({
+    ...deps,
+    accessStore: world.store,
+    credentials,
+    clock: passwordNow,
+    confirmPassword: (identity, typed) => accountService.confirmPassword(identity, typed), // como na composição (E9, 1.1)
+  });
+  approvals.registerExecutor('users', userAdminExecutor(userService));
 
   const lines = [];
   const logger = createLogger({ sink: (line) => lines.push(line) });

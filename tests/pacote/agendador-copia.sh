@@ -10,6 +10,10 @@ failed=0
 scenario=0
 
 # simulate <cenário> <hora> <subida> <sleep a mais/menos por 24 h> <suspensão em s> <em qual espera> <cópias esperadas (regex)>
+#          [espera máxima por vez, em s]
+# E9: o agendador acorda de hora em hora para o status (CHECK_EVERY). As cenas da E8.3 usam uma espera máxima de 30 dias (uma
+# espera só até a hora marcada, como antes, e a contagem "em qual espera" não muda); a última cena usa a hora de verdade. O
+# status em si é testado em alerta-copia.sh.
 simulate() {
   scenario=$((scenario + 1))
   local name=$1 out="/tmp/copias-${scenario}" rc copies
@@ -22,6 +26,8 @@ simulate() {
     FAKE=$(date -d "$3" +%s) # depois do source: TZ=America/Sao_Paulo
     END=$(date -d '2026-11-10 12:00' +%s)
     DRIFT=$4 SUSPEND=$5 SUSPEND_AT=$6 WAITS=0
+    CHECK_EVERY=${8:-2592000}
+    write_status() { :; }
     now_epoch() { echo "${FAKE}"; }
     wait_for() {
       WAITS=$((WAITS + 1))
@@ -56,4 +62,9 @@ simulate 'hora 23:59, acordando 2 min atrasado (passa da meia-noite)' 23:59 '202
   '2026-11-07 00:01:00 2026-11-07 23:59:00 2026-11-08 23:59:00 2026-11-09 23:59:00'
 simulate 'máquina suspensa 55 h (sem rajada de cópias atrasadas)' 02:00 '2026-11-06 17:22:59' 0 198000 2 \
   '2026-11-07 02:00:00 2026-11-10 09:00:00'
+# E9: acordando a cada hora para o status, com o relógio 2 min/dia atrasado (5 s a cada hora), continua uma cópia por noite
+simulate 'acordando a cada hora para o status (relógio 2 min/dia atrasado)' 02:00 '2026-11-06 17:22:59' -120 0 0 "${NOITES}" 3600
+
+# E9, item 5: o status da cópia (pulso-copia-status.txt) e o alerta de cópia atrasada
+bash "$(dirname "$0")/alerta-copia.sh" || failed=1
 exit "${failed}"

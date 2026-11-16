@@ -1,0 +1,127 @@
+# RASCUNHO — NÃO ATIVO. E9, item 11 (revisão técnica de 07/11/2026, 2.9): pipeline de CI independente para quando o repositório
+# corporativo existir (DA-37: hoje não há Git corporativo nem runner). Escrito na sintaxe do GitHub Actions; no Azure DevOps ou no
+# GitLab os passos são os mesmos. Fica em docs/ci/ de propósito: dentro de .github/workflows/ ele rodaria no repositório atual.
+#
+# O que faz: em todo push e pull request, o MESMO portão de `npm run ci` da máquina de desenvolvimento, num runner Linux limpo,
+# com o MySQL 8.4 fixado por digest como serviço (o docker-compose.yml do repositório, que cria os usuários separados de
+# desenvolvimento e de teste) e o E2E no Chromium do Playwright (não há Edge no runner). Numa tag aprovada (checkpoint/eN-approved),
+# monta o pacote do TI e publica com o SHA-256 de cada arquivo.
+#
+# Antes de ativar (checklist):
+#   1. Segredos do repositório corporativo: PULSO_DB_PASSWORD, PULSO_TEST_DB_PASSWORD, MYSQL_ROOT_PASSWORD, PULSO_JWT_SECRET,
+#      PULSO_DEV_USERS_PASSWORD (valores só do CI, nunca os da máquina nem os da homologação).
+#   2. Conferir as versões fixadas abaixo com docs/homologacao/revisao-das-imagens.md (Node e MySQL) e a regra das duas semanas.
+#   3. Ações de terceiros fixadas por SHA do commit (não por tag), conferidas na hora de ativar.
+#   4. Retenção dos artefatos e quem pode disparar a publicação (só a tag aprovada pelo Bruno).
+
+name: ci
+
+on:
+  push:
+    branches: ['main', 'feature/**']
+    tags: ['checkpoint/*-approved']
+  pull_request:
+    branches: ['main']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  portao:
+    name: npm run ci (lint, formato, segredos, cobertura, integração MySQL, E2E Chromium, audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PULSO_ENV: development
+      PULSO_DB_HOST: 127.0.0.1
+      PULSO_DB_PORT: '3320'
+      PULSO_DB_NAME: pulso_dev
+      PULSO_DB_USER: pulso_dev
+      PULSO_TEST_DB_NAME: pulso_test
+      PULSO_TEST_DB_USER: pulso_test
+      PULSO_E2E_CHANNEL: chromium # o runner não tem o Edge (docs/fluxo-de-desenvolvimento.md)
+    steps:
+      - name: Código
+        uses: actions/checkout@v4 # fixar por SHA ao ativar
+        with:
+          fetch-depth: 0 # tags e histórico (versão do pacote e testes do nome)
+
+      - name: Node (versão exata, a mesma da imagem do pacote)
+        uses: actions/setup-node@v4 # fixar por SHA ao ativar
+        with:
+          node-version: '24.22.1'
+          cache: npm
+
+      - name: .env do CI (só segredos do CI; nunca versionado)
+        env:
+          PULSO_DB_PASSWORD: ${{ secrets.PULSO_DB_PASSWORD }}
+          PULSO_TEST_DB_PASSWORD: ${{ secrets.PULSO_TEST_DB_PASSWORD }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          PULSO_JWT_SECRET: ${{ secrets.PULSO_JWT_SECRET }}
+          PULSO_DEV_USERS_PASSWORD: ${{ secrets.PULSO_DEV_USERS_PASSWORD }}
+        run: |
+          cp .env.example .env
+          for name in PULSO_DB_PASSWORD PULSO_TEST_DB_PASSWORD MYSQL_ROOT_PASSWORD PULSO_JWT_SECRET PULSO_DEV_USERS_PASSWORD; do
+            sed -i "s|^${name}=.*|${name}=${!name}|" .env
+          done
+
+      - name: MySQL 8.4 como serviço (digest do docker-compose.yml; db/init cria os usuários de dev e de teste)
+        run: docker compose up -d --wait mysql
+
+      - name: Dependências (versões exatas do package-lock.json)
+        run: npm ci
+
+      - name: Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Banco de desenvolvimento (migrations), só para o E2E e os testes que o usam
+        run: npm run db:migrate
+
+      - name: Portão completo
+        run: npm run ci
+
+      - name: Registros do servidor do E2E (se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4 # fixar por SHA ao ativar
+        with:
+          name: logs-e2e
+          path: |
+            logs/e2e/
+            test-results/
+          retention-days: 14
+
+  pacote:
+    name: pacote do TI com SHA-256 (só na tag aprovada)
+    needs: portao
+    if: startsWith(github.ref, 'refs/tags/checkpoint/') && endsWith(github.ref, '-approved')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4 # fixar por SHA ao ativar
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4 # fixar por SHA ao ativar
+        with:
+          node-version: '24.22.1'
+          cache: npm
+      - run: npm ci
+      - name: Montar o pacote (imagens pelo digest; SHA256SUMS.txt dentro do pacote)
+        run: node scripts/montar-pacote-ti.js --versao "${GITHUB_REF_NAME}"
+      - name: SHA-256 no resumo da execução
+        run: |
+          {
+            echo "### Pacote ${GITHUB_REF_NAME}"
+            echo '```'
+            cat dist/Pulso-homologacao/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar o pacote
+        uses: actions/upload-artifact@v4 # fixar por SHA ao ativar
+        with:
+          name: Pulso-homologacao-${{ github.ref_name }}
+          path: dist/Pulso-homologacao/
+          retention-days: 90

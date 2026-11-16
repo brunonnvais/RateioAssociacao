@@ -120,7 +120,16 @@ test('2. DA-39: o admin2 gera a senha provisória pela tela; ela aparece uma vez
   await page.getByRole('button', { name: 'Gerar senha provisória' }).click();
   const ask = page.locator('dialog[open]');
   await expect(ask.getByRole('heading')).toHaveText(`Gerar senha provisória para ${email}?`);
-  await expect(ask.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  // E9 (revisão de 07/11/2026, 1.1): quem gera confirma a própria senha; errada, o erro aparece no diálogo, que fica aberto.
+  const own = ask.getByLabel('A sua senha (para confirmar)');
+  await expect(own).toBeFocused();
+  await ask.getByRole('button', { name: 'Gerar', exact: true }).click();
+  await expect(ask.getByText('Digite a sua senha para confirmar.')).toBeVisible();
+  await own.fill('Nao-E-A-Senha-2026!');
+  await ask.getByRole('button', { name: 'Gerar', exact: true }).click();
+  await expect(ask.getByText('A sua senha não confere.')).toBeVisible();
+  await expect(page.locator('#pf-senha-provisoria')).toHaveText('');
+  await own.fill(process.env.PULSO_E2E_PASSWORD);
   await ask.getByRole('button', { name: 'Gerar', exact: true }).click();
 
   const shown = page.locator('#pf-senha-provisoria');
@@ -137,6 +146,11 @@ test('2. DA-39: o admin2 gera a senha provisória pela tela; ela aparece uma vez
   await page.reload();
   await expect(page.locator('.pf-details')).toContainText('Provisória (1º acesso pendente)');
   expect(await page.content()).not.toContain(temporary);
+  // E9 (1.1): a tela inicial dos administradores avisa a geração (a do próprio administrador, como "você").
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Senhas provisórias geradas nos últimos 30 dias' })).toContainText(
+    `${email} · gerada por você em`,
+  );
 });
 
 test('3. 1º acesso com a provisória: só a troca de senha; política recusa senha fraca; depois navega e a provisória não vale mais', async ({
@@ -147,6 +161,8 @@ test('3. 1º acesso com a provisória: só a troca de senha; política recusa se
   await expect(page).toHaveURL(/\/trocar-senha$/);
   await expect(page.getByRole('heading', { name: 'Troque a sua senha' })).toBeVisible();
   await expect(page.getByText('Este é o seu primeiro acesso')).toBeVisible();
+  // E9 (1.1): a pessoa vê quem gerou a senha provisória e quando.
+  await expect(page.locator('#pf-senha-gerada-por')).toContainText('A sua senha provisória foi gerada por admin2.ficticio em');
   await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(0); // menu escondido
   await page.goto('/aprovacoes');
   await expect(page).toHaveURL(/\/trocar-senha$/); // não navega antes de trocar

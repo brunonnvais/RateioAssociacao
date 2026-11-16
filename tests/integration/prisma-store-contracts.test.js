@@ -59,6 +59,19 @@ defineCredentialContracts('prisma/mysql', async () => {
   return { access: createPrismaAccessStore(context), credentials: createPrismaCredentialStore(context) };
 });
 
+test('[prisma/mysql] E9: histórico de senhas provisórias append-only NO BANCO — UPDATE e DELETE por SQL direto são recusados', async () => {
+  const credentials = createPrismaCredentialStore(createPrismaContext(database.prisma));
+  const id = `e9-sql-${Math.random().toString(36).slice(2, 10)}`;
+  await credentials.recordIssuance({ id, userId: 'u-sql', issuedBy: 'u-admin', issuedAt: '2026-11-13T12:00:00.000Z' });
+  const sql = await database.sql();
+  try {
+    await assert.rejects(sql.query('UPDATE password_issuances SET issued_by = ? WHERE id = ?', ['outro', id]), /append-only/);
+    await assert.rejects(sql.query('DELETE FROM password_issuances WHERE id = ?', [id]), /append-only/);
+  } finally {
+    await sql.end();
+  }
+});
+
 test('[prisma/mysql] trilha append-only NO BANCO: UPDATE e DELETE por SQL direto são recusados', async () => {
   const store = createPrismaAuditStore(createPrismaContext(database.prisma));
   await store.append({
