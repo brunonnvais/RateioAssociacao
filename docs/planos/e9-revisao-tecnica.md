@@ -45,7 +45,7 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 ## Roteiro de subida: requisitos do servidor de produção (Bruno, 16/11/2026)
 Seção 13 nova no roteiro (e no guia .docx), para o pacote do TI de 18/11:
 - servidor ou VM dedicada ao Pulso;
-- no mínimo 8 GB de RAM livres para o Pulso, justificado pela medição de 16/11/2026: estação a 97%, WSL/Docker com ~12 GB e
+- no mínimo 16 GB de RAM no total, sendo pelo menos 8 GB livres para o Pulso (seção 0 alinhada em 16/11), justificado pela medição de 16/11/2026: estação a 97%, WSL/Docker com ~12 GB e
   três eventos 2004 em 30 dias;
 - o certificado da empresa (item 9).
 
