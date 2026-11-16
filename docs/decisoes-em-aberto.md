@@ -884,6 +884,14 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   para decidir), dado a duas pessoas fora do TI; depois disso, sai `approvals-access` do ADMIN (pela fila, com a trilha).
 - **Até lá:** o ADMIN **mantém** `approvals-access × aprovar`.
 
+### DA-77 — Quem recebe o alerta de cópia de segurança atrasada
+- **Situação:** DECIDIDA (Bruno, 16/11/2026; revisão técnica de 07/11/2026, item 2.7; E9, item 5).
+- **Decisão:** o destinatário do alerta é o **Bruno (TI)**. O Pulso não manda e-mail (DA-29): o alerta é o
+  `pulso-copia-status.txt` (OK, ATRASADA acima de 26 h, SEM_COPIA, FALHA) e o `conferir-copia.ps1`, que roda fora do Docker
+  contra a pasta de rede e sai 0/1/2 (roteiro de subida, passo 6.1). Quem olha e age quando sai ATRASADA, SEM_COPIA ou FALHA é
+  o Bruno; o meio (monitoramento do TI ou tarefa de hora em hora noutra máquina) é o do passo 6.1.
+- **Fica fora do repositório:** o contato do destinatário (nome e e-mail só na configuração do monitoramento, nunca no Git).
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

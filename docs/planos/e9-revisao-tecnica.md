@@ -12,7 +12,7 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 | 2 | 🔴 1.1 Um ADMIN burla a dupla aprovação com a senha provisória dos colegas | **feito** (sem as decisões (a) e (b), perguntadas ao Bruno): histórico `password_issuances` (append-only, migração com preenchimento do emissor atual), sentido inverso barrado por 30 dias e transitivo, confirmação da própria senha, avisos, consulta `docs/auditoria/consultas/e9-2-provisoria-x-decisoes.sql`, E0 A1 "mitigado parcialmente" |
 | 3 | 🟠 2.6 Imagem base do Node sem a última correção de segurança | **feito**: `node:24.22.1-bookworm-slim` (segurança de 20/10/2026; construção de 28/10/2026) e openssl `3.0.22-1~deb12u2` (segurança do Debian de 21/10/2026: o `deb12u1` saiu do espelho e a imagem do `main` não montava mais). Pendentes: Node 24.22.3 (aviso de segurança de 11/11/2026) a partir de 25/11/2026; MySQL 8.4.13 (versão de 20/10/2026; imagem construída em 03/11/2026) a partir de 17/11/2026 |
 | 4 | 🟠 2.5 Limite de tentativas de login pode bloquear todos (mesmo IP) | **feito** (código e testes): espera progressiva no lugar do bloqueio de 15 min, `PULSO_LOGIN_LIMITE_POR_IP` (0 = desligado), IP no log das falhas. **Falta (Bruno):** conferir no ambiente o IP que chega (roteiro de subida, passo 4.1) |
-| 5 | 🟠 2.7 Alerta de cópia de segurança atrasada (> 26 h) | **feito** (código e testes): `pulso-copia-status.txt` reavaliado a cada hora e `conferir-copia.ps1` (de fora do Docker, na pasta de rede). **Falta (Bruno/TI):** quem recebe o alerta. **Evidência:** na homologação provisória **não há cópia de 10/11/2026** (há 09/11 15:55 e 16:01, depois 11, 12 e 13/11 às 02:00); o log do serviço mostra três partidas no intervalo — a estação ou o Docker estavam desligados às 02:00 de 10/11, e nada avisou |
+| 5 | 🟠 2.7 Alerta de cópia de segurança atrasada (> 26 h) | **feito** (código e testes): `pulso-copia-status.txt` reavaliado a cada hora e `conferir-copia.ps1` (de fora do Docker, na pasta de rede). **Destinatário:** o Bruno (TI), DA-77 (16/11/2026). **Evidência:** na homologação provisória **não há cópia de 10/11/2026** (há 09/11 15:55 e 16:01, depois 11, 12 e 13/11 às 02:00); o log do serviço mostra três partidas no intervalo — a estação ou o Docker estavam desligados às 02:00 de 10/11, e nada avisou |
 
 ## Acréscimos à E9 (Bruno, 13/11/2026)
 | # | O quê | Situação |
@@ -139,3 +139,43 @@ servidor, 4 com a configuração original) e o `npm run ci` completo de novo: ve
 aplicada, aguarda o Bruno): o E2E sobe o servidor por um invólucro versionado que grava, em `logs/` (fora do Git), a saída do
 servidor e **como ele terminou** (código de saída e sinal). Assim a próxima queda traz a causa: `taskkill /F` dá 1, queda
 nativa dá `0xC…`, encerramento pedido dá 0 com "Encerrando.".
+
+**Invólucro aplicado (Bruno, 16/11/2026 — "Aprovado o invólucro do E2E"), só infraestrutura de teste:**
+- `tests/e2e/servidor-e2e.js` sobe `src/server/index.js` sem mudar nada nele; o `playwright.config.js` passa a usá-lo no
+  `webServer`. Servidor, homologação (8543) e servidor de desenvolvimento não mudam.
+- Grava em `logs/e2e/servidor-e2e-<data e hora>.log` (`logs/` no `.gitignore`): início, PID do invólucro e do servidor, versão
+  do Node, a saída do servidor (stdout e stderr; o stderr continua indo para o Playwright) e `servidor terminou: code=… signal=…`
+  seguido de `fim`. Teto de 5 MB por arquivo; guarda as **10 últimas** execuções (só os arquivos do invólucro).
+- `tests/e2e/global-teardown.js` acrescenta `encerramento normal: os testes terminaram` antes de o Playwright encerrar o
+  servidor (no Windows ele usa `taskkill /T /F`, que derruba os dois sem deixar o `fim`). Leitura do registro: com `servidor
+  terminou` antes do teardown = o servidor caiu sozinho (o código diz como); só o teardown = encerramento normal; nenhum dos
+  dois = o invólucro inteiro foi derrubado de fora.
+- Não grava variável de ambiente (a senha do usuário de teste do MySQL fica fora); o servidor roda com `PULSO_LOG_LEVEL=warn`.
+- Testes: `tests/unit/e9-servidor-e2e.test.js` (E9-E2E-INV-001 a 004: registro e código de saída, nenhuma senha do ambiente no
+  arquivo, as 10 últimas execuções, a poda).
+
+**Investigação no Windows (16/11/2026, só leitura; nada desativado):**
+- **Correção do horário de 13/11:** a queda de 13/11 **não** foi perto das 09:50. O resultado chegou às 13:17 (horário de
+  Brasília); a premissa de "mesmo horário" acima estava errada. Janelas olhadas: 13/11 12:45–13:20 e 16/11 09:30–10:00.
+- **Coincidência nos dois dias:** o Windows Error Reporting registrou o **mesmo grupo de 6 relatórios `LiveKernelEvent`**
+  (códigos 193, 1b8 e 1a8; eventos do núcleo do Windows, não do `node.exe`) às **13:09:23 de 13/11** e às **09:46:51 de 16/11**,
+  as duas vezes dentro da janela da queda. Sem outro evento do Sistema ou de Aplicativos no mesmo minuto. É correlação, não
+  causa: esses relatórios podem ser gravados depois do evento que relatam.
+- **16/11, 09:56:26–09:56:34:** o Restart Manager abriu duas sessões (atualização do Office: Word e `ai.exe` listados, "é
+  necessário reiniciar o computador"), perto da segunda queda (rodada de diagnóstico, resultado às 09:57). O `node.exe` não
+  aparece entre os aplicativos afetados.
+- **Tarefas agendadas:** perto das 09:50 nada fixo do Pulso. As cópias do Pulso (serviço às 02:00, robocopy às 03:00) não
+  coincidem. Rodam o tempo todo, a cada poucos minutos, duas tarefas de **outros projetos**: "Cadence - Homologacao 3200" e
+  "PeopleFlow homologacao - monitor 8443" (PowerShell oculto). Diárias perto do horário: OneDrive Standalone Update (10:00) e
+  Office Feature Updates (10:10). Uma tarefa "SoftLanding" do Windows foi registrada às 09:37 de 16/11 (a cada 15 min).
+- **Defender:** só o relatório de integridade de rotina (12:56 de 13/11 e 09:56 de 16/11). **Windows Update:** nenhum evento nas
+  duas janelas. Sem evento de falta de recurso (Resource-Exhaustion-Detector).
+- **Situação:** causa ainda não identificada; a próxima queda vem com o registro do invólucro, para cruzar com esses eventos.
+- **Outra falha, sem queda (16/11, 12:09):** na primeira rodada pelo invólucro (só `foundation.spec.js`), falhou uma vez o teste
+  "Header com login longo a 360 px" (22 testes em 47,7 s, contra 20,8 s na rodada seguinte). O servidor **não** caiu: o
+  registro termina com o encerramento normal. O teste passou sozinho e o arquivo inteiro passou em seguida; a mensagem do erro
+  não ficou guardada (a rodada seguinte limpou `test-results/`).
+- **CI com o invólucro (16/11/2026):** 1ª rodada, 1 falha nova em `b5-usuarios.spec.js` (teste 4), **sem queda do servidor**
+  (o registro do invólucro mostra o encerramento normal): corrida entre dois tratamentos de 401 no front, registrada em
+  `docs/fluxo-de-desenvolvimento.md` ("Testes instáveis a acompanhar"); correção no front proposta, não aplicada. 2ª rodada:
+  verde (unitários 440, integração 64, E2E 60, audit ok com 1 aviso conhecido, o R-E9-1 de `docs/auditoria/e9.md`).
