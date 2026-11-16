@@ -26,12 +26,28 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
 ## Bloco 2 — antes da produção (jan/2027)
 | # | Item da revisão | Situação |
 |---|---|---|
-| 6 | 🟠 2.2 Lixo calcula sem os valores do mês | **aguarda o Bruno** (16/11/2026): ele confere na tela Parâmetros da homologação se o P4 / `conferencia.variacao_max` está preenchido. O item inteiro espera, inclusive o teste de aceite "lixo sem valores" do item 10 |
+| 6 | 🟠 2.2 Lixo calcula sem os valores do mês | **saiu da E9 → E9.1** (Bruno, 16/11/2026; não bloqueia a aprovação da E9): aguarda o Bruno conferir na tela Parâmetros da homologação se o P4 / `conferencia.variacao_max` está preenchido. Vai junto o teste de aceite "lixo sem valores" do item 10 |
 | 7 | 🟠 2.3 G3: valor em item fora do cadastro some sem aviso | **feito**: ver "Item 7" |
 | 8 | 🟠 2.1 Segregação de funções não imposta pelo código | **feito** o que a DA-41 já decidiu; "o gestor lança?" virou a **DA-78** (aberta). Ver "Item 8" |
 | 9 | 🟡 3.7 Certificado autoassinado como padrão do proxy | **feito**: em produção o proxy não sobe sem o certificado da empresa nem com autoassinado. **Lembrete:** até lá, distribuir o autoassinado da homologação como confiável por GPO |
 | 10 | 🟡 3.13 Testes | **feito**, menos o aceite do lixo (item 6): ver "Item 10" |
 | 11 | 🟠 2.9 Sem CI independente nem Git corporativo | **feito** o rascunho: `docs/ci/pipeline-rascunho.yml` (inativo; nada de infraestrutura) |
+
+## Pendente para a E9.1 (Bruno, 16/11/2026)
+- **Item 6 (2.2), lixo sem valores**, como pedido na revisão:
+  - ALERTA ou ERRO no painel para o lixo G1/G2 e G3 vazio ou zerado (a distinção vazio × zero já existe);
+  - o sinal "igual ao mês anterior" no lixo e no gerador;
+  - o valor padrão de `conferencia.variacao_max` (o plano prevê 20%) só depois da conferência do P4 na homologação;
+  - funcionar no primeiro mês de produção (sem mês anterior);
+  - o teste de aceite "lixo sem valores".
+- **Começa quando:** o Bruno passar o resultado da tela Parâmetros.
+
+## Roteiro de subida: requisitos do servidor de produção (Bruno, 16/11/2026)
+Seção 13 nova no roteiro (e no guia .docx), para o pacote do TI de 18/11:
+- servidor ou VM dedicada ao Pulso;
+- no mínimo 8 GB de RAM livres para o Pulso, justificado pela medição de 16/11/2026: estação a 97%, WSL/Docker com ~12 GB e
+  três eventos 2004 em 30 dias;
+- o certificado da empresa (item 9).
 
 ## Agendado para a E10 (fora da E9; Bruno, 16/11/2026)
 | # | O quê | A partir de |

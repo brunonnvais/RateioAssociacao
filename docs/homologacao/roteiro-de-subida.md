@@ -320,6 +320,19 @@ cópia de segurança, restaurada **com o Bruno** (que tem a chave do cofre); se 
 Bruno, na hora. Depois, a estação é desligada do teste: `docker compose stop`, e o Bruno combina com o TI o que fazer com o
 disco.
 
+## 13. Requisitos do servidor de produção
+
+O que o TI prepara para a **produção** (prevista para jan/2027). Vale também para o servidor da homologação, quando ele chegar.
+
+| ✓ | Requisito | Por quê |
+|---|---|---|
+| ☐ | **Servidor ou máquina virtual dedicada ao Pulso**, sem dividir com outras homologações ou sistemas | Outro sistema na mesma máquina disputa memória e processador com o Pulso, e uma falha dele derruba os dois |
+| ☐ | **No mínimo 8 GB de RAM livres para o Pulso** (Docker, MySQL e a aplicação Node), além do que o sistema operacional usa | Medição de 16/11/2026 na estação da homologação provisória: **97% da memória em uso** (15,7 GB no total, com 340 a 470 MB livres), o **WSL/Docker ocupando cerca de 12 GB** com as homologações de vários sistemas, e **três avisos de pouca memória** do Windows (evento 2004) em 30 dias. Nesse período, o servidor de teste do Pulso caiu sem mensagem três vezes (13/11 e duas em 16/11) |
+| ☐ | **Certificado HTTPS da empresa** (ou da autoridade certificadora interna): `cert.pem` e `key.pem` na pasta `certificado` | Em produção, o proxy **não sobe** sem ele, nem com um certificado autoassinado; mostra a mensagem e espera 1 minuto antes de tentar de novo |
+
+Os outros itens da seção 0 (nome e IP fixos, firewall só na 8543, pasta das cópias no backup da empresa, cofre da chave, quem
+administra a máquina) continuam valendo. **Preferível:** Linux com Docker Engine (apêndice), que sobe sozinho como serviço.
+
 ## Apêndice: Linux (Docker Engine)
 
 Os passos são os mesmos, com estes comandos no lugar dos do PowerShell (na pasta do pacote, por exemplo
