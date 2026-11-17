@@ -37,6 +37,14 @@ operador.
   - 17/11/2026: `checkpoint/e9-approved` (revisão técnica de 07/11 com a E8.4), pelo passo 9, autorizado pelo Bruno: SHA-256
     das imagens conferido, cópia e restauração testadas antes (233 linhas), migração `e9_historico_senha_provisoria` aplicada,
     `.env`, `certificado`, `logo` e `primeiro-acesso` intactos, serviço de cópia reiniciado (agendador `b3e6ddead1ee`).
+  - 17/11/2026, depois da atualização: o login dava "Origem da requisição não permitida" porque o IP da estação mudou por
+    DHCP (`10.100.2.47` → `10.100.2.52`) e o `PULSO_ENDERECO` ainda tinha o antigo (a conferência de origem é a mesma da E8.3;
+    o `pacote:testar` usa o próprio endereço e não tinha como pegar). Corrigido com autorização do Bruno: só a linha
+    `PULSO_ENDERECO` do `.env` trocada para `https://10.100.2.52:8543` (SHA-256 do `.env` de `b0b8a47e…85fcd` para
+    `9e51a8d6…3ea6c`) e `docker compose up -d --no-deps app https` (MySQL, cópia, `migracao` e `segredos` intactos; banco não
+    tocado, sem cópia nova). O proxy gerou um certificado autoassinado novo para `10.100.2.52`. Conferido com um POST num
+    caminho inexistente: Origin `10.100.2.52` passa (405), `10.100.2.47` e `localhost` dão 403; faixa e versão
+    `checkpoint-e9-approved`. O IP vai ser reservado no DHCP (roteiro de subida, T2, a confirmar).
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)

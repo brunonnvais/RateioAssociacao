@@ -41,6 +41,10 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
   - funcionar no primeiro mês de produção (sem mês anterior);
   - o teste de aceite "lixo sem valores".
 - **Começa quando:** o Bruno passar o resultado da tela Parâmetros.
+- **Origem recusada (aprovado pelo Bruno em 17/11/2026)**, depois do login recusado na homologação por troca de IP:
+  - no log do 403 "Origem da requisição não permitida", registrar a origem recebida e a esperada (só esquema, host e porta;
+    nenhum dado pessoal);
+  - no passo 9 do roteiro de subida, conferir que o endereço do `PULSO_ENDERECO` ainda é o desta máquina.
 
 ## Roteiro de subida: requisitos do servidor de produção (Bruno, 16/11/2026)
 Seção 13 nova no roteiro (e no guia .docx), para o pacote do TI de 18/11:
