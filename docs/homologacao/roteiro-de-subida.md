@@ -240,6 +240,9 @@ emissões.
 
 ## 9. Atualizar para uma versão nova
 
+> **Pacote com defeito, nunca instalado:** `checkpoint-e9.0.1-approved` (o `qa-credentials.js` ficou fora da imagem, e o comando
+> `primeiro-acesso` não roda). Não instale esse pacote; use o da E9.0.2 ou um mais novo.
+
 > **Pacotes de antes do Pulso (E8):** a atualização a partir de um pacote com o nome antigo do sistema **não se aplica** — os nomes do banco, das contas e dos volumes mudaram e nenhum desses pacotes foi instalado. Instale o pacote do Pulso do zero (passos 1 a 8). Este passo vale de um pacote do Pulso para outro.
 
 1. Faça uma cópia e teste a restauração **antes**:
