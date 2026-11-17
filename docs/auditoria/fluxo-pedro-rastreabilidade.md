@@ -121,6 +121,10 @@ de consumo avulsa ou calculadora. A DA-73 continua aberta, sem código, esperand
 | C7 | Gráfico de rosca dos gastos por cliente | parcial (tabela) | E10 | pequeno |
 | C8 | Preço do diesel como entrada do mês (hoje é parâmetro com vigência) | sim, de outra forma | só se o Pedro pedir | pequeno |
 
+**Registro (Bruno, 17/11/2026):** os candidatos estão no plano da E9.1/E10 (`docs/planos/e9-revisao-tecnica.md`), com a
+prioridade: C2 e C1 na E9.1, e o C4 também, se for pequeno. As perguntas abaixo estão na lista única de perguntas para o
+Pedro (roteiro de teste com dados reais, seção 0.3, Q2 a Q6).
+
 **Perguntas ao Pedro** (não bloqueiam nada hoje):
 1. CADRI: lançado no mês em que é pago (como hoje) ou rateado todo mês?
 2. Excedente do contrato do lixo: o "50% / 50%" do desenho já inclui os 5% do bloco (dá 47,5 / 52,5)?

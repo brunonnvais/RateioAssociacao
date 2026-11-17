@@ -102,6 +102,21 @@ Nada aqui é executado pela equipe do Pulso: o Bruno aplica cada item na estaç�
 **Escopo da regra (Bruno, 17/11/2026).** Se o Pedro estiver em outra sub-rede ou na VPN, o acesso falha. Nesse caso, o Bruno
 decide ampliar o escopo da regra para a sub-rede dele (`RemoteAddress` específico), **nunca "qualquer"**.
 
+### 0.3 Perguntas para o Pedro
+Lista única do que está em aberto com o Pedro (Bruno, 17/11/2026). Nenhuma bloqueia o teste, salvo a Q1, que bloqueia o
+item 6 da E9.1.
+
+| # | Pergunta | Origem | Situação |
+|---|---|---|---|
+| Q1 | **P4, variação máxima da conferência:** que valor vale para `conferencia.variacao_max` (o plano prevê 20%)? E os demais parâmetros do P4: a tabela de parâmetros da homologação estava vazia em 17/11/2026 | P4 (seção 1); E9.1, item 6 (`docs/planos/e9-revisao-tecnica.md`) | aberta |
+| Q2 | **CADRI:** a taxa anual é lançada no mês em que é paga (como o Pulso faz hoje) ou rateada todo mês? | Fluxo do Pedro de 11/11/2026, lixo | aberta |
+| Q3 | **Excedente do contrato do lixo:** o "50% / 50%" do desenho já inclui os 5% do bloco G1/G2 (o que dá 47,5% ao bloco e 52,5% ao cliente dividido, como no código do SIGA, DA-14)? | Fluxo, lixo | aberta |
+| Q4 | **CM % pela "regra":** é a mesma do Pulso (ALVO %, ajuste entre o cliente que cede e o que recebe, câmaras pelo prefixo, DA-10)? | Fluxo, G3 passo 1 | aberta |
+| Q5 | **kWh do G1+G2 "importado (JSON)":** em que formato chega? Mandar um arquivo de exemplo, se possível sem dados reais | Fluxo, G1+G2 | aberta |
+| Q6 | **Preço do diesel:** muda todo mês? (Hoje é parâmetro com vigência; mudar exige aprovação) | Fluxo, gerador | aberta |
+
+Detalhes das Q2 a Q6: `docs/auditoria/fluxo-pedro-rastreabilidade.md`, seção 8.
+
 ## 1. Pré-requisitos do negócio
 
 Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. **Resposta do Tadeu em 04/11/2026** (e-mail): a coluna

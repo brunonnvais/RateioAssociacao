@@ -46,6 +46,23 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
     nenhum dado pessoal);
   - no passo 9 do roteiro de subida, conferir que o endereço do `PULSO_ENDERECO` ainda é o desta máquina.
 
+## Candidatos do fluxo de processo do Pedro (Bruno, 17/11/2026)
+Origem: `docs/auditoria/fluxo-pedro-rastreabilidade.md` (fluxo dos rateios enviado pelo Pedro em 11/11/2026). Registrados
+como estão, **sem código** até a aprovação do Bruno.
+
+| # | Item | Situação no Pulso | Entrega | Prioridade |
+|---|---|---|---|---|
+| C2 | "+ Repetir semanal" no gerador: cria as ocorrências seguintes (+7 dias, mesma hora e duração) só dentro do mês aberto, para revisão antes de gravar (evita a data de outro mês do SIGA, DA-17) | não | **E9.1** | **1ª** |
+| C1 | kWh de exibição no G3 (exceção do mês), como no G1+G2 (DA-22): muda só o kWh mostrado, R$ e % pelo real, com justificativa. Antes, conferir no SIGA v39.45 se o G3 tem esse ajuste | parcial (só ajuste de R$) | **E9.1** | **2ª** |
+| C4 | Botão "Abrir no e-mail" (`mailto:`) com o comunicado do ABL e os contatos cadastrados; o PDF é anexado à mão. Envio pelo servidor fica para depois, com o serviço de e-mail da TI (DA-29) | parcial (texto para copiar) | **E9.1 se for pequeno**; senão E10 | 3ª |
+| C3 | Aba "Consumo kWh" no Excel do G3 (apoio, CM, SEM 1-5, câmaras por cliente) | parcial | E10 | — |
+| C5 | Importação do relatório G3 (passos 1 e 2) com prévia + confirmar, histórico e SHA-256 (plano, seção 3.7) | não | E10 (depende dos layouts reais, DA-28) | — |
+| C6 | Importação do kWh do G1+G2 (JSON ou planilha), sobre a mecânica do C5 | parcial (só digitação) | E10 (DA-28) | — |
+| C7 | Gráfico de rosca dos gastos por cliente, só na tela interna | parcial (tabela) | E10 | — |
+| C8 | Preço do diesel como valor do mês (hoje é parâmetro com vigência) | sim, de outra forma | só se o Pedro pedir | — |
+
+As perguntas ao Pedro que vieram desse fluxo estão no roteiro de teste com dados reais, seção 0.3.
+
 ## Roteiro de subida: requisitos do servidor de produção (Bruno, 16/11/2026)
 Seção 13 nova no roteiro (e no guia .docx). **Atualização de 17/11/2026:** a entrega ao TI de 18/11 foi cancelada. A seção passou
 a ser "Requisitos para o pedido de servidor (após a aprovação do Pedro)" (`docs/planos/cronograma-homologacao-producao.md`).
