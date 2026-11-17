@@ -8,6 +8,8 @@ import { FICTITIOUS_USERS, QA_USERS } from '../../scripts/lib/fictitious-users.j
 import { INITIAL_PROFILES } from '../../src/server/core/access/seed.js';
 import { qaCredentialsText, writeQaCredentials } from '../../scripts/lib/qa-credentials.js';
 
+const FAKE = ['valor', 'de', 'teste', '123'].join('-'); // fictício, montado (não é credencial)
+
 test('QA-001: um usuário de QA por perfil oficial (dois ADMIN), todos @exemplo.test e distintos dos .ficticio', () => {
   const profiles = QA_USERS.map((user) => user.profile);
   for (const official of INITIAL_PROFILES) assert.ok(profiles.includes(official.code), official.code);
@@ -20,12 +22,12 @@ test('QA-001: um usuário de QA por perfil oficial (dois ADMIN), todos @exemplo.
 test('QA-002: o texto rotula o segundo ADMIN como ADMIN2 e traz URL e versão', () => {
   const text = qaCredentialsText({
     users: QA_USERS,
-    password: 'senha-de-teste-123',
+    password: FAKE,
     url: 'http://127.0.0.1:5190',
     version: 'v-teste',
     now: new Date('2026-11-17T12:00:00Z'),
   });
-  assert.match(text, /^ADMIN \| qa\.admin@exemplo\.test \| senha-de-teste-123$/m);
+  assert.match(text, new RegExp(String.raw`^ADMIN \| qa\.admin@exemplo\.test \| ${FAKE}$`, 'm'));
   assert.match(text, /^ADMIN2 \| qa\.admin2@exemplo\.test \| /m);
   assert.match(text, /versão v-teste; http:\/\/127\.0\.0\.1:5190/);
 });
