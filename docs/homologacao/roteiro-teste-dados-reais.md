@@ -68,6 +68,12 @@ operador.
   - 17/11/2026: login do Bruno confirmado por ele. Os três arquivos de senha de `primeiro-acesso` (os dois do primeiro
     acesso, de 06/11, e o da recuperação) foram apagados sem ser abertos, com autorização do Bruno. Na pasta ficou só o
     `LEIA-ME.txt` do pacote (texto fixo, sem senha).
+  - 17/11/2026: conferência só leitura (usuário da aplicação, sessão READ ONLY) dos perfis OPERADOR, DIRETORIA e
+    APROVADOR: os três estão ativos, na versão 1 (nunca alterados), e as 61 permissões são **iguais à matriz inicial**.
+  - 17/11/2026, 16:42: senha provisória do segundo administrador inicial (que nunca tinha entrado) renovada pelo comando
+    `--renovar` (roteiro de subida, passo 7), com autorização do Bruno. Arquivo novo `admin-2-renovada.txt` em
+    `primeiro-acesso`, não aberto; vence em 18/11/2026 às 16:42. Nada em `password_issuances`. Na pasta ficaram só esse
+    arquivo e o `LEIA-ME.txt`; ele é apagado depois do primeiro acesso.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
@@ -144,7 +150,7 @@ Feita pela tela, por um OPERADOR, com a aprovação de um APROVADOR. O guia do o
 
 | Passo | O que | Onde |
 |---|---|---|
-| P1 | **Usuários** com os perfis de N1. Os dois administradores do primeiro acesso criam os demais, um aprovando o pedido do outro | Usuários |
+| P1 | **Usuários** com os perfis de N1. Os dois administradores do primeiro acesso criam os demais, um aprovando o pedido do outro. **Decisão (Bruno, 17/11/2026):** Pedro = **OPERADOR + DIRETORIA** (usuário-chave da homologação: lança, pede fechamento e emissão, consulta a trilha; não aprova nada); Jhony = **APROVADOR**. O Bruno cria os dois pedidos, o segundo administrador aprova, e um administrador gera as senhas provisórias. Nenhum administrador gera pela tela a senha do outro administrador (só pelo comando) | Usuários |
 | P2 | **Grupos** (G1, G2, G3, os do ABL) | Grupos |
 | P3 | **Clientes** de N4, cada um com grupo e vigência, NF e % de imposto, códigos (UC/CV) e contato. Os **apelidos** (aliases) dos nomes que mudam entre módulos (DA-30) | Clientes |
 | P4 | **Parâmetros com vigência** desde o primeiro mês do teste: tarifas e fatores do G3, manutenção do G1/G2 (% padrão 15 e % máximo 25, DA-23), gerador (L/h, kW/h, diesel, manutenção, depreciação, divisão), lixo (taxa adm., caminhão, pragas, pesagem, contrato, clientes de papel especial, divisão), ABL (taxa adm. padrão), conferência (variação máxima) | Parâmetros |

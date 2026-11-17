@@ -18,6 +18,11 @@ cancelada nesta data.
    - O pacote é o da última tag aprovada, montado e testado pelo `npm run pacote:testar`.
    - A produção sobe num banco **novo**; o primeiro mês real é jan/2027 (DA-65, a confirmar se é a competência 01/2027).
 
+## Pendências antes da produção
+- **Aprovador único (risco anotado pelo Bruno em 17/11/2026):** na homologação, só o Jhony tem o perfil APROVADOR. Se ele
+  estiver ausente, nenhum fechamento de mês, emissão de demonstrativo, cadastro ou mudança de parâmetro é aprovado. Antes da
+  produção, definir pelo menos um segundo aprovador (fora de quem lança, DA-41) ou aceitar o risco formalmente.
+
 ## O que mudou em relação ao plano anterior
 - Saiu: "pacote do TI de 18/11", a entrega da `checkpoint-e9-approved`, depois da `checkpoint-e9.0.2-approved`, com o texto
   de e-mail.
