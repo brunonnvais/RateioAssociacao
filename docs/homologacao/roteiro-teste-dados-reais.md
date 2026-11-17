@@ -65,6 +65,9 @@ operador.
     - Resultado: provisória de 24 h num arquivo novo em `primeiro-acesso`, que não foi aberto; aviso para os 2
       administradores; nada em `password_issuances`.
     - Os arquivos de senha da pasta são apagados depois que o Bruno confirmar o login.
+  - 17/11/2026: login do Bruno confirmado por ele. Os três arquivos de senha de `primeiro-acesso` (os dois do primeiro
+    acesso, de 06/11, e o da recuperação) foram apagados sem ser abertos, com autorização do Bruno. Na pasta ficou só o
+    `LEIA-ME.txt` do pacote (texto fixo, sem senha).
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
