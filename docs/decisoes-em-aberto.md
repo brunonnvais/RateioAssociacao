@@ -909,6 +909,22 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   - o fechamento passa a **recusar** quem lançou ou ajustou o mês, em vez de só mostrar.
 - **Se o gestor às vezes lança:** fica o sinal, e o pedido daquele mês precisa de outro aprovador.
 
+### DA-79 — Recuperar a senha de um administrador pelo comando do servidor
+- **Situação:** DECIDIDA (Bruno, 17/11/2026; E9.0.1).
+- **Contexto:** sem "esqueci a senha" (DA-29), um administrador que esquece a senha definitiva depende de outro gerar uma
+  provisória pela tela (DA-39). Com só dois administradores, isso cria travas de decisão entre eles (E9, 1.1) que, somadas à
+  DA-76, param a administração de acesso.
+- **Decisão:** exceção à geração pela tela, só no servidor:
+  - `--recuperar <e-mail> --arquivo <arquivo> --confirmar` no serviço `primeiro-acesso`; sem `--confirmar`, só simula;
+  - só para administrador ativo;
+  - senha provisória de 24 h num arquivo novo, troca obrigatória, sessões derrubadas;
+  - trilha com `origin: 'server-recovery'`;
+  - aviso único a cada administrador no próximo acesso.
+- **Por que não é poder novo:** quem tem acesso ao Docker da máquina já tem o banco inteiro (os segredos estão nos volumes). O
+  comando só torna rastreável o que, sem ele, exigiria mexer no banco à mão.
+- **Não grava em `password_issuances`:** nenhuma pessoa viu a senha. A guarda do arquivo é a da pasta `primeiro-acesso`
+  (roteiro, passo 7), e o arquivo é apagado no mesmo dia.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
