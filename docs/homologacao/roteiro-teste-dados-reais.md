@@ -34,6 +34,9 @@ operador.
   - 09/11/2026: `checkpoint/e8.3-approved` (uma cópia de segurança por noite), pelo passo 9, com cópia e restauração testadas
     antes e depois (233 linhas). O `up -d` não recria o serviço `copia-seguranca` (a configuração dele não muda), então ele foi
     reiniciado à parte (`docker compose restart copia-seguranca`) para o agendador novo valer.
+  - 17/11/2026: `checkpoint/e9-approved` (revisão técnica de 07/11 com a E8.4), pelo passo 9, autorizado pelo Bruno: SHA-256
+    das imagens conferido, cópia e restauração testadas antes (233 linhas), migração `e9_historico_senha_provisoria` aplicada,
+    `.env`, `certificado`, `logo` e `primeiro-acesso` intactos, serviço de cópia reiniciado (agendador `b3e6ddead1ee`).
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
