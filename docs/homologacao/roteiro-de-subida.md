@@ -201,6 +201,34 @@ docker compose run --rm primeiro-acesso `
   `docker compose run --rm primeiro-acesso --renovar <e-mail> --arquivo /saida/admin-1-nova.txt`.
 - Os demais usuários são criados pela tela "Usuários", pelos administradores, com a aprovação do outro.
 
+### 7.1 Um administrador esqueceu a senha (recuperação pelo comando)
+
+O sistema não tem "esqueci a senha". Quando um **administrador ativo** esquece a senha, o TI, junto com a pessoa, gera uma
+senha provisória nova pelo comando (DA-79). Primeiro **simule**: o comando confere tudo e não grava nada.
+
+```powershell
+docker compose run --rm --no-deps primeiro-acesso --recuperar <e-mail do administrador> --arquivo /saida/recuperacao-AAAAMMDD.txt
+```
+
+Se a simulação disser que a pessoa é administrador ativo, repita com `--confirmar` no fim:
+
+```powershell
+docker compose run --rm --no-deps primeiro-acesso --recuperar <e-mail do administrador> --arquivo /saida/recuperacao-AAAAMMDD.txt --confirmar
+```
+
+- **A senha provisória:** vai para o arquivo novo em `primeiro-acesso\`, nunca para a tela, e vale 24 h.
+  - O comando recusa um nome de arquivo que já existe.
+  - A senha anterior deixa de valer e as sessões abertas caem.
+- **Quem pode ser recuperado:** só administrador ativo. Para outro perfil, um administrador gera a senha provisória na tela
+  "Usuários".
+- **Primeiro acesso:** a própria pessoa abre o arquivo no servidor, entra, troca a senha, e o arquivo é **apagado no mesmo dia**,
+  como no passo 7.
+- **Registro:** a recuperação vai para a trilha ("comando de recuperação no servidor"). **Cada administrador** vê, no próximo
+  acesso, o aviso "A senha de … foi recuperada pelo comando do servidor em …", até clicar em "Entendi".
+- **Por que `--no-deps`:** o banco já está no ar e atualizado, então não é preciso rodar de novo a preparação nem a migração.
+- **Se aparecer "O BANCO JÁ FOI ALTERADO… a senha nova não pôde ser gravada":** a senha anterior já não vale. Rode o comando
+  de novo, com `--confirmar` e **outro** nome de arquivo.
+
 ## 8. Logo dos documentos (opcional)
 
 1. Copie o arquivo do logo (PNG ou JPEG) para a pasta `logo`.
@@ -231,6 +259,10 @@ emissões.
    (Assim entram o compose, os scripts, o `VERSAO.txt`, o guia e qualquer pasta nova da versão.)
 5. Compare o seu `.env` com o `.env.homolog.exemplo` **novo**. Se houver uma linha nova, copie-a para o `.env` e preencha.
    O pacote novo avisa nas notas da versão quando houver.
+   - **Confira o `PULSO_ENDERECO`:** ele tem de ser o endereço que as pessoas usam hoje para abrir o sistema (nome ou IP desta
+     máquina, com a porta). Se o IP mudou (por exemplo, por DHCP), o login é recusado com "Origem da requisição não
+     permitida". No PowerShell, `Get-NetIPAddress -AddressFamily IPv4` mostra os IPs da máquina. Se for diferente, corrija só
+     essa linha antes do passo 6 e peça ao TI a reserva do IP (T2).
 6. Rode `docker compose up -d`. O serviço `migracao` aplica sozinho as atualizações do banco e o sistema sobe.
    - Toda atualização do banco é testada antes, sobre uma base com dados, para não perder nada (regra DA-50).
    - A pasta `mysql-init` **só roda na primeira instalação** (com o banco vazio): uma conta ou permissão nova do banco, se um

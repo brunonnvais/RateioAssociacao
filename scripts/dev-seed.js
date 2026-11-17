@@ -9,7 +9,10 @@ import { createPrismaAccessStore } from '../src/server/adapters/prisma/prisma-ac
 import { createPrismaCredentialStore } from '../src/server/adapters/prisma/prisma-credential-store.js';
 import { createPrismaAuditStore } from '../src/server/adapters/prisma/prisma-audit-store.js';
 import { createAuditTrail } from '../src/server/core/audit/audit-trail.js';
-import { seedFictitiousUsers } from './lib/fictitious-users.js';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { FICTITIOUS_USERS, QA_USERS, seedFictitiousUsers } from './lib/fictitious-users.js';
+import { writeQaCredentials } from './lib/qa-credentials.js';
 import { seedComunicadoSugerido } from './lib/dev-comunicado.js';
 import { createPrismaG3SetupStore } from '../src/server/adapters/prisma/prisma-g3-stores.js';
 
@@ -32,6 +35,7 @@ try {
     newId: randomUUID,
     log: (line) => console.log(line),
     audit,
+    users: [...FICTITIOUS_USERS, ...QA_USERS], // E9.0.1: + os de QA (@exemplo.test), só aqui
   });
   const closedAblMonths = async () =>
     (await prisma.competenciaRateio.findMany({ where: { rateio: 'ABL', estado: 'FECHADO' }, include: { competencia: true } })).map(
@@ -46,9 +50,27 @@ try {
     log: (line) => console.log(line),
   });
   console.log('Senha: a de PULSO_DEV_USERS_PASSWORD no seu .env (não exibida).');
+  // E9.0.1: credenciais de QA num arquivo fora do Git (a gravação confere o .gitignore antes).
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const qaFile = writeQaCredentials({
+    root,
+    users: QA_USERS,
+    password: process.env.PULSO_DEV_USERS_PASSWORD ?? '',
+    url: `http://127.0.0.1:${config.port}`,
+    version: gitVersion(root),
+  });
+  console.log(`Credenciais de QA gravadas em ${qaFile} (fora do Git; não exibidas).`);
 } catch (error) {
   console.error('Seed não concluído:', error.message);
   process.exitCode = 1;
 } finally {
   await prisma.$disconnect();
+}
+
+function gitVersion(root) {
+  try {
+    return execFileSync('git', ['describe', '--tags', '--always', '--dirty'], { cwd: root, encoding: 'utf8' }).trim();
+  } catch {
+    return 'versão não identificada';
+  }
 }

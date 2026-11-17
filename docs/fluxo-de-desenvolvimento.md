@@ -28,6 +28,9 @@ Mesmo fluxo do PeopleFlow, adaptado ao Pulso (prompt do projeto, seção 6).
 - `npm run test:integration`: MySQL real, inclusive a **concorrência** (`e9-concorrencia.test.js`: dois "Calcular" juntos; aprovar
   o fechamento × gravar entrada) e o **drift** (`e9-drift-schema.test.js`: `prisma migrate diff` entre as migrations aplicadas e o
   `prisma/schema.prisma` precisa sair 0).
+  **No máximo 4 arquivos de integração ao mesmo tempo** (`--test-concurrency=4`; Bruno, 17/11/2026): cada arquivo roda o seu
+  `prisma migrate deploy`. Com o padrão do Node, até 15 de uma vez numa estação com cerca de 1 GB livre, eles morriam com
+  "JavaScript heap out of memory" (E9.0.1). Se ainda faltar memória, baixar para 2.
 - `npm run test:e2e`: Playwright com o **Edge instalado** (canal `msedge`, padrão). Numa máquina sem o Edge (ex.: um runner Linux de
   CI), use o Chromium do Playwright:
 

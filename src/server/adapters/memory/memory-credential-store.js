@@ -10,6 +10,7 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
   const accounts = new Map(); // userId → conta (login, hash, situação da senha, vínculo)
   const sessionVersions = new Map();
   const issuances = new Map(); // E9 (revisão de 07/11/2026, 1.1): id → geração de senha provisória (append-only)
+  const notices = new Map(); // E9.0.1 (DA-79): id → aviso de senha recuperada pelo comando do servidor
   const versionOf = (userId) => sessionVersions.get(userId) ?? 0;
   const byLogin = (login) => [...accounts.entries()].find(([, account]) => account.login === login);
   const view = (userId, account, user) => ({
@@ -26,7 +27,7 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
   });
 
   return Object.freeze({
-    ...transactional([accounts, sessionVersions, issuances]),
+    ...transactional([accounts, sessionVersions, issuances, notices]),
 
     /** Login em uso, com ou sem senha (o usuário recém-aprovado nasce sem senha, DA-39). */
     async isLoginTaken(login) {
@@ -127,6 +128,28 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
         .filter((row) => row.issuedAt >= since)
         .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt) || a.id.localeCompare(b.id))
         .map(({ userId, issuedBy, issuedAt }) => ({ userId, issuedBy, issuedAt }));
+    },
+
+    /** E9.0.1 (DA-79): aviso a um administrador de que a senha de um administrador foi recuperada pelo comando do servidor. */
+    async recordRecoveryNotice({ id, recipientId, recoveredId, recoveredLogin, recoveredAt }) {
+      if (notices.has(id)) throw new TypeError('Aviso já registrado.');
+      notices.set(id, { id, recipientId, recoveredId, recoveredLogin, recoveredAt, seenAt: null });
+    },
+
+    /** Avisos ainda não confirmados pelo usuário, do mais antigo ao mais novo. */
+    async pendingRecoveryNotices(userId) {
+      return [...notices.values()]
+        .filter((row) => row.recipientId === userId && row.seenAt === null)
+        .sort((a, b) => a.recoveredAt.localeCompare(b.recoveredAt) || a.id.localeCompare(b.id))
+        .map(({ id, recoveredLogin, recoveredAt }) => ({ id, recoveredLogin, recoveredAt }));
+    },
+
+    /** Marca o aviso como visto, só se é do usuário e ainda não foi visto. Devolve se marcou. */
+    async markRecoveryNoticeSeen(id, userId, seenAt) {
+      const row = notices.get(id);
+      if (!row || row.recipientId !== userId || row.seenAt !== null) return false;
+      notices.set(id, { ...row, seenAt });
+      return true;
     },
   });
 }

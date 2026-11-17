@@ -71,6 +71,7 @@ export default async function globalSetup() {
       ...e2Tables,
       ...e1Tables,
       ...registry,
+      'avisos_recuperacao_senha', // E9.0.1 (DA-79): os avisos são dos usuários que recomeçam
       'user_profiles',
       'profile_grants',
       'users',

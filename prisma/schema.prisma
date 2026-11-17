@@ -46,6 +46,20 @@ model PasswordIssuance {
   @@map("password_issuances")
 }
 
+/// E9.0.1 (DA-79): aviso único a cada administrador quando a senha de um deles é recuperada pelo comando do servidor. Some
+/// quando a pessoa confirma (vistoEm). O login fica copiado: o aviso continua legível mesmo se o login mudar depois.
+model AvisoRecuperacaoSenha {
+  id              String    @id @db.VarChar(36)
+  destinatarioId  String    @map("destinatario_id") @db.VarChar(36)
+  recuperadoId    String    @map("recuperado_id") @db.VarChar(36)
+  recuperadoLogin String    @map("recuperado_login") @db.VarChar(100)
+  recuperadoEm    DateTime  @map("recuperado_em") @db.DateTime(3)
+  vistoEm         DateTime? @map("visto_em") @db.DateTime(3)
+
+  @@index([destinatarioId, vistoEm])
+  @@map("avisos_recuperacao_senha")
+}
+
 /// Perfil é dado. systemKey: identidade técnica estável e única dos perfis oficiais do seed (imutável, trigger).
 model Profile {
   id        String        @id @db.VarChar(36)
@@ -428,12 +442,12 @@ model G3EspelhoEnel {
 
 /// E2+ — custo do mês por categoria de um rateio.
 model CustoMes {
-  id          String @id @db.VarChar(36)
-  mes         String @db.Char(7)
-  rateio      String @db.VarChar(16)
-  ordem       Int
-  categoriaId String @map("categoria_id") @db.VarChar(36)
-  valor       String @db.VarChar(40)
+  id                      String  @id @db.VarChar(36)
+  mes                     String  @db.Char(7)
+  rateio                  String  @db.VarChar(16)
+  ordem                   Int
+  categoriaId             String  @map("categoria_id") @db.VarChar(36)
+  valor                   String  @db.VarChar(40)
   /// DA-23 (G1+G2): na categoria de manutenção, o % do G1/G2 (texto canônico) aplicado ao valor total; nulo nas demais
   pctManutencao           String? @map("pct_manutencao") @db.VarChar(40)
   /// DA-23: justificativa obrigatória quando o % é diferente do padrão

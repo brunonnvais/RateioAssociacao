@@ -14,6 +14,20 @@ export const FICTITIOUS_USERS = Object.freeze([
 ]);
 
 /**
+ * E9.0.1 (Bruno, 17/11/2026): usuários de QA no localhost, um por perfil oficial (dois ADMIN), com login em formato de e-mail
+ * no domínio reservado exemplo.test (nunca entrega). SÓ no banco de Development (npm run db:seed:dev); os testes continuam
+ * com os .ficticio. As credenciais vão para .qa/credenciais-qa.txt (fora do Git), nunca para a tela.
+ */
+export const QA_USERS = Object.freeze([
+  Object.freeze({ login: 'qa.admin@exemplo.test', profile: 'ADMIN' }),
+  Object.freeze({ login: 'qa.admin2@exemplo.test', profile: 'ADMIN' }),
+  Object.freeze({ login: 'qa.operador@exemplo.test', profile: 'OPERADOR' }),
+  Object.freeze({ login: 'qa.aprovador@exemplo.test', profile: 'APROVADOR' }),
+  Object.freeze({ login: 'qa.financeiro@exemplo.test', profile: 'FINANCEIRO' }),
+  Object.freeze({ login: 'qa.diretoria@exemplo.test', profile: 'DIRETORIA' }),
+]);
+
+/**
  * Cria os perfis oficiais (se o banco ainda não tiver perfis) e os usuários fictícios. Idempotente: rodar de novo só
  * redefine a senha e o perfil de cada um. A senha nunca é registrada nem devolvida.
  * SOMENTE DESENVOLVIMENTO/TESTE: num banco já semeado, acrescenta as permissões iniciais que faltarem (as entregas novas
@@ -21,7 +35,15 @@ export const FICTITIOUS_USERS = Object.freeze([
  * @param {{ access: object, credentials: object, password: string, newId: () => string, log?: (line: string) => void,
  *           audit?: { record(entry: object): Promise<object> } | null }} deps
  */
-export async function seedFictitiousUsers({ access, credentials, password, newId, log = () => {}, audit = null }) {
+export async function seedFictitiousUsers({
+  access,
+  credentials,
+  password,
+  newId,
+  log = () => {},
+  audit = null,
+  users = FICTITIOUS_USERS,
+}) {
   const passwordHash = await hashPassword(password); // aplica a política mínima (12+ caracteres)
 
   if ((await access.listProfiles()).length === 0) {
@@ -50,7 +72,7 @@ export async function seedFictitiousUsers({ access, credentials, password, newId
     }
   }
 
-  for (const { login, profile } of FICTITIOUS_USERS) {
+  for (const { login, profile } of users) {
     const existing = await credentials.findByLogin(login);
     const userId = existing?.userId ?? newId();
     await access.saveUser({ id: userId, active: true, profileIds: [officialId.get(profile)] });
@@ -66,6 +88,6 @@ export async function seedFictitiousUsers({ access, credentials, password, newId
   }
 
   log(
-    `Matriz conferida: ${INITIAL_GRANTS.length} permissões iniciais nos ${INITIAL_PROFILES.length} perfis oficiais; ${FICTITIOUS_USERS.length} usuários fictícios.`,
+    `Matriz conferida: ${INITIAL_GRANTS.length} permissões iniciais nos ${INITIAL_PROFILES.length} perfis oficiais; ${users.length} usuários fictícios.`,
   );
 }

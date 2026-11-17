@@ -123,5 +123,36 @@ export function createPrismaCredentialStore({ db }) {
       });
       return rows.map((row) => ({ userId: row.userId, issuedBy: row.issuedBy, issuedAt: iso(row.issuedAt) }));
     },
+
+    /** E9.0.1 (DA-79): aviso a um administrador de que a senha de outro (ou a dele) foi recuperada pelo comando do servidor. */
+    async recordRecoveryNotice({ id, recipientId, recoveredId, recoveredLogin, recoveredAt }) {
+      await db().avisoRecuperacaoSenha.create({
+        data: {
+          id,
+          destinatarioId: recipientId,
+          recuperadoId: recoveredId,
+          recuperadoLogin: recoveredLogin,
+          recuperadoEm: new Date(recoveredAt),
+        },
+      });
+    },
+
+    /** Avisos ainda não confirmados pelo usuário, do mais antigo ao mais novo. */
+    async pendingRecoveryNotices(userId) {
+      const rows = await db().avisoRecuperacaoSenha.findMany({
+        where: { destinatarioId: userId, vistoEm: null },
+        orderBy: [{ recuperadoEm: 'asc' }, { id: 'asc' }],
+      });
+      return rows.map((row) => ({ id: row.id, recoveredLogin: row.recuperadoLogin, recoveredAt: iso(row.recuperadoEm) }));
+    },
+
+    /** Marca o aviso como visto, só se é do usuário e ainda não foi visto. Devolve se marcou. */
+    async markRecoveryNoticeSeen(id, userId, seenAt) {
+      const { count } = await db().avisoRecuperacaoSenha.updateMany({
+        where: { id, destinatarioId: userId, vistoEm: null },
+        data: { vistoEm: new Date(seenAt) },
+      });
+      return count === 1;
+    },
   });
 }

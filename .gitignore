@@ -38,3 +38,6 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 dist/
+
+# Credenciais de QA do localhost (só dev; npm run db:seed:dev). NUNCA versionar
+.qa/

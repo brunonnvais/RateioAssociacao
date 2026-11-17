@@ -358,6 +358,48 @@ async function loginAdmin() {
   if (who.login !== ADMIN || !who.trocaDeSenha) fail(`Sessão do administrador: ${JSON.stringify(who)}`);
 }
 
+/**
+ * E9.0.1 (DA-79): o comando do roteiro (7.1) — simula sem gravar, depois recupera de verdade: a senha anterior deixa de
+ * valer, a nova (do arquivo) entra com troca obrigatória, o aviso aparece em /api/usuarios/me e um arquivo existente é recusado.
+ */
+async function recoveryStep() {
+  const file = 'recuperacao-teste.txt';
+  const recover = (extra = []) =>
+    compose(['run', '--rm', '--no-deps', 'primeiro-acesso', '--recuperar', ADMIN, '--arquivo', `/saida/${file}`, ...extra]);
+  const users = count('users');
+  const simulated = recover();
+  if (!simulated.includes('SIMULAÇÃO') || existsSync(join(dir, 'primeiro-acesso', file))) fail(`A simulação gravou algo: ${simulated}`);
+  ok('passo 7.1: sem --confirmar só simula (nenhum arquivo criado)');
+
+  const previous = /Senha provisória[^:]*: (\S+)/.exec(readFileSync(join(dir, 'primeiro-acesso', 'admin-um.txt'), 'utf8'))?.[1];
+  const done = recover(['--confirmar']);
+  if (!done.includes('Recuperada')) fail(`A recuperação não confirmou: ${done}`);
+  const temporary = /Senha provisória[^:]*: (\S+)/.exec(readFileSync(join(dir, 'primeiro-acesso', file), 'utf8'))?.[1];
+  if (!temporary) fail('O arquivo da recuperação não tem a senha provisória.');
+  if ((await call('POST', '/api/login', { body: { login: ADMIN, password: previous } })).status !== 401) {
+    fail('A senha anterior continuou valendo depois da recuperação.');
+  }
+
+  const login = await call('POST', '/api/login', { body: { login: ADMIN, password: temporary } });
+  if (login.status !== 204) fail(`Login com a senha recuperada: ${login.status}`);
+  const cookie = String(login.headers['set-cookie']?.[0] ?? '').split(';')[0];
+  const who = JSON.parse((await call('GET', '/api/usuarios/me', { cookie })).body);
+  if (!who.trocaDeSenha) fail('Depois da recuperação, a troca de senha deveria ser obrigatória.');
+  if (!who.avisos?.some((notice) => notice.tipo === 'senha-recuperada' && notice.login === ADMIN)) fail('Sem o aviso de senha recuperada.');
+  if (count('users') !== users) fail('A recuperação mudou o número de usuários.');
+  ok('passo 7.1: com --confirmar, a senha anterior deixa de valer, a do arquivo entra com troca obrigatória e o aviso aparece');
+
+  let refused = false;
+  try {
+    recover(['--confirmar']);
+  } catch {
+    refused = true;
+  }
+
+  if (!refused) fail('A recuperação sobrescreveu um arquivo que já existia.');
+  ok('passo 7.1: um arquivo que já existe é recusado (nada é sobrescrito)');
+}
+
 function backupAndRestore(label) {
   const before = existsSync(copias) ? readdirSync(copias).length : 0;
   compose(['run', '--rm', 'copia-agora'], { stdio: 'inherit' });
@@ -465,6 +507,9 @@ try {
     await loginAdmin();
     ok(`depois: versão ${version}; os mesmos ${users} usuários, a trilha inteira e o administrador entra como antes`);
   }
+
+  step('Passo 7.1: recuperar a senha de um administrador pelo comando (E9.0.1, DA-79)');
+  await recoveryStep();
 
   step('Passo 8: logo dos documentos trocado pelo .env');
   copyFileSync(join(root, 'src', 'server', 'assets', 'logo-documentos.png'), join(dir, 'logo', 'logo-teste.png'));
