@@ -45,6 +45,19 @@ operador.
     tocado, sem cópia nova). O proxy gerou um certificado autoassinado novo para `10.100.2.52`. Conferido com um POST num
     caminho inexistente: Origin `10.100.2.52` passa (405), `10.100.2.47` e `localhost` dão 403; faixa e versão
     `checkpoint-e9-approved`. O IP vai ser reservado no DHCP (roteiro de subida, T2, a confirmar).
+  - 17/11/2026: `checkpoint/e9.0.2-approved` (recuperação de senha de administrador pelo comando; a E9.0.1 tinha pacote com
+    defeito e nunca foi instalada), pelo passo 9, autorizado pelo Bruno. Conferências antes:
+    - SHA-256 conferido;
+    - `PULSO_ENDERECO` igual ao IP da estação (`10.100.2.52`);
+    - cópia e restauração testadas (234 linhas).
+
+    Instalação: migração `e9_0_1_avisos_recuperacao` aplicada; `.env`, `certificado`, `logo` e `primeiro-acesso` intactos;
+    serviço de cópia reiniciado (agendador `b3e6ddead1ee`).
+  - 17/11/2026, depois da atualização: a senha de um administrador (o primeiro, que esqueceu a senha definitiva) foi
+    recuperada pelo comando, com autorização do Bruno: simulação e depois `--confirmar` (passo 7.1).
+    - Resultado: provisória de 24 h num arquivo novo em `primeiro-acesso`, que não foi aberto; aviso para os 2
+      administradores; nada em `password_issuances`.
+    - Os arquivos de senha da pasta são apagados depois que o Bruno confirmar o login.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
