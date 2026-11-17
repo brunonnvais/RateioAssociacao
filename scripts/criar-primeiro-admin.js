@@ -14,7 +14,6 @@
 import { closeSync, existsSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/server/config.js';
-import { assertDevRecoveryFile } from './lib/qa-credentials.js';
 import { createPrismaClient, createPrismaContext } from '../src/server/adapters/prisma/prisma-context.js';
 import { createPrismaAccessStore } from '../src/server/adapters/prisma/prisma-access-store.js';
 import { createPrismaCredentialStore } from '../src/server/adapters/prisma/prisma-credential-store.js';
@@ -84,8 +83,11 @@ if (config.environment === 'development' && !/^[a-z0-9_]+_dev$/.test(config.data
 }
 
 // QA da E9.0.1 (Bruno, 17/11/2026): em desenvolvimento, o arquivo da senha só dentro de .qa/ e ignorado pelo Git.
+// E9.0.2: o módulo de QA é carregado SÓ aqui, sob demanda — ele não vai para a imagem do pacote (Dockerfile), e um import no
+// topo derrubava o comando inteiro na homologação (tests/unit/e9-0-2-imagem-imports.test.js).
 if (config.environment === 'development' && recover) {
   try {
+    const { assertDevRecoveryFile } = await import('./lib/qa-credentials.js'); // pulso:somente-dev
     recover = { ...recover, file: assertDevRecoveryFile({ root: fileURLToPath(new URL('../', import.meta.url)), file: recover.file }) };
   } catch (error) {
     console.error('ABORTADO:', error.message);
