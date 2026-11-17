@@ -82,7 +82,7 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Contexto:** o prompt define os perfis, mas não quem são as pessoas.
 - **Proposta:** a matriz da seção 4 do plano.
 - **Perguntas:**
-  - Quem é OPERADOR (Pedro Rocha? um segundo operador?).
+  - Quem é OPERADOR (Pedro? um segundo operador?).
   - Quem é APROVADOR (o gestor da área, patrocinador ainda "em aberto" no PMBOK).
   - Quem é FINANCEIRO e quem é DIRETORIA.
 

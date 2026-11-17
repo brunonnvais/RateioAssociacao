@@ -47,7 +47,9 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
   - no passo 9 do roteiro de subida, conferir que o endereço do `PULSO_ENDERECO` ainda é o desta máquina.
 
 ## Roteiro de subida: requisitos do servidor de produção (Bruno, 16/11/2026)
-Seção 13 nova no roteiro (e no guia .docx), para o pacote do TI de 18/11:
+Seção 13 nova no roteiro (e no guia .docx). **Atualização de 17/11/2026:** a entrega ao TI de 18/11 foi cancelada. A seção passou
+a ser "Requisitos para o pedido de servidor (após a aprovação do Pedro)" (`docs/planos/cronograma-homologacao-producao.md`).
+O conteúdo:
 - servidor ou VM dedicada ao Pulso;
 - no mínimo 16 GB de RAM no total, sendo pelo menos 8 GB livres para o Pulso (seção 0 alinhada em 16/11), justificado pela medição de 16/11/2026: estação a 97%, WSL/Docker com ~12 GB e
   três eventos 2004 em 30 dias;

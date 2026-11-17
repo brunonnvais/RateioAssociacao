@@ -1,6 +1,6 @@
 # Pulso — Roteiro de teste com dados reais (homologação)
 
-Para a equipe que testa na homologação (Bruno, Facilities e Financeiro). Mês de referência: **set/2026**; ago/2026 entra como
+Para quem testa na homologação: o **Pedro**, que testa tudo e aprova, com o Bruno, a Facilities e o Financeiro. Mês de referência: **set/2026**; ago/2026 entra como
 segundo mês se as planilhas chegarem (veja o aviso da seção 3). Instalação: `roteiro-de-subida.md`. Uso do dia a dia: guia do
 operador.
 
@@ -20,8 +20,15 @@ operador.
 
 ## 0. Situação da homologação
 
+- **Caminho até a produção** (Bruno, 17/11/2026; `docs/planos/cronograma-homologacao-producao.md`):
+  1. homologação local na estação do Bruno, em `https://10.100.2.52:8543`;
+  2. testes e aprovação do Pedro, pela rede (seção 0.2);
+  3. pedido de servidor à TI (roteiro de subida, seção 13);
+  4. o Henrique (TI) publica o pacote aprovado.
+
+  **Não há entrega à TI em 18/11/2026.**
 - **Homologação provisória iniciada em 06/11/2026, na estação do Bruno** (Windows com Docker Desktop; roteiro de subida,
-  seção 12), enquanto o servidor está em compras (N2). Pacote `checkpoint/e8.1-approved`, HTTPS na porta 8543 com certificado
+  seção 12), onde fica até a aprovação do Pedro (N2). Pacote `checkpoint/e8.1-approved`, HTTPS na porta 8543 com certificado
   autoassinado até o TI fornecer o da empresa. Cópia cifrada e teste de restauração (passos 5 e 6) feitos em 06/11/2026, antes
   de qualquer dado real. Sem usuário fictício e sem semente: os administradores são o Bruno e o Tadeu (passo 7); os demais
   usuários são pessoas reais, criados pela tela com a aprovação do outro administrador. O cadastro e o mês de set/2026 entram
@@ -79,6 +86,16 @@ Ordem combinada para 09/11/2026: (1) primeiro acesso dos dois administradores, c
 (2) cópia fora da estação e a conferência da H1; (3) criação dos usuários do operador e do aprovador pela tela, com a aprovação
 do outro administrador. Criar usuários não é dado real; o cadastro (P2 em diante) espera a H1 (conferida em 09/11/2026).
 
+### 0.2 Acesso do Pedro pela rede (checklist; o Bruno aplica)
+Nada aqui é executado pela equipe do Pulso: o Bruno aplica cada item na estação e marca.
+
+| ✓ | Item | Como conferir |
+|---|---|---|
+| ☐ | **Firewall do Windows:** regra de entrada só para TCP **8543**, só nos perfis **Domínio** e **Privado** (nunca Público). O Bruno aplica como administrador | `Get-NetFirewallRule -DisplayName 'Pulso homologação HTTPS 8543'` mostra a regra ativa, perfis Domain e Private |
+| ☐ | **Estação sem suspensão** nem hibernação no horário de teste (roteiro de subida, seção 12) | Opções de energia: "Nunca" para suspender com a estação ligada na tomada |
+| ☐ | **Reserva DHCP de 10.100.2.52** para a estação (requisito T2; o Bruno pediu em 17/11/2026, a confirmar) | `Get-NetIPAddress -AddressFamily IPv4` continua mostrando 10.100.2.52 depois de reiniciar |
+| ☐ | **Teste a partir de outra máquina** (a do Pedro): abrir `https://10.100.2.52:8543`, aceitar o aviso do certificado (autoassinado até a TI fornecer o da empresa) e ver a faixa **HOMOLOGAÇÃO** com a versão | A tela de entrada aparece com a faixa; o login do Pedro entra |
+
 ## 1. Pré-requisitos do negócio
 
 Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. **Resposta do Tadeu em 04/11/2026** (e-mail): a coluna
@@ -87,7 +104,7 @@ Pedidos ao Tadeu em **04/11/2026**, com prazo em **06/11/2026**. **Resposta do T
 | # | O que | Quem | Situação | Bloqueia |
 |---|---|---|---|---|
 | N1 | **Usuários e perfis**: nome e e-mail de quem é OPERADOR, APROVADOR, FINANCEIRO e DIRETORIA (DA-33) | Tadeu | **respondido** (fora do repositório) | P1 e T8 (e todo o resto, que precisa de quem opere e aprove) |
-| N2 | **Servidor de homologação** com Docker e o **repositório Git corporativo** (K12) | TI / Tadeu | aguardando ("em processo de compras"). **Provisório em uso desde 06/11/2026**: estação do Bruno (roteiro de subida, seção 12; seção 0 acima) | A instalação (roteiro de subida) e, portanto, todos os passos |
+| N2 | **Servidor** com Docker e o **repositório Git corporativo** (K12) | TI / Tadeu | **pedido só depois da aprovação do Pedro** (Bruno, 17/11/2026), com os requisitos da seção 13 do roteiro de subida; o Henrique publica o pacote aprovado. Até lá, a homologação é na estação do Bruno (roteiro de subida, seção 12; seção 0 acima) | A instalação (roteiro de subida) e, portanto, todos os passos |
 | N3 | **Planilhas de ago e set/2026 dos 5 rateios** (DA-28) | Pedro | **set/2026 recebido** (05/11; conferência offline: G1+G2, gerador, lixo e G3 batem, ± R$ 0,01). **Falta:** ago/2026 e o ABL de set/2026 | T2 (entradas do G3), T9 a T12 e o segundo mês (ago/2026) |
 | N4 | **Cadastro real dos clientes**: razão social, CNPJ, grupo, NF e % de imposto, contato (DA-30) | Facilities / Financeiro | **pendente** (não veio no envio de 05/11) | P2, P3 e, por consequência, P4 a P6 e todos os testes |
 | N5 | **Emissor do orçamento ABL**: razão social, CNPJ, endereço e contato, com o modelo do orçamento (DA-61); **arquivo do logo** (DA-60) | Tadeu | emissor: **recebido** com o modelo do orçamento (05/11; o PDF segue o modelo, DA-61). **Falta o CNPJ** (o orçamento sai sem ele até ser preenchido). Numeração OPS: DA-70. Logo: **decidido**, o da VSA (DA-60) | P6; T5 e T12 (o orçamento ABL); o cabeçalho de todos os PDFs (sem o logo, sai o provisório) |

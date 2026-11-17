@@ -3,6 +3,14 @@
 Versão para o TI do Grupo Serbom. Este texto também gera o documento **Guia-de-instalacao-Pulso-TI.docx** que vai no
 pacote (`npm run guias:docx`). Responsável pelo sistema: **Bruno Novais** (TI). Dúvidas sobre o pacote: com o Bruno.
 
+> **Caminho até a produção** (Bruno, 17/11/2026; `docs/planos/cronograma-homologacao-producao.md`):
+>
+> 1. **Homologação local**, na estação do Bruno (`https://10.100.2.52:8543`, seção 12), atualizada pelo passo 9 a cada versão
+>    aprovada.
+> 2. **Testes e aprovação do Pedro**, pela rede.
+> 3. **Pedido de servidor à TI**, só depois da aprovação do Pedro, com os requisitos da seção 13.
+> 4. **O Henrique (TI) publica o pacote aprovado** no servidor, pelos passos 1 a 8 deste guia.
+
 > **Regras que valem do primeiro ao último dia**
 >
 > 1. **Nenhum dado real** entra antes da **cópia de segurança com a restauração testada** (passo 6).
@@ -327,10 +335,10 @@ completa**, com banco, cópia e administradores próprios, ao lado da primeira:
 4. Os administradores são **pessoas reais** (passo 7). Nenhum usuário fictício.
 5. Terminado o teste, avise o Bruno antes de desligar. Os dados dessa instalação seguem as mesmas regras da primeira.
 
-## 12. Homologação provisória numa estação Windows (enquanto o servidor não chega)
+## 12. Homologação numa estação Windows (até a aprovação do Pedro)
 
-O servidor da homologação está em compras (pré-requisito N2). Para não parar o teste, o Bruno pode pedir a instalação
-**provisória** numa estação Windows 10/11 Pro com Docker Desktop. Os passos são os mesmos (1 a 11); estes cuidados são
+A homologação fica na estação do Bruno até o Pedro aprovar; só depois o servidor é pedido à TI (seção 13). A instalação é
+numa estação Windows 10/11 Pro com Docker Desktop. Os passos são os mesmos (1 a 11); estes cuidados são
 **obrigatórios**, porque o Docker Desktop **só sobe depois que alguém entra no Windows** (achado M4 da revisão da E7):
 
 | ✓ | Cuidado | Por quê |
@@ -355,9 +363,10 @@ cópia de segurança, restaurada **com o Bruno** (que tem a chave do cofre); se 
 Bruno, na hora. Depois, a estação é desligada do teste: `docker compose stop`, e o Bruno combina com o TI o que fazer com o
 disco.
 
-## 13. Requisitos do servidor de produção
+## 13. Requisitos para o pedido de servidor (após a aprovação do Pedro)
 
-O que o TI prepara para a **produção** (prevista para jan/2027). Vale também para o servidor da homologação, quando ele chegar.
+O que vai no pedido de servidor à TI, **depois da aprovação do Pedro**. O Henrique (TI) sobe nele o pacote aprovado, pelos
+passos 1 a 8. A produção está prevista para jan/2027.
 
 | ✓ | Requisito | Por quê |
 |---|---|---|
