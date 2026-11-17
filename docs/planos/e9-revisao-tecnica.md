@@ -63,6 +63,11 @@ como estão, **sem código** até a aprovação do Bruno.
 
 As perguntas ao Pedro que vieram desse fluxo estão no roteiro de teste com dados reais, seção 0.3.
 
+## Pendências baixas
+| # | O quê | Origem |
+|---|---|---|
+| PB-1 | Trocar o `PULSO_DEV_USERS_PASSWORD` do `.env` de desenvolvimento e recarregar a base (`npm run db:preparar:dev`): a senha dos usuários fictícios e de QA apareceu no chat, para o tester, com autorização do Bruno. Só desenvolvimento; a homologação não tem esses usuários | Bruno, 17/11/2026 |
+
 ## Roteiro de subida: requisitos do servidor de produção (Bruno, 16/11/2026)
 Seção 13 nova no roteiro (e no guia .docx). **Atualização de 17/11/2026:** a entrega ao TI de 18/11 foi cancelada. A seção passou
 a ser "Requisitos para o pedido de servidor (após a aprovação do Pedro)" (`docs/planos/cronograma-homologacao-producao.md`).
