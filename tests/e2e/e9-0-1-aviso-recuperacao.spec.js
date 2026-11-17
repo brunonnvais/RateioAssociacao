@@ -34,7 +34,7 @@ test('E9.0.1-AVISO-001: o aviso de senha recuperada aparece em qualquer tela at√
   await page.getByRole('button', { name: 'Acessar' }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  const notice = page.getByRole('alert').filter({ hasText: 'Senha de administrador recuperada' });
+  const notice = page.getByRole('status').filter({ hasText: 'Senha de administrador recuperada' });
   await expect(notice).toContainText(`A senha de ${RECOVERED} foi recuperada pelo comando do servidor em 17/11/2026`);
 
   // outra tela: o aviso continua no alto

@@ -211,3 +211,20 @@ test('REC-007 /api/usuarios/me traz o aviso até a pessoa confirmar; cada um con
   assert.equal((await describe(admin)).avisos.length, 1, 'o aviso do outro administrador continua');
   assert.deepEqual((await describe(await env.idOf('qa.diretoria@exemplo.test'))).avisos, []);
 });
+
+test('REC-008 (revisão, M1) o banco gravou mas o arquivo falhou: a mensagem diz que a senha anterior já não vale', async () => {
+  const env = await setup();
+  const failing = {
+    ...env.deps,
+    writeSecret: () => {
+      throw Object.assign(new Error('sem espaço'), { code: 'ENOSPC' });
+    },
+  };
+  await assert.rejects(recoverAdminPassword({ ...failing, email: ADMIN, file: 'rec.txt', confirm: true }), (error) => {
+    assert.match(error.message, /O BANCO JÁ FOI ALTERADO/);
+    assert.match(error.message, /ENOSPC/);
+    assert.match(error.message, /OUTRO nome de arquivo/);
+    return true;
+  });
+  assert.equal((await env.credentials.findByLogin(ADMIN)).mustChangePassword, true, 'o banco foi alterado');
+});

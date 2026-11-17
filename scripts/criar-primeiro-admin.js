@@ -75,6 +75,12 @@ if (!allowed.includes(config.environment)) {
   process.exit(1);
 }
 
+// Revisão independente da E9.0.1 (M2): em desenvolvimento, só o banco de DEV (*_dev), além da trava geral do db-guard.
+if (config.environment === 'development' && !/^[a-z0-9_]+_dev$/.test(config.database.name)) {
+  console.error(`ABORTADO: em desenvolvimento a recuperação só roda no banco de dev (*_dev); recebido '${config.database.name}'.`);
+  process.exit(1);
+}
+
 const prisma = createPrismaClient(config);
 try {
   const context = createPrismaContext(prisma);

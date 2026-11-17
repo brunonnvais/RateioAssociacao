@@ -103,6 +103,13 @@ test('E9.0.1-REC-INT-001 MySQL + API: recuperação, troca obrigatória, trilha 
   assert.equal(notice.tipo, 'senha-recuperada');
   assert.equal(notice.login, ADMIN);
   const [ownNotice] = recovered.avisos;
+  // revisão (B3): POST de outra origem é recusado (403); com a troca de senha pendente, a confirmação também (403)
+  const foreign = await fetch(`${base}/api/avisos/recuperacao/${encodeURIComponent(notice.id)}/visto`, {
+    method: 'POST',
+    headers: { origin: 'https://outro-site.example', cookie: admin2Session },
+  });
+  assert.equal(foreign.status, 403);
+  assert.equal((await seen(newSession, ownNotice.id)).status, 403, 'troca de senha pendente: só a troca, /me e sair');
   assert.equal((await seen(admin2Session, ownNotice.id)).status, 404);
   assert.equal((await seen(admin2Session, notice.id)).status, 204);
   assert.equal((await seen(admin2Session, notice.id)).status, 404);

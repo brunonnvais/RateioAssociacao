@@ -6,7 +6,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { applyInitialAccessSeed, SYSTEM_PROFILE_KEYS } from '../../src/server/core/access/seed.js';
 import { hashPassword } from '../../src/server/core/auth/password.js';
-import { generateTemporaryPassword, TEMPORARY_PASSWORD_HOURS } from '../../src/server/core/auth/password-policy.js';
+import { generateTemporaryPassword, PASSWORD_HISTORY_SIZE, TEMPORARY_PASSWORD_HOURS } from '../../src/server/core/auth/password-policy.js';
 
 /** No máximo duas pessoas: os dois primeiros administradores. */
 export const MAX_BOOTSTRAP_PEOPLE = 2;
@@ -262,7 +262,9 @@ export async function recoverAdminPassword({
       await credentials.setPassword(userId, {
         passwordHash,
         // o hash anterior entra no histórico (a pessoa não volta a uma senha recente), como na geração pela tela
-        passwordHistory: current.passwordHash ? [current.passwordHash, ...(current.passwordHistory ?? [])].slice(0, 4) : [],
+        passwordHistory: current.passwordHash
+          ? [current.passwordHash, ...(current.passwordHistory ?? [])].slice(0, PASSWORD_HISTORY_SIZE - 1)
+          : [],
         passwordChangedAt: null,
         mustChangePassword: true,
         temporaryPasswordExpiresAt: expiresAt,
@@ -299,10 +301,19 @@ export async function recoverAdminPassword({
     throw error;
   }
 
-  writeSecret(
-    file,
-    `Usuário: ${login}\nSenha provisória (vale ${TEMPORARY_PASSWORD_HOURS} h; troca obrigatória no 1º acesso): ${temporary}\n`,
-  );
+  try {
+    writeSecret(
+      file,
+      `Usuário: ${login}\nSenha provisória (vale ${TEMPORARY_PASSWORD_HOURS} h; troca obrigatória no 1º acesso): ${temporary}\n`,
+    );
+  } catch (error) {
+    // Revisão independente da E9.0.1 (M1): o banco já foi alterado e ninguém conhece a senha nova — dizer isso com clareza.
+    throw new Error(
+      `O BANCO JÁ FOI ALTERADO (a senha anterior não vale mais), mas a senha nova não pôde ser gravada em ${file} (${error.code ?? error.message}). Rode --recuperar de novo com OUTRO nome de arquivo.`,
+      { cause: error },
+    );
+  }
+
   return { email: login, file, simulated: false, expiresAt, notified };
 }
 

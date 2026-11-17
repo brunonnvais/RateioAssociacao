@@ -15,7 +15,7 @@ export function recoveryNoticeBox(user, onSeen) {
   const notices = (user?.avisos ?? []).filter((notice) => notice.tipo === 'senha-recuperada');
   if (notices.length === 0) return null;
 
-  const box = el('section', { class: 'pf-block pf-recovery-notice', role: 'alert', 'aria-labelledby': 'pf-aviso-recuperacao-titulo' });
+  const box = el('section', { class: 'pf-block pf-recovery-notice', role: 'status', 'aria-labelledby': 'pf-aviso-recuperacao-titulo' });
   const list = el('ul', { class: 'pf-list-cards' });
   const removeIfEmpty = () => {
     if (list.children.length === 0) box.remove();
@@ -31,7 +31,14 @@ export function recoveryNoticeBox(user, onSeen) {
     ]);
     button.addEventListener('click', async () => {
       button.disabled = true;
-      const { status: code } = await requestJson('POST', `/api/avisos/recuperacao/${encodeURIComponent(notice.id)}/visto`);
+      // requestJson já devolve status 0 em falha de rede; o try/catch cobre qualquer outra exceção (o botão nunca fica preso).
+      let code;
+      try {
+        ({ status: code } = await requestJson('POST', `/api/avisos/recuperacao/${encodeURIComponent(notice.id)}/visto`));
+      } catch {
+        code = 0;
+      }
+
       if (code === 204 || code === 404) {
         onSeen(notice.id); // 404: já confirmado (outra aba)
         item.remove();

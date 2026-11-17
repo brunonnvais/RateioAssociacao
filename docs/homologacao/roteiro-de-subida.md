@@ -226,6 +226,8 @@ docker compose run --rm --no-deps primeiro-acesso --recuperar <e-mail do adminis
 - **Registro:** a recuperação vai para a trilha ("comando de recuperação no servidor"). **Cada administrador** vê, no próximo
   acesso, o aviso "A senha de … foi recuperada pelo comando do servidor em …", até clicar em "Entendi".
 - **Por que `--no-deps`:** o banco já está no ar e atualizado, então não é preciso rodar de novo a preparação nem a migração.
+- **Se aparecer "O BANCO JÁ FOI ALTERADO… a senha nova não pôde ser gravada":** a senha anterior já não vale. Rode o comando
+  de novo, com `--confirmar` e **outro** nome de arquivo.
 
 ## 8. Logo dos documentos (opcional)
 

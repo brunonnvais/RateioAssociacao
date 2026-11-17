@@ -12,7 +12,12 @@ import { defineGrid, parseGridQuery, projectRow } from '../grid/grid.js';
 import { countMatching, pageOf } from '../grid/in-memory.js';
 import { LOGIN_MAX_LENGTH, normalizeLogin } from '../auth/authentication-service.js';
 import { hashPassword } from '../auth/password.js';
-import { TEMPORARY_PASSWORD_HOURS, TEMPORARY_PASSWORD_WATCH_DAYS, generateTemporaryPassword } from '../auth/password-policy.js';
+import {
+  PASSWORD_HISTORY_SIZE,
+  TEMPORARY_PASSWORD_HOURS,
+  TEMPORARY_PASSWORD_WATCH_DAYS,
+  generateTemporaryPassword,
+} from '../auth/password-policy.js';
 
 const MODULE = 'users';
 const ACCESS_ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'access' })] });
@@ -290,7 +295,9 @@ export function createUserAdminService({
         if (user.active !== true) throw new ValidationError('inactive-user', 'O usuário está inativo: reative-o antes de gerar a senha.');
         await credentials.setPassword(userId, {
           passwordHash,
-          passwordHistory: account.passwordHash ? [account.passwordHash, ...(account.passwordHistory ?? [])].slice(0, 4) : [],
+          passwordHistory: account.passwordHash
+            ? [account.passwordHash, ...(account.passwordHistory ?? [])].slice(0, PASSWORD_HISTORY_SIZE - 1)
+            : [],
           passwordChangedAt: null,
           mustChangePassword: true,
           temporaryPasswordExpiresAt: expiresAt,

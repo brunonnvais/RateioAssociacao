@@ -924,6 +924,13 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   comando só torna rastreável o que, sem ele, exigiria mexer no banco à mão.
 - **Não grava em `password_issuances`:** nenhuma pessoa viu a senha. A guarda do arquivo é a da pasta `primeiro-acesso`
   (roteiro, passo 7), e o arquivo é apagado no mesmo dia.
+- **Também em desenvolvimento:** só o `--recuperar`, e só num banco `*_dev`, para o QA no localhost (`npm run qa:recuperar`).
+  A criação inicial e o `--renovar` continuam só em homologação e produção.
+- **Limites aceitos (revisão independente, 17/11/2026):**
+  - a tabela de avisos não tem gatilho contra exclusão;
+  - o "Entendi" marca o aviso como visto, mas não vai para a trilha. A recuperação em si vai.
+  - Se o arquivo não puder ser gravado depois do banco, o comando diz que o banco já foi alterado e pede para repetir com
+    outro nome de arquivo.
 
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
