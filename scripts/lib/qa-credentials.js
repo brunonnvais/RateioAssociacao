@@ -3,7 +3,7 @@
 // A senha nunca vai para a tela nem para o log.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 export const QA_CREDENTIALS_FILE = join('.qa', 'credenciais-qa.txt');
 
@@ -32,6 +32,26 @@ export function writeQaCredentials({ root, users, password, url, version, now = 
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, qaCredentialsText({ users, password, url, version, now }), { mode: 0o600 });
   return file;
+}
+
+/**
+ * E9.0.1 (Bruno, 17/11/2026): em desenvolvimento, o arquivo da senha do --recuperar só pode ficar DENTRO de .qa/ e ignorado
+ * pelo Git (achado do QA: no Bash, ".qa\arquivo" virou ".qaarquivo" na raiz do repositório). Devolve o caminho absoluto.
+ */
+export function assertDevRecoveryFile({ root, file, isIgnored = gitIgnores }) {
+  const target = resolve(root, file);
+  const inside = relative(join(root, '.qa'), target);
+  if (!inside || inside.startsWith('..') || isAbsolute(inside)) {
+    throw new Error(
+      `Em desenvolvimento, o arquivo da senha precisa ficar dentro de .qa/ (recebido "${file}"). Use barra normal: .qa/nome.txt`,
+    );
+  }
+
+  if (!isIgnored(root, relative(root, target))) {
+    throw new Error(`${relative(root, target)} não está no .gitignore: nada foi recuperado.`);
+  }
+
+  return target;
 }
 
 function gitIgnores(root, path) {

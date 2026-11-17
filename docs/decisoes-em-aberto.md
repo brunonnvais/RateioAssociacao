@@ -924,7 +924,8 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   comando só torna rastreável o que, sem ele, exigiria mexer no banco à mão.
 - **Não grava em `password_issuances`:** nenhuma pessoa viu a senha. A guarda do arquivo é a da pasta `primeiro-acesso`
   (roteiro, passo 7), e o arquivo é apagado no mesmo dia.
-- **Também em desenvolvimento:** só o `--recuperar`, e só num banco `*_dev`, para o QA no localhost (`npm run qa:recuperar`).
+- **Também em desenvolvimento:** só o `--recuperar`, só num banco `*_dev` e com o arquivo **dentro de `.qa/`** (ignorado pelo
+  Git; conferido antes, como no seed), para o QA no localhost (`npm run qa:recuperar`).
   A criação inicial e o `--renovar` continuam só em homologação e produção.
 - **Limites aceitos (revisão independente, 17/11/2026):**
   - a tabela de avisos não tem gatilho contra exclusão;

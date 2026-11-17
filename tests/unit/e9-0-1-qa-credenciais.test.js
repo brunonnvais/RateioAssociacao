@@ -44,3 +44,20 @@ test('QA-003: sem a pasta no .gitignore, nada é gravado; com ela, grava', () =>
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('QA-004 (QA de 17/11) em dev, o arquivo do --recuperar só dentro de .qa/ e ignorado pelo Git', async () => {
+  const { assertDevRecoveryFile } = await import('../../scripts/lib/qa-credentials.js');
+  const root = join(tmpdir(), 'pulso-raiz');
+  const ignored = () => true;
+  assert.equal(assertDevRecoveryFile({ root, file: '.qa/rec.txt', isIgnored: ignored }), join(root, '.qa', 'rec.txt'));
+  assert.equal(
+    assertDevRecoveryFile({ root, file: join(root, '.qa', 'sub', 'rec.txt'), isIgnored: ignored }),
+    join(root, '.qa', 'sub', 'rec.txt'),
+  );
+  // o caso real: no Bash, ".qa\rec.txt" chegou como ".qarec.txt" (na raiz)
+  for (const file of ['.qarec.txt', 'rec.txt', '.qa', '.qa/../rec.txt', 'docs/rec.txt', join(tmpdir(), 'rec.txt')]) {
+    assert.throws(() => assertDevRecoveryFile({ root, file, isIgnored: ignored }), /dentro de \.qa\//, file);
+  }
+
+  assert.throws(() => assertDevRecoveryFile({ root, file: '.qa/rec.txt', isIgnored: () => false }), /não está no \.gitignore/);
+});
