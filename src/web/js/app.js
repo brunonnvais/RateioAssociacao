@@ -5,6 +5,7 @@ import { el } from './dom.js';
 import { stateView } from './components/state.js';
 import { createStatusRegion } from './components/form-status.js';
 import { passwordIssuanceNotice } from './components/password-notice.js';
+import { recoveryNoticeBox } from './components/recovery-notice.js';
 import { documentTitle, LOGIN_PATH, resolveRoute } from './routes.js';
 import { fetchCurrentUser, logout, SESSION_CHECK_EVENT, SESSION_ENDED_EVENT } from './api.js';
 import { loginPage } from './pages/login.js';
@@ -168,7 +169,14 @@ function render() {
       return message;
     },
   };
-  main.replaceChildren(...pages[route.page](route, context));
+  // E9.0.1 (DA-79): aviso de senha de administrador recuperada, no alto de qualquer tela até a pessoa confirmar.
+  const recovery =
+    currentUser && !route.public && !currentUser.trocaDeSenha
+      ? recoveryNoticeBox(currentUser, (id) => {
+          if (currentUser) currentUser = { ...currentUser, avisos: (currentUser.avisos ?? []).filter((notice) => notice.id !== id) };
+        })
+      : null;
+  main.replaceChildren(...(recovery ? [recovery] : []), ...pages[route.page](route, context));
   document.title = documentTitle(route);
   renderUser();
   for (const link of document.querySelectorAll('.pf-nav a')) {

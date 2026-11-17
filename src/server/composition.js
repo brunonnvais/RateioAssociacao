@@ -359,6 +359,7 @@ export function composeApp({ prisma, logger, config }) {
       publicOrigin: config.auth.publicOrigin,
       accountService,
       passwordClock,
+      recoveryNotices: credentials, // E9.0.1 (DA-79): confirmação do aviso de senha recuperada
     },
   });
   return app;

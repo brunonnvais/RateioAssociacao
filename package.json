@@ -27,6 +27,7 @@
     "db:generate": "prisma generate --no-hints",
     "db:seed:dev": "node --env-file-if-exists=.env scripts/dev-seed.js",
     "db:preparar:dev": "npm run db:migrate && npm run db:seed:dev",
+    "qa:recuperar": "node --env-file-if-exists=.env scripts/criar-primeiro-admin.js --recuperar",
     "pacote:ti": "node scripts/montar-pacote-ti.js",
     "pacote:testar": "node scripts/testar-pacote-ti.js",
     "guias:docx": "node scripts/gerar-guias-docx.js",

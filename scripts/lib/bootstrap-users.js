@@ -4,7 +4,7 @@
 // transação; cada pessoa com a senha provisória no próprio arquivo (nunca na tela) e troca obrigatória no 1º acesso.
 // Fica na trilha como "comando de inicialização no servidor".
 import { randomInt, randomUUID } from 'node:crypto';
-import { applyInitialAccessSeed } from '../../src/server/core/access/seed.js';
+import { applyInitialAccessSeed, SYSTEM_PROFILE_KEYS } from '../../src/server/core/access/seed.js';
 import { hashPassword } from '../../src/server/core/auth/password.js';
 import { generateTemporaryPassword, TEMPORARY_PASSWORD_HOURS } from '../../src/server/core/auth/password-policy.js';
 
@@ -156,7 +156,10 @@ export async function renewBootstrapPassword({
   if (!user || !createdByCommand) throw new Error('Este e-mail não é de uma das pessoas criadas pelo comando inicial.');
   if (user.active !== true) throw new Error('A pessoa está inativa: nada foi renovado.');
   if (account.mustChangePassword !== true) {
-    throw new Error('A pessoa já tem senha definitiva: ela usa "Esqueci a senha" na tela de entrada. Nada foi renovado.');
+    // E9.0.1: o sistema não tem "esqueci a senha" (DA-29); a mensagem indica os caminhos que existem.
+    throw new Error(
+      'A pessoa já tem senha definitiva: se for administrador, use --recuperar (roteiro, passo 7); senão, outro administrador gera a senha provisória na tela Usuários. Nada foi renovado.',
+    );
   }
 
   const reservation = reserveFiles([file]);
@@ -197,6 +200,131 @@ export async function renewBootstrapPassword({
     `Usuário: ${login}\nSenha provisória (vale ${TEMPORARY_PASSWORD_HOURS} h; troca obrigatória no 1º acesso): ${temporary}\n`,
   );
   return { email: login, file, expiresAt };
+}
+
+/**
+ * E9.0.1 (DA-79): recupera a senha de um ADMINISTRADOR ATIVO pelo comando do servidor — para quem esqueceu a senha definitiva
+ * (sem "esqueci a senha", DA-29) sem criar as travas de decisão da geração pela tela (ninguém viu a senha: nada em
+ * password_issuances). Senha provisória de 24 h num arquivo NOVO, troca obrigatória, sessões derrubadas, hash anterior no
+ * histórico, trilha (origin 'server-recovery') e um aviso a cada administrador ativo, tudo na mesma transação.
+ * Sem `confirm`, só simula: confere tudo e devolve o que faria, sem gravar nada nem criar o arquivo.
+ * @param {{ access: object, credentials: object, audit: { record(entry: object): Promise<object> },
+ *           transaction: (work: () => Promise<void>) => Promise<void>, email: string, file: string, confirm?: boolean,
+ *           writeSecret: (file: string, content: string) => void, reserveFiles?: (files: string[]) => { release(): void },
+ *           fileAvailable?: (file: string) => boolean, newId?: () => string, now?: () => Date,
+ *           random?: (max: number) => number }} deps
+ * @returns {Promise<{ email: string, file: string, simulated: boolean, expiresAt: string|null, notified: number }>}
+ */
+export async function recoverAdminPassword({
+  access,
+  credentials,
+  audit,
+  transaction,
+  email,
+  file,
+  confirm = false,
+  writeSecret,
+  reserveFiles = () => ({ release() {} }),
+  fileAvailable = () => true,
+  newId = randomUUID,
+  now = () => new Date(),
+  random = randomInt,
+}) {
+  const login = String(email ?? '')
+    .trim()
+    .toLowerCase();
+  if (!EMAIL.test(login) || !file) throw new Error('Informe --recuperar <e-mail> e --arquivo <arquivo novo da senha>.');
+
+  const admins = await activeAdminIds(access);
+  const account = await credentials.findByLogin(login);
+  const userId = account?.userId ?? null;
+  // Mesma mensagem para "não existe", "inativo" e "não é administrador": o comando não revela quem existe.
+  if (!userId || !admins.includes(userId)) throw new Error('Este e-mail não é de um administrador ativo: nada foi recuperado.');
+  if (!fileAvailable(file)) throw new Error(`O arquivo ${file} já existe: escolha um nome novo. Nada foi recuperado.`);
+
+  if (!confirm) return { email: login, file, simulated: true, expiresAt: null, notified: admins.length };
+
+  const reservation = reserveFiles([file]);
+  const temporary = generateTemporaryPassword(random);
+  const at = now();
+  const expiresAt = new Date(at.getTime() + TEMPORARY_PASSWORD_HOURS * 3_600_000).toISOString();
+  let notified = 0;
+  try {
+    await transaction(async () => {
+      // de novo, dentro da transação: a pessoa pode ter saído do ADMIN ou sido inativada entre a conferência e a gravação
+      const recipients = await activeAdminIds(access);
+      const current = await credentials.findByLogin(login);
+      if (!current || current.userId !== userId || !recipients.includes(userId)) {
+        throw new Error('Este e-mail não é de um administrador ativo: nada foi recuperado.');
+      }
+
+      const passwordHash = await hashPassword(temporary);
+      await credentials.setPassword(userId, {
+        passwordHash,
+        // o hash anterior entra no histórico (a pessoa não volta a uma senha recente), como na geração pela tela
+        passwordHistory: current.passwordHash ? [current.passwordHash, ...(current.passwordHistory ?? [])].slice(0, 4) : [],
+        passwordChangedAt: null,
+        mustChangePassword: true,
+        temporaryPasswordExpiresAt: expiresAt,
+      });
+      await credentials.bumpSessionVersion(userId); // todas as sessões abertas caem
+      await audit.record({
+        actorUserId: 'sistema-recuperacao',
+        operation: 'update',
+        entityType: 'user',
+        entityId: userId,
+        before: { passwordState: current.mustChangePassword ? 'temporary' : 'final' },
+        after: {
+          passwordState: 'temporary',
+          temporaryPasswordExpiresAt: expiresAt,
+          password: 'provisória gerada pelo comando de recuperação no servidor',
+        },
+        correlationId: `recuperacao-${newId()}`,
+        context: { actorLogin: 'comando de recuperação no servidor', origin: 'server-recovery', exception: 'DA-79' },
+      });
+      for (const recipientId of recipients) {
+        await credentials.recordRecoveryNotice({
+          id: newId(),
+          recipientId,
+          recoveredId: userId,
+          recoveredLogin: login,
+          recoveredAt: at.toISOString(),
+        });
+      }
+
+      notified = recipients.length;
+    });
+  } catch (error) {
+    reservation.release();
+    throw error;
+  }
+
+  writeSecret(
+    file,
+    `Usuário: ${login}\nSenha provisória (vale ${TEMPORARY_PASSWORD_HOURS} h; troca obrigatória no 1º acesso): ${temporary}\n`,
+  );
+  return { email: login, file, simulated: false, expiresAt, notified };
+}
+
+/** Usuários ativos no perfil ADMIN ativo (pela identidade técnica do perfil, nunca pelo código visível). */
+async function activeAdminIds(access) {
+  const admin = (await access.listProfiles()).find((profile) => profile.systemKey === SYSTEM_PROFILE_KEYS.admin);
+  if (!admin || admin.active !== true) return [];
+  return (await access.listUsers()).filter((user) => user.active === true && user.profileIds.includes(admin.id)).map((user) => user.id);
+}
+
+/** "--recuperar <e-mail> --arquivo <arquivo> [--confirmar]". Devolve null se não for a recuperação. */
+export function parseRecoverArgs(argv) {
+  if (argv[0] !== '--recuperar') return null;
+  const [, email, flag, file, ...rest] = argv;
+  const confirm = rest.length === 1 && rest[0] === '--confirmar';
+  if (!email || email.startsWith('--') || flag !== '--arquivo' || !file || file.startsWith('--') || (rest.length > 0 && !confirm)) {
+    throw new Error(
+      'Uso da recuperação: --recuperar <e-mail> --arquivo <arquivo novo da senha> [--confirmar] (sem --confirmar, só simula).',
+    );
+  }
+
+  return { email, file, confirm };
 }
 
 /** "--renovar <e-mail> --arquivo <arquivo>" (só esses dois, nessa ordem). Devolve null se não for a renovação. */

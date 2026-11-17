@@ -97,6 +97,7 @@ test('HTTP-AUTH-TC-002 /api/usuarios/me: 401 sem sessão; 200 com login e perfis
       profiles: [{ code: 'OPERADOR', name: 'Operador (Facilities)' }],
       permissions: [],
       senhaProvisoria: null, // E9 (1.1): sem provisória pendente, sem o aviso de quem a gerou
+      avisos: [], // E9.0.1 (DA-79): sem senha de administrador recuperada pelo comando
       trocaDeSenha: null, // nada a trocar
     });
     assert.ok(!JSON.stringify(body).includes('scrypt'));

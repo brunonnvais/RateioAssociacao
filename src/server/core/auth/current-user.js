@@ -29,6 +29,15 @@ export function createCurrentUserReader({ accessStore, credentials, authorizer }
     const senhaProvisoria = last
       ? { geradaPor: (await credentials.findLoginByUserId(last.issuedBy)) ?? '(usuário removido)', em: last.issuedAt }
       : null;
-    return { id: user.id, login, profiles, permissions: await authorizer.permissionsOf({ userId }), senhaProvisoria };
+    // E9.0.1 (DA-79): avisos de senha de administrador recuperada pelo comando do servidor, até a pessoa confirmar.
+    const avisos = credentials.pendingRecoveryNotices
+      ? (await credentials.pendingRecoveryNotices(userId)).map((notice) => ({
+          id: notice.id,
+          tipo: 'senha-recuperada',
+          login: notice.recoveredLogin,
+          em: notice.recoveredAt,
+        }))
+      : [];
+    return { id: user.id, login, profiles, permissions: await authorizer.permissionsOf({ userId }), senhaProvisoria, avisos };
   };
 }

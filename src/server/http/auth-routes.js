@@ -8,6 +8,8 @@ import { passwordChangeReason } from '../core/auth/password-policy.js';
 import { ValidationError } from '../core/shared/errors.js';
 
 /** Enquanto a senha precisa ser trocada (provisória ou 90 dias), só estas chamadas passam (o resto responde 403). */
+// E9.0.1 (DA-79): POST /api/avisos/recuperacao/<id>/visto
+const NOTICE_SEEN = /^\/api\/avisos\/recuperacao\/([0-9a-zA-Z-]{1,36})\/visto$/;
 const ALLOWED_DURING_PASSWORD_CHANGE = new Set(['/api/usuarios/me', '/api/logout', '/api/senha', '/api/ambiente']);
 
 /** Prefixo __Host-: só aceito com Secure, Path=/ e sem Domain — outro subdomínio não consegue gravar nem trocar o cookie. */
@@ -75,6 +77,7 @@ export function createAuthMiddleware({
   publicOrigin = null,
   accountService = null,
   passwordClock = () => new Date(),
+  recoveryNotices = null,
 }) {
   const setSession = (response, session) => response.append('Set-Cookie', sessionCookie(sessions.issue(session), sessions.ttlSeconds));
   const clearSession = (response) => response.append('Set-Cookie', sessionCookie('', 0));
@@ -151,6 +154,23 @@ export function createAuthMiddleware({
         throw error;
       }
     }
+  }
+
+  /** E9.0.1 (DA-79): a pessoa confirma que viu o aviso de senha recuperada; só o próprio aviso, uma vez. */
+  async function acknowledgeNotice(response, id) {
+    const identity = response.locals.identity;
+    if (!identity) {
+      sendJson(response, 401, { error: 'Sessão expirada ou inexistente. Faça login.' });
+      return;
+    }
+
+    if (!(await recoveryNotices.markRecoveryNoticeSeen(id, identity.userId, passwordClock().toISOString()))) {
+      sendJson(response, 404, { error: 'Aviso não encontrado.' });
+      return;
+    }
+
+    logger.info('Aviso de senha recuperada confirmado.', { userId: identity.userId, correlationId: response.locals.correlationId });
+    response.status(204).end();
   }
 
   async function me(response) {
@@ -261,6 +281,8 @@ export function createAuthMiddleware({
       await me(response);
     } else if (accountService && path === '/api/senha' && request.method === 'POST') {
       await changePassword(request, response);
+    } else if (recoveryNotices && request.method === 'POST' && NOTICE_SEEN.test(path)) {
+      await acknowledgeNotice(response, NOTICE_SEEN.exec(path)[1]);
     } else {
       next();
     }
