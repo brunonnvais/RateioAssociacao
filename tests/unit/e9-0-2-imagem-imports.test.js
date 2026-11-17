@@ -81,3 +81,50 @@ test('IMG-004 leitura das linhas COPY do Dockerfile (arquivo, pasta, vários par
     { source: 'src', target: 'src', many: false },
   ]);
 });
+
+test('IMG-005 (revisão, M1) tudo o que o compose, o CMD e os lançadores chamam por caminho está na imagem', async () => {
+  const { entryPoints } = await import('../helpers/imagem-imports.js');
+  const files = imageFiles(root, dockerfile);
+  const launchers = [...files].filter(([imagePath]) => imagePath.startsWith('pacote/')).map(([, repoPath]) => read(repoPath));
+  const entries = entryPoints([read('deploy/pacote-ti/docker-compose.homolog.yml'), dockerfile, ...launchers]);
+  for (const expected of [
+    'pacote/segredos.mjs',
+    'pacote/migrar.mjs',
+    'pacote/proxy-https.mjs',
+    'pacote/com-segredos.mjs',
+    'pacote/iniciar-app.mjs',
+    'scripts/criar-primeiro-admin.js',
+    'scripts/db-migrate.js',
+    'src/server/index.js',
+  ]) {
+    assert.ok(entries.includes(expected), `ponto de entrada não encontrado nos textos: ${expected}`);
+  }
+
+  assert.deepEqual(
+    entries.filter((entry) => !files.has(entry)),
+    [],
+    'ponto de entrada fora da imagem',
+  );
+  // e o caso que escapava antes: sem a linha COPY do db-migrate.js, o teste acusa
+  const without = imageFiles(root, dockerfile.replace(/^COPY scripts\/db-migrate\.js .*$/m, ''));
+  assert.deepEqual(
+    entries.filter((entry) => !without.has(entry)),
+    ['scripts/db-migrate.js'],
+  );
+});
+
+test('IMG-006 (revisão, B4) prova sintética, sem depender da tag: import estático no topo de um módulo fora da imagem', () => {
+  const files = new Map([
+    ['scripts/criar-primeiro-admin.js', 'cmd.js'],
+    ['scripts/lib/bootstrap-users.js', 'boot.js'],
+  ]);
+  const source = {
+    'cmd.js':
+      "import { recoverAdminPassword } from './lib/bootstrap-users.js';\nimport { assertDevRecoveryFile } from './lib/qa-credentials.js';",
+    'boot.js': '',
+  };
+  assert.deepEqual(
+    missingImageImports(files, (path) => source[path]),
+    ['cmd.js importa ./lib/qa-credentials.js → /app/scripts/lib/qa-credentials.js, que a imagem não recebe'],
+  );
+});

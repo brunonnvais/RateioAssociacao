@@ -75,3 +75,15 @@ export function missingImageImports(files, read, aliases = []) {
 
   return problems;
 }
+
+const ENTRY = /['"]((?:scripts|src|pacote)\/[^'"\s]+\.m?js)['"]/g;
+
+/**
+ * Revisão da E9.0.2 (M1): arquivos chamados por CAMINHO EM TEXTO — command/entrypoint do compose, CMD do Dockerfile e os
+ * spawn dos lançadores (ex.: pacote/migrar.mjs → scripts/db-migrate.js). O regex de import não os vê.
+ * @param {string[]} texts textos onde procurar (compose, Dockerfile, lançadores)
+ * @returns {string[]} caminhos na imagem (relativos a /app), sem repetição
+ */
+export function entryPoints(texts) {
+  return [...new Set(texts.flatMap((text) => [...text.matchAll(ENTRY)].map((match) => match[1])))].sort();
+}
