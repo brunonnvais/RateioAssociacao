@@ -16,7 +16,7 @@
     "test": "npm run test:unit",
     "test:unit": "node --test \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\" \"tests/aceite/*.test.js\"",
     "test:cobertura": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=92 \"tests/unit/**/*.test.js\" \"tests/oraculo/*.test.js\" \"tests/aceite/*.test.js\"",
-    "test:integration": "node scripts/prisma-generate-if-needed.js && node --env-file-if-exists=.env --test \"tests/integration/**/*.test.js\"",
+    "test:integration": "node scripts/prisma-generate-if-needed.js && node --env-file-if-exists=.env --test --test-concurrency=4 \"tests/integration/**/*.test.js\"",
     "test:e2e": "playwright test",
     "secrets:scan": "node scripts/secret-scan.js",
     "audit": "node scripts/audit-check.js",
