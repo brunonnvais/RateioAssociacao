@@ -90,6 +90,13 @@ operador.
     nada em `password_issuances`. O arquivo é apagado depois do primeiro acesso do Pedro.
   - 18/11/2026: criação do Jhony (APROVADOR) só **simulada** (com um e-mail fictício: o perfil passa nas conferências e nada
     foi gravado). Fica para quando o Bruno passar o e-mail.
+  - 18/11/2026, tarde: conferência só leitura (`pulso_app`, READ ONLY, e logs do app): o Pedro **ainda não entrou** (senha
+    provisória, nenhum login dele, nenhum login recusado). Ele tentou abrir o endereço na máquina dele e deu tempo esgotado:
+    a regra do firewall aceitava só a sub-rede da estação (`LocalSubnet` = 10.100.2.0/23) e a máquina dele está em outra
+    faixa. **O Bruno, como administrador, mudou o escopo da regra** `Pulso homologacao - HTTPS 8543 (rede interna)` para
+    `10.0.0.0/8, 192.168.0.0/16`, igual à regra do PeopleFlow (8443); perfil Domínio e porta 8543 sem mudança. Conferido:
+    regra ativa com o escopo novo e a 8543 responde pelo IP da estação. Para voltar:
+    `Set-NetFirewallRule -DisplayName 'Pulso homologacao - HTTPS 8543 (rede interna)' -RemoteAddress LocalSubnet`.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
@@ -116,7 +123,7 @@ Nada aqui é executado pela equipe do Pulso: o Bruno aplica cada item na estaç�
 
 | ✓ | Item | Como conferir |
 |---|---|---|
-| ✓ | **Firewall do Windows: regra já aplicada** (conferida em 17/11/2026, sem criar nem alterar regra). Nome: `Pulso homologacao - HTTPS 8543 (rede interna)`. Entrada, Permitir, TCP **8543**, perfil **Domínio** (a placa Ethernet está no perfil de domínio), escopo **LocalSubnet** (só a sub-rede local). É a única regra de entrada que abre a 8543. Para desfazer (como administrador): `Remove-NetFirewallRule -DisplayName 'Pulso homologacao - HTTPS 8543 (rede interna)'` | `netsh advfirewall firewall show rule name="Pulso homologacao - HTTPS 8543 (rede interna)" verbose` mostra a regra habilitada, perfil Domínio, RemoteIP LocalSubnet |
+| ✓ | **Firewall do Windows: regra já aplicada** (conferida em 17/11/2026, sem criar nem alterar regra). Nome: `Pulso homologacao - HTTPS 8543 (rede interna)`. Entrada, Permitir, TCP **8543**, perfil **Domínio** (a placa Ethernet está no perfil de domínio), escopo **LocalSubnet** (só a sub-rede local; em 18/11 mudou para `10.0.0.0/8, 192.168.0.0/16`, ver o registro de 18/11 no início do roteiro). É a única regra de entrada que abre a 8543. Para desfazer (como administrador): `Remove-NetFirewallRule -DisplayName 'Pulso homologacao - HTTPS 8543 (rede interna)'` | `netsh advfirewall firewall show rule name="Pulso homologacao - HTTPS 8543 (rede interna)" verbose` mostra a regra habilitada, perfil Domínio, RemoteIP LocalSubnet |
 | ☐ | **Estação sem suspensão** nem hibernação no horário de teste (roteiro de subida, seção 12) | Opções de energia: "Nunca" para suspender com a estação ligada na tomada |
 | ☐ | **Reserva DHCP de 10.100.2.52** para a estação (requisito T2; o Bruno pediu em 17/11/2026, a confirmar) | `Get-NetIPAddress -AddressFamily IPv4` continua mostrando 10.100.2.52 depois de reiniciar |
 | ☐ | **Teste a partir de outra máquina** (a do Pedro): abrir `https://10.100.2.52:8543`, aceitar o aviso do certificado (autoassinado até a TI fornecer o da empresa) e ver a faixa **HOMOLOGAÇÃO** com a versão | A tela de entrada aparece com a faixa; o login do Pedro entra |
