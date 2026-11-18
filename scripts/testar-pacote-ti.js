@@ -6,6 +6,7 @@
 // antigo primeiro e ATUALIZA para o novo como no passo 9, conferindo que os dados ficam. No fim apaga só o que criou.
 // E7.1: antes, confere que nenhum arquivo de texto do pacote tem CRLF e roda o apêndice Linux do roteiro num container Linux.
 // E8.3: e simula 4 noites do agendador da cópia de segurança (uma cópia por noite, com o relógio atrasado ou adiantado).
+// E9.1: e o passo 7.2 (--criar-usuario).
 // E8.4: confere pelo log que o agendador em execução é o do pacote (na subida e, no passo 9, depois do reinício do roteiro).
 // Uso: npm run pacote:testar [-- --atualizar-de dist/Pulso-homologacao-anterior] [--manter] [--porta 8643]
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -400,6 +401,69 @@ async function recoveryStep() {
   ok('passo 7.1: um arquivo que já existe é recusado (nada é sobrescrito)');
 }
 
+/**
+ * E9.1 (DA-80): o comando do roteiro (7.2) — cria um usuário (não administrador) sem a fila: simula sem gravar; recusa o
+ * ADMIN; com --confirmar, a pessoa entra com a senha do arquivo (troca obrigatória) e cada administrador vê o aviso.
+ */
+async function createUserStep() {
+  const file = 'pessoa-teste.txt';
+  const person = 'pessoa.teste@exemplo.com.br';
+  const create = (groups, extra = []) =>
+    compose([
+      'run',
+      '--rm',
+      '--no-deps',
+      'primeiro-acesso',
+      '--criar-usuario',
+      person,
+      '--nome',
+      'Pessoa Teste',
+      '--perfis',
+      groups,
+      '--arquivo',
+      `/saida/${file}`,
+      ...extra,
+    ]);
+  const users = count('users');
+  const simulated = create('OPERADOR,DIRETORIA');
+  if (!simulated.includes('SIMULAÇÃO') || existsSync(join(dir, 'primeiro-acesso', file)) || count('users') !== users) {
+    fail(`A simulação da criação gravou algo: ${simulated}`);
+  }
+
+  ok('passo 7.2: sem --confirmar só simula (nenhum usuário nem arquivo criado)');
+  let refused = false;
+  try {
+    create('ADMIN', ['--confirmar']);
+  } catch {
+    refused = true;
+  }
+
+  if (!refused || count('users') !== users) fail('A criação de um ADMIN pelo comando não foi recusada.');
+  ok('passo 7.2: o perfil ADMIN é recusado (administrador só pela tela)');
+
+  const done = create('OPERADOR,DIRETORIA', ['--confirmar']);
+  if (!done.includes('Criado:') || !done.includes('Vence em')) fail(`A criação não confirmou: ${done}`);
+  if (count('users') !== users + 1) fail('A criação não acrescentou um usuário.');
+  const temporary = /Senha provisória[^:]*: (\S+)/.exec(readFileSync(join(dir, 'primeiro-acesso', file), 'utf8'))?.[1];
+  if (!temporary) fail('O arquivo da criação não tem a senha provisória.');
+  const login = await call('POST', '/api/login', { body: { login: person, password: temporary } });
+  if (login.status !== 204) fail(`Login da pessoa criada pelo comando: ${login.status}`);
+  const cookie = String(login.headers['set-cookie']?.[0] ?? '').split(';')[0];
+  const who = JSON.parse((await call('GET', '/api/usuarios/me', { cookie })).body);
+  if (!who.trocaDeSenha) fail('A pessoa criada pelo comando deveria trocar a senha no 1º acesso.');
+  const adminPassword = /Senha provisória[^:]*: (\S+)/.exec(
+    readFileSync(join(dir, 'primeiro-acesso', 'recuperacao-teste.txt'), 'utf8'),
+  )?.[1];
+  const admin = await call('POST', '/api/login', { body: { login: ADMIN, password: adminPassword } });
+  const adminCookie = String(admin.headers['set-cookie']?.[0] ?? '').split(';')[0];
+  const adminView = JSON.parse((await call('GET', '/api/usuarios/me', { cookie: adminCookie })).body);
+  if (!adminView.avisos?.some((notice) => notice.tipo === 'usuario-criado' && notice.login === person)) {
+    fail('O administrador não recebeu o aviso "usuário criado pelo comando do servidor".');
+  }
+
+  ok('passo 7.2: com --confirmar, a pessoa entra com a senha do arquivo (troca obrigatória) e o administrador vê o aviso');
+}
+
 function backupAndRestore(label) {
   const before = existsSync(copias) ? readdirSync(copias).length : 0;
   compose(['run', '--rm', 'copia-agora'], { stdio: 'inherit' });
@@ -510,6 +574,9 @@ try {
 
   step('Passo 7.1: recuperar a senha de um administrador pelo comando (E9.0.1, DA-79)');
   await recoveryStep();
+
+  step('Passo 7.2: criar um usuário pelo comando do servidor (E9.1, DA-80)');
+  await createUserStep();
 
   step('Passo 8: logo dos documentos trocado pelo .env');
   copyFileSync(join(root, 'src', 'server', 'assets', 'logo-documentos.png'), join(dir, 'logo', 'logo-teste.png'));
