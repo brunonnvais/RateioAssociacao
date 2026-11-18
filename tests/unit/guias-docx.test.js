@@ -38,3 +38,36 @@ for (const { fonte, docx } of GUIAS) {
     assert.ok(files['word/document.xml'].includes(firstHeading.replace(/&/g, '&amp;')), 'o título do guia está no documento');
   });
 }
+
+test('DOCX-IMG-001 (E9.1, guia do Pedro) imagem PNG entra no .docx com a legenda; sem imagem, nada muda', async () => {
+  const { markdownToDocx } = await import('../../scripts/lib/docx-simples.js');
+  const { inflateRawSync } = await import('node:zlib');
+  // PNG mínimo de 2×1 (só o cabeçalho importa para o tamanho)
+  const png = Buffer.from(
+    '89504e470d0a1a0a0000000d4948445200000002000000010806000000f478d4fa0000000d49444154789c63f8cfc0f01f0005fe02fea7c6b6e70000000049454e44ae426082',
+    'hex',
+  );
+  const files = (buffer) => {
+    const out = new Map();
+    for (let at = 0; buffer.readUInt32LE(at) === 0x04034b50;) {
+      const size = buffer.readUInt32LE(at + 18);
+      const nameLength = buffer.readUInt16LE(at + 26);
+      const name = buffer.toString('utf8', at + 30, at + 30 + nameLength);
+      out.set(name, inflateRawSync(buffer.subarray(at + 30 + nameLength, at + 30 + nameLength + size)));
+      at += 30 + nameLength + size;
+    }
+    return out;
+  };
+  const withImage = files(markdownToDocx('# T\n\n![Tela de entrada](x.png)\n', { readImage: () => png }));
+  assert.deepEqual(withImage.get('word/media/imagem1.png'), png);
+  const document = withImage.get('word/document.xml').toString('utf8');
+  assert.match(document, /<a:blip r:embed="rIdImg1"\/>/);
+  assert.match(document, /descr="Tela de entrada"/);
+  assert.match(document, /<wp:extent cx="19050" cy="9525"\/>/, '2×1 px a 96 ppp');
+  assert.match(withImage.get('word/_rels/document.xml.rels').toString('utf8'), /Target="media\/imagem1.png"/);
+  assert.match(withImage.get('[Content_Types].xml').toString('utf8'), /Extension="png"/);
+  assert.match(withImage.get('word/styles.xml').toString('utf8'), /w:styleId="Legenda"/);
+  // sem imagem: o mesmo .docx com e sem o leitor de imagens
+  assert.deepEqual(markdownToDocx('# T\n\ntexto\n', { readImage: () => png }), markdownToDocx('# T\n\ntexto\n'));
+  assert.throws(() => markdownToDocx('![x](y.jpg)\n', { readImage: () => Buffer.from('não é png') }), /só PNG/);
+});

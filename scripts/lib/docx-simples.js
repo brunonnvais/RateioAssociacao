@@ -16,14 +16,14 @@ const crc32 = (buffer) => {
   return (c ^ 0xffffffff) >>> 0;
 };
 
-/** @param {Array<{ name: string, data: string }>} files @returns {Buffer} */
+/** @param {Array<{ name: string, data: string|Buffer }>} files @returns {Buffer} */
 function zip(files) {
   const locals = [];
   const centrals = [];
   let offset = 0;
   for (const file of files) {
     const name = Buffer.from(file.name, 'utf8');
-    const raw = Buffer.from(file.data, 'utf8');
+    const raw = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data, 'utf8');
     const packed = deflateRawSync(raw);
     const crc = crc32(raw);
     const local = Buffer.alloc(30);
@@ -135,7 +135,7 @@ const splitRow = (line) =>
  * @param {string} markdown
  * @returns {{ body: string, title: string, numbering: Array<'bullet'|'decimal'> }}
  */
-function convert(markdown) {
+function convert(markdown, readImage = null) {
   // A linha de continuação de uma citação ("> " e um recuo) junta-se à anterior: é o mesmo item, não um parágrafo novo.
   const lines = [];
   for (const raw of markdown.replace(/\r\n/g, '\n').split('\n')) {
@@ -144,6 +144,7 @@ function convert(markdown) {
   }
 
   const out = [];
+  const images = []; // E9.1 (guia do Pedro): cada `![legenda](arquivo.png)` sozinho na linha, na ordem do texto
   // numId - 1 → { kind, childKind }: cada lista tem a própria definição, com o nível 0 e o nível 1 (o marcador dos itens
   // recuados) juntos. Uma lista à parte no nível 1 fazia o Word recomeçar a numeração do nível 0 (revisão da E7).
   const numbering = [];
@@ -172,6 +173,15 @@ function convert(markdown) {
       for (i += 1; i < lines.length && !/^\s*```/.test(lines[i]); i += 1) code.push(lines[i].slice(indent));
       // a última linha do bloco com espaço depois (o texto seguinte não encosta no comando)
       code.forEach((c, index) => out.push(paragraph(run(c || ' '), { style: index === code.length - 1 ? 'ComandoFim' : 'Comando' })));
+      continue;
+    }
+
+    const image = readImage ? /^!\[([^\]]*)\]\(([^)]+)\)\s*$/.exec(line) : null;
+    if (image) {
+      list = null;
+      images.push(pngImage(readImage(image[2]), images.length + 1));
+      out.push(drawing(images.at(-1), image[1]));
+      if (image[1]) out.push(paragraph(runs(image[1]), { style: 'Legenda' }));
       continue;
     }
 
@@ -238,7 +248,38 @@ function convert(markdown) {
     out.push(paragraph(runs(text), { style: inItem ? 'Recuo' : null }));
   }
 
-  return { body: out.join(''), title, numbering };
+  return { body: out.join(''), title, numbering, images };
+}
+
+// --------------------------------------------------------------------------------------------------------------- imagens
+/** Largura útil da página A4 com as margens (9638 twips = 6,69 pol.), em EMU (914400 por polegada). */
+const MAX_WIDTH_EMU = Math.floor((9638 / 1440) * 914400);
+const EMU_PER_PIXEL = 9525; // 96 pontos por polegada
+
+/** PNG → { data, cx, cy, id }: tamanho pelo cabeçalho IHDR, reduzido para caber na largura da página. */
+function pngImage(data, id) {
+  if (!Buffer.isBuffer(data) || data.readUInt32BE(0) !== 0x89504e47 || data.toString('ascii', 12, 16) !== 'IHDR') {
+    throw new Error('Imagem do guia: só PNG.');
+  }
+
+  const width = data.readUInt32BE(16) * EMU_PER_PIXEL;
+  const height = data.readUInt32BE(20) * EMU_PER_PIXEL;
+  const scale = Math.min(1, MAX_WIDTH_EMU / width);
+  return { data, id, cx: Math.round(width * scale), cy: Math.round(height * scale) };
+}
+
+/** A imagem centrada, em linha com o texto (DrawingML), com o texto alternativo = a legenda. */
+function drawing({ id, cx, cy }, description) {
+  const pic =
+    `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="imagem${id}.png"/><pic:cNvPicPr/></pic:nvPicPr>` +
+    `<pic:blipFill><a:blip r:embed="rIdImg${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+    `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>`;
+  return (
+    `<w:p><w:pPr><w:keepNext/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">` +
+    `<wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Imagem ${id}" descr="${xml(description)}"/>` +
+    `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">${pic}</a:graphicData></a:graphic>` +
+    `</wp:inline></w:drawing></w:r></w:p>`
+  );
 }
 
 // ------------------------------------------------------------------------------------------------------------ partes do Word
@@ -257,6 +298,10 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:style w:type="paragraph" w:styleId="Citacao"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="F28C28"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="FFF4E8"/><w:ind w:left="240"/></w:pPr></w:style>
 <w:style w:type="paragraph" w:styleId="Tabela"><w:name w:val="Tabela"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="40"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
 </w:styles>`;
+
+/** Legenda das imagens (só nos documentos com imagem). */
+const CAPTION_STYLE =
+  '<w:style w:type="paragraph" w:styleId="Legenda"><w:name w:val="caption"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/><w:spacing w:after="200"/></w:pPr><w:rPr><w:i/><w:color w:val="4A5568"/><w:sz w:val="18"/></w:rPr></w:style>';
 
 function numberingXml(lists) {
   const level = (ilvl, kind) =>
@@ -278,8 +323,20 @@ function numberingXml(lists) {
  * @param {string} markdown texto-fonte
  * @returns {Buffer} o .docx
  */
-export function markdownToDocx(markdown) {
-  const { body, title, numbering } = convert(markdown);
+export function markdownToDocx(markdown, { readImage = null } = {}) {
+  const { body, title, numbering, images } = convert(markdown, readImage);
+  // Sem imagem, o .docx sai igual ao de antes (byte a byte): os guias sem imagem não mudam.
+  const withImages = images.length > 0;
+  const imageType = withImages ? '<Default Extension="png" ContentType="image/png"/>' : '';
+  const imageRels = images
+    .map(
+      ({ id }) =>
+        `<Relationship Id="rIdImg${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/imagem${id}.png"/>`,
+    )
+    .join('');
+  const rootNs = withImages
+    ? `${W} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`
+    : W;
   const page =
     '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
   return zip([
@@ -288,6 +345,7 @@ export function markdownToDocx(markdown) {
       data:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        imageType +
         '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
         '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
         '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
@@ -311,13 +369,16 @@ export function markdownToDocx(markdown) {
       data:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
-        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>',
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' +
+        imageRels +
+        '</Relationships>',
     },
-    { name: 'word/styles.xml', data: STYLES },
+    { name: 'word/styles.xml', data: withImages ? STYLES.replace('</w:styles>', `${CAPTION_STYLE}</w:styles>`) : STYLES },
     { name: 'word/numbering.xml', data: numberingXml(numbering) },
     {
       name: 'word/document.xml',
-      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}${page}</w:body></w:document>`,
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${rootNs}><w:body>${body}${page}</w:body></w:document>`,
     },
+    ...images.map(({ id, data }) => ({ name: `word/media/imagem${id}.png`, data })),
   ]);
 }

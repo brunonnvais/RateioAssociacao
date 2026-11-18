@@ -12,9 +12,13 @@ const docs = fileURLToPath(new URL('../docs/homologacao/', import.meta.url));
 export const GUIAS = Object.freeze([
   { fonte: 'roteiro-de-subida.md', docx: 'Guia-de-instalacao-Pulso-TI.docx' },
   { fonte: 'guia-do-operador.md', docx: 'Guia-do-operador-Pulso.docx' },
+  // E9.1 (Bruno, 18/11/2026): o guia do Pedro, com os prints do localhost (dados fictícios) em guia-do-pedro/
+  { fonte: 'guia-do-pedro.md', docx: 'Guia-do-Pedro-Pulso.docx' },
 ]);
 
-export const generate = (fonte) => markdownToDocx(readFileSync(join(docs, fonte), 'utf8'));
+// As imagens (`![legenda](arquivo.png)`) são lidas da pasta docs/homologacao/; os guias sem imagem saem como antes.
+export const generate = (fonte) =>
+  markdownToDocx(readFileSync(join(docs, fonte), 'utf8'), { readImage: (file) => readFileSync(join(docs, file)) });
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const { fonte, docx } of GUIAS) {

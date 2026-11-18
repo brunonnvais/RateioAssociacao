@@ -1,7 +1,8 @@
 # Pulso — Guia do operador
 
 Para quem faz os rateios do Centro Logístico VSA Anhanguera todo mês: energia G3, energia G1+G2, área (ABL), gerador e lixo
-orgânico. Este guia explica **o que fazer em cada tela**, na ordem do mês. Dúvidas: Bruno Novais (TI).
+orgânico. Este guia explica **o que fazer em cada tela**, na ordem do mês. Versão do sistema: `checkpoint-e9.1-approved`
+(18/11/2026). Dúvidas: Bruno Novais (TI).
 
 ## 1. Para que serve
 
@@ -108,8 +109,8 @@ Na competência, abra o rateio:
 |---|---|---|
 | Energia G3 | **Abrir Energia G3 do mês** | Campos do mês, Espelho da fatura ENEL, Custos do mês, Leituras dos relógios, Consumos e CM % da planilha, Câmaras. A manutenção designada tem o botão **Copiar do mês anterior** (só preenche; você confere e grava) |
 | Energia G1+G2 | **Abrir Energia G1+G2 do mês** | Custos do mês e Consumos (kWh). Na **manutenção** (categoria com o papel "Manutenção G1/G2"), lance o **valor total do serviço** e confira a **Manutenção G1/G2 (%)**, que já vem com 15%; vai de 0 a 25%, e um % diferente de 15% pede **justificativa** (DA-23) |
-| ABL (área) | **Abrir ABL do mês** | **Novo lançamento**: descrição, data, valor, grupos e participantes. Exceção de pagamento e NF diferente pedem justificativa |
-| Gerador | **Abrir Gerador do mês** | Ocorrências (quedas de energia), com data e hora da queda e do retorno. Mais de 72 horas pede **Confirmo a duração** |
+| ABL (área) | **Abrir ABL do mês** | **Novo lançamento**: descrição, data, valor, grupos e participantes. Exceção de pagamento e NF diferente pedem justificativa. Em **Comunicados**, **Abrir no e-mail** abre o seu programa de e-mail com os contatos do cliente, o assunto e o comunicado (o PDF é anexado à mão; comunicado longo: o e-mail abre só com o assunto, e **Copiar comunicado** põe o texto para colar) |
+| Gerador | **Abrir Gerador do mês** | Ocorrências (quedas de energia), com data e hora da queda e do retorno. Mais de 72 horas pede **Confirmo a duração**. **+ Repetir semanal** acrescenta as próximas semanas da ocorrência (mesma hora e duração), só dentro do mês, para você conferir antes de gravar |
 | Lixo orgânico | **Abrir Lixo orgânico do mês** | Valores do mês (lixo G1/G2, lixo G3, CADRI) |
 
 Se o campo tiver erro, o sistema mostra a mensagem e leva você até ele.
@@ -153,6 +154,8 @@ No ABL sem nenhum lançamento no mês, o fechamento pede a confirmação "nenhum
 Na competência, cada rateio aberto tem o quadro de ajuste:
 
 1. Escolha o cliente e o tipo. Escreva o valor (negativo é crédito) e a **justificativa** e clique em **Lançar ajuste**.
+   - **kWh de exibição** (G1+G2 e, desde a E9.1, G3): muda só o kWh que o cliente vê no demonstrativo; o R$ e o % seguem o
+     kWh real. No G3, se houver mais de um para o mesmo cliente no mês, vale o primeiro lançado (como no SIGA).
 2. Calcule de novo depois de um ajuste.
 3. Para desfazer, **Excluir ajuste**, com o motivo. Nada se apaga: o ajuste fica marcado como excluído.
 
