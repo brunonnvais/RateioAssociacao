@@ -74,6 +74,22 @@ operador.
     `--renovar` (roteiro de subida, passo 7), com autorização do Bruno. Arquivo novo `admin-2-renovada.txt` em
     `primeiro-acesso`, não aberto; vence em 18/11/2026 às 16:42. Nada em `password_issuances`. Na pasta ficaram só esse
     arquivo e o `LEIA-ME.txt`; ele é apagado depois do primeiro acesso.
+  - 18/11/2026: **o Tadeu não vai acessar a homologação; só o Pedro testa** (Bruno). O `admin-2-renovada.txt` foi apagado sem
+    ser aberto, com autorização do Bruno.
+  - 18/11/2026: `checkpoint/e9.1-approved` (criação de usuário pelo servidor, repetir semanal, kWh de exibição no G3, "Abrir
+    no e-mail" no ABL), pelo passo 9, autorizado pelo Bruno. Conferências antes:
+    - SHA-256 das imagens conferido;
+    - `PULSO_ENDERECO` igual ao IP da estação (`10.100.2.52`);
+    - cópia e restauração testadas (44 tabelas, 240 linhas).
+
+    Instalação: migração `e9_1_aviso_tipo` aplicada; `.env`, `certificado`, `logo` e `primeiro-acesso` intactos; serviço de
+    cópia reiniciado (agendador `b3e6ddead1ee`); faixa e versão `checkpoint-e9.1-approved`.
+  - 18/11/2026, 11:24: **o Pedro foi criado pelo comando do servidor** (`--criar-usuario`, DA-80), com autorização do Bruno:
+    simulação e depois `--confirmar`, perfis **OPERADOR + DIRETORIA**. A senha provisória está num arquivo novo em
+    `primeiro-acesso`, não aberto, e vence em 19/11/2026 às 11:24. Trilha `server-create`; aviso para os 2 administradores;
+    nada em `password_issuances`. O arquivo é apagado depois do primeiro acesso do Pedro.
+  - 18/11/2026: criação do Jhony (APROVADOR) só **simulada** (com um e-mail fictício: o perfil passa nas conferências e nada
+    foi gravado). Fica para quando o Bruno passar o e-mail.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
