@@ -31,6 +31,11 @@ Mesmo fluxo do PeopleFlow, adaptado ao Pulso (prompt do projeto, seção 6).
   **No máximo 4 arquivos de integração ao mesmo tempo** (`--test-concurrency=4`; Bruno, 17/11/2026): cada arquivo roda o seu
   `prisma migrate deploy`. Com o padrão do Node, até 15 de uma vez numa estação com cerca de 1 GB livre, eles morriam com
   "JavaScript heap out of memory" (E9.0.1). Se ainda faltar memória, baixar para 2.
+- **E2E com 1 worker, sempre** (`workers: 1` e `fullyParallel: false` no `playwright.config.js`, desde a E0; conferido a pedido do
+  Bruno em 18/11/2026, sem mudança). As três falhas do E2E de 18/11 (ci da E9.1) foram com esse 1 worker: a estação estava a 98%
+  de memória (0,3 GB livres). O navegador recusou requisições (`net::ERR_INSUFFICIENT_RESOURCES`) e o `scrypt` do login, sem
+  memória, foi tratado como "senha inválida". Antes do `ci`, conferir a memória livre (`Get-CimInstance Win32_OperatingSystem`,
+  `FreePhysicalMemory`) e fechar o que não for preciso; com o servidor de dev parado, sobra um pouco mais.
 - `npm run test:e2e`: Playwright com o **Edge instalado** (canal `msedge`, padrão). Numa máquina sem o Edge (ex.: um runner Linux de
   CI), use o Chromium do Playwright:
 
