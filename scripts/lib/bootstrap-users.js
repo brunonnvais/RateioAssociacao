@@ -16,6 +16,8 @@ import { LOGIN_FORMAT } from '../../src/server/core/users/user-admin-service.js'
 export const MAX_BOOTSTRAP_PEOPLE = 2;
 /** E9.1: tamanho máximo do nome no comando de criação (fica só na trilha). */
 export const NAME_MAX_LENGTH = 100;
+/** E9.1 (revisão, M1): módulos de administração de acesso — um perfil com qualquer permissão neles não sai pelo comando. */
+const ACCESS_ADMIN_MODULES = new Set(['users', 'access-profiles', 'approvals-access']);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -377,9 +379,16 @@ export async function createUserByServer({
   }
 
   const profileIds = codes.map((code) => byCode.get(code).id);
+  // Revisão da E9.1 (M1): nenhum perfil que administre acesso (usuários, perfis, aprovações de acesso), seja qual for o nome.
+  const accessAdmin = (await access.findGrants(profileIds)).find((grant) => ACCESS_ADMIN_MODULES.has(grant.module));
+  if (accessAdmin) {
+    const code = profiles.find((profile) => profile.id === accessAdmin.profileId)?.code ?? '?';
+    throw new Error(`O perfil ${code} administra acesso (${accessAdmin.module}): use a tela Usuários (dupla checagem). Nada foi criado.`);
+  }
+
   const violation = await personViolation(access, profileIds);
   if (violation) throw new Error(`${personSegregationMessage(violation, login)} Nada foi criado.`);
-  if (await credentials.findByLogin(login)) throw new Error('Já existe um usuário com este e-mail: nada foi criado.');
+  if (await credentials.isLoginTaken(login)) throw new Error('Já existe um usuário com este e-mail: nada foi criado.');
   const admins = await activeAdminIds(access);
   if (admins.length === 0) throw new Error('Não há administrador ativo: use o comando inicial (dois administradores). Nada foi criado.');
   if (!fileAvailable(file)) throw new Error(`O arquivo ${file} já existe: escolha um nome novo. Nada foi criado.`);
@@ -395,7 +404,7 @@ export async function createUserByServer({
   try {
     await transaction(async () => {
       // de novo, dentro da transação: outro caminho pode ter criado o mesmo e-mail ou mudado os administradores
-      if (await credentials.findByLogin(login)) throw new Error('Já existe um usuário com este e-mail: nada foi criado.');
+      if (await credentials.isLoginTaken(login)) throw new Error('Já existe um usuário com este e-mail: nada foi criado.');
       const recipients = await activeAdminIds(access);
       if (recipients.length === 0) throw new Error('Não há administrador ativo: nada foi criado.');
       const passwordHash = await hashPassword(temporary);

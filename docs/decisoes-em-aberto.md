@@ -295,6 +295,10 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **O que o SIGA faz:** o kWh de exibição muda o kWh mostrado, mas o % continua pelo kWh real (16:248-249). O PDF fica incoerente: % ≠ kWh ÷ total.
 - **Proposta:** ajuste `KWH_EXIBICAO` com justificativa obrigatória e mostrado no demonstrativo.
 - **Pergunta ao gestor:** qual % mostrar nesse caso?
+- **No G3 (E9.1, C1; Bruno, 18/11/2026), pelo código do SIGA v39.45 (`kwhExibDe`):**
+  - o kWh de exibição troca só o número do "Consumo total (kWh)" do demonstrativo, com o rótulo igual;
+  - vale para quem tem linha no mês, inclusive o cliente só de relógio próprio (o restaurante do SIGA);
+  - vale o **primeiro** lançado (`exc.find`); os seguintes viram aviso no cálculo. No G1+G2 continua valendo o último, como na E3.
 
 ### DA-23 — Manutenção 15% G1/G2
 - **Situação:** PROPOSTA ADOTADA (Bruno, 04/11/2026) — **confirmar com o Pedro em 06/11/2026**. Regra do Tadeu (04/11/2026,
@@ -940,8 +944,9 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Decisão:** na homologação, a criação pelo servidor (TI) **substitui a dupla aprovação**, registrada na trilha:
   - `--criar-usuario <e-mail> --nome "<nome>" --perfis A,B --arquivo /saida/<arquivo> --confirmar` no serviço
     `primeiro-acesso`; sem `--confirmar`, só simula;
-  - recusa perfil inexistente ou inativo, a soma de perfis que a segregação barra (DA-41) e o perfil **ADMIN**
-    (administrador continua pela tela, com a dupla checagem);
+  - recusa perfil inexistente ou inativo, a soma de perfis que a segregação barra (DA-41) e **qualquer perfil que
+    administre acesso** (o ADMIN ou outro com permissão em usuários, perfis ou aprovações de acesso; revisão da E9.1, M1):
+    administrador continua pela tela, com a dupla checagem;
   - um usuário por vez, já ativo, com senha provisória de 24 h num arquivo novo (nunca sobrescreve), troca obrigatória no 1º
     acesso; nada na tela;
   - trilha com `origin: 'server-create'` e o nome (o cadastro de usuários identifica a pessoa pelo e-mail; o nome fica só

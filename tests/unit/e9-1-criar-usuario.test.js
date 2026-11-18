@@ -130,10 +130,15 @@ test('CRI-003 recusa perfil inexistente, ADMIN, segregação (DA-41), e-mail rep
     /já existe: escolha um nome novo/,
   );
 
-  // um perfil que administra usuários, somado ao APROVADOR, junta o que a segregação separa
+  // revisão da E9.1 (M1): um perfil que administra acesso, com qualquer nome, é recusado sozinho (e somado ao APROVADOR, que
+  // a segregação também barraria); só ver usuários já basta
   await env.access.insertProfile({ id: 'perfil-x', code: 'GESTAO_USUARIOS', name: 'Gestão de usuários', active: true, version: 1 });
   await env.access.addGrant({ profileId: 'perfil-x', module: 'users', action: 'edit' });
-  await reject({ groups: ['APROVADOR', 'GESTAO_USUARIOS'] }, /segregação de funções/);
+  await reject({ groups: ['GESTAO_USUARIOS'] }, /O perfil GESTAO_USUARIOS administra acesso \(users\)/);
+  await reject({ groups: ['APROVADOR', 'GESTAO_USUARIOS'] }, /administra acesso/);
+  await env.access.insertProfile({ id: 'perfil-y', code: 'VE_PERFIS', name: 'Vê perfis', active: true, version: 1 });
+  await env.access.addGrant({ profileId: 'perfil-y', module: 'access-profiles', action: 'view' });
+  await reject({ groups: ['OPERADOR', 'VE_PERFIS'] }, /O perfil VE_PERFIS administra acesso \(access-profiles\)/);
 
   assert.equal(await env.idOf(NEW), null);
   assert.equal(env.secrets.size, 0);
@@ -200,4 +205,38 @@ test('CRI-006 argumentos: ordem fixa, todos obrigatórios, --confirmar só no fi
   ]) {
     assert.throws(() => parseCreateUserArgs(argv), /Uso da criação/, argv.join(' '));
   }
+});
+
+test('CRI-007 (revisão, B1) e-mail de usuário criado pela tela e ainda sem senha também é recusado', async () => {
+  const env = await setup();
+  await env.access.saveUser({ id: 'sem-senha', active: true, profileIds: [] });
+  await env.credentials.setCredentials('sem-senha', NEW, null);
+  await assert.rejects(createUserByServer({ ...env.deps, ...input() }), /Já existe um usuário/);
+});
+
+test('CRI-008 (revisão, B4) falha no banco libera o arquivo reservado; falha ao gravar o arquivo diz que o usuário foi criado', async () => {
+  const env = await setup();
+  const failing = {
+    ...env.deps,
+    audit: {
+      record: async () => {
+        throw new Error('banco fora do ar');
+      },
+    },
+  };
+  await assert.rejects(createUserByServer({ ...failing, ...input({ confirm: true }) }), /banco fora do ar/);
+  assert.deepEqual(env.released, ['nova.txt']);
+  assert.equal(await env.idOf(NEW), null, 'nada ficou gravado');
+
+  const noFile = {
+    ...env.deps,
+    writeSecret: () => {
+      throw Object.assign(new Error('sem permissão'), { code: 'EACCES' });
+    },
+  };
+  await assert.rejects(createUserByServer({ ...noFile, ...input({ confirm: true }) }), (error) => {
+    assert.match(error.message, /O USUÁRIO FOI CRIADO/);
+    assert.match(error.message, /--renovar qa\.pessoa\.nova@exemplo\.test/);
+    return true;
+  });
 });

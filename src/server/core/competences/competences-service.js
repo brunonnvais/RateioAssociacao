@@ -68,7 +68,7 @@ export function createCompetencesService({
   let conferencePanel = conference; // E6: o painel registra-se depois (registerConference), como os ganchos do fechamento
   const closeHooks = new Map();
   const closeGuards = new Map(); // rateio → trava do fechamento (QA da E4, defeito 1): 409 ou o resumo para o gestor
-  // QA da E6 (parte 2): por rateio, os tipos de ajuste que o cálculo usa (o kWh de exibição é só do G1+G2, DA-22) e, quando
+  // QA da E6 (parte 2): por rateio, os tipos de ajuste que o cálculo usa (o kWh de exibição só no G1+G2, DA-22, e no G3, C1 da E9.1) e, quando
   // houver, os clientes que participam no mês (o gerador: a divisão vigente). Sem registro: só "Valor (R$)", qualquer cliente.
   const adjustmentPolicies = new Map();
   /** DA-69: os meses FECHADOS do rateio antes de month, do mais novo ao mais antigo (os que um ajuste pode corrigir). */

@@ -11,7 +11,7 @@ import { calcInput, fixtureAceite } from '../../aceite/montar-g3.js';
 
 const MONTH = '2026-09';
 
-test('G3EXIB-001 o kWh de exibição não muda R$, % nem total; cliente sem consumo vira aviso; o último lançado vale', () => {
+test('G3EXIB-001 o kWh de exibição não muda R$, % nem total; sem cobrança vira aviso; vale o PRIMEIRO lançado (SIGA)', () => {
   const input = calcInput(fixtureAceite(MONTH));
   const plain = calculateG3(input);
   const [first] = input.entries.consumos;
@@ -22,6 +22,8 @@ test('G3EXIB-001 o kWh de exibição não muda R$, % nem total; cliente sem cons
       { id: 'k1', clienteId: first.clienteId, tipo: 'KWH_EXIBICAO', valorCentavos: null, kwh: '999' },
       { id: 'k2', clienteId: first.clienteId, tipo: 'KWH_EXIBICAO', valorCentavos: null, kwh: '1234.5' },
       { id: 'k3', clienteId: 'CLI-SEM-CONSUMO', tipo: 'KWH_EXIBICAO', valorCentavos: null, kwh: '10' },
+      // CLI-06: só relógio próprio no mês (sem linha de consumo), como o restaurante do SIGA — aceita (revisão, M3)
+      { id: 'k4', clienteId: 'CLI-06', tipo: 'KWH_EXIBICAO', valorCentavos: null, kwh: '77' },
     ],
   });
   assert.equal(withDisplay.totalCobradoCentavos, plain.totalCobradoCentavos);
@@ -32,7 +34,12 @@ test('G3EXIB-001 o kWh de exibição não muda R$, % nem total; cliente sem cons
   }
 
   const shown = withDisplay.linhas.find((line) => line.clienteId === first.clienteId);
-  assert.equal(serialize(shown).kwhExibicao.decimal, '1234.5000000000');
+  assert.equal(serialize(shown).kwhExibicao.decimal, '999.0000000000');
+  assert.equal(serialize(withDisplay.linhas.find((line) => line.clienteId === 'CLI-06')).kwhExibicao.decimal, '77.0000000000');
+  assert.deepEqual(
+    withDisplay.avisos.filter((a) => a.codigo === 'kwh-exibicao-repetido').map((a) => a.clienteId),
+    [first.clienteId],
+  );
   assert.equal(
     withDisplay.linhas.some((line) => line.clienteId === 'CLI-SEM-CONSUMO'),
     false,
@@ -69,7 +76,7 @@ test('G3EXIB-002 o demonstrativo mostra o consumo total de exibição no lugar d
     { id: 'k1', clienteId: first.clienteId, tipo: 'KWH_EXIBICAO', valorCentavos: null, kwh: '1234' },
   ]);
   assert.equal(plain.caixas[2].rotulo, 'Consumo total (kWh)');
-  assert.equal(display.caixas[2].rotulo, 'Consumo total (kWh) — exibição');
+  assert.equal(display.caixas[2].rotulo, 'Consumo total (kWh)', 'o rótulo não muda, como no SIGA (revisão, M2)');
   assert.equal(display.caixas[2].valor, '1.234,00');
   assert.deepEqual(display.caixas.slice(0, 2), plain.caixas.slice(0, 2), 'câmaras e apoio continuam os reais');
   assert.equal(display.valor, plain.valor, 'o valor do mês não muda');

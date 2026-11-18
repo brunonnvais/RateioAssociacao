@@ -206,18 +206,29 @@ export function calculateG3({ params, setup, entries, ajustes, ordemClientes }) 
   }
 
   // C1 (E9.1; SIGA v39.45, kwhExibDe): o kWh de exibição muda só o consumo total (câmaras + apoio) mostrado no demonstrativo;
-  // o R$ e o % seguem o kWh real. Só para quem tem consumo no mês; o último lançado vale (como no G1+G2, DA-22).
+  // o R$ e o % seguem o kWh real. Como no SIGA (revisão da E9.1, M3): vale para quem tem linha no mês (também o cliente só de
+  // relógio próprio, o restaurante do SIGA), e vale o PRIMEIRO lançado (exc.find); os seguintes viram aviso.
   const avisosExibicao = [];
   for (const a of ajustes.filter((item) => item.tipo === 'KWH_EXIBICAO' && item.kwh !== null && item.kwh !== undefined)) {
-    if (entries.consumos.some((row) => row.clienteId === a.clienteId)) {
-      lineOf(a.clienteId).kwhExibicao = dec(a.kwh);
+    const line = lines.get(a.clienteId);
+    if (line && line.kwhExibicao === undefined) {
+      line.kwhExibicao = dec(a.kwh);
     } else {
-      avisosExibicao.push({
-        codigo: 'kwh-exibicao-sem-consumo',
-        nivel: 'AVISO',
-        clienteId: a.clienteId,
-        texto: 'kWh de exibição para um cliente sem consumo no mês: não aparece.',
-      });
+      avisosExibicao.push(
+        line
+          ? {
+              codigo: 'kwh-exibicao-repetido',
+              nivel: 'AVISO',
+              clienteId: a.clienteId,
+              texto: 'Mais de um kWh de exibição no mês: vale o primeiro lançado.',
+            }
+          : {
+              codigo: 'kwh-exibicao-sem-consumo',
+              nivel: 'AVISO',
+              clienteId: a.clienteId,
+              texto: 'kWh de exibição para um cliente sem cobrança no mês: não aparece.',
+            },
+      );
     }
   }
 

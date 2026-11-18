@@ -62,30 +62,56 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
   /**
    * C4 (E9.1): "Abrir no e-mail" — link mailto: com os contatos cadastrados do cliente (quem não vê contatos abre sem
    * destinatário), o assunto e o comunicado; abre no programa de e-mail da pessoa, que anexa o PDF e envia. Nada é enviado
-   * pelo Pulso (DA-29). Os contatos são lidos quando "Comunicados" é aberto (load).
+   * pelo Pulso (DA-29). Os contatos são lidos quando "Comunicados" é aberto (load). Link longo demais (mais de ~1.800
+   * caracteres codificados): o mailto: leva só destinatários e assunto, e "Copiar comunicado" põe o texto na área de
+   * transferência para colar no corpo (Bruno, 18/11/2026).
    */
-  function openInEmail(l, p) {
+  function openInEmail(l, p, textarea) {
     const subject = `Rateio ABL ${monthText(month)} — ${l.numero} — ${p.clienteNome}`;
     const status = el('p', { class: 'pf-field-hint', role: 'status', 'aria-live': 'polite' });
-    const link = el('a', { class: 'pf-button pf-button--small', href: mailtoLink({ subject, body: p.comunicado }).href }, [
+    const link = el('a', { class: 'pf-button pf-button--small', href: '#' }, [
       'Abrir no e-mail',
       el('span', { class: 'pf-visually-hidden' }, [` — ${p.clienteNome}`]),
     ]);
-    const load = async () => {
-      let to = [];
-      const { status: code, body: client } = await requestJson('GET', `/api/clientes/${encodeURIComponent(p.cliente)}`);
-      if (code === 200 && Array.isArray(client?.contatos)) to = client.contatos.map((contact) => contact.email);
-      const mail = mailtoLink({ to, subject, body: p.comunicado });
+    const copy = el('button', { type: 'button', class: 'pf-button pf-button--small' }, [
+      'Copiar comunicado',
+      el('span', { class: 'pf-visually-hidden' }, [` — ${p.clienteNome}`]),
+    ]);
+    copy.addEventListener('click', async () => {
+      let copied;
+      try {
+        await navigator.clipboard.writeText(p.comunicado);
+        copied = true;
+      } catch {
+        // sem a API (ou sem permissão): seleciona o texto do campo e usa a cópia do navegador
+        textarea.focus();
+        textarea.select();
+        copied = document.execCommand?.('copy') === true;
+      }
+
+      status.textContent = copied
+        ? 'Comunicado copiado: cole no corpo do e-mail (Ctrl+V).'
+        : 'Não foi possível copiar: selecione o texto do campo acima e copie (Ctrl+C).';
+    });
+    const show = (mail) => {
       link.setAttribute('href', mail.href);
+      copy.hidden = mail.withBody;
       status.textContent = [
         mail.recipients > 0
           ? `${mail.recipients} contato(s) do cadastro no "Para".`
           : 'Sem contato cadastrado (ou sem acesso aos contatos): preencha o "Para" no e-mail.',
+        ...(mail.withBody ? [] : ['Comunicado longo: o e-mail abre só com o assunto; use "Copiar comunicado" e cole no corpo.']),
         'Anexe o PDF do demonstrativo antes de enviar.',
-        ...(mail.long ? ['Texto longo: confira se o comunicado chegou inteiro; se não, copie do campo acima.'] : []),
       ].join(' ');
     };
-    return { nodes: [el('div', { class: 'pf-form-actions' }, [link]), status], load };
+    show(mailtoLink({ subject, body: p.comunicado }));
+    const load = async () => {
+      let to = [];
+      const { status: code, body: client } = await requestJson('GET', `/api/clientes/${encodeURIComponent(p.cliente)}`);
+      if (code === 200 && Array.isArray(client?.contatos)) to = client.contatos.map((contact) => contact.email);
+      show(mailtoLink({ to, subject, body: p.comunicado }));
+    };
+    return { nodes: [el('div', { class: 'pf-form-actions' }, [link, copy]), status], load };
   }
 
   /** Os comunicados do lançamento; com "Abrir no e-mail" (C4), cujos contatos carregam ao abrir, uma vez. */
@@ -95,13 +121,12 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
       el('summary', {}, ['Comunicados', el('span', { class: 'pf-visually-hidden' }, [` de ${l.numero}`])]),
       ...l.participantes.map((p) => {
         const id = `pf-abl-comunicado-${l.id}-${p.cliente}`;
-        const email = p.comunicado && !removed ? openInEmail(l, p) : null;
+        const text = p.comunicado ? el('textarea', { id, readonly: '', rows: '8' }, [p.comunicado]) : null;
+        const email = p.comunicado && !removed ? openInEmail(l, p, text) : null;
         if (email) emails.push(email);
         return el('div', { class: 'pf-field' }, [
           el('label', { for: id }, [`Comunicado — ${p.clienteNome}`]),
-          p.comunicado
-            ? el('textarea', { id, readonly: '', rows: '8' }, [p.comunicado])
-            : el('p', { class: 'pf-muted', id }, ['Sem modelo do comunicado vigente no mês (veja "Cadastros do ABL").']),
+          text ?? el('p', { class: 'pf-muted', id }, ['Sem modelo do comunicado vigente no mês (veja "Cadastros do ABL").']),
           ...(email ? email.nodes : []),
         ]);
       }),

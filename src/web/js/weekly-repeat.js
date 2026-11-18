@@ -3,7 +3,9 @@
 // ocorrência entra no mês pela data da queda; o SIGA criava datas de outro mês). Só sugere linhas na tela: a pessoa revê e
 // grava; o servidor confere tudo de novo. Sem DOM (testável no node:test).
 
-const LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+// segundos zerados são aceitos (navegadores de celular mandam :00, e o servidor aceita; revisão da E9.1, B3)
+const LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::00(?:\.0+)?)?$/;
+const minutes = (value) => String(value ?? '').slice(0, 16);
 
 /** "AAAA-MM-DDTHH:MM" → milissegundos (UTC como relógio de parede: sem horário de verão no meio da conta). */
 function toWall(value) {
@@ -30,11 +32,11 @@ export function weeklyRepeats(occurrence, month, existing = []) {
   const end = toWall(occurrence?.retorno);
   if (start === null || end === null) return { ok: false, reason: 'Preencha a queda e o retorno (data e hora) antes de repetir.' };
   if (end <= start) return { ok: false, reason: 'O retorno precisa ser depois da queda.' };
-  if (!String(occurrence.queda).startsWith(`${month}-`)) {
+  if (!minutes(occurrence.queda).startsWith(`${month}-`)) {
     return { ok: false, reason: 'A queda de origem precisa estar no mês desta tela.' };
   }
 
-  const taken = new Set(existing.map((value) => String(value)));
+  const taken = new Set(existing.map(minutes));
   const rows = [];
   for (let at = start + WEEK; fromWall(at).startsWith(`${month}-`); at += WEEK) {
     const queda = fromWall(at);

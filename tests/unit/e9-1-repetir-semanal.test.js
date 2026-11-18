@@ -33,3 +33,12 @@ test('SEM-003 recusa ocorrência incompleta, invertida, inválida ou de outro m�
   assert.match(weeklyRepeats({ queda: '2026-10-31T10:00', retorno: '2026-10-31T12:00' }, '2026-11').reason, /no mês desta tela/);
   assert.match(weeklyRepeats(null, '2026-11').reason, /Preencha/);
 });
+
+test('SEM-004 (revisão, B3) aceita os segundos zerados do celular e não repete a mesma hora escrita com segundos', () => {
+  const result = weeklyRepeats({ queda: '2026-11-17T22:00:00', retorno: '2026-11-18T01:30:00.000' }, '2026-11', ['2026-11-24T22:00:00']);
+  assert.deepEqual(result, { ok: false, reason: 'Não há próxima semana dentro deste mês.' });
+  assert.deepEqual(weeklyRepeats({ queda: '2026-11-17T22:00:00', retorno: '2026-11-18T01:30:00' }, '2026-11').rows, [
+    { queda: '2026-11-24T22:00', retorno: '2026-11-25T01:30' },
+  ]);
+  assert.match(weeklyRepeats({ queda: '2026-11-17T22:00:30', retorno: '2026-11-18T01:30' }, '2026-11').reason, /Preencha/);
+});
