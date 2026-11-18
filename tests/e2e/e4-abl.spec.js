@@ -166,6 +166,8 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
   expect(href.protocol).toBe('mailto:');
   expect(href.searchParams.get('subject')).toContain(lanc.numero);
   expect(href.searchParams.get('body')).toBe(`Cliente: CLI-26 · Valor: R$ 1.176,47 · ${lanc.numero}`);
+  // comunicado curto: cabe no link, e o "Copiar comunicado" (só para o longo) fica escondido
+  await expect(card.getByRole('button', { name: 'Copiar comunicado — CLI-26' })).toBeHidden();
   await screenshot(page, '02-abl-do-mes', lanc.numero);
 
   // Alterar pela fila, com justificativa (DA-53); o erro leva o foco ao campo — inclusive à justificativa do cliente com erro
