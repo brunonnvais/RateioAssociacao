@@ -26,7 +26,8 @@ test('E9-ABL-001 lançar ajuste no ABL é recusado (nada gravado); o formulário
   const { competence } = await env.competences.get(operador, MONTH);
   const tipos = (rateio) => competence.rateios.find((r) => r.rateio === rateio).opcoesAjuste.tipos;
   assert.deepEqual(tipos('ABL'), []);
-  assert.deepEqual(tipos('G3'), ['VALOR']);
+  assert.deepEqual(tipos('G3'), ['VALOR', 'KWH_EXIBICAO']); // C1 (E9.1): o G3 aceita o kWh de exibição
+  assert.deepEqual(tipos('LIXO'), ['VALOR']);
   assert.equal(env.competences.adjustmentsApply('ABL'), false);
   assert.equal(env.competences.adjustmentsApply('G3'), true);
 

@@ -265,6 +265,7 @@ export function createG3Routes({ g3Setup, g3Entries, g3Calc, clients, authorizer
         total: brlCents(line.centavos),
         cmPct: line.pct ? pctText(exact(line.pct)) : null,
         base: line.base ? brl(exact(line.base)) : null,
+        kwhExibido: line.kwhExibicao ? kwhText(exact(line.kwhExibicao)) : null, // C1 (E9.1)
         componentes: line.componentes.map((c) => ({ rotulo: componentLabel(c.componente), valor: brlCents(c.centavos) })),
       })),
       avisos: r.avisos.map((a) => ({ nivel: a.nivel, texto: a.texto })),

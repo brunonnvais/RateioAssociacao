@@ -137,6 +137,20 @@ test('Gerador do mês: ocorrência pela tela (queda de outro mês recusada com f
   await queda.fill(`${month}-03T09:00`);
   await page.getByLabel('Retorno (data e hora)').fill(`${month}-03T09:20`);
   await page.getByLabel('Observação', { exact: true }).first().fill('teste semanal');
+  // C2 (E9.1): "+ Repetir semanal" acrescenta +7 dias (mesma hora e duração) só dentro do mês, para revisão antes de gravar.
+  await page.getByRole('button', { name: '+ Repetir semanal' }).click();
+  await expect(page.getByText('acrescentada(s) para revisão')).toBeVisible();
+  await expect(page.getByLabel('Queda (data e hora)').nth(1)).toHaveValue(`${month}-10T09:00`);
+  await expect(page.getByLabel('Retorno (data e hora)').nth(1)).toHaveValue(`${month}-10T09:20`);
+  for (const value of await page.getByLabel('Queda (data e hora)').evaluateAll((nodes) => nodes.map((node) => node.value))) {
+    expect(value.startsWith(`${month}-`)).toBe(true);
+  }
+
+  // o cálculo abaixo é de uma ocorrência só: tira as repetidas antes de gravar
+  while ((await page.getByLabel('Queda (data e hora)').count()) > 1) {
+    await page.getByRole('button', { name: 'Remover ocorrência 2' }).click();
+  }
+
   await page.getByRole('button', { name: 'Gravar ocorrências' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
 

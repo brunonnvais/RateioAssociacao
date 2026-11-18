@@ -159,6 +159,13 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
   const card = page.getByRole('listitem').filter({ hasText: lanc.numero });
   await card.locator('summary', { hasText: 'Comunicados' }).click();
   await expect(card.getByLabel('Comunicado — CLI-26')).toHaveValue(`Cliente: CLI-26 · Valor: R$ 1.176,47 · ${lanc.numero}`);
+  // C4 (E9.1): "Abrir no e-mail" é um link mailto: com assunto e o comunicado no corpo (o PDF vai anexado à mão)
+  const mail = card.getByRole('link', { name: 'Abrir no e-mail — CLI-26' });
+  await expect(card.getByText('Anexe o PDF do demonstrativo antes de enviar.').first()).toBeVisible();
+  const href = new URL(await mail.getAttribute('href'));
+  expect(href.protocol).toBe('mailto:');
+  expect(href.searchParams.get('subject')).toContain(lanc.numero);
+  expect(href.searchParams.get('body')).toBe(`Cliente: CLI-26 · Valor: R$ 1.176,47 · ${lanc.numero}`);
   await screenshot(page, '02-abl-do-mes', lanc.numero);
 
   // Alterar pela fila, com justificativa (DA-53); o erro leva o foco ao campo — inclusive à justificativa do cliente com erro

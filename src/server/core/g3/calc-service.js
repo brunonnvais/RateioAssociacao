@@ -97,11 +97,13 @@ export function createG3CalcService({
     const values = { ...monthEntries };
     delete values.version;
     delete values.month;
-    const ajustes = (await competences.adjustmentsAt(month, RATEIO)).map(({ id, clienteId, tipo, valorCentavos }) => ({
+    // C1 (E9.1): o kWh de exibição entra só no ajuste desse tipo (o hash das entradas dos meses sem ele não muda).
+    const ajustes = (await competences.adjustmentsAt(month, RATEIO)).map(({ id, clienteId, tipo, valorCentavos, kwh }) => ({
       id,
       clienteId,
       tipo,
       valorCentavos,
+      ...(tipo === 'KWH_EXIBICAO' ? { kwh } : {}),
     }));
     const monthSetup = pickSetup(await setup.setupAt(month));
     // DA-52 e DA-53: a ordem do código próprio do cliente de todo cliente citado, para o desempate do maior resto.

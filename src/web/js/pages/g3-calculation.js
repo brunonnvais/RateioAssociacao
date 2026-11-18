@@ -113,6 +113,8 @@ export function calculationBlock({ month, data, canCalculate, status, navigate, 
         el('li', { class: 'pf-card pf-list-card' }, [
           el('p', { class: 'pf-list-card-title' }, [`${line.cliente} — ${line.total}`]),
           ...(line.cmPct ? [el('p', { class: 'pf-muted' }, [`CM %: ${line.cmPct} · base ${line.base}`])] : []),
+          // C1 (E9.1): o kWh de exibição muda só o consumo total mostrado no demonstrativo
+          ...(line.kwhExibido ? [el('p', { class: 'pf-muted' }, [`kWh mostrado ao cliente (exibição): ${line.kwhExibido}`])] : []),
           el(
             'ul',
             {},

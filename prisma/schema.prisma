@@ -55,6 +55,8 @@ model AvisoRecuperacaoSenha {
   recuperadoLogin String    @map("recuperado_login") @db.VarChar(100)
   recuperadoEm    DateTime  @map("recuperado_em") @db.DateTime(3)
   vistoEm         DateTime? @map("visto_em") @db.DateTime(3)
+  /// E9.1 (DA-80): senha-recuperada | usuario-criado (src/server/core/auth/server-notices.js)
+  tipo            String    @default("senha-recuperada") @db.VarChar(30)
 
   @@index([destinatarioId, vistoEm])
   @@map("avisos_recuperacao_senha")

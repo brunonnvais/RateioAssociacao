@@ -11,6 +11,7 @@ import { field, select } from '../components/rows.js';
 import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
 import { comMilhar } from '../compartilhado/numero-ptbr.js';
+import { mailtoLink } from '../mailto.js';
 
 const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
 const dateText = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -58,6 +59,62 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
     body.replaceChildren(...nodes);
   })();
 
+  /**
+   * C4 (E9.1): "Abrir no e-mail" — link mailto: com os contatos cadastrados do cliente (quem não vê contatos abre sem
+   * destinatário), o assunto e o comunicado; abre no programa de e-mail da pessoa, que anexa o PDF e envia. Nada é enviado
+   * pelo Pulso (DA-29). Os contatos são lidos quando "Comunicados" é aberto (load).
+   */
+  function openInEmail(l, p) {
+    const subject = `Rateio ABL ${monthText(month)} — ${l.numero} — ${p.clienteNome}`;
+    const status = el('p', { class: 'pf-field-hint', role: 'status', 'aria-live': 'polite' });
+    const link = el('a', { class: 'pf-button pf-button--small', href: mailtoLink({ subject, body: p.comunicado }).href }, [
+      'Abrir no e-mail',
+      el('span', { class: 'pf-visually-hidden' }, [` — ${p.clienteNome}`]),
+    ]);
+    const load = async () => {
+      let to = [];
+      const { status: code, body: client } = await requestJson('GET', `/api/clientes/${encodeURIComponent(p.cliente)}`);
+      if (code === 200 && Array.isArray(client?.contatos)) to = client.contatos.map((contact) => contact.email);
+      const mail = mailtoLink({ to, subject, body: p.comunicado });
+      link.setAttribute('href', mail.href);
+      status.textContent = [
+        mail.recipients > 0
+          ? `${mail.recipients} contato(s) do cadastro no "Para".`
+          : 'Sem contato cadastrado (ou sem acesso aos contatos): preencha o "Para" no e-mail.',
+        'Anexe o PDF do demonstrativo antes de enviar.',
+        ...(mail.long ? ['Texto longo: confira se o comunicado chegou inteiro; se não, copie do campo acima.'] : []),
+      ].join(' ');
+    };
+    return { nodes: [el('div', { class: 'pf-form-actions' }, [link]), status], load };
+  }
+
+  /** Os comunicados do lançamento; com "Abrir no e-mail" (C4), cujos contatos carregam ao abrir, uma vez. */
+  function communiques(l, removed) {
+    const emails = [];
+    const box = el('details', { class: 'pf-disclosure' }, [
+      el('summary', {}, ['Comunicados', el('span', { class: 'pf-visually-hidden' }, [` de ${l.numero}`])]),
+      ...l.participantes.map((p) => {
+        const id = `pf-abl-comunicado-${l.id}-${p.cliente}`;
+        const email = p.comunicado && !removed ? openInEmail(l, p) : null;
+        if (email) emails.push(email);
+        return el('div', { class: 'pf-field' }, [
+          el('label', { for: id }, [`Comunicado — ${p.clienteNome}`]),
+          p.comunicado
+            ? el('textarea', { id, readonly: '', rows: '8' }, [p.comunicado])
+            : el('p', { class: 'pf-muted', id }, ['Sem modelo do comunicado vigente no mês (veja "Cadastros do ABL").']),
+          ...(email ? email.nodes : []),
+        ]);
+      }),
+    ]);
+    let loaded = false;
+    box.addEventListener('toggle', () => {
+      if (!box.open || loaded) return;
+      loaded = true;
+      for (const email of emails) email.load();
+    });
+    return box;
+  }
+
   /** Um lançamento: cabeçalho, participantes com os valores, comunicados e "Excluir". */
   function card(l, canEdit) {
     const removed = l.situacao === 'excluido';
@@ -89,18 +146,7 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
           ]),
         ),
       ),
-      el('details', { class: 'pf-disclosure' }, [
-        el('summary', {}, ['Comunicados', el('span', { class: 'pf-visually-hidden' }, [` de ${l.numero}`])]),
-        ...l.participantes.map((p) => {
-          const id = `pf-abl-comunicado-${l.id}-${p.cliente}`;
-          return el('div', { class: 'pf-field' }, [
-            el('label', { for: id }, [`Comunicado — ${p.clienteNome}`]),
-            p.comunicado
-              ? el('textarea', { id, readonly: '', rows: '8' }, [p.comunicado])
-              : el('p', { class: 'pf-muted', id }, ['Sem modelo do comunicado vigente no mês (veja "Cadastros do ABL").']),
-          ]);
-        }),
-      ]),
+      communiques(l, removed),
     ];
     if (canEdit && !removed) {
       // DA-53: alterar sem excluir e relançar; o formulário (com os candidatos do mês) carrega ao abrir.

@@ -60,6 +60,25 @@ function isSameOrigin(request, publicOrigin) {
 }
 
 /**
+ * E9.1 (Bruno, 17/11/2026): a origem recebida e a esperada no log do 403, só esquema, host e porta (nunca caminho, consulta ou
+ * usuário). Sem origem válida: '(ausente)' ou '(inválida)'. Na homologação, a troca do IP da estação aparece aqui.
+ */
+export function originDiagnostics(request, publicOrigin) {
+  const source = request.get('origin') ?? request.get('referer');
+  let received = '(ausente)';
+  if (source) {
+    try {
+      received = new URL(source).origin;
+    } catch {
+      received = '(inválida)';
+    }
+  }
+
+  const host = request.get('host');
+  return { origemRecebida: received, origemEsperada: publicOrigin ?? (host ? `(mesmo host: ${host})` : '(sem host)') };
+}
+
+/**
  * @param {{ service: { login(input: object): Promise<{ userId: string, sessionVersion: number }> },
  *           sessions: ReturnType<typeof import('../adapters/auth/jwt-sessions.js').createJwtSessions>,
  *           sessionState: { getSessionState(userId: string): Promise<{ active: boolean, sessionVersion: number }|null>,
@@ -156,7 +175,7 @@ export function createAuthMiddleware({
     }
   }
 
-  /** E9.0.1 (DA-79): a pessoa confirma que viu o aviso de senha recuperada; só o próprio aviso, uma vez. */
+  /** E9.0.1 (DA-79) e E9.1 (DA-80): a pessoa confirma que viu o aviso do comando do servidor; só o próprio aviso, uma vez. */
   async function acknowledgeNotice(response, id) {
     const identity = response.locals.identity;
     if (!identity) {
@@ -169,7 +188,7 @@ export function createAuthMiddleware({
       return;
     }
 
-    logger.info('Aviso de senha recuperada confirmado.', { userId: identity.userId, correlationId: response.locals.correlationId });
+    logger.info('Aviso do comando do servidor confirmado.', { userId: identity.userId, correlationId: response.locals.correlationId });
     response.status(204).end();
   }
 
@@ -256,6 +275,12 @@ export function createAuthMiddleware({
     const unsafe = request.method !== 'GET' && request.method !== 'HEAD';
 
     if (unsafe && !isSameOrigin(request, publicOrigin)) {
+      logger.warn('Origem da requisição não permitida.', {
+        ...originDiagnostics(request, publicOrigin),
+        method: request.method,
+        path,
+        correlationId: response.locals.correlationId,
+      });
       sendJson(response, 403, { error: 'Origem da requisição não permitida.' });
       return;
     }

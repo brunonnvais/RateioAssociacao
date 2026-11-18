@@ -99,7 +99,10 @@ export function g3Document({ month, calc, snapshot, clienteId, clientName, adjus
     caixas: [
       { rotulo: 'Câmaras (kWh)', valor: numberText(cm) },
       { rotulo: 'Apoio (kWh)', valor: numberText(support) },
-      { rotulo: 'Consumo total (kWh)', valor: numberText(add(cm, support)) },
+      // C1 (E9.1; SIGA v39.45): com o kWh de exibição do mês, o total mostrado é ele (o R$ e o % seguem o kWh real).
+      line.kwhExibicao
+        ? { rotulo: 'Consumo total (kWh) — exibição', valor: numberText(exact(line.kwhExibicao)) }
+        : { rotulo: 'Consumo total (kWh)', valor: numberText(add(cm, support)) },
     ],
     secoes: [
       { titulo: 'Composição do valor', colunas: ['Descrição', 'Valor'], linhas: composition, total: ['Total', reais(line.centavos)] },

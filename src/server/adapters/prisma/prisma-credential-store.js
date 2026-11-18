@@ -3,6 +3,7 @@
 // provisória e hashes das últimas senhas.
 import { ValidationError } from '../../core/shared/errors.js';
 import { isUniqueViolation } from './prisma-context.js';
+import { isNoticeKind, NOTICE_KINDS } from '../../core/auth/server-notices.js';
 
 const iso = (date) => (date ? date.toISOString() : null);
 const toAccount = (user) => ({
@@ -125,10 +126,12 @@ export function createPrismaCredentialStore({ db }) {
     },
 
     /** E9.0.1 (DA-79): aviso a um administrador de que a senha de outro (ou a dele) foi recuperada pelo comando do servidor. */
-    async recordRecoveryNotice({ id, recipientId, recoveredId, recoveredLogin, recoveredAt }) {
+    async recordRecoveryNotice({ id, kind = NOTICE_KINDS.passwordRecovered, recipientId, recoveredId, recoveredLogin, recoveredAt }) {
+      if (!isNoticeKind(kind)) throw new TypeError(`Tipo de aviso desconhecido: ${kind}`);
       await db().avisoRecuperacaoSenha.create({
         data: {
           id,
+          tipo: kind,
           destinatarioId: recipientId,
           recuperadoId: recoveredId,
           recuperadoLogin: recoveredLogin,
@@ -143,7 +146,7 @@ export function createPrismaCredentialStore({ db }) {
         where: { destinatarioId: userId, vistoEm: null },
         orderBy: [{ recuperadoEm: 'asc' }, { id: 'asc' }],
       });
-      return rows.map((row) => ({ id: row.id, recoveredLogin: row.recuperadoLogin, recoveredAt: iso(row.recuperadoEm) }));
+      return rows.map((row) => ({ id: row.id, kind: row.tipo, recoveredLogin: row.recuperadoLogin, recoveredAt: iso(row.recuperadoEm) }));
     },
 
     /** Marca o aviso como visto, só se é do usuário e ainda não foi visto. Devolve se marcou. */

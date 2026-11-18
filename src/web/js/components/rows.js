@@ -62,6 +62,8 @@ export function createRows({ title, item, addLabel, emptyText, initial = [], fie
     read: () => rows.map((row) => row.read()),
     focusTarget,
     controlsAt: (index) => rows[index]?.controls ?? null,
+    // C2 (E9.1): acrescenta linhas já preenchidas (ex.: "+ Repetir semanal"); a pessoa revê antes de gravar.
+    addRows: (list) => list.map((values) => append(values)),
   });
 }
 

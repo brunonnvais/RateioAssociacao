@@ -933,6 +933,27 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   - Se o arquivo não puder ser gravado depois do banco, o comando diz que o banco já foi alterado e pede para repetir com
     outro nome de arquivo.
 
+### DA-80 — Criar usuário pelo comando do servidor na homologação (sem segundo administrador ativo)
+- **Situação:** DECIDIDA para a homologação (Bruno, 18/11/2026; E9.1). **Reavaliar antes da produção** (junto com a DA-76).
+- **Contexto:** na homologação, o segundo administrador inicial não vai acessar o sistema. Sem ele, ninguém aprova o pedido
+  de criação de usuário que o Bruno faz pela tela (quem pede não aprova, K06).
+- **Decisão:** na homologação, a criação pelo servidor (TI) **substitui a dupla aprovação**, registrada na trilha:
+  - `--criar-usuario <e-mail> --nome "<nome>" --perfis A,B --arquivo /saida/<arquivo> --confirmar` no serviço
+    `primeiro-acesso`; sem `--confirmar`, só simula;
+  - recusa perfil inexistente ou inativo, a soma de perfis que a segregação barra (DA-41) e o perfil **ADMIN**
+    (administrador continua pela tela, com a dupla checagem);
+  - um usuário por vez, já ativo, com senha provisória de 24 h num arquivo novo (nunca sobrescreve), troca obrigatória no 1º
+    acesso; nada na tela;
+  - trilha com `origin: 'server-create'` e o nome (o cadastro de usuários identifica a pessoa pelo e-mail; o nome fica só
+    na trilha); nada em `password_issuances` (ninguém viu a senha);
+  - aviso único a cada administrador ativo no próximo acesso: "Usuário <login> criado pelo comando do servidor em <data/hora>";
+  - se a senha vencer antes do 1º acesso, `--renovar <e-mail> --arquivo <arquivo novo>` vale também para quem foi criado
+    por este comando.
+- **Onde roda:** homologação e desenvolvimento (no QA do localhost, só num banco `*_dev` e com o arquivo dentro de `.qa/`).
+  **Na produção, o comando recusa** até esta DA ser reavaliada.
+- **Por que não é poder novo:** o mesmo da DA-79: quem tem acesso ao Docker da máquina já tem o banco inteiro; o comando
+  deixa rastreável o que, sem ele, exigiria mexer no banco à mão.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

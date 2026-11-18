@@ -385,9 +385,9 @@ test('E1-TC-033 ajustes: centavos exatos, justificativa, zero recusado, exclusã
   await assert.rejects(env.competences.addAdjustment(operador, { ...base, valor: '1.234' }, 'c'), code('invalid-value'));
   await assert.rejects(env.competences.addAdjustment(env.as('diretoria'), { ...base, valor: '10' }, 'c'), AccessDeniedError);
   const { id } = await env.competences.addAdjustment(operador, { ...base, valor: '1.234,56' }, 'c');
-  // QA da E6 (parte 2): kWh de exibição só no G1+G2 (DA-22); no G3 é recusado.
+  // QA da E6 (parte 2): kWh de exibição só no G1+G2 (DA-22) e, desde a E9.1 (C1), no G3; no lixo é recusado.
   await assert.rejects(
-    env.competences.addAdjustment(operador, { ...base, tipo: 'KWH_EXIBICAO', valor: '12,5' }, 'c'),
+    env.competences.addAdjustment(operador, { ...base, rateio: 'LIXO', tipo: 'KWH_EXIBICAO', valor: '12,5' }, 'c'),
     code('invalid-type'),
   );
   await env.competences.addAdjustment(operador, { ...base, rateio: 'G1G2', tipo: 'KWH_EXIBICAO', valor: '12,5' }, 'c');
@@ -402,7 +402,13 @@ test('E1-TC-033 ajustes: centavos exatos, justificativa, zero recusado, exclusã
     g1g2.ajustes.map((a) => a.valorTexto),
     ['12,5 kWh'],
   );
-  assert.deepEqual([g3.opcoesAjuste.tipos, g1g2.opcoesAjuste.tipos], [['VALOR'], ['VALOR', 'KWH_EXIBICAO']]);
+  assert.deepEqual(
+    [g3.opcoesAjuste.tipos, g1g2.opcoesAjuste.tipos],
+    [
+      ['VALOR', 'KWH_EXIBICAO'],
+      ['VALOR', 'KWH_EXIBICAO'],
+    ],
+  );
   assert.equal(g3.ajustes[0].valorCentavos, '123456');
   await assert.rejects(env.competences.removeAdjustment(operador, id, '', 'c'), ValidationError);
   await env.competences.removeAdjustment(operador, id, 'Lançado em duplicidade', 'c');
