@@ -46,6 +46,23 @@ escritas (somente leitura) e entregues ao Bruno, não executadas.
     nenhum dado pessoal);
   - no passo 9 do roteiro de subida, conferir que o endereço do `PULSO_ENDERECO` ainda é o desta máquina.
 
+## E9.1 — pré-aprovada (Bruno, 18/11/2026)
+**Branch:** `feature/e9.1`. Só o Pedro testa; o Tadeu não vai acessar. Prioridade: velocidade, sem perder o portão de qualidade.
+**Condições:** `npm run ci` completo verde num comando só; revisão independente sem Crítico/Alto; `npm run pacote:testar` verde do
+zero e atualizando da E9.0.2, na 8643. Se passar: Trilha curta, merge, tag `checkpoint/e9.1-approved`, push e instalação na
+homologação (passo 9). Se falhar: parar e avisar.
+
+| # | Item | Situação |
+|---|---|---|
+| a | `--criar-usuario` no serviço `primeiro-acesso` (DA-80): simula sem `--confirmar`; recusa perfil inexistente, qualquer perfil que administre acesso e segregação (DA-41); senha de 24 h num arquivo novo, troca obrigatória; trilha `server-create`; nada em `password_issuances`; aviso único aos ADMIN ("Usuário … criado pelo comando do servidor em …", coluna nova `tipo` na tabela de avisos, migration só com `ADD COLUMN`); em dev, a mesma trava do `.qa/`; o `--renovar` aceita quem foi criado por ele; produção recusa | feito |
+| b | C2: "+ Repetir semanal" no gerador (+7 dias, mesma hora e duração, só com a queda no mês da tela; linhas para revisão antes de gravar) | feito |
+| c | C1: kWh de exibição no G3 (como o `KWH_EXIBICAO` do G1+G2; conferido no SIGA v39.45, `kwhExibDe`): muda só o número do "Consumo total (kWh)" do demonstrativo (rótulo igual); R$, % e total pelo real; vale o primeiro lançado, para quem tem linha no mês (DA-22) | feito |
+| d | C4: "Abrir no e-mail" (`mailto:`) no comunicado do ABL — link com os contatos cadastrados (lidos ao abrir "Comunicados"), assunto e o comunicado; o PDF é anexado à mão; nada é enviado pelo Pulso (DA-29). Link acima de ~1.800 caracteres codificados: só destinatários e assunto, com "Copiar comunicado" ao lado (Bruno, 18/11; o comunicado padrão do guia, com descrição curta, dá ~1.700 e cabe; com descrição longa, passa). Coube na E9.1 | feito |
+| e | Origem recebida e esperada no log do 403 (só esquema, host e porta) | feito |
+| 6 | Item 6 (P4 / `conferencia.variacao_max`) | **continua esperando o Pedro** (pergunta 1 do roteiro, seção 0.3) |
+
+**Revisão independente (outro agente, 18/11/2026): nenhum Crítico ou Alto.** Corrigidos: M1 (perfil que administra acesso, com qualquer nome, recusado pelo comando), M2 (rótulo do PDF igual ao SIGA), M3 (kWh de exibição do G3 pelo SIGA: primeiro lançado, quem tem linha no mês), B1 (e-mail de usuário ainda sem senha), B3 (segundos do celular no repetir semanal), B4 (testes da liberação do arquivo e da falha ao gravar a senha), B6 (comentário). **Para a E10:** B2 (o `--renovar` aceita quem já trocou a senha e recebeu provisória pela tela; exigir que nunca tenha trocado e avisar os ADMIN) e B5 (limitar ou amostrar o log do 403 de origem, que sai antes da autenticação).
+
 ## Candidatos do fluxo de processo do Pedro (Bruno, 17/11/2026)
 Origem: `docs/auditoria/fluxo-pedro-rastreabilidade.md` (fluxo dos rateios enviado pelo Pedro em 11/11/2026). Registrados
 como estão, **sem código** até a aprovação do Bruno.

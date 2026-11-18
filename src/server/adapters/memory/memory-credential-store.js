@@ -3,6 +3,7 @@
 // Versão de sessão por usuário: incrementada no "Sair", invalida todos os tokens anteriores do usuário.
 // Senha provisória (troca obrigatória), data da última troca, validade da provisória e hashes das últimas senhas.
 import { transactional } from './memory-transaction.js';
+import { isNoticeKind, NOTICE_KINDS } from '../../core/auth/server-notices.js';
 import { ValidationError } from '../../core/shared/errors.js';
 
 /** @param {{ accessStore: { getUser(id: string): Promise<{ active: boolean }|null> }, clock?: () => Date }} deps */
@@ -131,9 +132,10 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
     },
 
     /** E9.0.1 (DA-79): aviso a um administrador de que a senha de um administrador foi recuperada pelo comando do servidor. */
-    async recordRecoveryNotice({ id, recipientId, recoveredId, recoveredLogin, recoveredAt }) {
+    async recordRecoveryNotice({ id, kind = NOTICE_KINDS.passwordRecovered, recipientId, recoveredId, recoveredLogin, recoveredAt }) {
       if (notices.has(id)) throw new TypeError('Aviso já registrado.');
-      notices.set(id, { id, recipientId, recoveredId, recoveredLogin, recoveredAt, seenAt: null });
+      if (!isNoticeKind(kind)) throw new TypeError(`Tipo de aviso desconhecido: ${kind}`);
+      notices.set(id, { id, kind, recipientId, recoveredId, recoveredLogin, recoveredAt, seenAt: null });
     },
 
     /** Avisos ainda não confirmados pelo usuário, do mais antigo ao mais novo. */
@@ -141,7 +143,7 @@ export function createMemoryCredentialStore({ accessStore, clock = () => new Dat
       return [...notices.values()]
         .filter((row) => row.recipientId === userId && row.seenAt === null)
         .sort((a, b) => a.recoveredAt.localeCompare(b.recoveredAt) || a.id.localeCompare(b.id))
-        .map(({ id, recoveredLogin, recoveredAt }) => ({ id, recoveredLogin, recoveredAt }));
+        .map(({ id, kind, recoveredLogin, recoveredAt }) => ({ id, kind, recoveredLogin, recoveredAt }));
     },
 
     /** Marca o aviso como visto, só se é do usuário e ainda não foi visto. Devolve se marcou. */

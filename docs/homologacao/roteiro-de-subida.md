@@ -237,6 +237,27 @@ docker compose run --rm --no-deps primeiro-acesso --recuperar <e-mail do adminis
 - **Se aparecer "O BANCO JÁ FOI ALTERADO… a senha nova não pôde ser gravada":** a senha anterior já não vale. Rode o comando
   de novo, com `--confirmar` e **outro** nome de arquivo.
 
+### 7.2 Criar um usuário pelo comando (só homologação, sem segundo administrador ativo)
+
+Na homologação, sem o segundo administrador, ninguém aprova o pedido de criação feito pela tela (quem pede não aprova). Por
+isso, o TI cria a pessoa pelo comando (DA-80). Primeiro **simule**:
+
+```powershell
+docker compose run --rm --no-deps primeiro-acesso --criar-usuario <e-mail> --nome "<nome>" --perfis OPERADOR,DIRETORIA --arquivo /saida/<pessoa>-AAAAMMDD.txt
+```
+
+Se a simulação disser "seria criado", repita com `--confirmar` no fim.
+
+- **Recusa:** perfil inexistente ou inativo, o perfil ADMIN (administrador só pela tela) e a soma de perfis que a segregação
+  barra (DA-41). Um usuário por vez.
+- **A senha provisória:** vai para o arquivo novo em `primeiro-acesso\`, nunca para a tela, e vale 24 h. O comando diz a hora
+  em que vence (em UTC; no horário de Brasília, 3 horas a menos).
+- **Primeiro acesso:** a pessoa recebe a senha do TI, entra, troca a senha, e o arquivo é **apagado no mesmo dia**.
+- **Se vencer antes do 1º acesso:** `--renovar <e-mail> --arquivo /saida/<arquivo novo>.txt`.
+- **Registro:** a criação vai para a trilha ("comando de criação no servidor (TI)", com o nome da pessoa). **Cada
+  administrador** vê, no próximo acesso, o aviso "Usuário … criado pelo comando do servidor em …", até clicar em "Entendi".
+- **Na produção, o comando recusa** até a DA-80 ser reavaliada (junto com a DA-76).
+
 ## 8. Logo dos documentos (opcional)
 
 1. Copie o arquivo do logo (PNG ou JPEG) para a pasta `logo`.
@@ -274,6 +295,8 @@ emissões.
      máquina, com a porta). Se o IP mudou (por exemplo, por DHCP), o login é recusado com "Origem da requisição não
      permitida". No PowerShell, `Get-NetIPAddress -AddressFamily IPv4` mostra os IPs da máquina. Se for diferente, corrija só
      essa linha antes do passo 6 e peça ao TI a reserva do IP (T2).
+   - **Desde a E9.1**, cada recusa por origem fica no log com a origem recebida e a esperada (só esquema, host e porta):
+     `docker compose logs app | Select-String "Origem da requisição"` mostra `origemRecebida` e `origemEsperada`.
 6. Rode `docker compose up -d`. O serviço `migracao` aplica sozinho as atualizações do banco e o sistema sobe.
    - Toda atualização do banco é testada antes, sobre uma base com dados, para não perder nada (regra DA-50).
    - A pasta `mysql-init` **só roda na primeira instalação** (com o banco vazio): uma conta ou permissão nova do banco, se um

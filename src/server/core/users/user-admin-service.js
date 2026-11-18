@@ -22,7 +22,7 @@ import {
 const MODULE = 'users';
 const ACCESS_ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'access' })] });
 /** Login = e-mail corporativo (identifica a pessoa; o sistema não envia e-mail). Sem espaço nem ( ) , ; : " < >. */
-const LOGIN_FORMAT = /^[^\s@()<>,;:"]+@[^\s@()<>,;:"]+\.[^\s@()<>,;:"]+$/;
+export const LOGIN_FORMAT = /^[^\s@()<>,;:"]+@[^\s@()<>,;:"]+\.[^\s@()<>,;:"]+$/;
 
 export const USER_GRID = defineGrid({
   id: 'usuarios',

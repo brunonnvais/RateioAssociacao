@@ -93,6 +93,16 @@ before(async () => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+
+  // E9.1: um aviso do comando do servidor (a tabela de avisos existe antes da migration do tipo e precisa ter dado)
+  const users = await createPrismaAccessStore(context).listUsers();
+  await createPrismaCredentialStore(context).recordRecoveryNotice({
+    id: randomUUID(),
+    recipientId: users[0].id,
+    recoveredId: users[1].id,
+    recoveredLogin: 'aviso.ficticio@exemplo.test',
+    recoveredAt: new Date('2026-11-17T12:00:00.000Z').toISOString(),
+  });
 });
 
 after(async () => {

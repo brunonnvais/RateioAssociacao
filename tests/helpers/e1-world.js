@@ -187,6 +187,7 @@ export async function createE1World({
   approvals.registerExecutor('abl', ablLancamentoExecutor(abl));
   // QA da E6 (parte 2): ajustes — o kWh de exibição só vale no G1+G2 (DA-22); no gerador, só os clientes da divisão do mês.
   competences.registerAdjustmentPolicy('G1G2', { tipos: ['VALOR', 'KWH_EXIBICAO'] });
+  competences.registerAdjustmentPolicy('G3', { tipos: ['VALOR', 'KWH_EXIBICAO'] }); // C1 (E9.1), como na composição
   competences.registerAdjustmentPolicy('ABL', { tipos: [] }); // como na composição (revisão de 07/11/2026, 1.2; DA-74)
   competences.registerAdjustmentPolicy('GERADOR', {
     tipos: ['VALOR'],

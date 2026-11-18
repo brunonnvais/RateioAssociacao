@@ -1,6 +1,7 @@
 // Usuário logado (padrão da casa: /api/usuarios/me). Lido do banco a cada requisição: usuário inativo ou removido
 // deixa de ter sessão válida imediatamente. Devolve só o necessário para a interface (login, perfis ativos e permissões
 // "módulo:ação" para montar o menu — a proteção real é sempre a do servidor em cada caso de uso).
+import { NOTICE_KINDS } from './server-notices.js';
 
 /**
  * @param {{ accessStore: { getUser(id: string): Promise<object|null>, getProfiles(ids: string[]): Promise<object[]> },
@@ -33,7 +34,7 @@ export function createCurrentUserReader({ accessStore, credentials, authorizer }
     const avisos = credentials.pendingRecoveryNotices
       ? (await credentials.pendingRecoveryNotices(userId)).map((notice) => ({
           id: notice.id,
-          tipo: 'senha-recuperada',
+          tipo: notice.kind ?? NOTICE_KINDS.passwordRecovered, // E9.1 (DA-80): também 'usuario-criado'
           login: notice.recoveredLogin,
           em: notice.recoveredAt,
         }))

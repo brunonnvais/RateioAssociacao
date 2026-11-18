@@ -15,7 +15,7 @@ import { createAuditTrail } from '../../src/server/core/audit/audit-trail.js';
 import { composeApp } from '../../src/server/composition.js';
 import { createLogger } from '../../src/server/logger.js';
 import { QA_USERS, seedFictitiousUsers } from '../../scripts/lib/fictitious-users.js';
-import { recoverAdminPassword } from '../../scripts/lib/bootstrap-users.js';
+import { createUserByServer, recoverAdminPassword } from '../../scripts/lib/bootstrap-users.js';
 import { loginCookie } from '../helpers/approval-http.js';
 
 const ADMIN = 'qa.admin@exemplo.test';
@@ -126,4 +126,41 @@ test('E9.0.1-REC-INT-001 MySQL + API: recuperação, troca obrigatória, trilha 
   // o log nunca leva a senha nem o login de quem foi recuperado
   const log = logLines.join('\n');
   assert.equal(log.includes(temporary), false);
+});
+
+test('E9.1-CRI-INT-001 MySQL + API: usuário criado pelo comando do servidor entra com a provisória, troca obrigatória, aviso "usuario-criado"', async () => {
+  const admin2Session = await loginCookie(base, ADMIN2, password);
+  const secrets = new Map();
+  const login = 'qa.criado.servidor@exemplo.test';
+  const result = await createUserByServer({
+    ...stores,
+    email: login,
+    name: 'Pessoa Fictícia',
+    groups: ['OPERADOR', 'DIRETORIA'],
+    file: 'criado.txt',
+    confirm: true,
+    writeSecret: (file, content) => secrets.set(file, content),
+  });
+  assert.equal(result.simulated, false);
+  const temporary = /: (\S+)\n$/.exec(secrets.get('criado.txt'))[1];
+
+  const session = await loginCookie(base, login, temporary);
+  const created = await me(session);
+  assert.ok(created.trocaDeSenha, 'troca de senha obrigatória');
+
+  const trail = await database.prisma.$queryRawUnsafe(
+    "SELECT `after`, context FROM audit_entries WHERE JSON_UNQUOTE(JSON_EXTRACT(context, '$.origin')) = 'server-create'",
+  );
+  assert.equal(trail.length, 1);
+  assert.equal(JSON.stringify(trail[0]).includes(temporary), false);
+  assert.equal(Number((await database.prisma.$queryRawUnsafe('SELECT COUNT(*) AS n FROM password_issuances'))[0].n), 0);
+
+  const notice = (await me(admin2Session)).avisos.find((item) => item.tipo === 'usuario-criado');
+  assert.equal(notice.login, login);
+  assert.equal((await seen(admin2Session, notice.id)).status, 204);
+  assert.equal(
+    (await me(admin2Session)).avisos.some((item) => item.id === notice.id),
+    false,
+  );
+  assert.equal(logLines.join('\n').includes(temporary), false);
 });

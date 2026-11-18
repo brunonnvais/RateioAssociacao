@@ -25,7 +25,7 @@ export const decimalText = (value, places = 10) => toFixed(value, places);
  *             acPrefixo: string|null, alvo: Record<string, string>, distribuicoes: Record<string, Array<{ clienteId: string, percentual: string }>|null> },
  *   setup: { linhas: object[], categorias: object[], relogios: object[] },
  *   entries: { mes: object, espelho: object[], custos: object[], relogios: object[], consumos: object[], camaras: object[] },
- *   ajustes: Array<{ id: string, clienteId: string, tipo: string, valorCentavos: string|null }>,
+ *   ajustes: Array<{ id: string, clienteId: string, tipo: string, valorCentavos: string|null, kwh?: string|null }>,
  * }} input
  */
 export function calculateG3({ params, setup, entries, ajustes, ordemClientes }) {
@@ -205,6 +205,33 @@ export function calculateG3({ params, setup, entries, ajustes, ordemClientes }) 
     });
   }
 
+  // C1 (E9.1; SIGA v39.45, kwhExibDe): o kWh de exibição muda só o consumo total (câmaras + apoio) mostrado no demonstrativo;
+  // o R$ e o % seguem o kWh real. Como no SIGA (revisão da E9.1, M3): vale para quem tem linha no mês (também o cliente só de
+  // relógio próprio, o restaurante do SIGA), e vale o PRIMEIRO lançado (exc.find); os seguintes viram aviso.
+  const avisosExibicao = [];
+  for (const a of ajustes.filter((item) => item.tipo === 'KWH_EXIBICAO' && item.kwh !== null && item.kwh !== undefined)) {
+    const line = lines.get(a.clienteId);
+    if (line && line.kwhExibicao === undefined) {
+      line.kwhExibicao = dec(a.kwh);
+    } else {
+      avisosExibicao.push(
+        line
+          ? {
+              codigo: 'kwh-exibicao-repetido',
+              nivel: 'AVISO',
+              clienteId: a.clienteId,
+              texto: 'Mais de um kWh de exibição no mês: vale o primeiro lançado.',
+            }
+          : {
+              codigo: 'kwh-exibicao-sem-consumo',
+              nivel: 'AVISO',
+              clienteId: a.clienteId,
+              texto: 'kWh de exibição para um cliente sem cobrança no mês: não aparece.',
+            },
+      );
+    }
+  }
+
   const linhas = [...lines.values()]
     .sort((a, b) => compareClients(a.clienteId, b.clienteId))
     .map((line) => {
@@ -220,7 +247,7 @@ export function calculateG3({ params, setup, entries, ajustes, ordemClientes }) 
   const totalCobradoCentavos = linhas.reduce((total, l) => total + l.centavos, 0n);
 
   // 9. Controles e avisos (só informação; os sinais e o bloqueio do fechamento entram na E6).
-  const avisos = [];
+  const avisos = [...avisosExibicao];
   const brl = (value) => `R$ ${formatarNumeroPtBr(toFixed(value, 2), { casas: 2 })}`;
   if (!normalizado && compare(somaPct, ONE) !== 0) {
     avisos.push({

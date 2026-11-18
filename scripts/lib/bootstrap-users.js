@@ -7,9 +7,17 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { applyInitialAccessSeed, SYSTEM_PROFILE_KEYS } from '../../src/server/core/access/seed.js';
 import { hashPassword } from '../../src/server/core/auth/password.js';
 import { generateTemporaryPassword, PASSWORD_HISTORY_SIZE, TEMPORARY_PASSWORD_HOURS } from '../../src/server/core/auth/password-policy.js';
+import { LOGIN_MAX_LENGTH, normalizeLogin } from '../../src/server/core/auth/authentication-service.js';
+import { NOTICE_KINDS } from '../../src/server/core/auth/server-notices.js';
+import { personSegregationMessage, personViolation } from '../../src/server/core/access/segregation.js';
+import { LOGIN_FORMAT } from '../../src/server/core/users/user-admin-service.js';
 
 /** No máximo duas pessoas: os dois primeiros administradores. */
 export const MAX_BOOTSTRAP_PEOPLE = 2;
+/** E9.1: tamanho máximo do nome no comando de criação (fica só na trilha). */
+export const NAME_MAX_LENGTH = 100;
+/** E9.1 (revisão, M1): módulos de administração de acesso — um perfil com qualquer permissão neles não sai pelo comando. */
+const ACCESS_ADMIN_MODULES = new Set(['users', 'access-profiles', 'approvals-access']);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -149,11 +157,13 @@ export async function renewBootstrapPassword({
   const user = userId ? await access.getUser(userId) : null;
   const createdByCommand = userId
     ? (await audit.list({ entityType: 'user', entityId: userId })).some(
-        (entry) => entry.operation === 'create' && entry.after?.bootstrap === true,
+        // E9.1 (DA-80): também quem foi criado pelo comando de criação no servidor e ainda não fez o 1º acesso
+        (entry) => entry.operation === 'create' && (entry.after?.bootstrap === true || entry.after?.createdByServer === true),
       )
     : false;
   // Mesma mensagem para "não existe" e "não foi criado pelo comando": o comando só renova as pessoas iniciais.
-  if (!user || !createdByCommand) throw new Error('Este e-mail não é de uma das pessoas criadas pelo comando inicial.');
+  if (!user || !createdByCommand)
+    throw new Error('Este e-mail não é de uma pessoa criada por comando no servidor (inicial ou --criar-usuario).');
   if (user.active !== true) throw new Error('A pessoa está inativa: nada foi renovado.');
   if (account.mustChangePassword !== true) {
     // E9.0.1: o sistema não tem "esqueci a senha" (DA-29); a mensagem indica os caminhos que existem.
@@ -315,6 +325,162 @@ export async function recoverAdminPassword({
   }
 
   return { email: login, file, simulated: false, expiresAt, notified };
+}
+
+/**
+ * E9.1 (DA-80): cria UM usuário pelo comando do servidor (TI), já ativo, sem a fila — na homologação, sem segundo administrador
+ * ativo, ninguém aprovaria o pedido (quem pede não aprova). Senha provisória de 24 h num arquivo NOVO, troca obrigatória; nada
+ * em password_issuances (ninguém viu a senha na tela); trilha com origin 'server-create' e um aviso a cada administrador ativo,
+ * tudo na mesma transação. Recusa perfil inexistente ou inativo, o perfil ADMIN (administrador continua pela tela, com a dupla
+ * checagem) e a soma de perfis que a segregação barra (DA-41). Sem `confirm`, só simula: confere tudo e não grava nada.
+ * O nome fica só na trilha (o cadastro de usuários identifica a pessoa pelo e-mail).
+ * @param {{ access: object, credentials: object, audit: { record(entry: object): Promise<object> },
+ *           transaction: (work: () => Promise<void>) => Promise<void>, email: string, name: string, groups: string[],
+ *           file: string, confirm?: boolean, writeSecret: (file: string, content: string) => void,
+ *           reserveFiles?: (files: string[]) => { release(): void }, fileAvailable?: (file: string) => boolean,
+ *           newId?: () => string, now?: () => Date, random?: (max: number) => number }} deps
+ * @returns {Promise<{ email: string, name: string, groups: string[], file: string, simulated: boolean, expiresAt: string|null, notified: number }>}
+ */
+export async function createUserByServer({
+  access,
+  credentials,
+  audit,
+  transaction,
+  email,
+  name,
+  groups,
+  file,
+  confirm = false,
+  writeSecret,
+  reserveFiles = () => ({ release() {} }),
+  fileAvailable = () => true,
+  newId = randomUUID,
+  now = () => new Date(),
+  random = randomInt,
+}) {
+  const login = normalizeLogin(email);
+  const fullName = String(name ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  const codes = [...new Set((groups ?? []).map((code) => String(code).trim().toUpperCase()).filter(Boolean))];
+  if (login.length > LOGIN_MAX_LENGTH || !LOGIN_FORMAT.test(login)) throw new Error('E-mail inválido: nada foi criado.');
+  if (fullName.length === 0 || fullName.length > NAME_MAX_LENGTH) {
+    throw new Error(`Informe o nome (até ${NAME_MAX_LENGTH} caracteres): nada foi criado.`);
+  }
+
+  if (!file || codes.length === 0) throw new Error('Informe --perfis e --arquivo: nada foi criado.');
+
+  const profiles = await access.listProfiles();
+  const byCode = new Map(profiles.map((profile) => [profile.code, profile]));
+  const unknown = codes.filter((code) => byCode.get(code)?.active !== true);
+  if (unknown.length > 0) throw new Error(`Perfil inexistente ou inativo: ${unknown.join(', ')}. Nada foi criado.`);
+  if (codes.some((code) => byCode.get(code).systemKey === SYSTEM_PROFILE_KEYS.admin)) {
+    throw new Error('Administrador não é criado por este comando: use a tela Usuários (dupla checagem). Nada foi criado.');
+  }
+
+  const profileIds = codes.map((code) => byCode.get(code).id);
+  // Revisão da E9.1 (M1): nenhum perfil que administre acesso (usuários, perfis, aprovações de acesso), seja qual for o nome.
+  const accessAdmin = (await access.findGrants(profileIds)).find((grant) => ACCESS_ADMIN_MODULES.has(grant.module));
+  if (accessAdmin) {
+    const code = profiles.find((profile) => profile.id === accessAdmin.profileId)?.code ?? '?';
+    throw new Error(`O perfil ${code} administra acesso (${accessAdmin.module}): use a tela Usuários (dupla checagem). Nada foi criado.`);
+  }
+
+  const violation = await personViolation(access, profileIds);
+  if (violation) throw new Error(`${personSegregationMessage(violation, login)} Nada foi criado.`);
+  if (await credentials.isLoginTaken(login)) throw new Error('Já existe um usuário com este e-mail: nada foi criado.');
+  const admins = await activeAdminIds(access);
+  if (admins.length === 0) throw new Error('Não há administrador ativo: use o comando inicial (dois administradores). Nada foi criado.');
+  if (!fileAvailable(file)) throw new Error(`O arquivo ${file} já existe: escolha um nome novo. Nada foi criado.`);
+
+  if (!confirm) return { email: login, name: fullName, groups: codes, file, simulated: true, expiresAt: null, notified: admins.length };
+
+  const reservation = reserveFiles([file]);
+  const temporary = generateTemporaryPassword(random);
+  const at = now();
+  const expiresAt = new Date(at.getTime() + TEMPORARY_PASSWORD_HOURS * 3_600_000).toISOString();
+  const id = newId();
+  let notified = 0;
+  try {
+    await transaction(async () => {
+      // de novo, dentro da transação: outro caminho pode ter criado o mesmo e-mail ou mudado os administradores
+      if (await credentials.isLoginTaken(login)) throw new Error('Já existe um usuário com este e-mail: nada foi criado.');
+      const recipients = await activeAdminIds(access);
+      if (recipients.length === 0) throw new Error('Não há administrador ativo: nada foi criado.');
+      const passwordHash = await hashPassword(temporary);
+      await access.saveUser({ id, active: true, profileIds });
+      await credentials.setCredentials(id, login, passwordHash);
+      await credentials.setPassword(id, {
+        passwordHash,
+        passwordHistory: [],
+        passwordChangedAt: null,
+        mustChangePassword: true,
+        temporaryPasswordExpiresAt: expiresAt,
+      });
+      await audit.record({
+        actorUserId: 'sistema-criacao',
+        operation: 'create',
+        entityType: 'user',
+        entityId: id,
+        after: { login, nome: fullName, profiles: [...codes].sort(), active: true, createdByServer: true },
+        correlationId: `criacao-servidor-${newId()}`,
+        context: { actorLogin: 'comando de criação no servidor (TI)', origin: 'server-create', exception: 'DA-80' },
+      });
+      for (const recipientId of recipients) {
+        await credentials.recordRecoveryNotice({
+          id: newId(),
+          kind: NOTICE_KINDS.userCreated,
+          recipientId,
+          recoveredId: id,
+          recoveredLogin: login,
+          recoveredAt: at.toISOString(),
+        });
+      }
+
+      notified = recipients.length;
+    });
+  } catch (error) {
+    reservation.release();
+    throw error;
+  }
+
+  try {
+    writeSecret(
+      file,
+      `Usuário: ${login}\nSenha provisória (vale ${TEMPORARY_PASSWORD_HOURS} h; troca obrigatória no 1º acesso): ${temporary}\n`,
+    );
+  } catch (error) {
+    throw new Error(
+      `O USUÁRIO FOI CRIADO, mas a senha não pôde ser gravada em ${file} (${error.code ?? error.message}). Gere uma nova com --renovar ${login} --arquivo <outro arquivo>.`,
+      { cause: error },
+    );
+  }
+
+  return { email: login, name: fullName, groups: codes, file, simulated: false, expiresAt, notified };
+}
+
+/** "--criar-usuario <e-mail> --nome <nome> --perfis A,B --arquivo <arquivo> [--confirmar]". Devolve null se não for a criação. */
+export function parseCreateUserArgs(argv) {
+  if (argv[0] !== '--criar-usuario') return null;
+  const [, email, nameFlag, name, groupsFlag, groups, fileFlag, file, ...rest] = argv;
+  const confirm = rest.length === 1 && rest[0] === '--confirmar';
+  const value = (text) => Boolean(text) && !text.startsWith('--');
+  if (
+    !value(email) ||
+    nameFlag !== '--nome' ||
+    !value(name) ||
+    groupsFlag !== '--perfis' ||
+    !value(groups) ||
+    fileFlag !== '--arquivo' ||
+    !value(file) ||
+    (rest.length > 0 && !confirm)
+  ) {
+    throw new Error(
+      'Uso da criação: --criar-usuario <e-mail> --nome "<nome>" --perfis PERFIL1,PERFIL2 --arquivo <arquivo novo da senha> [--confirmar] (sem --confirmar, só simula).',
+    );
+  }
+
+  return { email, name, groups: groups.split(','), file, confirm };
 }
 
 /** Usuários ativos no perfil ADMIN ativo (pela identidade técnica do perfil, nunca pelo código visível). */
