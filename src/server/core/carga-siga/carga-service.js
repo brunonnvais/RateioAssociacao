@@ -1,0 +1,457 @@
+// E9.4 (Bruno, 19/11/2026; DA-82): carga inicial a partir do backup JSON do SIGA — prévia, confirmar e UM pedido de
+// aprovação. Nada é gravado antes da aprovação: o pedido guarda o plano (o que criar) e, aprovado, a fila reexecuta a carga
+// pelos MESMOS casos de uso da tela (cadastro de grupos e clientes, contatos, áreas do ABL, parâmetros e tabelas de divisão),
+// numa transação só, cada gravação com a sua linha de trilha apontando para o pedido. Clientes por ID: os nomes em texto
+// do SIGA viram cadastro, e cada grafia vira um "nome na planilha" (alias) da origem em que apareceu.
+import { applyChange } from '../shared/apply-change.js';
+import { ValidationError } from '../shared/errors.js';
+import { isMonth, monthLabel } from '../shared/vigencia.js';
+import { DEFINITION_BY_KEY } from '../parameters/definitions.js';
+import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
+import { SigaBackupError, ptBr, readSigaBackup } from './siga-backup.js';
+
+const MODULE = 'carga-siga';
+const LOCK = 'carga-siga';
+// Cadastro (clientes, grupos, áreas) e parâmetros: as duas etapas do gestor (DA-41), no mesmo pedido.
+const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'cadastro' }), Object.freeze({ kind: 'parametros' })] });
+const NAME_MAX = 60;
+const GROUP_NAME_MAX = 100;
+const MAX_CLIENTS = 300;
+
+/** Chave de comparação de nomes: sem acento, sem caixa, espaços únicos. */
+export const foldName = (name) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/** Código do grupo a partir do nome do SIGA ("G3 Fria" → "G3FRIA"): letras e números, até 20. */
+export const groupCodeOf = (name) =>
+  name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 20);
+
+/**
+ * @param {{ registry: object, registryStore: object, parameters: object, ablSetup: object, authorizer: object, gate: object,
+ *           audit: object, transaction?: Function }} deps
+ */
+export function createCargaSigaService({
+  registry,
+  registryStore,
+  parameters,
+  ablSetup,
+  authorizer,
+  gate,
+  audit,
+  transaction = (work) => work(),
+}) {
+  /** Quem carrega precisa poder fazer cada parte pela tela (a carga não dá poder novo). */
+  async function ensureCanLoad(identity) {
+    for (const [module, action] of [
+      ['clients', 'create'],
+      ['client-contacts', 'edit'],
+      ['parameters', 'edit'],
+      ['abl-setup', 'edit'],
+    ]) {
+      await authorizer.ensure(identity, module, action);
+    }
+  }
+
+  function readInput(input) {
+    if (!isMonth(input?.inicio)) {
+      throw new ValidationError('invalid-month', 'Escolha o mês inicial das vigências (AAAA-MM).', { field: 'inicio' });
+    }
+
+    let extract;
+    try {
+      extract = readSigaBackup(input?.backup);
+    } catch (error) {
+      if (error instanceof SigaBackupError) throw new ValidationError('invalid-backup', error.message, { field: 'backup' });
+      throw error;
+    }
+
+    const mapa = input?.mapa && typeof input.mapa === 'object' && !Array.isArray(input.mapa) ? input.mapa : {};
+    return { inicio: input.inicio, extract, mapa };
+  }
+
+  /**
+   * O plano: a qual cliente vai cada nome do SIGA (o padrão junta as grafias iguais sem acento e sem caixa; `mapa` troca),
+   * o que já existe no Pulso (reaproveitado, não muda) e o que será criado. `erros` impede o envio.
+   */
+  async function buildPlan({ inicio, extract, mapa }) {
+    const erros = [];
+    const existingGroups = await registryStore.listGroups();
+    const groupByCode = new Map(existingGroups.map((group) => [group.code, group]));
+
+    // ------------------------------------------------ nomes → clientes
+    const byFold = new Map();
+    for (const item of extract.nomes) {
+      const key = foldName(item.nome);
+      if (!byFold.has(key)) byFold.set(key, []);
+      byFold.get(key).push(item);
+    }
+
+    const targetOf = new Map();
+    for (const variants of byFold.values()) {
+      // Padrão: a grafia que aparece em mais rateios; empate: a com mais maiúsculas ("CLI-02" ganha de "cli-02"), depois a
+      // ordem alfabética.
+      const capitals = (name) => (name.match(/\p{Lu}/gu) ?? []).length;
+      const preferred = [...variants].sort(
+        (a, b) => b.origens.length - a.origens.length || capitals(b.nome) - capitals(a.nome) || a.nome.localeCompare(b.nome, 'pt-BR'),
+      )[0];
+      for (const variant of variants) targetOf.set(variant.nome, preferred.nome);
+    }
+
+    for (const [variant, target] of Object.entries(mapa)) {
+      if (!targetOf.has(variant)) {
+        erros.push(`"${variant}" não está no backup.`);
+        continue;
+      }
+
+      const name = typeof target === 'string' ? target.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+      if (name === '' || name.length > NAME_MAX) erros.push(`Nome do cliente para "${variant}": de 1 a ${NAME_MAX} caracteres.`);
+      else targetOf.set(variant, name);
+    }
+
+    const clients = new Map();
+    for (const item of extract.nomes) {
+      const target = targetOf.get(item.nome);
+      const key = foldName(target);
+      if (!clients.has(key)) {
+        const existing = await registryStore.findClientByShortName(target);
+        clients.set(key, {
+          nome: existing?.shortName ?? target,
+          existenteId: existing?.id ?? null,
+          variantes: [],
+          grupos: new Set(),
+          fiscal: null,
+          codigos: [],
+          contatos: [],
+        });
+      }
+
+      clients.get(key).variantes.push(item);
+    }
+
+    if (clients.size > MAX_CLIENTS) erros.push(`O backup tem ${clients.size} clientes; o máximo de uma carga é ${MAX_CLIENTS}.`);
+    for (const client of clients.values()) {
+      if (client.nome.length > NAME_MAX) erros.push(`"${client.nome}": nome com mais de ${NAME_MAX} caracteres; dê um nome curto.`);
+    }
+
+    const clientOf = (name) => clients.get(foldName(targetOf.get(name) ?? name));
+
+    // Nome na planilha (alias) de cada grafia, por origem; se outro cliente do Pulso já tem esse nome, a carga recusa.
+    for (const client of clients.values()) {
+      client.aliases = [];
+      for (const variant of client.variantes) {
+        for (const origem of variant.origens) {
+          if (variant.nome === client.nome) continue;
+          const owner = await registryStore.findAlias(origem, variant.nome);
+          if (owner && owner.clientId !== client.existenteId)
+            erros.push(`"${variant.nome}" (${origem}) já é nome de outro cliente do Pulso.`);
+          else if (!owner) client.aliases.push({ origem, texto: variant.nome });
+        }
+      }
+    }
+
+    // ------------------------------------------------ grupos
+    const groups = [];
+    const groupCodeOfName = new Map();
+    for (const name of extract.grupos) {
+      const code = groupCodeOf(name);
+      if (code === '') {
+        erros.push(`Grupo "${name}": o nome não tem letras nem números para o código.`);
+        continue;
+      }
+
+      if (groups.some((g) => g.codigo === code)) {
+        erros.push(`Os grupos "${groups.find((g) => g.codigo === code).nome}" e "${name}" dariam o mesmo código ${code}.`);
+        continue;
+      }
+
+      groupCodeOfName.set(name, code);
+      groups.push({ codigo: code, nome: name.slice(0, GROUP_NAME_MAX), existe: groupByCode.has(code) });
+    }
+
+    // ------------------------------------------------ áreas, fiscal, códigos, contatos
+    const areas = [];
+    for (const area of extract.areas) {
+      const client = clientOf(area.cliente);
+      const codigo = groupCodeOfName.get(area.grupo);
+      if (!client || !codigo) continue;
+      if (areas.some((a) => a.cliente === client.nome && a.grupo === codigo)) {
+        erros.push(`${client.nome} tem duas áreas no grupo ${codigo} (grafias diferentes juntadas): confira os nomes.`);
+        continue;
+      }
+
+      client.grupos.add(codigo);
+      areas.push({ cliente: client.nome, grupo: codigo, ...(area.pctFixo ? { pctFixo: area.pctFixo } : { area: area.area }) });
+    }
+
+    for (const rule of extract.fiscal) {
+      const client = clientOf(rule.cliente);
+      if (client) client.fiscal = { emiteNf: rule.emiteNf, pctImposto: rule.pctImposto };
+    }
+
+    for (const code of extract.codigos) {
+      const client = clientOf(code.cliente);
+      if (client && !client.codigos.some((c) => c.rateio === code.rateio && c.tipo === code.tipo)) {
+        client.codigos.push({ rateio: code.rateio, tipo: code.tipo, codigo: code.codigo });
+      }
+    }
+
+    for (const { cliente, contatos } of extract.contatos) {
+      const client = clientOf(cliente);
+      if (!client) continue;
+      for (const contato of contatos) {
+        if (!client.contatos.some((c) => c.email === contato.email)) client.contatos.push(contato);
+      }
+    }
+
+    // ------------------------------------------------ parâmetros
+    const valores = [];
+    for (const item of extract.valores) {
+      const definition = DEFINITION_BY_KEY.get(item.chave);
+      if (definition.tipo === 'cliente') {
+        const client = clientOf(item.cliente);
+        if (client) valores.push({ chave: item.chave, cliente: client.nome, origem: item.origem });
+        continue;
+      }
+
+      if (definition.tipo === 'opcao') {
+        valores.push({ chave: item.chave, valor: item.valor, origem: item.origem });
+        continue;
+      }
+
+      const parsed = lerNumeroPtBr(ptBr(item.valor), {
+        tipo: definition.tipo === 'percentual' || definition.tipo === 'reais' ? definition.tipo : 'decimal',
+        casas: definition.casas,
+        negativo: !definition.min || Number(definition.min) < 0,
+      });
+      if (!parsed.ok) erros.push(`${definition.label} (${item.origem}): ${parsed.erro}`);
+      else valores.push({ chave: item.chave, valor: parsed.valor, origem: item.origem });
+    }
+
+    const distribuicoes = [];
+    for (const table of extract.distribuicoes) {
+      const definition = DEFINITION_BY_KEY.get(table.chave);
+      const itens = [];
+      for (const item of table.itens) {
+        const client = clientOf(item.cliente);
+        if (!client) continue;
+        if (itens.some((i) => i.cliente === client.nome)) {
+          erros.push(`${definition.label}: ${client.nome} aparece duas vezes (grafias juntadas).`);
+          continue;
+        }
+
+        itens.push({ cliente: client.nome, percentual: item.percentual, ...(item.extras ? { extras: item.extras } : {}) });
+      }
+
+      const soma = itens.reduce((sum, i) => sum + Number(i.percentual), 0);
+      if (definition.soma === 'soma-100' && Math.abs(soma - 100) > 1e-9) {
+        erros.push(
+          `${definition.label} (${table.origem}): a soma é ${formatarNumeroPtBr(String(Number(soma.toPrecision(12))))}%, precisa dar 100%.`,
+        );
+      }
+
+      distribuicoes.push({ chave: table.chave, itens, origem: table.origem });
+    }
+
+    const clientes = [...clients.values()]
+      .map((client) => ({
+        nome: client.nome,
+        existe: client.existenteId !== null,
+        variantes: client.variantes.map((v) => ({ nome: v.nome, origens: v.origens })),
+        grupos: [...client.grupos].sort(),
+        fiscal: client.fiscal,
+        codigos: client.codigos,
+        aliases: client.aliases,
+        contatos: client.contatos,
+      }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    return { inicio, clientes, grupos: groups, areas, valores, distribuicoes, naoImportado: extract.naoImportado, erros };
+  }
+
+  /** O que o aprovador vê no pedido (sem e-mail: os contatos vão só em número). */
+  function summary(plan, justificativa) {
+    const novos = plan.clientes.filter((c) => !c.existe);
+    const lines = {
+      'Mês inicial das vigências': monthLabel(plan.inicio),
+      [`Clientes novos (${novos.length})`]: novos.map((c) => c.nome).join('; ') || '—',
+      'Clientes que já existiam (não mudam)':
+        plan.clientes
+          .filter((c) => c.existe)
+          .map((c) => c.nome)
+          .join('; ') || '—',
+      [`Grupos novos (${plan.grupos.filter((g) => !g.existe).length})`]:
+        plan.grupos
+          .filter((g) => !g.existe)
+          .map((g) => `${g.codigo} (${g.nome})`)
+          .join('; ') || '—',
+      'Áreas do ABL': String(plan.areas.length),
+      'Regra fiscal (emite NF e % de imposto)':
+        novos
+          .filter((c) => c.fiscal)
+          .map((c) => `${c.nome}: ${c.fiscal.emiteNf ? `NF ${formatarNumeroPtBr(c.fiscal.pctImposto)}%` : 'sem NF'}`)
+          .join('; ') || '—',
+      'Códigos CV': String(novos.reduce((sum, c) => sum + c.codigos.length, 0)),
+      'Nomes na planilha (aliases)': String(novos.reduce((sum, c) => sum + c.aliases.length, 0)),
+      Contatos: `${novos.reduce((sum, c) => sum + c.contatos.length, 0)} contato(s) de ${novos.filter((c) => c.contatos.length).length} cliente(s)`,
+    };
+    for (const item of plan.valores) {
+      const definition = DEFINITION_BY_KEY.get(item.chave);
+      lines[definition.label] =
+        item.cliente ??
+        (definition.tipo === 'opcao'
+          ? definition.opcoes[item.valor]
+          : `${formatarNumeroPtBr(item.valor, { milhar: true })}${definition.tipo === 'percentual' ? '%' : definition.unidade ? ` ${definition.unidade}` : ''}`);
+    }
+
+    for (const table of plan.distribuicoes) {
+      lines[DEFINITION_BY_KEY.get(table.chave).label] = table.itens
+        .map((i) => `${i.cliente} ${formatarNumeroPtBr(i.percentual)}%`)
+        .join('; ');
+    }
+
+    lines['Não importado (fazer na tela)'] = String(plan.naoImportado.length);
+    lines.Justificativa = justificativa;
+    return lines;
+  }
+
+  function justification(raw) {
+    const value = typeof raw === 'string' ? raw.normalize('NFC').trim() : '';
+    if (value === '') throw new ValidationError('justification-required', 'Informe a justificativa da carga.', { field: 'justificativa' });
+    if (value.length > 500)
+      throw new ValidationError('too-long', 'A justificativa pode ter até 500 caracteres.', { field: 'justificativa' });
+    return value;
+  }
+
+  /** Aplica o plano aprovado (dentro da transação da aprovação): cada parte pelo caso de uso da tela, com o pedido. */
+  async function apply(identity, plan, justificativa, correlationId, approval) {
+    const options = { approval };
+    const groupIds = new Map((await registryStore.listGroups()).map((g) => [g.code, g.id]));
+    for (const group of plan.grupos) {
+      if (groupIds.has(group.codigo)) continue;
+      const created = await registry.createGroup(identity, { codigo: group.codigo, nome: group.nome }, correlationId, options);
+      groupIds.set(group.codigo, created.id);
+    }
+
+    const clientIds = new Map();
+    for (const client of plan.clientes) {
+      if (client.existe) {
+        clientIds.set(client.nome, (await registryStore.findClientByShortName(client.nome)).id);
+        continue;
+      }
+
+      const input = {
+        nome: client.nome,
+        grupos: client.grupos.map((codigo) => ({ grupo: groupIds.get(codigo), inicio: plan.inicio })),
+        fiscal: client.fiscal ? [{ emiteNf: client.fiscal.emiteNf, pctImposto: ptBr(client.fiscal.pctImposto), inicio: plan.inicio }] : [],
+        codigos: client.codigos.map((c) => ({ ...c, inicio: plan.inicio })),
+        aliases: client.aliases,
+      };
+      const created = await registry.createClient(identity, input, correlationId, options);
+      clientIds.set(client.nome, created.id);
+      if (client.contatos.length) await registry.setContacts(identity, created.id, client.contatos, correlationId, options);
+    }
+
+    for (const area of plan.areas) {
+      await ablSetup.save(
+        identity,
+        'areas',
+        {
+          cliente: clientIds.get(area.cliente),
+          grupo: groupIds.get(area.grupo),
+          ...(area.pctFixo ? { pctFixo: ptBr(area.pctFixo) } : { area: ptBr(area.area) }),
+          inicio: plan.inicio,
+          justificativa,
+        },
+        {},
+        correlationId,
+        options,
+      );
+    }
+
+    for (const item of plan.valores) {
+      const valor = item.cliente
+        ? clientIds.get(item.cliente)
+        : DEFINITION_BY_KEY.get(item.chave).tipo === 'opcao'
+          ? item.valor
+          : ptBr(item.valor);
+      await parameters.proposeValue(identity, { chave: item.chave, valor, inicio: plan.inicio, justificativa }, correlationId, options);
+    }
+
+    for (const table of plan.distribuicoes) {
+      const itens = table.itens.map((i) => ({
+        cliente: clientIds.get(i.cliente),
+        percentual: ptBr(i.percentual),
+        ...(i.extras ? { extras: Object.fromEntries(Object.entries(i.extras).map(([k, v]) => [k, ptBr(v)])) } : {}),
+      }));
+      await parameters.proposeDistribution(
+        identity,
+        { chave: table.chave, inicio: plan.inicio, justificativa, itens },
+        correlationId,
+        options,
+      );
+    }
+
+    return { id: null, clientes: clientIds.size, grupos: groupIds.size };
+  }
+
+  return Object.freeze({
+    /** Prévia: o plano, o que não entra e os erros que impedem o envio. Nada é gravado. */
+    async preview(identity, input) {
+      await ensureCanLoad(identity);
+      return buildPlan(readInput(input));
+    },
+
+    /** Confirmar: refaz o plano e o manda para aprovação (UM pedido). Aprovado, a fila chama `execute`. */
+    async submit(identity, input, correlationId, { approval } = {}) {
+      await ensureCanLoad(identity);
+      const reason = justification(input?.justificativa);
+      const plan = approval ? input.plan : await buildPlan(readInput(input));
+      if (plan.erros.length) {
+        throw new ValidationError('plan-errors', `A carga tem ${plan.erros.length} erro(s): corrija na prévia antes de enviar.`, {
+          field: 'backup',
+        });
+      }
+
+      return applyChange(
+        { gate, audit, transaction },
+        {
+          actorUserId: identity.userId,
+          actorLogin: identity.login,
+          module: MODULE,
+          operation: 'create',
+          entityType: 'carga-siga',
+          entityId: approval ? `carga-siga:${plan.inicio}` : null,
+          correlationId,
+          approval,
+          origin: { kind: 'Carga inicial do SIGA', ...(input?.arquivo ? { fileName: String(input.arquivo).slice(0, 120) } : {}) },
+          proposal: {
+            label: `Carga inicial do SIGA (${plan.clientes.filter((c) => !c.existe).length} clientes, a partir de ${monthLabel(plan.inicio)})`,
+            lockKey: LOCK,
+            before: null,
+            after: summary(plan, reason),
+            routing: ROUTING,
+            replay: { action: 'submit', args: { plan, justificativa: reason, arquivo: input?.arquivo ?? null } },
+          },
+        },
+        async () => {
+          const result = await apply(identity, plan, reason, correlationId, approval);
+          return { before: null, after: summary(plan, reason), result };
+        },
+      );
+    },
+  });
+}
+
+/** Executor da fila: reexecuta a carga como quem pediu, com o plano gravado no pedido (o backup não é lido de novo). */
+export const cargaSigaExecutor = (service) => (request, approval) => {
+  const identity = { userId: request.requestedBy, login: request.requestedByLogin };
+  const { action, args } = request.replay;
+  if (action === 'submit')
+    return service.submit(identity, { plan: args.plan, justificativa: args.justificativa, arquivo: args.arquivo }, request.correlationId, {
+      approval,
+    });
+  throw new TypeError(`Ação desconhecida na fila: ${action}`);
+};

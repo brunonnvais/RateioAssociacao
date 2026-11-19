@@ -8,6 +8,7 @@ import {
   createMemoryRegistryStore,
 } from '../../src/server/adapters/memory/memory-e1-stores.js';
 import { createRegistryService, registryExecutor } from '../../src/server/core/registry/registry-service.js';
+import { cargaSigaExecutor, createCargaSigaService } from '../../src/server/core/carga-siga/carga-service.js';
 import { createParametersService, parametersExecutor } from '../../src/server/core/parameters/parameters-service.js';
 import { competencesExecutor, createCompetencesService, listClosedMonths } from '../../src/server/core/competences/competences-service.js';
 import { createMonthAuthors } from '../../src/server/core/competences/month-authors.js';
@@ -172,6 +173,8 @@ export async function createE1World({
     newId: sequentialIds('abl'),
   });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
+  const cargaSiga = createCargaSigaService({ ...deps, registry, registryStore, parameters, ablSetup });
+  approvals.registerExecutor('carga-siga', cargaSigaExecutor(cargaSiga));
   const ablStore = world.track(createMemoryAblStore());
   const abl = createAblLancamentosService({
     ...deps,
@@ -337,6 +340,7 @@ export async function createE1World({
     ablSetup,
     ablStore,
     abl,
+    cargaSiga,
     geradorEntries,
     geradorCalc,
     lixoEntries,
