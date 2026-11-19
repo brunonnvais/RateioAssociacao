@@ -165,6 +165,8 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     soma: definition.soma ?? null,
     extras: (definition.extras ?? []).map((extra) => ({ chave: extra.key, rotulo: extra.label })),
     origem: definition.origem ?? null,
+    // E9.3 (DA-81; revisão, M1): o valor lançado no mês (nesta tela) ganha deste parâmetro.
+    lancadoNoMes: definition.lancadoNoMes ?? null,
   });
 
   async function listParameters(request, response, identity) {
@@ -173,7 +175,12 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     ok(response, {
       mes: result.month,
       podeEditar: result.canEdit,
-      itens: result.items.map((item) => ({ ...definitionBody(item.definition), rateioRotulo: item.rateioLabel, vigente: item.vigente })),
+      itens: result.items.map((item) => ({
+        ...definitionBody(item.definition),
+        rateioRotulo: item.rateioLabel,
+        vigente: item.vigente,
+        papel: item.papel ?? null,
+      })),
     });
   }
 

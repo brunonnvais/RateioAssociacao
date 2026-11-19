@@ -216,6 +216,14 @@ export function createParametersService({
         result.push(entry);
       }
 
+      // E9.3 (item 5 do Bruno, 19/11/2026): ao lado de um papel ("cliente dividido G2/G3", "cliente com contrato fixo"), o
+      // cliente do cadastro que ocupa o papel no mês (o parâmetro do tipo cliente que define o papel).
+      const byKey = new Map(result.map((entry) => [entry.definition.key, entry]));
+      for (const entry of result) {
+        const role = entry.definition.papel ? byKey.get(entry.definition.papel) : null;
+        if (role) entry.papel = { rotulo: role.definition.label, cliente: role.vigente?.texto ?? null };
+      }
+
       return { month, items: result, canEdit: await authorizer.can(identity, MODULE, 'edit') };
     },
 

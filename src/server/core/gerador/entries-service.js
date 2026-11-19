@@ -5,6 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { ValidationError } from '../shared/errors.js';
 import { createMonthEntriesService } from '../shared/month-entries.js';
 import { minutesOf } from './calculation.js';
+import { monthValueFields } from '../shared/month-values.js';
+
+// E9.3 (DA-81, C8): o preço do diesel é dado do mês, lançado na competência aberta (sem aprovação). Vazio = o parâmetro.
+export const GERADOR_VALORES_DO_MES = monthValueFields({ precoDiesel: 'gerador.preco_diesel' });
 
 const MAX_ROWS = 500;
 const CONFIRMAR_ACIMA_DE_MINUTOS = 72 * 60; // DA-17: queda de mais de 72 h exige confirmação
@@ -84,6 +88,13 @@ export function createGeradorEntriesService({ newId = randomUUID, ...deps }) {
     module: 'gerador',
     entityPrefix: 'gerador-entrada',
     sections: {
+      valores: {
+        label: 'Valores do mês',
+        parse: (input) => GERADOR_VALORES_DO_MES.parse(input),
+        current: (entries) => entries.valores,
+        view: (values) => GERADOR_VALORES_DO_MES.view(values),
+        header: (values) => values,
+      },
       ocorrencias: {
         label: 'Ocorrências (quedas de energia)',
         rows: true,
@@ -103,6 +114,10 @@ export function createGeradorEntriesService({ newId = randomUUID, ...deps }) {
         header: (value) => ({ observacao: value }),
       },
     },
-    shape: (header, rows) => ({ observacao: header?.observacao ?? null, ocorrencias: rows }),
+    shape: (header, rows) => ({
+      valores: { precoDiesel: header?.precoDiesel ?? null },
+      observacao: header?.observacao ?? null,
+      ocorrencias: rows,
+    }),
   });
 }

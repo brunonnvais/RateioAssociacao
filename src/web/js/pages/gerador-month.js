@@ -94,6 +94,28 @@ export function geradorMonthPage(month, { navigate, takeFlash }) {
         data.observacao,
       ]);
       return [
+        // E9.3 (DA-81, C8): o preço do diesel é dado do mês, lançado aqui, sem aprovação. Vazio = o parâmetro com vigência.
+        (() => {
+          const diesel = input('pf-gerador-precoDiesel', data.valores?.precoDiesel ?? '');
+          return section({
+            name: 'valores',
+            heading: 'Preço do diesel do mês',
+            saveLabel: 'Gravar preço do diesel',
+            hint: 'Preço médio do diesel no mês (R$/L), sem aprovação. Vazio = o valor do parâmetro com vigência (Parâmetros).',
+            open: true,
+            nodes: [
+              fieldOf(
+                diesel,
+                'Preço médio do diesel (R$/L)',
+                data.padroes?.precoDiesel
+                  ? `Ex.: 6,49. Vazio = o parâmetro: R$ ${data.padroes.precoDiesel}/L.`
+                  : 'Ex.: 6,49. Sem parâmetro: lance no mês.',
+              ),
+            ],
+            payload: () => ({ precoDiesel: diesel.value }),
+            controlOf: (campo) => (campo === 'precoDiesel' ? diesel : null),
+          });
+        })(),
         section({
           name: 'ocorrencias',
           heading: 'Ocorrências (quedas de energia)',

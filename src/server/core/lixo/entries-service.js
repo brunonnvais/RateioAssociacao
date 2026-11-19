@@ -3,6 +3,15 @@
 import { ValidationError } from '../shared/errors.js';
 import { createMonthEntriesService } from '../shared/month-entries.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
+import { monthValueFields } from '../shared/month-values.js';
+
+// E9.3 (DA-81): as pesagens (kg, DA-55) são dado do mês, lançado na competência aberta (sem aprovação). Vazio = o parâmetro.
+export const LIXO_PESAGENS_DO_MES = monthValueFields({
+  pesagemG12: 'lixo.pesagem_g12',
+  pesagemClienteG2g3: 'lixo.pesagem_cliente_g2g3',
+  pesagemClienteContrato: 'lixo.pesagem_cliente_contrato',
+  pesagemVia: 'lixo.pesagem_via',
+});
 
 export const LIXO_VALORES = Object.freeze({
   lixoG12: 'Lixo orgânico G1/G2',
@@ -53,6 +62,13 @@ export function createLixoEntriesService(deps) {
         },
         header: (values) => values,
       },
+      pesagens: {
+        label: 'Pesagens do mês (kg)',
+        parse: (input) => LIXO_PESAGENS_DO_MES.parse(input),
+        current: (entries) => entries.pesagens,
+        view: (values) => LIXO_PESAGENS_DO_MES.view(values),
+        header: (values) => values,
+      },
       observacao: {
         label: 'Observação do mês',
         parse: (input) => {
@@ -67,6 +83,7 @@ export function createLixoEntriesService(deps) {
     },
     shape: (header) => ({
       valores: { lixoG12: header?.lixoG12 ?? null, lixoG3: header?.lixoG3 ?? null, cadri: header?.cadri ?? null },
+      pesagens: Object.fromEntries(Object.keys(LIXO_PESAGENS_DO_MES.fields).map((field) => [field, header?.[field] ?? null])),
       observacao: header?.observacao ?? null,
     }),
   });

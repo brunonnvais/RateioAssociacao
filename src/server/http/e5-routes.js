@@ -1,9 +1,9 @@
 // API da E5 — gerador e lixo orgânico (docs/planos/e5-gerador-lixo.md). Nenhuma regra aqui: tudo no núcleo; a rota confere a
 // permissão antes de ler o corpo e traduz para o contrato em português. Os parâmetros (com vigência, pela fila) estão na API
 // de parâmetros da E1.
-//   Gerador  GET /api/gerador/meses/:mes/entradas · PUT /api/gerador/meses/:mes/entradas/(ocorrencias|observacao)
+//   Gerador  GET /api/gerador/meses/:mes/entradas · PUT /api/gerador/meses/:mes/entradas/(valores|ocorrencias|observacao)
 //            GET /api/gerador/meses/:mes/calculo · POST /api/gerador/meses/:mes/calculo (sem fila)
-//   Lixo     GET /api/lixo/meses/:mes/entradas · PUT /api/lixo/meses/:mes/entradas/(valores|observacao)
+//   Lixo     GET /api/lixo/meses/:mes/entradas · PUT /api/lixo/meses/:mes/entradas/(valores|pesagens|observacao)
 //            GET /api/lixo/meses/:mes/calculo · POST /api/lixo/meses/:mes/calculo (sem fila)
 import { formatarNumeroPtBr } from '../../shared/numero-ptbr.js';
 import { fromCents, mul, ratio, toFixed } from '../core/money/rational.js';
@@ -15,6 +15,10 @@ const exact = (value) => {
   const [n, d] = value.exato.split('/');
   return ratio(BigInt(n), BigInt(d));
 };
+// E9.3 (DA-81): valores do mês que substituem um parâmetro (diesel, pesagens), em pt-BR como foram lançados.
+// Sem separador de milhar (revisão da E9.3, A1): "1.500" volta como ambíguo ao ser regravado; "1500" e "1500,5" voltam iguais.
+const decimal = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value));
+const decimals = (values) => Object.fromEntries(Object.entries(values ?? {}).map(([key, value]) => [key, decimal(value)]));
 const reais = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value, { casas: 2 }));
 const brl = (rational) => `R$ ${formatarNumeroPtBr(toFixed(rational, 2), { casas: 2 })}`;
 const brlCents = (cents) => brl(fromCents(BigInt(cents)));
@@ -50,6 +54,9 @@ export function createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoC
       versao: data.version,
       podeEditar: data.canEdit,
       observacao: data.observacao ?? '',
+      valores: decimals(data.valores),
+      // E9.3 (revisão, M2): o parâmetro que vale quando o campo do mês fica vazio.
+      padroes: decimals(await geradorCalc.monthDefaults(month)),
       ocorrencias: data.ocorrencias.map(({ queda, retorno, obs, duracaoConfirmada }) => ({
         queda,
         retorno,
@@ -60,8 +67,10 @@ export function createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoC
   }
 
   async function geradorSave(request, response, identity, month, section) {
-    const body = await readBody(request, response, section === 'ocorrencias' ? ['itens', 'versao'] : ['texto', 'versao']);
-    const input = section === 'ocorrencias' ? body.itens : { texto: body.texto };
+    const fields = { ocorrencias: ['itens', 'versao'], valores: ['precoDiesel', 'versao'], observacao: ['texto', 'versao'] }[section];
+    const body = await readBody(request, response, fields);
+    const input =
+      section === 'ocorrencias' ? body.itens : section === 'valores' ? { precoDiesel: body.precoDiesel } : { texto: body.texto };
     const result = await geradorEntries.save(identity, month, section, input, body.versao, response.locals.correlationId);
     sendJson(response, 200, result.unchanged ? { semMudanca: true } : { versao: result.version });
   }
@@ -111,12 +120,25 @@ export function createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoC
       podeEditar: data.canEdit,
       observacao: data.observacao ?? '',
       valores: Object.fromEntries(Object.entries(data.valores).map(([key, value]) => [key, reais(value)])),
+      pesagens: decimals(data.pesagens),
+      ...(await lixoCalc.monthDefaults(month).then(({ pesagens, papeis }) => ({ padroes: decimals(pesagens), papeis }))),
     });
   }
 
   async function lixoSave(request, response, identity, month, section) {
-    const body = await readBody(request, response, section === 'valores' ? ['lixoG12', 'lixoG3', 'cadri', 'versao'] : ['texto', 'versao']);
-    const input = section === 'valores' ? { lixoG12: body.lixoG12, lixoG3: body.lixoG3, cadri: body.cadri } : { texto: body.texto };
+    const PESAGENS = ['pesagemG12', 'pesagemClienteG2g3', 'pesagemClienteContrato', 'pesagemVia'];
+    const fields = {
+      valores: ['lixoG12', 'lixoG3', 'cadri', 'versao'],
+      pesagens: [...PESAGENS, 'versao'],
+      observacao: ['texto', 'versao'],
+    }[section];
+    const body = await readBody(request, response, fields);
+    const input =
+      section === 'valores'
+        ? { lixoG12: body.lixoG12, lixoG3: body.lixoG3, cadri: body.cadri }
+        : section === 'pesagens'
+          ? Object.fromEntries(PESAGENS.map((key) => [key, body[key]]))
+          : { texto: body.texto };
     const result = await lixoEntries.save(identity, month, section, input, body.versao, response.locals.correlationId);
     sendJson(response, 200, result.unchanged ? { semMudanca: true } : { versao: result.version });
   }
@@ -160,11 +182,11 @@ export function createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoC
   return createRouter(
     [
       ['GET', re(`/api/gerador/meses/${MONTH}/entradas`), ['gerador', 'view'], geradorGet],
-      ['PUT', re(`/api/gerador/meses/${MONTH}/entradas/(ocorrencias|observacao)`), ['gerador', 'edit'], geradorSave],
+      ['PUT', re(`/api/gerador/meses/${MONTH}/entradas/(valores|ocorrencias|observacao)`), ['gerador', 'edit'], geradorSave],
       ['GET', re(`/api/gerador/meses/${MONTH}/calculo`), ['gerador', 'view'], getCalc(geradorCalc, geradorCalcBody)],
       ['POST', re(`/api/gerador/meses/${MONTH}/calculo`), ['gerador', 'edit'], calculate(geradorCalc, geradorCalcBody)],
       ['GET', re(`/api/lixo/meses/${MONTH}/entradas`), ['lixo', 'view'], lixoGet],
-      ['PUT', re(`/api/lixo/meses/${MONTH}/entradas/(valores|observacao)`), ['lixo', 'edit'], lixoSave],
+      ['PUT', re(`/api/lixo/meses/${MONTH}/entradas/(valores|pesagens|observacao)`), ['lixo', 'edit'], lixoSave],
       ['GET', re(`/api/lixo/meses/${MONTH}/calculo`), ['lixo', 'view'], getCalc(lixoCalc, lixoCalcBody)],
       ['POST', re(`/api/lixo/meses/${MONTH}/calculo`), ['lixo', 'edit'], calculate(lixoCalc, lixoCalcBody)],
     ],
