@@ -11,7 +11,7 @@ import { assertDatabaseMatchesEnvironment } from '../../src/server/db-guard.js';
 import { createPrismaClient, createPrismaContext, databaseUrl } from '../../src/server/adapters/prisma/prisma-context.js';
 import { createPrismaAccessStore } from '../../src/server/adapters/prisma/prisma-access-store.js';
 import { createPrismaCredentialStore } from '../../src/server/adapters/prisma/prisma-credential-store.js';
-import { seedFictitiousUsers } from '../../scripts/lib/fictitious-users.js';
+import { FICTITIOUS_USERS, seedFictitiousUsers } from '../../scripts/lib/fictitious-users.js';
 import { E2E_DATABASE, e2eDatabase } from './e2e-database.js';
 
 export default async function globalSetup() {
@@ -87,6 +87,8 @@ export default async function globalSetup() {
       credentials: createPrismaCredentialStore(context),
       password,
       newId: randomUUID,
+      // E9.2: uma pessoa com dois perfis (OPERADOR + DIRETORIA), como o Pedro na homologação; só no banco do E2E.
+      users: [...FICTITIOUS_USERS, { login: 'operador.diretoria.ficticio', profile: ['OPERADOR', 'DIRETORIA'] }],
     });
     process.env.PULSO_E2E_LOGIN = 'operador.ficticio';
     process.env.PULSO_E2E_PASSWORD = password;

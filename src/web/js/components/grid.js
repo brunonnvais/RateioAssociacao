@@ -68,6 +68,9 @@ export const lastListKey = (label) => `pf:lista:${label}`;
  */
 const MEDIUM_DESKTOP = '(min-width: 48.0625rem) and (max-width: 80rem)';
 
+/** E9.2: tempo máximo de espera da lista (as listas respondem em menos de 1 s; a sessão do servidor tem limite próprio). */
+export const GRID_TIMEOUT_MS = 20_000;
+
 export function createGrid({
   endpoint,
   exportEndpoint,
@@ -406,16 +409,27 @@ export function createGrid({
 
     let response;
     let body;
+    // E9.2 (defeito do Pedro, 19/11/2026): a lista nunca fica em "Carregando…" para sempre. Sem resposta em
+    // GRID_TIMEOUT_MS, a chamada é cancelada e a tela mostra o erro com "Tentar novamente".
+    let timedOut = false;
+    const request = controller;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      request.abort();
+    }, GRID_TIMEOUT_MS);
     try {
       response = await fetch(`${endpoint}${window.location.search}`, {
         credentials: 'same-origin',
-        signal: controller.signal,
+        signal: request.signal,
         headers: { accept: 'application/json' },
       });
       body = await response.json().catch(() => ({}));
     } catch (error) {
-      if (error.name === 'AbortError' || id !== requestId) return;
+      if (id !== requestId) return;
+      if (error.name === 'AbortError' && !timedOut) return;
       response = null;
+    } finally {
+      clearTimeout(timer);
     }
 
     if (id !== requestId) return; // resposta de uma consulta anterior: descartada
@@ -424,24 +438,13 @@ export function createGrid({
     notice.replaceChildren();
 
     if (response?.status === 200) {
-      if (!columns) {
-        columns = body.colunas;
-        serverSort = body.ordem ?? null;
-        toolbar = buildToolbar(body.podeExportar);
-        root.insertBefore(toolbar, notice);
-      }
-
       try {
-        window.sessionStorage.setItem(lastListKey(label), window.location.search);
-      } catch {
-        // armazenamento indisponível (ex.: navegação privada): o "Voltar à lista" abre a lista sem filtros
+        showList(body);
+      } catch (error) {
+        // Resposta que a tela não consegue montar: erro claro com "Tentar novamente", nunca o carregamento sem fim.
+        console.error('Lista não montada:', label, error);
+        failed(`Não foi possível mostrar ${label}.`);
       }
-
-      renderResults(body);
-      // Concordância com o gênero do nome da lista (ex.: "1 ocorrência encontrada", "3 colaboradores encontrados").
-      const found = gender === 'f' ? ['encontrada', 'encontradas'] : ['encontrado', 'encontrados'];
-      live.textContent = body.total === 1 ? `1 ${singular} ${found[0]}.` : `${count(body.total)} ${label} ${found[1]}.`;
-      restoreFocus();
       return;
     }
 
@@ -462,9 +465,48 @@ export function createGrid({
       return;
     }
 
+    failed(
+      timedOut
+        ? `O servidor demorou para responder e ${label} não foram carregados.`
+        : `Não foi possível carregar ${label}.`,
+    );
+  }
+
+  /** Erro da lista com "Tentar novamente" (a toolbar some se a lista ainda não tinha sido montada). */
+  function failed(message) {
     const retry = el('button', { type: 'button', class: 'pf-button' }, ['Tentar novamente']);
     retry.addEventListener('click', () => load());
-    results.replaceChildren(stateView('error', `Não foi possível carregar ${label}.`, [retry]));
+    results.replaceChildren(stateView('error', `${message} Verifique a conexão e tente novamente.`, [retry]));
+  }
+
+  /** Monta a lista a partir da resposta 200 (colunas e toolbar na primeira carga). */
+  function showList(body) {
+    if (!columns) {
+      try {
+        columns = body.colunas;
+        serverSort = body.ordem ?? null;
+        toolbar = buildToolbar(body.podeExportar);
+        root.insertBefore(toolbar, notice);
+      } catch (error) {
+        // a próxima tentativa monta tudo de novo
+        toolbar?.remove();
+        toolbar = null;
+        columns = null;
+        throw error;
+      }
+    }
+
+    try {
+      window.sessionStorage.setItem(lastListKey(label), window.location.search);
+    } catch {
+      // armazenamento indisponível (ex.: navegação privada): o "Voltar à lista" abre a lista sem filtros
+    }
+
+    renderResults(body);
+    // Concordância com o gênero do nome da lista (ex.: "1 ocorrência encontrada", "3 colaboradores encontrados").
+    const found = gender === 'f' ? ['encontrada', 'encontradas'] : ['encontrado', 'encontrados'];
+    live.textContent = body.total === 1 ? `1 ${singular} ${found[0]}.` : `${count(body.total)} ${label} ${found[1]}.`;
+    restoreFocus();
   }
 
   function restoreFocus() {
