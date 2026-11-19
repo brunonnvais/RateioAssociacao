@@ -87,6 +87,15 @@ export function parametersPage({ takeFlash }) {
               el('p', { class: 'pf-list-card-title' }, [
                 el('a', { href: `/parametros/${encodeURIComponent(item.chave)}`, 'data-link': '' }, [item.rotulo]),
               ]),
+              // E9.3 (item 5): o cliente do cadastro que ocupa o papel citado no nome do parâmetro.
+              ...(item.papel
+                ? [
+                    el('p', { class: 'pf-muted pf-role-client' }, [
+                      `${item.papel.rotulo}: `,
+                      el('strong', {}, [item.papel.cliente ?? 'não definido neste mês']),
+                    ]),
+                  ]
+                : []),
               el('p', { class: item.vigente ? '' : 'pf-muted' }, [vigenteText(item)]),
             ]),
           ),

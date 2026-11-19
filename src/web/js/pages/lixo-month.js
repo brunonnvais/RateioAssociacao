@@ -4,6 +4,7 @@
 // aqui sem aprovação; vazio = o parâmetro com vigência.
 import { el } from '../dom.js';
 import { monthPage } from '../components/month-page.js';
+import { requestJson } from '../api.js';
 
 const FIELDS = Object.freeze([
   ['lixoG12', 'Lixo orgânico G1/G2 (R$)'],
@@ -13,8 +14,8 @@ const FIELDS = Object.freeze([
 
 const PESAGENS = Object.freeze([
   ['pesagemG12', 'Pesagem do bloco G1/G2 (kg)'],
-  ['pesagemClienteG2g3', 'Pesagem do cliente dividido G2/G3 (kg)'],
-  ['pesagemClienteContrato', 'Pesagem do cliente com contrato fixo (kg)'],
+  ['pesagemClienteG2g3', 'Pesagem do cliente dividido G2/G3 (kg)', 'lixo.pesagem_cliente_g2g3'],
+  ['pesagemClienteContrato', 'Pesagem do cliente com contrato fixo (kg)', 'lixo.pesagem_cliente_contrato'],
   ['pesagemVia', 'Pesagem da Via (kg)'],
 ]);
 
@@ -45,13 +46,24 @@ export function lixoMonthPage(month, { navigate, takeFlash }) {
         }),
         (() => {
           const weights = Object.fromEntries(PESAGENS.map(([key]) => [key, input(`pf-lixo-${key}`, data.pesagens?.[key] ?? '')]));
+          // E9.3 (item 5): ao lado do papel, o cliente do cadastro que o ocupa no mês (lido dos parâmetros; sem permissão, só o papel).
+          const nodes = PESAGENS.map(([key, label]) => fieldOf(weights[key], label));
+          (async () => {
+            const answer = await requestJson('GET', `/api/parametros?mes=${encodeURIComponent(month)}`);
+            if (answer.status !== 200) return;
+            PESAGENS.forEach(([key, , parameter], index) => {
+              const role = parameter ? answer.body.itens.find((item) => item.chave === parameter)?.papel : null;
+              const target = nodes[index].querySelector(`label[for="${weights[key].id}"]`);
+              if (role && target) target.append(' — ', el('strong', {}, [role.cliente ?? 'cliente não definido neste mês']));
+            });
+          })();
           return section({
             name: 'pesagens',
             heading: 'Pesagens do mês (kg)',
             saveLabel: 'Gravar pesagens',
             hint: 'Pesagem de cada parte no mês, em kg, sem aprovação. Vazio = o valor do parâmetro com vigência (Parâmetros).',
             open: true,
-            nodes: PESAGENS.map(([key, label]) => fieldOf(weights[key], label)),
+            nodes,
             payload: () => Object.fromEntries(PESAGENS.map(([key]) => [key, weights[key].value])),
             controlOf: (campo) => weights[campo] ?? null,
           });

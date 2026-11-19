@@ -173,7 +173,12 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     ok(response, {
       mes: result.month,
       podeEditar: result.canEdit,
-      itens: result.items.map((item) => ({ ...definitionBody(item.definition), rateioRotulo: item.rateioLabel, vigente: item.vigente })),
+      itens: result.items.map((item) => ({
+        ...definitionBody(item.definition),
+        rateioRotulo: item.rateioLabel,
+        vigente: item.vigente,
+        papel: item.papel ?? null,
+      })),
     });
   }
 

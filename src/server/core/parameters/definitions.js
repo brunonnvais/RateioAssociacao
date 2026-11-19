@@ -80,12 +80,14 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   // DA-55 (Bruno, 02/11/2026): a pesagem do Estudo Base em kg; o peso de cada grupo é a fração exata kg ÷ total (07:16).
   value('lixo.pesagem_g12', 'LIXO', 'Pesagem do bloco G1/G2', 'decimal', { casas: 3, min: '0', unidade: 'kg', origem: '07:16 (DA-55)' }),
   value('lixo.pesagem_cliente_g2g3', 'LIXO', 'Pesagem do cliente dividido G2/G3', 'decimal', {
+    papel: 'lixo.cliente_g2g3',
     casas: 3,
     min: '0',
     unidade: 'kg',
     origem: '07:16 (DA-55)',
   }),
   value('lixo.pesagem_cliente_contrato', 'LIXO', 'Pesagem do cliente com contrato fixo', 'decimal', {
+    papel: 'lixo.cliente_contrato',
     casas: 3,
     min: '0',
     unidade: 'kg',
@@ -94,24 +96,32 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   value('lixo.pesagem_via', 'LIXO', 'Pesagem da Via', 'decimal', { casas: 3, min: '0', unidade: 'kg', origem: '07:16 (DA-55)' }),
   value('lixo.ajuste_peso_g12', 'LIXO', 'Ajuste do peso do bloco G1/G2', 'percentual', { min: '-100', max: '100', origem: '07:17' }),
   value('lixo.ajuste_peso_cliente_g2g3', 'LIXO', 'Ajuste do peso do cliente dividido G2/G3', 'percentual', {
+    papel: 'lixo.cliente_g2g3',
     min: '-100',
     max: '100',
     origem: '07:17',
   }),
   value('lixo.cliente_g2g3', 'LIXO', 'Cliente dividido entre G2 e G3', 'cliente', { origem: '07:110' }),
   value('lixo.cliente_g2g3_pct_g12', 'LIXO', '% do bloco G1/G2 que vai ao cliente dividido G2/G3', 'percentual', {
+    papel: 'lixo.cliente_g2g3',
     min: '0',
     max: '100',
     origem: '07:18',
   }),
   value('lixo.cliente_g2g3_parte_g2', 'LIXO', 'Parte G2 do cliente dividido G2/G3 (informativa)', 'percentual', {
+    papel: 'lixo.cliente_g2g3',
     min: '0',
     max: '100',
     origem: '07:18 (DA-16)',
   }),
   value('lixo.cliente_contrato', 'LIXO', 'Cliente com contrato fixo', 'cliente', { origem: '07:111' }),
-  value('lixo.contrato_valor', 'LIXO', 'Valor do contrato fixo', 'reais', { min: '0', origem: '07:18 (DA-15)' }),
+  value('lixo.contrato_valor', 'LIXO', 'Valor do contrato fixo', 'reais', {
+    papel: 'lixo.cliente_contrato',
+    min: '0',
+    origem: '07:18 (DA-15)',
+  }),
   value('lixo.contrato_parte_g12', 'LIXO', 'Parte do excedente do contrato que vai ao bloco G1/G2', 'percentual', {
+    papel: 'lixo.cliente_contrato',
     min: '0',
     max: '100',
     origem: '07:18 (DA-14)',

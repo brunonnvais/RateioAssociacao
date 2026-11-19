@@ -110,3 +110,26 @@ test('DM-004 o fechamento continua travando: lixo fechado recusa gravar pesagem'
   const { version } = await env.lixoEntries.entriesAt(MONTH);
   await assert.rejects(env.lixoEntries.save(operador, MONTH, 'pesagens', { pesagemVia: '10' }, version, 'c'), code('closed'));
 });
+
+test('PAP-001 parâmetros: o papel ("cliente com contrato fixo", "cliente dividido G2/G3") vem com o cliente do cadastro que o ocupa', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const fx = fixtureLixo(MONTH);
+  await loadLixoFixture(env, fx);
+  const { items } = await env.parameters.list(operador, MONTH);
+  const of = (key) => items.find((item) => item.definition.key === key);
+  const contrato = of('lixo.cliente_contrato').vigente.texto;
+  const dividido = of('lixo.cliente_g2g3').vigente.texto;
+  assert.match(contrato, /^CLI-\d+$/);
+  assert.deepEqual(of('lixo.pesagem_cliente_contrato').papel, { rotulo: 'Cliente com contrato fixo', cliente: contrato });
+  assert.deepEqual(of('lixo.contrato_valor').papel, { rotulo: 'Cliente com contrato fixo', cliente: contrato });
+  assert.deepEqual(of('lixo.pesagem_cliente_g2g3').papel, { rotulo: 'Cliente dividido entre G2 e G3', cliente: dividido });
+  assert.equal(of('lixo.pesagem_via').papel, undefined, 'sem papel, nada a mostrar');
+
+  // Mês sem o parâmetro do papel: o papel aparece sem cliente.
+  const { items: before } = await env.parameters.list(operador, '2026-01');
+  assert.deepEqual(before.find((item) => item.definition.key === 'lixo.contrato_valor').papel, {
+    rotulo: 'Cliente com contrato fixo',
+    cliente: null,
+  });
+});
