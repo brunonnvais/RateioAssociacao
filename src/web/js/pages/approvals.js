@@ -32,6 +32,8 @@ const approvesSomething = (user) => (user?.permissions ?? []).some((permission) 
 export function approvalsPage(requested, context = {}) {
   const approver = approvesSomething(context.user);
   const list = approver ? requested : 'minhas';
+  // O endereço acompanha a lista mostrada (link copiado e "Voltar" coerentes); a busca e os filtros da URL ficam.
+  if (list !== requested) window.history.replaceState({}, '', `${LISTS[list].path}${window.location.search}`);
   return [
     el('h1', {}, ['Aprovações']),
     el('p', { class: 'pf-muted' }, ['Toda alteração passa por aprovação antes de valer. Quem pediu não pode aprovar o próprio pedido.']),

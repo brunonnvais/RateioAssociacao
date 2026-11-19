@@ -21,7 +21,7 @@ const dateText = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0,
  * @param {string} month AAAA-MM
  * @param {{ navigate: Function, takeFlash: () => string|null }} context
  */
-export function ablMonthPage(month, { navigate, takeFlash }) {
+export function ablMonthPage(month, { navigate, takeFlash, user }) {
   const title = el('h1', {}, [`ABL — ${monthText(month)}`]);
   const status = createStatusRegion({ notice: takeFlash() });
   const body = el('div', { class: 'pf-detail' }, [stateView('loading', 'Carregando os lançamentos do mês…')]);
@@ -450,13 +450,17 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
 
   return [
     title,
-    whereHint([
-      {
-        text: 'Se o cliente emite NF e o % de imposto ficam no cadastro do cliente (Clientes → o cliente → Fiscal, com vigência). Neste mês, cada lançamento pode usar outra regra em "Exceção de pagamento ou NF diferente".',
-        href: '/clientes',
-        link: 'Abrir os clientes',
-      },
-    ]),
+    whereHint(
+      [
+        {
+          text: 'Se o cliente emite NF e o % de imposto ficam no cadastro do cliente (Clientes → o cliente → Fiscal, com vigência). Neste mês, cada lançamento pode usar outra regra em "Exceção de pagamento ou NF diferente".',
+          href: '/clientes',
+          link: 'Abrir os clientes',
+          permission: 'clients:view',
+        },
+      ],
+      user,
+    ),
     status.node,
     body,
   ];

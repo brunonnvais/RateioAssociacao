@@ -423,7 +423,10 @@ export function createGrid({
         signal: request.signal,
         headers: { accept: 'application/json' },
       });
-      body = await response.json().catch(() => ({}));
+      body = await response.json().catch((error) => {
+        if (timedOut) throw error; // o tempo-limite estourou no meio do corpo: é demora, não resposta inválida
+        return {};
+      });
     } catch (error) {
       if (id !== requestId) return;
       if (error.name === 'AbortError' && !timedOut) return;
@@ -468,7 +471,7 @@ export function createGrid({
     failed(timedOut ? `O servidor demorou para responder e ${label} não foram carregados.` : `Não foi possível carregar ${label}.`);
   }
 
-  /** Erro da lista com "Tentar novamente" (a toolbar some se a lista ainda não tinha sido montada). */
+  /** Erro da lista com "Tentar novamente" (a nova tentativa monta tudo o que a primeira não montou). */
   function failed(message) {
     const retry = el('button', { type: 'button', class: 'pf-button' }, ['Tentar novamente']);
     retry.addEventListener('click', () => load());

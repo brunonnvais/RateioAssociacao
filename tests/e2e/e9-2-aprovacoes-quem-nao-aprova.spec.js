@@ -42,16 +42,15 @@ for (const login of ['operador.ficticio', 'operador.diretoria.ficticio']) {
   }) => {
     await signIn(page, login);
     await page.locator('.pf-nav a', { hasText: 'Aprovações' }).first().click();
-    await expect(page).toHaveURL(/\/aprovacoes$/);
+    // O endereço passa a ser o da lista mostrada.
+    await expect(page).toHaveURL(/\/aprovacoes\/minhas$/);
     const main = page.locator('main');
     await expect(main.getByRole('note')).toContainText('Você não aprova pedidos');
     await expect(main.getByRole('navigation', { name: 'Listas de aprovação' }).getByRole('link')).toHaveText(['Minhas solicitações']);
-    await expect(main).toContainText('Você ainda não enviou nenhuma alteração para aprovação.');
-    await expect(main).not.toContainText('Carregando');
-
-    // O endereço da outra lista também leva às próprias solicitações (sem aba "Para eu decidir").
-    await page.goto('/aprovacoes/minhas');
-    await expect(main).toContainText('Você ainda não enviou nenhuma alteração para aprovação.');
+    // A lista montou: a busca só aparece depois de uma resposta montada. Os pedidos que o operador fez nos outros arquivos do
+    // E2E ficam na lista (aprovados ou reprovados), então não se exige a lista vazia (revisão da E9.2, A1).
+    await expect(main.getByRole('searchbox')).toBeVisible();
+    await expect(main.locator('.pf-grid-results')).not.toContainText('Carregando');
     await expect(main.getByRole('link', { name: 'Para eu decidir' })).toHaveCount(0);
   });
 }
@@ -77,6 +76,7 @@ test('resposta que a tela não consegue montar: erro com "Tentar novamente", e a
   const main = page.locator('main');
   await expect(main).toContainText('Não foi possível mostrar minhas solicitações.');
   await expect(main).not.toContainText('Carregando');
+  await expect(page).toHaveURL(/\/aprovacoes\/minhas$/);
   broken = false;
   await main.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(main).toContainText('Você ainda não enviou nenhuma alteração para aprovação.');

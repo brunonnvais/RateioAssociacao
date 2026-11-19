@@ -17,7 +17,7 @@ const when = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America
  * @param {string} month AAAA-MM
  * @param {{ navigate: Function, takeFlash: () => string|null }} context
  */
-export function g1g2MonthPage(month, { navigate, takeFlash }) {
+export function g1g2MonthPage(month, { navigate, takeFlash, user }) {
   const title = el('h1', {}, [`Energia G1+G2 — ${monthText(month)}`]);
   const status = createStatusRegion({ notice: takeFlash() });
   const body = el('div', { class: 'pf-detail' }, [stateView('loading', 'Carregando as entradas do mês…')]);
@@ -323,13 +323,17 @@ export function g1g2MonthPage(month, { navigate, takeFlash }) {
 
   return [
     title,
-    whereHint([
-      {
-        text: 'Exceção do mês (ajuste em R$ ou kWh mostrado ao cliente): na competência, em "Lançar ajuste (exceção do mês) em Energia G1+G2".',
-        href: `/competencias/${encodeURIComponent(month)}`,
-        link: 'Abrir a competência',
-      },
-    ]),
+    whereHint(
+      [
+        {
+          text: 'Exceção do mês (ajuste em R$ ou kWh mostrado ao cliente): na competência, em "Lançar ajuste (exceção do mês) em Energia G1+G2".',
+          href: `/competencias/${encodeURIComponent(month)}`,
+          link: 'Abrir a competência',
+          permission: 'competences:view',
+        },
+      ],
+      user,
+    ),
     status.node,
     body,
   ];

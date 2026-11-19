@@ -20,7 +20,7 @@ const WEEKS = Object.freeze(['sem1', 'sem2', 'sem3', 'sem4', 'sem5']);
  * @param {string} month AAAA-MM
  * @param {{ navigate: Function, takeFlash: () => string|null }} context
  */
-export function g3MonthPage(month, { navigate, takeFlash }) {
+export function g3MonthPage(month, { navigate, takeFlash, user }) {
   const title = el('h1', {}, [`Energia G3 — ${monthText(month)}`]);
   const status = createStatusRegion({ notice: takeFlash() });
   const body = el('div', { class: 'pf-detail' }, [stateView('loading', 'Carregando as entradas do mês…')]);
@@ -354,18 +354,23 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
 
   return [
     title,
-    whereHint([
-      {
-        text: 'Exceção do mês (ajuste em R$ ou kWh mostrado ao cliente): na competência, em "Lançar ajuste (exceção do mês) em Energia G3".',
-        href: `/competencias/${encodeURIComponent(month)}`,
-        link: 'Abrir a competência',
-      },
-      {
-        text: 'Relógios e a tabela de divisão do Relógio 6 (vestiário): em Cadastros do G3 e em Parâmetros.',
-        href: '/g3/cadastros',
-        link: 'Abrir os cadastros do G3',
-      },
-    ]),
+    whereHint(
+      [
+        {
+          text: 'Exceção do mês (ajuste em R$ ou kWh mostrado ao cliente): na competência, em "Lançar ajuste (exceção do mês) em Energia G3".',
+          href: `/competencias/${encodeURIComponent(month)}`,
+          link: 'Abrir a competência',
+          permission: 'competences:view',
+        },
+        {
+          text: 'Relógios e a tabela de divisão do Relógio 6 (vestiário): em Cadastros do G3 e em Parâmetros.',
+          href: '/g3/cadastros',
+          link: 'Abrir os cadastros do G3',
+          permission: 'g3-setup:view',
+        },
+      ],
+      user,
+    ),
     status.node,
     body,
   ];

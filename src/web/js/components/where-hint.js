@@ -4,15 +4,21 @@
 import { el } from '../dom.js';
 
 /**
- * @param {Array<{ text: string, href?: string, link?: string }>} items cada dica: texto e, se houver, o link para a tela
+ * @param {Array<{ text: string, href?: string, link?: string, permission?: string }>} items cada dica: texto e, se houver, o
+ *   link para a tela (só para quem tem a permissão de ver aquela tela; o texto aparece sempre)
+ * @param {{ permissions?: string[] } | null} [user]
  */
-export function whereHint(items) {
+export function whereHint(items, user = null) {
+  const can = new Set(user?.permissions ?? []);
   return el('aside', { class: 'pf-where-hint', 'aria-label': 'Onde fica' }, [
     el(
       'ul',
       {},
-      items.map(({ text, href, link }) =>
-        el('li', {}, [text, ...(href ? [' ', el('a', { href, 'data-link': '' }, [link ?? 'Abrir'])] : [])]),
+      items.map(({ text, href, link, permission }) =>
+        el('li', {}, [
+          text,
+          ...(href && (!permission || can.has(permission)) ? [' ', el('a', { href, 'data-link': '' }, [link ?? 'Abrir'])] : []),
+        ]),
       ),
     ),
   ]);
