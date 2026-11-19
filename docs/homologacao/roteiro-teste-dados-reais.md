@@ -106,6 +106,15 @@ operador.
   - 18/11/2026, 17:34: o Pedro entrou (nenhum login recusado) e trocou a senha às 17:45. 19/11/2026: conferido só leitura
     (provisória desligada); o `pedro-20261118.txt` foi **apagado sem abrir**. Na pasta `primeiro-acesso` ficou só o
     `LEIA-ME.txt`.
+  - 19/11/2026, 10:25 a 10:27: **`checkpoint/e9.3-approved` instalada pelo passo 9**, atualizando da E9.1 (leva a E9.2 e a E9.3),
+    com a autorização do Bruno. Antes: cópia `pulso_homolog-20261119-102526.sql.gz.enc` e restauração conferida (44 tabelas,
+    248 linhas); `SHA256SUMS` 2/2 OK; imagens carregadas. Arquivos copiados, menos `.env`, `certificado`, `logo` e
+    `primeiro-acesso`; `.env` sem mudança (faltam só as duas linhas opcionais de sempre); `PULSO_ENDERECO` igual ao IP da
+    estação. Migration `e9_3_dados_do_mes` aplicada; serviço de cópia reiniciado; faixa com `checkpoint-e9.3-approved`.
+  - 19/11/2026, 10:27: **o Jhony foi criado pelo comando do servidor** (`--criar-usuario`, DA-80), com autorização do Bruno:
+    simulação e depois `--confirmar`, perfil **APROVADOR**. Senha provisória num arquivo novo em `primeiro-acesso`, não
+    aberto, que vence em 20/11/2026 às 10:27. Trilha `server-create`; aviso para os 2 administradores. O arquivo é apagado
+    depois do primeiro acesso do Jhony.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
@@ -151,7 +160,8 @@ item 6 da E9.1.
 | Q3 | **Excedente do contrato do lixo:** o "50% / 50%" do desenho já inclui os 5% do bloco G1/G2 (o que dá 47,5% ao bloco e 52,5% ao cliente dividido, como no código do SIGA, DA-14)? | Fluxo, lixo | aberta |
 | Q4 | **CM % pela "regra":** é a mesma do Pulso (ALVO %, ajuste entre o cliente que cede e o que recebe, câmaras pelo prefixo, DA-10)? | Fluxo, G3 passo 1 | aberta |
 | Q5 | **kWh do G1+G2 "importado (JSON)":** em que formato chega? Mandar um arquivo de exemplo, se possível sem dados reais | Fluxo, G1+G2 | aberta |
-| Q6 | **Preço do diesel:** muda todo mês? (Hoje é parâmetro com vigência; mudar exige aprovação) | Fluxo, gerador | aberta |
+| Q6 | **Preço do diesel:** muda todo mês? | Fluxo, gerador | **resolvida** (Bruno, 19/11/2026, DA-81): é lançado no gerador do mês, sem aprovação (E9.3) |
+| Q7 | **Outros valores do mês:** caminhão e controle de pragas (lixo) e os fatores do gerador (consumo L/h, geração kW, manutenção e depreciação por kW) também mudam todo mês? Se sim, viram lançamento do mês, como o diesel e as pesagens | DA-81 (Bruno, 19/11/2026) | aberta |
 
 Detalhes das Q2 a Q6: `docs/auditoria/fluxo-pedro-rastreabilidade.md`, seção 8.
 

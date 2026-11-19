@@ -972,13 +972,13 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   - **preço do diesel** (`gerador.preco_diesel`, C8): campo do mês no gerador;
   - **pesagens do lixo** em kg (`lixo.pesagem_g12`, `_cliente_g2g3`, `_cliente_contrato`, `_via`; DA-55): campos do mês no
     lixo.
-- **Como fica o parâmetro antigo (decisão de implementação, a confirmar):**
+- **Como fica o parâmetro antigo (confirmado pelo Bruno em 19/11/2026):**
   - continua existindo e vale **só quando o mês não tem o lançamento**. Assim, os meses já lançados não mudam de valor nem de
     hash;
   - sem lançamento no mês e sem parâmetro, o cálculo recusa com "… (lance no mês)";
   - quando o Pedro confirmar que o valor vem sempre do mês, o parâmetro pode sair do catálogo numa entrega futura (com a
     migração dos valores vigentes para os meses abertos).
-- **Pergunta ao Pedro:** caminhão e controle de pragas (`lixo.caminhao`, `lixo.pragas`, "valor mensal") e os fatores do
+- **Pergunta ao Pedro (Q7 do roteiro de dados reais, 0.3):** caminhão e controle de pragas (`lixo.caminhao`, `lixo.pragas`, "valor mensal") e os fatores do
   gerador (consumo L/h, geração kW, manutenção e depreciação por kW) também mudam todo mês? No SIGA eles ficam no mês (são
   copiados do mês anterior). Se sim, entram nesta mesma regra.
 - **Implementação:** `src/server/core/shared/month-values.js`; seções `valores` (gerador) e `pesagens` (lixo); migration

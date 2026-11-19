@@ -1,7 +1,6 @@
 # Pulso — Guia do Pedro
 
-Guia para testar o Pulso na homologação, versão `checkpoint-e9.3-approved` (19/11/2026; a homologação recebe a E9.2 e a
-E9.3 quando o Bruno autorizar). O Pulso substitui o SIGA nos rateios do Centro Logístico VSA Anhanguera: energia G1+G2, energia G3, área (ABL), gerador G3 e lixo orgânico.
+Guia para testar o Pulso na homologação, versão `checkpoint-e9.3-approved` (instalada na homologação em 19/11/2026). O Pulso substitui o SIGA nos rateios do Centro Logístico VSA Anhanguera: energia G1+G2, energia G3, área (ABL), gerador G3 e lixo orgânico.
 
 **Os prints deste guia são de um ambiente de teste, com dados inventados** (clientes CLI-01, CLI-02…, usuários de exemplo). Na
 homologação você vai ver os seus clientes e o seu nome.
