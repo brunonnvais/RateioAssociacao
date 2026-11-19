@@ -162,6 +162,23 @@ test('Gerador do mês: ocorrência pela tela (queda de outro mês recusada com f
   await expect(calc.getByText('CLI-40 — R$ 187,40')).toBeVisible();
   await expect(calc.getByText('CLI-41 — R$ 124,93')).toBeVisible();
   await screenshot(page, '01-gerador-do-mes', 'CLI-40 — R$ 187,40');
+
+  // E9.3 (DA-81, C8): o preço do diesel do mês é lançado na tela, sem aprovação, e vale no lugar do parâmetro; vazio volta
+  // ao parâmetro (o mesmo total de antes).
+  const diesel = page.getByLabel('Preço médio do diesel (R$/L)');
+  await diesel.fill('13,9068');
+  await page.getByRole('button', { name: 'Gravar preço do diesel' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
+  await expect(page.locator('.pf-flash')).not.toContainText('aprovação');
+  await page.getByRole('button', { name: 'Calcular' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Cálculo gravado (versão 2).');
+  await expect(calc.getByText('CLI-40 — R$ 187,40')).toHaveCount(0);
+  await page.getByLabel('Preço médio do diesel (R$/L)').fill('');
+  await page.getByRole('button', { name: 'Gravar preço do diesel' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
+  await page.getByRole('button', { name: 'Calcular' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Cálculo gravado (versão 3).');
+  await expect(page.getByRole('region', { name: 'Cálculo' }).getByText('CLI-40 — R$ 187,40')).toBeVisible();
   await approver.close();
 });
 
@@ -210,5 +227,15 @@ test('Lixo do mês: valores pela tela (número ambíguo recusado com foco), cál
   await expect(calc.getByText('CLI-32 — R$ 3.500,00')).toBeVisible();
   await expect(calc.getByText('CLI-28 — R$ 337,37')).toBeVisible();
   await screenshot(page, '02-lixo-do-mes', 'CLI-32 — R$ 3.500,00');
+
+  // E9.3 (DA-81 e item 5): as pesagens do mês ficam na tela, sem aprovação, com o cliente do cadastro ao lado do papel.
+  await expect(page.locator('label[for="pf-lixo-pesagemClienteContrato"]')).toContainText(`— ${fx.clienteContrato}`);
+  await expect(page.locator('label[for="pf-lixo-pesagemClienteG2g3"]')).toContainText(`— ${fx.clienteDividido}`);
+  await page.getByLabel(/Pesagem da Via \(kg\)/).fill('1');
+  await page.getByRole('button', { name: 'Gravar pesagens' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
+  await page.getByRole('button', { name: 'Calcular' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Cálculo gravado (versão 2).');
+  await expect(calc.getByText('CLI-28 — R$ 337,37')).toHaveCount(0);
   await approver.close();
 });
