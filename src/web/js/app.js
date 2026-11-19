@@ -10,6 +10,7 @@ import { documentTitle, LOGIN_PATH, resolveRoute } from './routes.js';
 import { fetchCurrentUser, logout, SESSION_CHECK_EVENT, SESSION_ENDED_EVENT } from './api.js';
 import { loginPage } from './pages/login.js';
 import { profilesPage, profileDetailPage, profileFormPage } from './pages/profiles.js';
+import { cargaSigaPage } from './pages/carga-siga.js';
 import { approvalDetailPage, approvalsPage } from './pages/approvals.js';
 import { changePasswordPage } from './pages/account.js';
 import { userDetailPage, userNewPage, usersPage } from './pages/users.js';
@@ -57,6 +58,7 @@ const pages = {
   clientEdit: (route, context) => clientEditPage(route.params.id, context),
   clientDetail: (route, context) => clientDetailPage(route.params.id, context),
   groups: (_route, context) => groupsPage(context),
+  cargaSiga: (_route, context) => cargaSigaPage(context),
   parameters: (_route, context) => parametersPage(context),
   parameterDetail: (route, context) => parameterDetailPage(route.params.chave, context),
   competences: (_route, context) => competencesPage(context),

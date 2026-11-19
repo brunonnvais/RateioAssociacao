@@ -164,6 +164,24 @@ Do lado do aprovador, o mesmo pedido aparece em **Para eu decidir**, com **Aprov
 
 - **Para que serve:** trocar a sua senha quando quiser. O sistema também pede a troca a cada 90 dias.
 
+### 3.11 Carga do SIGA (a partir da E9.4; uma vez, no dia 24)
+
+- **Para que serve:** trazer do SIGA, de uma vez, os clientes, os grupos, as áreas do ABL, a regra fiscal (NF e % de imposto),
+  os contatos e os parâmetros, num **pedido de aprovação só**.
+- **Passo a passo:**
+  1. No SIGA, clique em **backup** na Home. O arquivo `SIGA-backup-….json` fica no seu computador.
+  2. No Pulso, abra **Carga do SIGA**, escolha o arquivo e o **mês inicial** (o primeiro mês que o Pulso vai calcular).
+  3. Clique em **Ver a prévia**. Cada nome do SIGA aparece com o cliente do Pulso a que vai.
+     - Nomes iguais sem acento e sem maiúscula já vão para o mesmo cliente.
+     - Para juntar dois nomes diferentes do mesmo cliente (ex.: um nome antigo), escreva o mesmo cliente nos dois e clique em
+       **Ver a prévia** de novo.
+  4. Confira o que entra e o que **não entra** (a lista aparece no fim).
+     - **Não entram:** CNPJ e razão social, o cliente dividido e o do contrato fixo do lixo, as pesagens, os relógios e as
+       categorias do G3.
+     - Se aparecer um erro, ele diz o que corrigir.
+  5. Clique em **Enviar para aprovação (um pedido)**. O Jhony aprova as duas etapas (cadastro e parâmetros) em **Aprovações**.
+- **Do seu computador**, só saem os dados dos rateios. Fotos e o resto do backup ficam com você.
+
 ## 4. Como fechar um mês
 
 A ordem segue o seu fluxo de processo (G1+G2, G3 passos 1 e 2, ABL, gerador, lixo).

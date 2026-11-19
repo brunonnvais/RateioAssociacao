@@ -50,6 +50,8 @@ import { createGeradorCalcService } from './core/gerador/calc-service.js';
 import { createLixoEntriesService } from './core/lixo/entries-service.js';
 import { createLixoCalcService } from './core/lixo/calc-service.js';
 import { createE5Routes } from './http/e5-routes.js';
+import { cargaSigaExecutor, createCargaSigaService } from './core/carga-siga/carga-service.js';
+import { createCargaSigaRoutes } from './http/carga-siga-routes.js';
 import { createE6Routes } from './http/e6-routes.js';
 import { createEmissionService, emissionExecutor } from './core/emissions/emission-service.js';
 import { createDocumentBuilders } from './core/documents/builders.js';
@@ -212,6 +214,9 @@ export function composeApp({ prisma, logger, config }) {
   // E4: ABL — áreas, % fixos e modelo do comunicado no cadastro por rateio (fila); lançamentos sem fila; foto no fechamento.
   const ablSetup = createSetupService({ rateio: 'ABL', store: g3SetupStore, clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
+  // E9.4 (DA-82): carga inicial do SIGA — um pedido; aprovado, reexecuta pelos casos de uso do cadastro, dos parâmetros e do ABL.
+  const cargaSiga = createCargaSigaService({ registry, registryStore, parameters, ablSetup, competences, ...e1 });
+  approvals.registerExecutor('carga-siga', cargaSigaExecutor(cargaSiga));
   const abl = createAblLancamentosService({
     store: ablStore,
     snapshots: g3CalcStore,
@@ -338,6 +343,7 @@ export function composeApp({ prisma, logger, config }) {
       createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
       createAblRoutes({ ablSetup, abl, clients: registryStore, authorizer }),
       createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoCalc, authorizer }),
+      createCargaSigaRoutes({ cargaSiga, authorizer }),
       createE6Routes({ conference, emissions, authorizer }),
     ],
     auth: {

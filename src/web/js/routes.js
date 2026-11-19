@@ -23,6 +23,8 @@ export const ROUTES = Object.freeze([
   { pattern: new RegExp(`^/clientes/${ID}/editar$`), title: 'Editar cliente', page: 'clientEdit', section: '/clientes' },
   { pattern: new RegExp(`^/clientes/${ID}$`), title: 'Cliente', page: 'clientDetail', section: '/clientes' },
   { path: '/grupos', title: 'Grupos', page: 'groups', permission: 'clients:view' },
+  // E9.4 (DA-82): carga inicial a partir do backup do SIGA (um pedido de aprovação).
+  { path: '/carga-siga', title: 'Carga do SIGA', page: 'cargaSiga', permission: 'clients:create' },
   { path: '/parametros', title: 'Parâmetros', page: 'parameters', permission: 'parameters:view' },
   {
     pattern: new RegExp(`^/parametros/${KEY}$`),

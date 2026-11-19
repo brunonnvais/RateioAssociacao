@@ -466,6 +466,25 @@ export function createParametersService({
       );
     },
 
+    /**
+     * E9.4 (carga do SIGA, DA-82): a nova vigência global de `key` pode começar em `start`? Devolve a mensagem do problema
+     * (a mesma da tela) ou null. Só leitura: a prévia avisa antes do pedido, e a aprovação confere de novo.
+     */
+    async startProblem(key, start) {
+      const definition = requireDefinition(key);
+      const scope =
+        definition.kind === 'distribuicao'
+          ? active(await store.listDistributions()).filter((t) => t.chave === key)
+          : active(await store.listValues(key)).filter((v) => !v.clienteId);
+      try {
+        await assertStart(definition, start, latestOf(scope));
+        return null;
+      } catch (error) {
+        if (error instanceof ValidationError) return error.message;
+        throw error;
+      }
+    },
+
     /** Para os cálculos (E2–E5): o valor canônico vigente no mês (null se não houver). Sem identidade: o rateio já autorizou. */
     async valueAt(key, month, clientId = null) {
       requireDefinition(key);

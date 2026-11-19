@@ -984,6 +984,40 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Implementação:** `src/server/core/shared/month-values.js`; seções `valores` (gerador) e `pesagens` (lixo); migration
   `20261119120000_e9_3_dados_do_mes` (só `ADD COLUMN NULL`); testes DM-001 a 004.
 
+### DA-82 — Carga inicial do SIGA pelo backup JSON, num pedido só
+- **Situação:** DECIDIDA (Bruno, 19/11/2026; E9.4).
+- **Fonte:** o **backup JSON** que o SIGA exporta (botão "backup" da Home: `SIGA-backup-AAAA-MM-DD.json`; ou o espelho
+  `SIGA-dados.json`). O `SIGA_v39.45.html` não serve: é a página salva com as sementes de fábrica.
+- **Como funciona:**
+  - a tela **Carga do SIGA** lê o arquivo **no navegador**, e só as chaves dos rateios vão ao servidor;
+  - **prévia:** mostra os clientes, cada grafia do SIGA com o cliente do Pulso a que vai, os grupos, as áreas, a regra
+    fiscal, os contatos (só em número), os parâmetros, o que não entra e os erros;
+  - **confirmar:** gera **um pedido** com as etapas **cadastro** e **parâmetros** (o APROVADOR, DA-41). Nada é gravado antes
+    da aprovação;
+  - **aprovado:** a carga roda pelos mesmos casos de uso da tela (grupos, clientes, contatos, áreas do ABL, parâmetros e
+    tabelas de divisão), numa transação, e cada gravação vai para a trilha com a referência ao pedido.
+- **Regras:**
+  - o **mês inicial** das vigências é escolhido na carga;
+  - grafias iguais sem acento e sem caixa vão para o mesmo cliente, e a prévia permite juntar ou separar;
+  - cada grafia vira um "nome na planilha" (alias) da origem em que apareceu;
+  - do G3, do gerador e do lixo vale o **mês mais novo** do backup (no SIGA, cada mês copia o anterior);
+  - a regra fiscal de cada cliente vem do lançamento do ABL **mais novo**;
+  - **cliente que já existe no Pulso não muda**: só entra, pelo id, nas tabelas de parâmetros;
+  - a prévia confere as **mesmas regras da tela** e mostra o erro antes do envio: tabela que não soma exatamente 100%,
+    percentuais fora de 0 a 100, % fixo e % de imposto fora da faixa, parâmetro fora do mínimo e do máximo, código com mais
+    de 40 caracteres, vigência que não cabe e mês inicial antes de um mês fechado. Contato sem nome ou com e-mail inválido
+    não entra e aparece na lista do que não entra (revisão da E9.4, A1).
+- **O que não entra (a tela de prévia lista):**
+  - **CNPJ e razão social** (não existem no SIGA): completar depois, no cadastro;
+  - **o cliente dividido G2/G3 e o cliente com contrato fixo** do lixo: no SIGA são campos do código, sem nome, então são
+    escolhidos em Parâmetros. Os códigos CV deles estão no backup (`xodoCv`, `swiftCv`) e aparecem na prévia, para cadastrar
+    na tela;
+  - **as pesagens do lixo** (no SIGA são frações, não kg, e desde a DA-81 são dado do mês);
+  - **os relógios, as categorias de custo e o CM % ALVO** do G3;
+  - **os lançamentos e as exceções** dos meses passados.
+- **Testes:** só com o backup **fictício** `tests/fixtures/siga-backup-ficticio.json` (gerado por
+  `scripts/montar-backup-siga-ficticio.mjs`; clientes CLI-xx, e-mails @exemplo.test).
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
