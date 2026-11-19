@@ -69,7 +69,13 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   // ------------------------------------------------------------------ Gerador G3 (06-rateios-gerador.js)
   value('gerador.litros_hora', 'GERADOR', 'Consumo do gerador', 'decimal', { casas: 4, min: '0', unidade: 'L/h', origem: '06:13' }),
   value('gerador.kw_hora', 'GERADOR', 'Geração do gerador', 'decimal', { casas: 4, min: '0', unidade: 'kW/h', origem: '06:13' }),
-  value('gerador.preco_diesel', 'GERADOR', 'Preço médio do diesel', 'decimal', { casas: 6, min: '0', unidade: 'R$/L', origem: '06:13' }),
+  value('gerador.preco_diesel', 'GERADOR', 'Preço médio do diesel', 'decimal', {
+    lancadoNoMes: 'Gerador do mês',
+    casas: 6,
+    min: '0',
+    unidade: 'R$/L',
+    origem: '06:13',
+  }),
   value('gerador.manutencao_kw', 'GERADOR', 'Manutenção por kW', 'decimal', { casas: 15, min: '0', unidade: 'R$/kW', origem: '06:14' }),
   value('gerador.depreciacao_kw', 'GERADOR', 'Depreciação por kW', 'decimal', { casas: 15, min: '0', unidade: 'R$/kW', origem: '06:15' }),
   table('gerador.clientes', 'GERADOR', 'Divisão do gerador entre os clientes', 'soma-100', { origem: '06:17-20' }),
@@ -78,8 +84,15 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   value('lixo.caminhao', 'LIXO', 'Caminhão (valor mensal)', 'reais', { min: '0', origem: '07:15' }),
   value('lixo.pragas', 'LIXO', 'Controle de pragas (valor mensal)', 'reais', { min: '0', origem: '07:15' }),
   // DA-55 (Bruno, 02/11/2026): a pesagem do Estudo Base em kg; o peso de cada grupo é a fração exata kg ÷ total (07:16).
-  value('lixo.pesagem_g12', 'LIXO', 'Pesagem do bloco G1/G2', 'decimal', { casas: 3, min: '0', unidade: 'kg', origem: '07:16 (DA-55)' }),
+  value('lixo.pesagem_g12', 'LIXO', 'Pesagem do bloco G1/G2', 'decimal', {
+    lancadoNoMes: 'Lixo orgânico do mês',
+    casas: 3,
+    min: '0',
+    unidade: 'kg',
+    origem: '07:16 (DA-55)',
+  }),
   value('lixo.pesagem_cliente_g2g3', 'LIXO', 'Pesagem do cliente dividido G2/G3', 'decimal', {
+    lancadoNoMes: 'Lixo orgânico do mês',
     papel: 'lixo.cliente_g2g3',
     casas: 3,
     min: '0',
@@ -87,13 +100,20 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
     origem: '07:16 (DA-55)',
   }),
   value('lixo.pesagem_cliente_contrato', 'LIXO', 'Pesagem do cliente com contrato fixo', 'decimal', {
+    lancadoNoMes: 'Lixo orgânico do mês',
     papel: 'lixo.cliente_contrato',
     casas: 3,
     min: '0',
     unidade: 'kg',
     origem: '07:16 (DA-55)',
   }),
-  value('lixo.pesagem_via', 'LIXO', 'Pesagem da Via', 'decimal', { casas: 3, min: '0', unidade: 'kg', origem: '07:16 (DA-55)' }),
+  value('lixo.pesagem_via', 'LIXO', 'Pesagem da Via', 'decimal', {
+    lancadoNoMes: 'Lixo orgânico do mês',
+    casas: 3,
+    min: '0',
+    unidade: 'kg',
+    origem: '07:16 (DA-55)',
+  }),
   value('lixo.ajuste_peso_g12', 'LIXO', 'Ajuste do peso do bloco G1/G2', 'percentual', { min: '-100', max: '100', origem: '07:17' }),
   value('lixo.ajuste_peso_cliente_g2g3', 'LIXO', 'Ajuste do peso do cliente dividido G2/G3', 'percentual', {
     papel: 'lixo.cliente_g2g3',

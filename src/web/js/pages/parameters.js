@@ -87,6 +87,7 @@ export function parametersPage({ takeFlash }) {
               el('p', { class: 'pf-list-card-title' }, [
                 el('a', { href: `/parametros/${encodeURIComponent(item.chave)}`, 'data-link': '' }, [item.rotulo]),
               ]),
+              ...(item.lancadoNoMes ? [monthNote(item.lancadoNoMes)] : []),
               // E9.3 (item 5): o cliente do cadastro que ocupa o papel citado no nome do parâmetro.
               ...(item.papel
                 ? [
@@ -123,6 +124,13 @@ export function parametersPage({ takeFlash }) {
     form,
     list,
   ];
+}
+
+/** E9.3 (DA-81; revisão, M1): o valor lançado no mês ganha do parâmetro. */
+function monthNote(where) {
+  return el('p', { class: 'pf-muted' }, [
+    `Dado do mês: o valor lançado em "${where}" (sem aprovação) vale no lugar deste parâmetro. Este valor só vale nos meses sem lançamento.`,
+  ]);
 }
 
 function vigenteText(item) {
@@ -354,6 +362,7 @@ export function parameterDetailPage(key, { navigate, takeFlash }) {
 
     body.replaceChildren(
       el('div', { class: 'pf-detail-actions' }, [back()]),
+      ...(data.lancadoNoMes ? [monthNote(data.lancadoNoMes)] : []),
       definitionDetails(data),
       el('section', { class: 'pf-block' }, [
         el('h2', {}, ['Vigências']),

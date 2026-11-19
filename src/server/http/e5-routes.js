@@ -16,7 +16,8 @@ const exact = (value) => {
   return ratio(BigInt(n), BigInt(d));
 };
 // E9.3 (DA-81): valores do mês que substituem um parâmetro (diesel, pesagens), em pt-BR como foram lançados.
-const decimal = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value, { milhar: true }));
+// Sem separador de milhar (revisão da E9.3, A1): "1.500" volta como ambíguo ao ser regravado; "1500" e "1500,5" voltam iguais.
+const decimal = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value));
 const decimals = (values) => Object.fromEntries(Object.entries(values ?? {}).map(([key, value]) => [key, decimal(value)]));
 const reais = (value) => (value === null || value === undefined ? '' : formatarNumeroPtBr(value, { casas: 2 }));
 const brl = (rational) => `R$ ${formatarNumeroPtBr(toFixed(rational, 2), { casas: 2 })}`;
@@ -54,6 +55,8 @@ export function createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoC
       podeEditar: data.canEdit,
       observacao: data.observacao ?? '',
       valores: decimals(data.valores),
+      // E9.3 (revisão, M2): o parâmetro que vale quando o campo do mês fica vazio.
+      padroes: decimals(await geradorCalc.monthDefaults(month)),
       ocorrencias: data.ocorrencias.map(({ queda, retorno, obs, duracaoConfirmada }) => ({
         queda,
         retorno,
@@ -118,6 +121,7 @@ export function createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoC
       observacao: data.observacao ?? '',
       valores: Object.fromEntries(Object.entries(data.valores).map(([key, value]) => [key, reais(value)])),
       pesagens: decimals(data.pesagens),
+      ...(await lixoCalc.monthDefaults(month).then(({ pesagens, papeis }) => ({ padroes: decimals(pesagens), papeis }))),
     });
   }
 

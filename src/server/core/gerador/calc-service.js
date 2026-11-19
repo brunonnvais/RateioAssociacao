@@ -54,7 +54,7 @@ export function createGeradorCalcService({ entries, parameters, competences, cli
     };
   }
 
-  return createMonthCalcService({
+  const service = createMonthCalcService({
     ...deps,
     competences,
     clients,
@@ -66,5 +66,13 @@ export function createGeradorCalcService({ entries, parameters, competences, cli
     gather,
     calculate: calculateGerador,
     clientIdsOf: (input) => [...input.clientes.map((c) => c.clienteId), ...input.ajustes.map((a) => a.clienteId)],
+  });
+
+  return Object.freeze({
+    ...service,
+    /** E9.3 (revisão, M2): o parâmetro vigente que vale quando o mês não tem o lançamento (para a tela mostrar ao lado). */
+    async monthDefaults(month) {
+      return { precoDiesel: await parameters.valueAt(PARAMETER_KEYS.precoDiesel, month) };
+    },
   });
 }

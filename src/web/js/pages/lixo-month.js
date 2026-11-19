@@ -4,7 +4,7 @@
 // aqui sem aprovação; vazio = o parâmetro com vigência.
 import { el } from '../dom.js';
 import { monthPage } from '../components/month-page.js';
-import { requestJson } from '../api.js';
+import { comMilhar } from '../compartilhado/numero-ptbr.js';
 
 const FIELDS = Object.freeze([
   ['lixoG12', 'Lixo orgânico G1/G2 (R$)'],
@@ -14,8 +14,8 @@ const FIELDS = Object.freeze([
 
 const PESAGENS = Object.freeze([
   ['pesagemG12', 'Pesagem do bloco G1/G2 (kg)'],
-  ['pesagemClienteG2g3', 'Pesagem do cliente dividido G2/G3 (kg)', 'lixo.pesagem_cliente_g2g3'],
-  ['pesagemClienteContrato', 'Pesagem do cliente com contrato fixo (kg)', 'lixo.pesagem_cliente_contrato'],
+  ['pesagemClienteG2g3', 'Pesagem do cliente dividido G2/G3 (kg)'],
+  ['pesagemClienteContrato', 'Pesagem do cliente com contrato fixo (kg)'],
   ['pesagemVia', 'Pesagem da Via (kg)'],
 ]);
 
@@ -46,17 +46,21 @@ export function lixoMonthPage(month, { navigate, takeFlash }) {
         }),
         (() => {
           const weights = Object.fromEntries(PESAGENS.map(([key]) => [key, input(`pf-lixo-${key}`, data.pesagens?.[key] ?? '')]));
-          // E9.3 (item 5): ao lado do papel, o cliente do cadastro que o ocupa no mês (lido dos parâmetros; sem permissão, só o papel).
-          const nodes = PESAGENS.map(([key, label]) => fieldOf(weights[key], label));
-          (async () => {
-            const answer = await requestJson('GET', `/api/parametros?mes=${encodeURIComponent(month)}`);
-            if (answer.status !== 200) return;
-            PESAGENS.forEach(([key, , parameter], index) => {
-              const role = parameter ? answer.body.itens.find((item) => item.chave === parameter)?.papel : null;
-              const target = nodes[index].querySelector(`label[for="${weights[key].id}"]`);
-              if (role && target) target.append(' — ', el('strong', {}, [role.cliente ?? 'cliente não definido neste mês']));
-            });
-          })();
+          // E9.3: ao lado do papel (item 5), o cliente do cadastro que o ocupa no mês; na dica, o parâmetro que vale com o
+          // campo vazio (revisão, M2). Os dois vêm da própria rota de entradas.
+          const nodes = PESAGENS.map(([key, label]) => {
+            const role = data.papeis?.[key];
+            const fallback = data.padroes?.[key]
+              ? `Vazio = o parâmetro: ${comMilhar(data.padroes[key])} kg.`
+              : 'Vazio = sem parâmetro: lance no mês.';
+            const node = fieldOf(weights[key], label, fallback);
+            if (key in (data.papeis ?? {})) {
+              node
+                .querySelector(`label[for="${weights[key].id}"]`)
+                ?.append(' — ', el('strong', {}, [role ?? 'cliente não definido neste mês']));
+            }
+            return node;
+          });
           return section({
             name: 'pesagens',
             heading: 'Pesagens do mês (kg)',

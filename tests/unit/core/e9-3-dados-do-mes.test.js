@@ -133,3 +133,20 @@ test('PAP-001 parâmetros: o papel ("cliente com contrato fixo", "cliente dividi
     cliente: null,
   });
 });
+
+test('DM-005 o padrão do mês (revisão, M2 e B1): o parâmetro que vale com o campo vazio e os clientes dos papéis', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const fx = fixtureLixo(MONTH);
+  await loadLixoFixture(env, fx);
+  const lixo = await env.lixoCalc.monthDefaults(MONTH);
+  assert.equal(lixo.pesagens.pesagemVia, await env.parameters.valueAt('lixo.pesagem_via', MONTH));
+  assert.deepEqual(lixo.papeis, { pesagemClienteG2g3: fx.clienteDividido, pesagemClienteContrato: fx.clienteContrato });
+  assert.deepEqual((await env.lixoCalc.monthDefaults('2026-01')).papeis, { pesagemClienteG2g3: null, pesagemClienteContrato: null });
+
+  await loadGeradorFixture(env, fixtureGerador(MONTH));
+  assert.deepEqual(await env.geradorCalc.monthDefaults(MONTH), {
+    precoDiesel: await env.parameters.valueAt('gerador.preco_diesel', MONTH),
+  });
+  void operador;
+});

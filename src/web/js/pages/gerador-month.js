@@ -103,7 +103,15 @@ export function geradorMonthPage(month, { navigate, takeFlash }) {
             saveLabel: 'Gravar preço do diesel',
             hint: 'Preço médio do diesel no mês (R$/L), sem aprovação. Vazio = o valor do parâmetro com vigência (Parâmetros).',
             open: true,
-            nodes: [fieldOf(diesel, 'Preço médio do diesel (R$/L)', 'Ex.: 6,49')],
+            nodes: [
+              fieldOf(
+                diesel,
+                'Preço médio do diesel (R$/L)',
+                data.padroes?.precoDiesel
+                  ? `Ex.: 6,49. Vazio = o parâmetro: R$ ${data.padroes.precoDiesel}/L.`
+                  : 'Ex.: 6,49. Sem parâmetro: lance no mês.',
+              ),
+            ],
             payload: () => ({ precoDiesel: diesel.value }),
             controlOf: (campo) => (campo === 'precoDiesel' ? diesel : null),
           });

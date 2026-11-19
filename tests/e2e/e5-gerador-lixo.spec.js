@@ -237,5 +237,16 @@ test('Lixo do mês: valores pela tela (número ambíguo recusado com foco), cál
   await page.getByRole('button', { name: 'Calcular' }).click();
   await expect(page.locator('.pf-flash')).toContainText('Cálculo gravado (versão 2).');
   await expect(calc.getByText('CLI-28 — R$ 337,37')).toHaveCount(0);
+
+  // Revisão da E9.3 (A1): uma pesagem de 4 dígitos volta da tela e é regravada sem "valor ambíguo"; a dica mostra o
+  // parâmetro que vale com o campo vazio (M2).
+  await expect(page.getByText(/Vazio = o parâmetro: [\d.,]+ kg\./).first()).toBeVisible();
+  await page.getByLabel(/Pesagem do bloco G1\/G2 \(kg\)/).fill('1500');
+  await page.getByRole('button', { name: 'Gravar pesagens' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
+  await expect(page.getByLabel(/Pesagem do bloco G1\/G2 \(kg\)/)).toHaveValue('1500');
+  await page.getByLabel(/Pesagem da Via \(kg\)/).fill('2');
+  await page.getByRole('button', { name: 'Gravar pesagens' }).click();
+  await expect(page.locator('.pf-flash')).toContainText('Seção gravada');
   await approver.close();
 });

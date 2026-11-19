@@ -82,7 +82,7 @@ export function createLixoCalcService({ entries, parameters, competences, client
     };
   }
 
-  return createMonthCalcService({
+  const service = createMonthCalcService({
     ...deps,
     competences,
     clients,
@@ -99,5 +99,30 @@ export function createLixoCalcService({ entries, parameters, competences, client
       input.params.clienteContrato,
       ...input.ajustes.map((a) => a.clienteId),
     ],
+  });
+
+  /** Nome curto do cliente que ocupa um papel no mês (o parâmetro do tipo cliente), ou null. */
+  const roleClient = async (key, month) => {
+    const id = await parameters.valueAt(key, month);
+    return id ? ((await clients.getClient(id))?.shortName ?? null) : null;
+  };
+
+  return Object.freeze({
+    ...service,
+    /**
+     * E9.3 (revisão, M2 e B1): os parâmetros vigentes que valem quando o mês não tem a pesagem lançada, e os clientes que
+     * ocupam os papéis citados nos rótulos (item 5), para a tela mostrar ao lado dos campos.
+     */
+    async monthDefaults(month) {
+      const pesagens = {};
+      for (const [field, name] of Object.entries(PESAGEM_PARAM)) pesagens[field] = await parameters.valueAt(PARAMETER_KEYS[name], month);
+      return {
+        pesagens,
+        papeis: {
+          pesagemClienteG2g3: await roleClient(PARAMETER_KEYS.clienteDividido, month),
+          pesagemClienteContrato: await roleClient(PARAMETER_KEYS.clienteContrato, month),
+        },
+      };
+    },
   });
 }
