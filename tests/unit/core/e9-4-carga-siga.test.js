@@ -191,3 +191,24 @@ test('CARGA-005 permissão: só quem cadastra cliente, contatos, parâmetros e �
   assert.equal(plan.clientes.find((c) => c.nome === 'CLI-01').existe, true);
   assert.ok(plan.grupos.length >= 3);
 });
+
+test('CARGA-006 segunda carga sobre base com dados: cliente existente não muda; parâmetro com vigência no mesmo mês vira erro na prévia', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const id = await env.submit(() =>
+    env.cargaSiga.submit(operador, { backup: BACKUP, inicio: INICIO, justificativa: 'Primeira carga' }, 'c'),
+  );
+  await env.approve(id);
+  await env.approve(id);
+
+  const again = await env.cargaSiga.preview(operador, { backup: BACKUP, inicio: INICIO });
+  assert.ok(again.clientes.every((c) => c.existe));
+  assert.deepEqual(again.areas, [], 'as áreas dos clientes existentes ficam de fora');
+  const cli01 = again.clientes.find((c) => c.nome === 'CLI-01');
+  assert.deepEqual([cli01.fiscal, cli01.contatos, cli01.aliases, cli01.grupos], [null, [], [], []]);
+  assert.ok(again.naoImportado[0].startsWith('Clientes que já existem no Pulso não mudam'));
+  assert.ok(again.erros.some((e) => /Preço médio do diesel: A nova vigência precisa começar depois de 10\/2026/.test(e)));
+
+  const later = await env.cargaSiga.preview(operador, { backup: BACKUP, inicio: '2026-11' });
+  assert.deepEqual(later.erros, []);
+});

@@ -143,7 +143,7 @@ export function createCargaSigaService({
       client.aliases = [];
       for (const variant of client.variantes) {
         for (const origem of variant.origens) {
-          if (variant.nome === client.nome) continue;
+          if (variant.nome === client.nome || client.existenteId) continue;
           const owner = await registryStore.findAlias(origem, variant.nome);
           if (owner && owner.clientId !== client.existenteId)
             erros.push(`"${variant.nome}" (${origem}) já é nome de outro cliente do Pulso.`);
@@ -173,10 +173,16 @@ export function createCargaSigaService({
 
     // ------------------------------------------------ áreas, fiscal, códigos, contatos
     const areas = [];
+    const kept = new Set();
     for (const area of extract.areas) {
       const client = clientOf(area.cliente);
       const codigo = groupCodeOfName.get(area.grupo);
       if (!client || !codigo) continue;
+      if (client.existenteId) {
+        kept.add(client.nome);
+        continue;
+      }
+
       if (areas.some((a) => a.cliente === client.nome && a.grupo === codigo)) {
         erros.push(`${client.nome} tem duas áreas no grupo ${codigo} (grafias diferentes juntadas): confira os nomes.`);
         continue;
@@ -204,6 +210,17 @@ export function createCargaSigaService({
       for (const contato of contatos) {
         if (!client.contatos.some((c) => c.email === contato.email)) client.contatos.push(contato);
       }
+    }
+
+    for (const client of clients.values()) {
+      if (client.existenteId && (client.contatos.length || client.fiscal || client.codigos.length)) kept.add(client.nome);
+    }
+
+    const notes = [...extract.naoImportado];
+    if (kept.size) {
+      notes.unshift(
+        `Clientes que já existem no Pulso não mudam (áreas, contatos, regra fiscal, códigos e nomes na planilha do backup ficam de fora): ${[...kept].sort().join(', ')}.`,
+      );
     }
 
     // ------------------------------------------------ parâmetros
@@ -256,19 +273,29 @@ export function createCargaSigaService({
     }
 
     const clientes = [...clients.values()]
-      .map((client) => ({
-        nome: client.nome,
-        existe: client.existenteId !== null,
-        variantes: client.variantes.map((v) => ({ nome: v.nome, origens: v.origens })),
-        grupos: [...client.grupos].sort(),
-        fiscal: client.fiscal,
-        codigos: client.codigos,
-        aliases: client.aliases,
-        contatos: client.contatos,
-      }))
+      .map((client) => {
+        const existe = client.existenteId !== null;
+        // Cliente que já existe não muda: só entra (pelo id) nas tabelas de parâmetros.
+        return {
+          nome: client.nome,
+          existe,
+          variantes: client.variantes.map((v) => ({ nome: v.nome, origens: v.origens })),
+          grupos: existe ? [] : [...client.grupos].sort(),
+          fiscal: existe ? null : client.fiscal,
+          codigos: existe ? [] : client.codigos,
+          aliases: existe ? [] : client.aliases,
+          contatos: existe ? [] : client.contatos,
+        };
+      })
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
-    return { inicio, clientes, grupos: groups, areas, valores, distribuicoes, naoImportado: extract.naoImportado, erros };
+    // A vigência nova de cada parâmetro precisa caber (depois da vigência atual e de mês fechado), como na tela.
+    for (const chave of new Set([...valores.map((v) => v.chave), ...distribuicoes.map((d) => d.chave)])) {
+      const problem = await parameters.startProblem(chave, inicio);
+      if (problem) erros.push(`${DEFINITION_BY_KEY.get(chave).label}: ${problem}`);
+    }
+
+    return { inicio, clientes, grupos: groups, areas, valores, distribuicoes, naoImportado: notes, erros };
   }
 
   /** O que o aprovador vê no pedido (sem e-mail: os contatos vão só em número). */
