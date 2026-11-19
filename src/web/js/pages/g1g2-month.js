@@ -3,6 +3,7 @@
 // sem fila, só com o G1+G2 do mês aberto ou em conferência; o servidor decide, calcula e formata — a tela só mostra.
 // Erro de um campo: a seção abre, o campo fica marcado e recebe o foco (padrão da E2).
 import { el } from '../dom.js';
+import { whereHint } from '../components/where-hint.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createRows, field, select } from '../components/rows.js';
@@ -320,5 +321,16 @@ export function g1g2MonthPage(month, { navigate, takeFlash }) {
     return el('section', { class: 'pf-block', 'aria-labelledby': 'pf-g1g2-calculo' }, children);
   }
 
-  return [title, status.node, body];
+  return [
+    title,
+    whereHint([
+      {
+        text: 'Exceção do mês (ajuste em R$ ou kWh mostrado ao cliente): na competência, em "Lançar ajuste (exceção do mês) em Energia G1+G2".',
+        href: `/competencias/${encodeURIComponent(month)}`,
+        link: 'Abrir a competência',
+      },
+    ]),
+    status.node,
+    body,
+  ];
 }

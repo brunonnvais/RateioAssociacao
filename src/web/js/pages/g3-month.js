@@ -5,6 +5,7 @@
 // Erro de um campo (o servidor diz qual: "itens.2.quantidade"): a seção abre, o campo fica marcado com a mensagem embaixo e
 // recebe o foco (QA da E2, item 4).
 import { el } from '../dom.js';
+import { whereHint } from '../components/where-hint.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createRows, field, select } from '../components/rows.js';
@@ -351,5 +352,21 @@ export function g3MonthPage(month, { navigate, takeFlash }) {
     );
   })();
 
-  return [title, status.node, body];
+  return [
+    title,
+    whereHint([
+      {
+        text: 'Exceção do mês (ajuste em R$ ou kWh mostrado ao cliente): na competência, em "Lançar ajuste (exceção do mês) em Energia G3".',
+        href: `/competencias/${encodeURIComponent(month)}`,
+        link: 'Abrir a competência',
+      },
+      {
+        text: 'Relógios e a tabela de divisão do Relógio 6 (vestiário): em Cadastros do G3 e em Parâmetros.',
+        href: '/g3/cadastros',
+        link: 'Abrir os cadastros do G3',
+      },
+    ]),
+    status.node,
+    body,
+  ];
 }

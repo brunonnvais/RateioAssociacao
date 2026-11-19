@@ -5,6 +5,7 @@
 // com justificativa (DA-53). Só com o ABL do mês aberto ou em conferência. O servidor calcula e recusa (DA-19); a tela
 // só mostra. DOM só com el().
 import { el } from '../dom.js';
+import { whereHint } from '../components/where-hint.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { field, select } from '../components/rows.js';
@@ -447,5 +448,16 @@ export function ablMonthPage(month, { navigate, takeFlash }) {
     return el('details', { class: 'pf-disclosure' }, [el('summary', {}, ['Novo lançamento']), form]);
   }
 
-  return [title, status.node, body];
+  return [
+    title,
+    whereHint([
+      {
+        text: 'Se o cliente emite NF e o % de imposto ficam no cadastro do cliente (Clientes → o cliente → Fiscal, com vigência). Neste mês, cada lançamento pode usar outra regra em "Exceção de pagamento ou NF diferente".',
+        href: '/clientes',
+        link: 'Abrir os clientes',
+      },
+    ]),
+    status.node,
+    body,
+  ];
 }
