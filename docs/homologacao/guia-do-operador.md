@@ -97,6 +97,18 @@ passa a valer: o valor antigo continua valendo para os meses anteriores. Uma vig
 quinhentos e quatro, ou doze vírgula quinhentos e quatro?): o sistema **recusa** e avisa "Valor ambíguo". Escreva `12504`
 ou `12.504,00` (milhar) ou `12,504` (decimal).
 
+### 5.1 Carga do SIGA (E9.4, uma vez)
+
+A tela **Carga do SIGA** traz do backup JSON do SIGA (botão "backup" da Home) os clientes, os grupos, as áreas do ABL, a regra
+fiscal, os contatos e os parâmetros, num **pedido só** (etapas cadastro e parâmetros).
+- **Antes de enviar:** a prévia mostra o cliente de cada nome do SIGA (dá para juntar nomes), o que entra, o que não entra e os
+  erros.
+- **Cliente que já existe:** não muda.
+- **Depois da carga:**
+  - CNPJ e razão social, no cadastro;
+  - o cliente dividido e o do contrato fixo, em Parâmetros;
+  - os relógios e as categorias, nos Cadastros do G3.
+
 ## 6. A rotina do mês
 
 ### 6.1 Abrir o mês
