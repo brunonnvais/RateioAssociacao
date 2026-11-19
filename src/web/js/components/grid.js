@@ -465,11 +465,7 @@ export function createGrid({
       return;
     }
 
-    failed(
-      timedOut
-        ? `O servidor demorou para responder e ${label} não foram carregados.`
-        : `Não foi possível carregar ${label}.`,
-    );
+    failed(timedOut ? `O servidor demorou para responder e ${label} não foram carregados.` : `Não foi possível carregar ${label}.`);
   }
 
   /** Erro da lista com "Tentar novamente" (a toolbar some se a lista ainda não tinha sido montada). */
