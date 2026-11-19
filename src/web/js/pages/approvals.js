@@ -34,6 +34,8 @@ export function approvalsPage(requested, context = {}) {
   const list = approver ? requested : 'minhas';
   return [
     el('h1', {}, ['Aprovações']),
+    // E9.4: o aviso de quem chega de outra tela (ex.: "Carga enviada para aprovação").
+    createStatusRegion({ notice: context.takeFlash?.() ?? null }).node,
     el('p', { class: 'pf-muted' }, ['Toda alteração passa por aprovação antes de valer. Quem pediu não pode aprovar o próprio pedido.']),
     ...(approver
       ? []
