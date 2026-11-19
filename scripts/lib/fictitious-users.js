@@ -75,9 +75,11 @@ export async function seedFictitiousUsers({
   for (const { login, profile } of users) {
     const existing = await credentials.findByLogin(login);
     const userId = existing?.userId ?? newId();
-    await access.saveUser({ id: userId, active: true, profileIds: [officialId.get(profile)] });
+    // E9.2: `profile` pode ser uma lista (pessoa com mais de um perfil, como o Pedro: OPERADOR + DIRETORIA).
+    const codes = [profile].flat();
+    await access.saveUser({ id: userId, active: true, profileIds: codes.map((code) => officialId.get(code)) });
     await credentials.setCredentials(userId, login, passwordHash);
-    log(`${existing ? 'Atualizado' : 'Criado'}: ${login} (${profile})`);
+    log(`${existing ? 'Atualizado' : 'Criado'}: ${login} (${codes.join(' + ')})`);
   }
 
   // Conferência final (QA da E2, item 2): a matriz dos perfis oficiais tem TODAS as permissões iniciais (E0+E1+E2, DA-45).

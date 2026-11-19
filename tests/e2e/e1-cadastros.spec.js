@@ -163,8 +163,8 @@ test('competência: abrir set/2026 → conferência → fechamento aprovado → 
   await page.getByRole('button', { name: 'Abrir mês' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Competência 10/2026');
   const ablOctober = page.getByRole('region', { name: 'Rateio por área (ABL)' });
-  await expect(ablOctober.getByText('Lançar ajuste em Rateio por área (ABL)')).toHaveCount(0);
-  await expect(page.getByText('Lançar ajuste em Energia G3')).toHaveCount(1); // os outros rateios seguem com o formulário
+  await expect(ablOctober.getByText('Lançar ajuste (exceção do mês) em Rateio por área (ABL)')).toHaveCount(0);
+  await expect(page.getByText('Lançar ajuste (exceção do mês) em Energia G3')).toHaveCount(1); // os outros rateios seguem com o formulário
   const refusedOpen = await page.evaluate(async () => {
     const clients = await (await fetch('/api/clientes/opcoes')).json();
     const response = await fetch('/api/competencias/2026-10/ABL/ajustes', {

@@ -305,7 +305,10 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
       return undefined;
     });
     // Recolhido: o mês tem 5 rateios e o formulário aberto em todos alongaria a tela (QA do celular).
-    return el('details', { class: 'pf-disclosure' }, [el('summary', {}, [`Lançar ajuste em ${entry.rateioRotulo}`]), form]);
+    return el('details', { class: 'pf-disclosure' }, [
+      el('summary', {}, [`Lançar ajuste (exceção do mês) em ${entry.rateioRotulo}`]),
+      form,
+    ]);
   }
 
   (async () => {

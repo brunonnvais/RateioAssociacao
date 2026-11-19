@@ -139,7 +139,7 @@ test('as telas da E1 em 390×844, sem rolagem horizontal', async ({ page, browse
   await page.getByRole('button', { name: 'Abrir mês' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Competência ${next.slice(5)}/${next.slice(0, 4)}`);
   const g1g2 = page.getByRole('region', { name: 'Energia G1+G2' });
-  await g1g2.getByText('Lançar ajuste em Energia G1+G2').click();
+  await g1g2.getByText('Lançar ajuste (exceção do mês) em Energia G1+G2').click();
   await g1g2.getByLabel('Cliente').selectOption({ label: 'CLI-10' });
   await g1g2.getByLabel('Valor', { exact: true }).fill('1.234,56');
   await g1g2.getByLabel('Justificativa').fill('Ajuste fictício do teste');

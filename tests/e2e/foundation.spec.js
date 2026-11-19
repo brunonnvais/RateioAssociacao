@@ -277,6 +277,9 @@ test.describe('com sessão', () => {
       const sessionRead = page.waitForResponse((response) => response.url().endsWith('/api/usuarios/me'));
       releaseSession();
       await sessionRead;
+      // E9.2 (CI de 19/11/2026): a interceptação sai assim que a primeira leitura passa. Antes, a releitura de /me da navegação
+      // seguinte ainda passava pelo route.fetch quando o teste terminava, e o erro "Test ended" caía no teste seguinte.
+      await page.unroute('**/api/usuarios/me');
       await expect(page.locator('.pf-user-name')).toBeVisible(); // a primeira tela já foi desenhada
       await expect(page.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true');
       await page.locator('.pf-nav').getByRole('link', { name: 'Aprovações' }).tap();

@@ -12,25 +12,43 @@ const LISTS = Object.freeze({
   minhas: { path: '/aprovacoes/minhas', label: 'Minhas solicitações', empty: 'Você ainda não enviou nenhuma alteração para aprovação.' },
 });
 
-/** Abas das listas (links: cada lista tem o próprio endereço). */
-function tabs(current) {
-  const links = Object.entries(LISTS).map(([key, { path, label }]) =>
-    el('a', { href: path, 'data-link': '', class: 'pf-tab', ...(key === current ? { 'aria-current': 'page' } : {}) }, [label]),
-  );
+/** Abas das listas (links: cada lista tem o próprio endereço); quem não aprova só tem "Minhas solicitações". */
+function tabs(current, keys) {
+  const links = keys.map((key) => {
+    const { path, label } = LISTS[key];
+    return el('a', { href: path, 'data-link': '', class: 'pf-tab', ...(key === current ? { 'aria-current': 'page' } : {}) }, [label]);
+  });
   return el('nav', { class: 'pf-tabs', 'aria-label': 'Listas de aprovação' }, links);
 }
 
-/** @param {'decidir'|'minhas'} list */
-export function approvalsPage(list) {
+/**
+ * E9.2 (defeito do Pedro, 19/11/2026): quem não decide nenhum pedido (nenhuma permissão "aprovar") abre "Aprovações" e vê
+ * direto as próprias solicitações com a situação de cada uma, com um aviso claro. Só a tela: a API continua decidindo o
+ * que cada um vê ("Para eu decidir" volta vazio para quem não aprova).
+ */
+const approvesSomething = (user) => (user?.permissions ?? []).some((permission) => permission.endsWith(':approve'));
+
+/** @param {'decidir'|'minhas'} requested @param {{ user?: { permissions?: string[] } }} [context] */
+export function approvalsPage(requested, context = {}) {
+  const approver = approvesSomething(context.user);
+  const list = approver ? requested : 'minhas';
   return [
     el('h1', {}, ['Aprovações']),
     el('p', { class: 'pf-muted' }, ['Toda alteração passa por aprovação antes de valer. Quem pediu não pode aprovar o próprio pedido.']),
-    tabs(list),
+    ...(approver
+      ? []
+      : [
+          el('p', { class: 'pf-d10', role: 'note' }, [
+            'Você não aprova pedidos. Aqui ficam as alterações que você enviou e a situação de cada uma (pendente, aprovada ou reprovada).',
+          ]),
+        ]),
+    tabs(list, approver ? Object.keys(LISTS) : ['minhas']),
     createGrid({
       endpoint: `/api/aprovacoes/${list}`,
       exportEndpoint: `/api/aprovacoes/${list}/exportar.csv`,
       label: { decidir: 'pedidos para decidir', minhas: 'minhas solicitações' }[list],
-      singular: 'pedido',
+      singular: { decidir: 'pedido', minhas: 'solicitação' }[list],
+      gender: list === 'minhas' ? 'f' : 'm',
       emptyText: LISTS[list].empty,
       rowAction: (item) =>
         el(

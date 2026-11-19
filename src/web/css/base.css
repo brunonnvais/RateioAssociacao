@@ -907,6 +907,21 @@ body[data-layout='login'] .pf-main {
   background: var(--pf-bg-surface);
 }
 
+/* E9.2: dica "onde fica" no alto das telas do mês (o que mora em outra tela). */
+.pf-where-hint {
+  margin: 0 0 1rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--pf-shell-border);
+  border-left: 4px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+}
+
+.pf-where-hint ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
 .pf-flash {
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
