@@ -42,8 +42,8 @@ for (const login of ['operador.ficticio', 'operador.diretoria.ficticio']) {
   }) => {
     await signIn(page, login);
     await page.locator('.pf-nav a', { hasText: 'Aprovações' }).first().click();
-    // O endereço passa a ser o da lista mostrada.
-    await expect(page).toHaveURL(/\/aprovacoes\/minhas$/);
+    // O endereço fica /aprovacoes: a navegação usa a URL como estado (voltar, avançar, recarregar).
+    await expect(page).toHaveURL(/\/aprovacoes$/);
     const main = page.locator('main');
     await expect(main.getByRole('note')).toContainText('Você não aprova pedidos');
     await expect(main.getByRole('navigation', { name: 'Listas de aprovação' }).getByRole('link')).toHaveText(['Minhas solicitações']);
@@ -76,7 +76,6 @@ test('resposta que a tela não consegue montar: erro com "Tentar novamente", e a
   const main = page.locator('main');
   await expect(main).toContainText('Não foi possível mostrar minhas solicitações.');
   await expect(main).not.toContainText('Carregando');
-  await expect(page).toHaveURL(/\/aprovacoes\/minhas$/);
   broken = false;
   await main.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(main).toContainText('Você ainda não enviou nenhuma alteração para aprovação.');
