@@ -1,7 +1,7 @@
 # Pulso — Guia do Pedro
 
-Guia para testar o Pulso na homologação, versão `checkpoint-e9.1-approved` (18/11/2026). O Pulso substitui o SIGA nos
-rateios do Centro Logístico VSA Anhanguera: energia G1+G2, energia G3, área (ABL), gerador G3 e lixo orgânico.
+Guia para testar o Pulso na homologação, versão `checkpoint-e9.3-approved` (19/11/2026; a homologação recebe a E9.2 e a
+E9.3 quando o Bruno autorizar). O Pulso substitui o SIGA nos rateios do Centro Logístico VSA Anhanguera: energia G1+G2, energia G3, área (ABL), gerador G3 e lixo orgânico.
 
 **Os prints deste guia são de um ambiente de teste, com dados inventados** (clientes CLI-01, CLI-02…, usuários de exemplo). Na
 homologação você vai ver os seus clientes e o seu nome.
@@ -240,12 +240,14 @@ quinhentos e quatro, ou doze vírgula quinhentos e quatro?). O sistema **recusa*
 ### 4.6 Gerador G3
 
 1. No mês, clique em **Abrir Gerador do mês**.
-2. Em **Ocorrências**, clique em **Adicionar ocorrência**: data e hora da **queda** e do **retorno**. Mais de 72 horas pede a
+2. **Preço do diesel do mês (E9.3):** em **Preço do diesel do mês**, digite o preço médio (R$/L) e clique em **Gravar preço
+   do diesel**. Vale na hora, **sem aprovação**. Vazio = o valor do parâmetro (Parâmetros), como antes.
+3. Em **Ocorrências**, clique em **Adicionar ocorrência**: data e hora da **queda** e do **retorno**. Mais de 72 horas pede a
    marca **Confirmo a duração**.
-3. **+ Repetir semanal (novo nesta versão):** numa ocorrência que se repete toda semana (ex.: teste do gerador), clique em
+4. **+ Repetir semanal:** numa ocorrência que se repete toda semana (ex.: teste do gerador), clique em
    **+ Repetir semanal**. O sistema acrescenta as próximas semanas, com a mesma hora e duração, **só dentro do mês**. Confira,
    tire o que não aconteceu e clique em **Gravar ocorrências**.
-4. Clique em **Calcular**.
+5. Clique em **Calcular**.
 
 ![Gerador do mês](guia-do-pedro/12-gerador-mes.png)
 
@@ -253,7 +255,10 @@ quinhentos e quatro, ou doze vírgula quinhentos e quatro?). O sistema **recusa*
 
 1. No mês, clique em **Abrir Lixo orgânico do mês**.
 2. Lance os **valores do mês** (lixo G1/G2, lixo G3, CADRI) e grave.
-3. Clique em **Calcular**.
+3. **Pesagens do mês (E9.3):** em **Pesagens do mês (kg)**, digite a pesagem de cada parte e clique em **Gravar pesagens**.
+   Vale na hora, **sem aprovação**. Ao lado de "cliente dividido G2/G3" e "cliente com contrato fixo" aparece o cliente
+   do cadastro que ocupa o papel. Vazio = o valor do parâmetro, como antes.
+4. Clique em **Calcular**.
 
 ![Lixo do mês](guia-do-pedro/13-lixo-mes.png)
 
@@ -299,7 +304,26 @@ O mês fechado **não reabre**. O erro vira **ajuste no mês seguinte**:
 2. Em **Corrige o mês (fechado)**, escolha o mês do erro.
 3. Calcule, feche e emita o mês seguinte normalmente.
 
-## 5. Onde fica (o que você perguntou em 18/11)
+## 5. O que pede aprovação e o que é só lançar (E9.3, DA-81)
+
+**Lançar o mês não passa por aprovação.** Na competência aberta, você lança e calcula na hora. A trava é o **fechamento**, que o
+aprovador aprova vendo o cálculo.
+
+| Só lançar (vale na hora, no mês aberto) | Pede aprovação (outra pessoa aprova) |
+|---|---|
+| Contas e faturas do mês, leituras, kWh, câmaras | Clientes, grupos, regra fiscal (NF e % de imposto) |
+| Ocorrências do gerador e **preço do diesel do mês** | **Parâmetros** (regras com vigência: %, fatores, tabelas de divisão, contrato) |
+| Valores do lixo (lixo G1/G2, G3, CADRI) e **pesagens do mês** | Cadastros do G3, do G1+G2 e do ABL (relógios, categorias, áreas) |
+| Lançamentos do ABL (lançar e excluir) | **Fechar** cada rateio do mês |
+| Ajustes do mês (exceção do mês), com justificativa | Emitir os demonstrativos |
+| Calcular e conferir no painel | Alterar um lançamento do ABL já gravado |
+
+Hoje, **todo pedido seu fica esperando** até o aprovador (o Jhony) ter acesso.
+
+Em **Parâmetros**, ao lado de "cliente dividido G2/G3" e "cliente com contrato fixo", aparece o cliente do cadastro que
+ocupa o papel naquele mês.
+
+## 6. Onde fica (o que você perguntou em 18/11)
 
 | No SIGA | No Pulso |
 |---|---|
@@ -310,7 +334,7 @@ O mês fechado **não reabre**. O erro vira **ajuste no mês seguinte**:
 | **Relógio 6** (vestiário) | **Cadastros do G3** › **Relógios** › Relógio 6, com o destino **Tabela de divisão**; a tabela (cliente → %) fica em **Parâmetros** › **Energia G3** › tabela do vestiário. No SIGA, essa tabela divide o Relógio 6 entre **3** clientes; a tabela de **2** clientes é a das tomadas **VUC**, também em Parâmetros. Se você pensava numa terceira tabela, só para 2 clientes do Relógio 6, me mostre onde ela está (planilha ou SIGA) |
 | **Importar planilha** (G3: "Relat. Rateio Financeiro" e "Análise Energia Elétrica"; G1+G2: JSON) | **Ainda não existe no Pulso.** Hoje os valores são digitados nas telas do mês. A importação está planejada para a próxima entrega e precisa de um **exemplo de cada planilha** (pergunta 5 abaixo) |
 
-## 6. O que mudou em relação ao SIGA
+## 7. O que mudou em relação ao SIGA
 
 | No SIGA | No Pulso |
 |---|---|
@@ -319,7 +343,7 @@ O mês fechado **não reabre**. O erro vira **ajuste no mês seguinte**:
 | No demonstrativo, os outros clientes apareciam com letras fixas pela posição (dava para adivinhar quem era quem) | **Letras sorteadas:** cada demonstrativo mostra o próprio cliente pelo nome ("você") e os outros como A, B, C…, numa ordem **sorteada a cada emissão**. Só o registro interno guarda quem é cada letra |
 | Um arquivo só, no computador | Um sistema na rede, com login próprio, senha forte e cópia de segurança cifrada toda noite |
 
-## 7. Perguntas para você
+## 8. Perguntas para você
 
 Nenhuma impede o teste. A primeira libera um ajuste que está esperando a sua resposta.
 
@@ -331,7 +355,8 @@ Nenhuma impede o teste. A primeira libera um ajuste que está esperando a sua re
 4. **CM % pela "regra":** é a mesma do Pulso (ALVO %, ajuste entre o cliente que cede e o que recebe, câmaras pelo prefixo)?
 5. **Planilhas para importar:** mande um exemplo de cada (G3: "Relat. Rateio Financeiro" e "Análise Energia Elétrica";
    G1+G2: o JSON do kWh). Pode ser com dados reais: o exemplo fica só com o TI, fora do repositório.
-6. **Preço do diesel:** muda todo mês? (Hoje é um parâmetro com vigência, e mudar pede aprovação.)
+6. **Outros valores do mês:** caminhão e controle de pragas (lixo) e os fatores do gerador (consumo L/h, geração kW,
+   manutenção e depreciação por kW) também mudam todo mês? Se sim, viram lançamento do mês, como o diesel e as pesagens.
 
 **A aba "Contas":** para fazer a aba que você pediu, mande **2 ou 3 exemplos** das contas que você faz hoje fora do SIGA. Pode
 ser a planilha, o papel ou a foto da conta. Diga também de onde vem cada número e para onde vai o resultado (vira cobrança? fica

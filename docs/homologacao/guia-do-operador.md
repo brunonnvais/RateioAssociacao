@@ -1,7 +1,7 @@
 # Pulso — Guia do operador
 
 Para quem faz os rateios do Centro Logístico VSA Anhanguera todo mês: energia G3, energia G1+G2, área (ABL), gerador e lixo
-orgânico. Este guia explica **o que fazer em cada tela**, na ordem do mês. Versão do sistema: `checkpoint-e9.1-approved`
+orgânico. Este guia explica **o que fazer em cada tela**, na ordem do mês. Versão do sistema: `checkpoint-e9.3-approved`
 (18/11/2026). Dúvidas: Bruno Novais (TI).
 
 ## 1. Para que serve
@@ -44,7 +44,8 @@ Quase tudo o que muda um cadastro, um valor ou o estado de um mês vira um **ped
    - Quem não aprova nada abre **Aprovações** direto em **Minhas solicitações**, com o aviso "Você não aprova pedidos"
      (E9.2). Se a lista não carregar, aparece a mensagem com **Tentar novamente**.
 
-**Não vão para a fila** (a revisão delas é o fechamento do mês, que é aprovado): as contas e leituras do mês, o cálculo, os
+**Não vão para a fila** (DA-81: dado do mês é lançamento; a revisão é o fechamento do mês, que é aprovado): o preço do diesel e
+as pesagens do lixo do mês (E9.3), as contas e leituras do mês, o cálculo, os
 ajustes do mês e lançar ou excluir um lançamento do ABL. **Alterar** um lançamento do ABL vai para a fila, com justificativa.
 
 ## 5. Antes do primeiro mês: cadastros e valores
@@ -53,7 +54,7 @@ ajustes do mês e lançar ou excluir um lançamento do ABL. **Alterar** um lanç
 |---|---|
 | **Clientes** | Cada cliente com o grupo, a NF e o % de imposto, os códigos (UC, CV), os contatos e os nomes que aparecem nas planilhas |
 | **Grupos** | G1, G2, G3 e os grupos do ABL |
-| **Parâmetros** | Os valores de cada rateio: tarifas, fatores, taxa de administração, preço do diesel, divisões entre clientes |
+| **Parâmetros** | Os valores de cada rateio: tarifas, fatores, taxa de administração, divisões entre clientes. O preço do diesel e as pesagens do lixo do mês são lançados no próprio mês (vazio = o parâmetro) |
 | **Cadastros do G3** | Categorias de custo, linhas do espelho da fatura ENEL e os relógios internos |
 | **Cadastros do G1+G2** | Categorias de custo |
 | **Cadastros do ABL** | Área de cada cliente em cada grupo e o modelo do comunicado (um só ativo) |
@@ -112,8 +113,8 @@ Na competência, abra o rateio:
 | Energia G3 | **Abrir Energia G3 do mês** | Campos do mês, Espelho da fatura ENEL, Custos do mês, Leituras dos relógios, Consumos e CM % da planilha, Câmaras. A manutenção designada tem o botão **Copiar do mês anterior** (só preenche; você confere e grava) |
 | Energia G1+G2 | **Abrir Energia G1+G2 do mês** | Custos do mês e Consumos (kWh). Na **manutenção** (categoria com o papel "Manutenção G1/G2"), lance o **valor total do serviço** e confira a **Manutenção G1/G2 (%)**, que já vem com 15%; vai de 0 a 25%, e um % diferente de 15% pede **justificativa** (DA-23) |
 | ABL (área) | **Abrir ABL do mês** | **Novo lançamento**: descrição, data, valor, grupos e participantes. Exceção de pagamento e NF diferente pedem justificativa. Em **Comunicados**, **Abrir no e-mail** abre o seu programa de e-mail com os contatos do cliente, o assunto e o comunicado (o PDF é anexado à mão; comunicado longo: o e-mail abre só com o assunto, e **Copiar comunicado** põe o texto para colar) |
-| Gerador | **Abrir Gerador do mês** | Ocorrências (quedas de energia), com data e hora da queda e do retorno. Mais de 72 horas pede **Confirmo a duração**. **+ Repetir semanal** acrescenta as próximas semanas da ocorrência (mesma hora e duração), só dentro do mês, para você conferir antes de gravar |
-| Lixo orgânico | **Abrir Lixo orgânico do mês** | Valores do mês (lixo G1/G2, lixo G3, CADRI) |
+| Gerador | **Abrir Gerador do mês** | **Preço do diesel do mês** (R$/L, sem aprovação; vazio = o parâmetro). Ocorrências (quedas de energia), com data e hora da queda e do retorno. Mais de 72 horas pede **Confirmo a duração**. **+ Repetir semanal** acrescenta as próximas semanas da ocorrência (mesma hora e duração), só dentro do mês, para você conferir antes de gravar |
+| Lixo orgânico | **Abrir Lixo orgânico do mês** | Valores do mês (lixo G1/G2, lixo G3, CADRI) e **Pesagens do mês (kg)**, sem aprovação (vazio = o parâmetro), com o cliente do cadastro ao lado de cada papel |
 
 Se o campo tiver erro, o sistema mostra a mensagem e leva você até ele.
 
