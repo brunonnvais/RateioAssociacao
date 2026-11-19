@@ -55,6 +55,16 @@ export function cargaSigaPage({ navigate, takeFlash }) {
   let fileName = null;
   /** grafia do SIGA → cliente no Pulso (o que a pessoa mudou na prévia) */
   const mapa = {};
+  let sequence = 0; // ids únicos dos campos da prévia
+
+  /** Algo mudou depois da prévia: o envio some até a prévia ser refeita. */
+  function staleSend() {
+    const send = result.querySelector('form.pf-carga-envio');
+    if (send)
+      send.replaceWith(
+        el('p', { class: 'pf-d10', role: 'note' }, ['Você mudou algo depois da prévia: clique em "Ver a prévia" de novo para enviar.']),
+      );
+  }
 
   async function readFile() {
     const chosen = file.files?.[0];
@@ -111,10 +121,11 @@ export function cargaSigaPage({ navigate, takeFlash }) {
     // Clientes: cada grafia do SIGA com o cliente do Pulso a que vai; mudar o nome junta ou separa.
     const cards = plan.clientes.flatMap((client) =>
       client.variantes.map((variant, index) => {
-        const id = `pf-carga-cliente-${foldId(variant.nome)}-${index}`;
+        const id = `pf-carga-cliente-${foldId(variant.nome)}-${index}-${(sequence += 1)}`;
         const input = el('input', { id, type: 'text', maxlength: '60', value: mapa[variant.nome] ?? client.nome });
         input.addEventListener('change', () => {
           mapa[variant.nome] = input.value;
+          staleSend();
         });
         return el('li', { class: 'pf-card pf-list-card' }, [
           el('p', { class: 'pf-list-card-title' }, [`"${variant.nome}"`]),
@@ -167,7 +178,7 @@ export function cargaSigaPage({ navigate, takeFlash }) {
       `Carga inicial do SIGA (${fileName ?? 'backup'}).`,
     ]);
     const send = el('button', { type: 'submit', class: 'pf-button pf-button--confirm' }, ['Enviar para aprovação (um pedido)']);
-    const form = el('form', { class: 'pf-form', novalidate: '' }, [
+    const form = el('form', { class: 'pf-form pf-carga-envio', novalidate: '' }, [
       el('p', {}, ['Nada é gravado agora: o aprovador vê o resumo e aprova as duas etapas (cadastro e parâmetros) num pedido só.']),
       field(reason, 'Justificativa'),
       el('div', { class: 'pf-form-actions' }, [send]),
@@ -202,9 +213,14 @@ export function cargaSigaPage({ navigate, takeFlash }) {
     event.preventDefault();
     preview();
   });
+  // Revisão da E9.4 (M4): o envio é do plano que a pessoa viu. Mudou o arquivo ou o mês, a prévia precisa ser refeita (e o
+  // mapa de grafias do arquivo anterior não vale para o novo).
   file.addEventListener('change', () => {
     backup = null;
+    for (const key of Object.keys(mapa)) delete mapa[key];
+    result.replaceChildren();
   });
+  month.addEventListener('change', staleSend);
 
   return [
     el('h1', {}, ['Carga do SIGA']),

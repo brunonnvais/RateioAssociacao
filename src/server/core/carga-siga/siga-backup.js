@@ -39,13 +39,19 @@ const finite = (raw) =>
     : typeof raw === 'string' && raw.trim() !== '' && Number.isFinite(Number(raw))
       ? Number(raw)
       : null;
-/** Número do SIGA (float do JS) → texto decimal canônico, sem o ruído de ponto flutuante (0.1 * 100 → "10"). */
+/**
+ * Número do SIGA (float do JS) → texto decimal canônico. Tira só o ruído de ponto flutuante (0.1 * 100 = 10.000000000000002
+ * → "10"); um número com muitas casas de verdade (52.67642024016139) fica como está (revisão da E9.4, B).
+ */
 export const decimalText = (value) => {
-  const clean = Number.parseFloat(value.toPrecision(15));
-  const fixed = Math.abs(clean) < 1e-6 && clean !== 0 ? clean.toFixed(15) : String(clean);
-  if (/e/i.test(fixed)) return clean.toFixed(15).replace(/\.?0+$/, '');
-  return fixed;
+  const plain = (n) => (/e/i.test(String(n)) ? n.toFixed(15).replace(/\.?0+$/, '') : String(n));
+  const rounded = Number.parseFloat(value.toPrecision(15));
+  const significant = String(rounded)
+    .replace(/^-?0*\.?0*/, '')
+    .replace('.', '').length;
+  return plain(significant <= 12 ? rounded : value);
 };
+const EMAIL = /^[^\s@()<>,;:"]+@[^\s@()<>,;:"]+\.[^\s@()<>,;:"]+$/; // o mesmo do cadastro (registry-service)
 /** Texto canônico → pt-BR (vírgula decimal), como as telas e os serviços leem. */
 export const ptBr = (canonical) => canonical.replace('.', ',');
 
@@ -109,8 +115,11 @@ export function readSigaBackup(backup) {
         if (!cliente) continue;
         const area = finite(row?.area);
         const pctFixo = finite(row?.percentualFixo);
-        if (pctFixo !== null && pctFixo > 0) areas.push({ grupo: nome, cliente, pctFixo: decimalText(pctFixo) });
-        else if (area !== null && area > 0) areas.push({ grupo: nome, cliente, area: decimalText(area) });
+        // No SIGA, "percentualFixo" definido (mesmo 0) já faz o cliente ser de % fixo (revisão da E9.4, B).
+        if (row?.percentualFixo !== undefined && row?.percentualFixo !== null) {
+          if (pctFixo !== null && pctFixo > 0) areas.push({ grupo: nome, cliente, pctFixo: decimalText(pctFixo) });
+          else note(`Área ABL de ${cliente} em ${nome}: % fixo vazio ou zero no SIGA; cadastre na tela.`);
+        } else if (area !== null && area > 0) areas.push({ grupo: nome, cliente, area: decimalText(area) });
         else note(`Área ABL sem m² nem % fixo: ${cliente} em ${nome}.`);
       }
     }
@@ -123,8 +132,16 @@ export function readSigaBackup(backup) {
     for (const [clientName, list] of Object.entries(contatosRaw)) {
       const cliente = seen(clientName, 'ABL');
       if (!cliente || !Array.isArray(list)) continue;
-      const valid = list.map((c) => ({ nome: text(c?.nome), email: text(c?.email).toLowerCase() })).filter((c) => c.email !== '');
-      if (valid.length) contatos.set(cliente, [...(contatos.get(cliente) ?? []), ...valid]);
+      // As regras do cadastro: nome e e-mail válidos, sem repetir; o resto vai para a lista do que não entra (revisão, A1).
+      const valid = [...(contatos.get(cliente) ?? [])];
+      for (const raw of list) {
+        const contato = { nome: text(raw?.nome), email: text(raw?.email).toLowerCase() };
+        if (contato.nome === '' || contato.nome.length > 120 || contato.email.length > 254 || !EMAIL.test(contato.email)) {
+          note(`Contato de ${cliente} sem nome ou com e-mail inválido: não entra (cadastre na tela).`);
+        } else if (!valid.some((c) => c.email === contato.email)) valid.push(contato);
+      }
+
+      if (valid.length) contatos.set(cliente, valid);
     }
   }
 
@@ -162,6 +179,7 @@ export function readSigaBackup(backup) {
 
   const txAdm = readKey(dados, 'rateios_txadm_padrao');
   if (finite(txAdm) !== null) value('abl.tx_adm_padrao', finite(txAdm), 'ABL: taxa adm. padrão');
+  else note('ABL: a taxa adm. padrão não está no backup (o SIGA usa 15% se nunca foi mudada); cadastre em Parâmetros.');
 
   // G1+G2: só os nomes dos clientes (os custos e o kWh são do mês).
   for (const [, row] of monthsOf(readKey(dados, 'energia_meses'))) {
@@ -171,8 +189,10 @@ export function readSigaBackup(backup) {
   // G3: o mês mais novo.
   const g3 = monthsOf(readKey(dados, 'energia_g3_meses'));
   for (const [, row] of g3) for (const c of Array.isArray(row.clientes) ? row.clientes : []) seen(c?.nome, 'G3');
-  const g3Latest = g3.at(-1);
-  if (g3Latest && isObject(g3Latest[1].rs)) {
+  // Revisão da E9.4 (M1): o rs nasce sob demanda no SIGA; vale o último mês que o tem.
+  const g3Latest = [...g3].reverse().find(([, row]) => isObject(row.rs));
+  if (!g3Latest && g3.length) note('G3: nenhum mês do backup tem o rateio R$ (rs): os parâmetros do G3 ficam para a tela.');
+  if (g3Latest) {
     const [mes, { rs }] = g3Latest;
     const from = `G3 (${mes})`;
     if (rs.mlFonte === 'fixo' || rs.mlFonte === 'mes') {
@@ -181,7 +201,7 @@ export function readSigaBackup(backup) {
         valor: rs.mlFonte === 'mes' ? 'DO_MES' : 'FIXO',
         origem: `${from}: fonte do Mercado Livre`,
       });
-    }
+    } else note(`${from}: fonte do Mercado Livre fora do padrão do SIGA; escolha em Parâmetros.`);
     if (finite(rs.mlTarifa) !== null) value('g3.ml_tarifa_fixo', rs.mlTarifa, `${from}: Mercado Livre fixo`);
     if (rs.baseModo === 'planilha' || rs.baseModo === 'normalizado') {
       valores.push({
@@ -189,7 +209,7 @@ export function readSigaBackup(backup) {
         valor: rs.baseModo === 'normalizado' ? 'NORMALIZADO' : 'COMO_PLANILHA',
         origem: `${from}: base do CM %`,
       });
-    }
+    } else note(`${from}: base do CM % fora do padrão do SIGA; escolha em Parâmetros.`);
     if (finite(rs.relogios?.fp) !== null) value('g3.fator_relogio', rs.relogios.fp, `${from}: fator dos relógios`);
     const manut = seen(rs.manutG3?.cliente, 'G3');
     if (manut)
@@ -252,7 +272,11 @@ export function readSigaBackup(backup) {
     const itens = [];
     for (const c of Array.isArray(m.clientes) ? m.clientes : []) {
       const cliente = seen(c?.nome, 'LIXO');
-      if (!cliente) continue;
+      if (!cliente) {
+        if ((finite(c?.pct) ?? 0) > 0)
+          note(`${from}: um cliente do bloco G1/G2 sem nome tem ${decimalText(finite(c.pct))}%; não entra na tabela.`);
+        continue;
+      }
       if (finite(c.pct) !== null) {
         itens.push({ cliente, percentual: decimalText(finite(c.pct)), extras: { ajusteAdm: decimalText(finite(c.ajAdm) ?? 0) } });
       }
@@ -260,7 +284,9 @@ export function readSigaBackup(backup) {
     }
     if (itens.length) distribuicoes.push({ chave: 'lixo.clientes', itens, origem: `${from}: clientes do bloco G1/G2` });
     note(
-      'Lixo: o cliente dividido G2/G3 e o cliente com contrato fixo não têm nome no backup do SIGA (só campos do código): escolha os dois em Parâmetros depois da carga. Os códigos CV deles também.',
+      `Lixo: o cliente dividido G2/G3 e o cliente com contrato fixo não têm nome no backup do SIGA (só campos do código): escolha os dois em Parâmetros depois da carga e cadastre os códigos CV deles${
+        [m.xodoCv, m.swiftCv].some((v) => text(v)) ? ` (no backup: ${[m.xodoCv, m.swiftCv].map(text).filter(Boolean).join(' e ')})` : ''
+      }.`,
     );
     note('Lixo: as pesagens são frações no SIGA (não kg) e, desde a DA-81, são lançadas no mês; não entram como parâmetro.');
   }

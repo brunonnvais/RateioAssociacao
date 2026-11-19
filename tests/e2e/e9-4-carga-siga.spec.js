@@ -51,6 +51,9 @@ test('carga do SIGA: arquivo → prévia (juntar grafias) → um pedido → o ap
   const card = page.locator('li.pf-card', { hasText: '"CLI-09"' });
   await card.getByLabel('Cliente no Pulso').fill('CLI-08');
   await card.getByLabel('Cliente no Pulso').blur();
+  // Mudou depois da prévia: o envio some até a prévia ser refeita (revisão, M4).
+  await expect(page.getByRole('button', { name: 'Enviar para aprovação (um pedido)' })).toHaveCount(0);
+  await expect(page.getByText('clique em "Ver a prévia" de novo para enviar')).toBeVisible();
   await page.getByRole('button', { name: 'Ver a prévia' }).click();
   await expect(page.locator('li.pf-card', { hasText: '"CLI-09"' }).getByLabel('Cliente no Pulso')).toHaveValue('CLI-08');
 

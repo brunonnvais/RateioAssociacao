@@ -466,7 +466,6 @@ export function createParametersService({
       );
     },
 
-    /** Para os cálculos (E2–E5): o valor canônico vigente no mês (null se não houver). Sem identidade: o rateio já autorizou. */
     /**
      * E9.4 (carga do SIGA, DA-82): a nova vigência global de `key` pode começar em `start`? Devolve a mensagem do problema
      * (a mesma da tela) ou null. Só leitura: a prévia avisa antes do pedido, e a aprovação confere de novo.
@@ -486,6 +485,7 @@ export function createParametersService({
       }
     },
 
+    /** Para os cálculos (E2–E5): o valor canônico vigente no mês (null se não houver). Sem identidade: o rateio já autorizou. */
     async valueAt(key, month, clientId = null) {
       requireDefinition(key);
       const found = active(await store.listValues(key)).find((v) => (v.clienteId ?? null) === clientId && covers(v, month));

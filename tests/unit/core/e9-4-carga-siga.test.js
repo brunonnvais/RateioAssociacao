@@ -163,7 +163,7 @@ test('CARGA-004 erros: tabela que não soma 100, mês inválido e arquivo que n�
   const g3 = JSON.parse(BACKUP.dados.energia_g3_meses);
   g3[0].rs.dist.rel6['CLI-08'] = 0.3;
   const plan = await env.cargaSiga.preview(operador, { backup: withKey('energia_g3_meses', g3), inicio: INICIO });
-  assert.ok(plan.erros.some((e) => /precisa dar 100%/.test(e)));
+  assert.ok(plan.erros.some((e) => /precisa dar exatamente 100%/.test(e)));
   await assert.rejects(
     env.cargaSiga.submit(operador, { backup: withKey('energia_g3_meses', g3), inicio: INICIO, justificativa: 'x' }, 'c'),
     code('plan-errors'),
@@ -211,4 +211,53 @@ test('CARGA-006 segunda carga sobre base com dados: cliente existente não muda;
 
   const later = await env.cargaSiga.preview(operador, { backup: BACKUP, inicio: '2026-11' });
   assert.deepEqual(later.erros, []);
+});
+
+test('CARGA-007 backup "sujo" (revisão, A1/M1/M2): o que a tela recusaria vira erro ou "não entra" na PRÉVIA, nunca na aprovação', async () => {
+  const env = await createE1World();
+  const operador = env.as('operador');
+  const dirty = clone(BACKUP);
+  const areas = JSON.parse(dirty.dados.rateios_areas);
+  areas.G1.push({ nome: 'CLI-20', percentualFixo: 150 }, { nome: 'CLI-21', percentualFixo: 0 });
+  dirty.dados.rateios_areas = JSON.stringify(areas);
+  const contatos = JSON.parse(dirty.dados.rateios_contatos);
+  contatos['CLI-03'].push({ nome: '', email: 'semnome@exemplo.test' }, { nome: 'Sem e-mail válido', email: 'nao-e-email' });
+  dirty.dados.rateios_contatos = JSON.stringify(contatos);
+  const lancamentos = JSON.parse(dirty.dados.rateios_lancamentos);
+  lancamentos.push({ data: '2026-10-01', clientes: [{ nome: 'CLI-03', notaFiscal: true, pctImposto: 120 }] });
+  dirty.dados.rateios_lancamentos = JSON.stringify(lancamentos);
+  const lixo = JSON.parse(dirty.dados.lixo_meses);
+  lixo['2026-09'].admPct = 150;
+  dirty.dados.lixo_meses = JSON.stringify(lixo);
+  // G3: o mês mais novo sem o rs (no SIGA ele nasce sob demanda): vale o anterior que tem.
+  const g3 = JSON.parse(dirty.dados.energia_g3_meses);
+  g3.push({ mes: '2026-10', clientes: [{ nome: 'CLI-06' }] });
+  dirty.dados.energia_g3_meses = JSON.stringify(g3);
+
+  const plan = await env.cargaSiga.preview(operador, { backup: dirty, inicio: INICIO });
+  assert.ok(plan.erros.some((e) => /CLI-20 no grupo G1: % fixo precisa ser maior que 0 e menor que 100/.test(e)));
+  assert.ok(plan.erros.some((e) => /Regra fiscal de CLI-03: o % de imposto precisa ser menor que 100/.test(e)));
+  assert.ok(plan.erros.some((e) => /Taxa de administração do lixo .*fora da faixa/.test(e)));
+  assert.ok(plan.naoImportado.some((n) => /CLI-21 em G1: % fixo vazio ou zero/.test(n)));
+  assert.equal(plan.naoImportado.filter((n) => /Contato de CLI-03 sem nome ou com e-mail inválido/.test(n)).length, 2);
+  assert.equal(plan.clientes.find((c) => c.nome === 'CLI-03').contatos.length, 1);
+  assert.ok(
+    plan.valores.some((v) => v.chave === 'g3.vestiario' || v.chave === 'g3.base_modo'),
+    'o G3 veio do mês anterior com rs',
+  );
+  assert.ok(plan.distribuicoes.some((d) => d.chave === 'g3.vestiario'));
+
+  // M2: cliente existente com outro acento é o mesmo cliente (não cria outro).
+  await env.passThrough(() => env.registry.createGroup(operador, { codigo: 'GX', nome: 'Grupo X' }, 'c'));
+  const gx = (await env.registryStore.listGroups()).find((g) => g.code === 'GX').id;
+  await env.passThrough(() =>
+    env.registry.createClient(operador, { nome: 'Clíente Acento', grupos: [{ grupo: gx, inicio: '2026-01' }] }, 'c'),
+  );
+  const accent = clone(BACKUP);
+  const g1g2 = JSON.parse(accent.dados.energia_meses);
+  g1g2[0].clientes.push({ nome: 'Cliente Acento', kwh: 1 });
+  accent.dados.energia_meses = JSON.stringify(g1g2);
+  const again = await env.cargaSiga.preview(operador, { backup: accent, inicio: INICIO });
+  const same = again.clientes.find((c) => c.variantes.some((v) => v.nome === 'Cliente Acento'));
+  assert.deepEqual([same.nome, same.existe], ['Clíente Acento', true]);
 });

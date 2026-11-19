@@ -6,6 +6,8 @@
 import { applyChange } from '../shared/apply-change.js';
 import { ValidationError } from '../shared/errors.js';
 import { isMonth, monthLabel } from '../shared/vigencia.js';
+import { RATEIO_KEYS } from '../shared/rateios.js';
+import { add, compare, fromDecimal, ratio } from '../money/rational.js';
 import { DEFINITION_BY_KEY } from '../parameters/definitions.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { SigaBackupError, ptBr, readSigaBackup } from './siga-backup.js';
@@ -29,15 +31,22 @@ export const groupCodeOf = (name) =>
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, 20);
 
+/** Soma exata de percentuais em texto canônico (a tela de parâmetros exige a soma EXATA de 100). */
+const exactSum = (values) => values.reduce((sum, value) => add(sum, fromDecimal(value)), ratio(0n));
+const inRange = (canonical, min, max) =>
+  (min === undefined || compare(fromDecimal(canonical), fromDecimal(min)) >= 0) &&
+  (max === undefined || compare(fromDecimal(canonical), fromDecimal(max)) <= 0);
+
 /**
- * @param {{ registry: object, registryStore: object, parameters: object, ablSetup: object, authorizer: object, gate: object,
- *           audit: object, transaction?: Function }} deps
+ * @param {{ registry: object, registryStore: object, parameters: object, ablSetup: object, competences: object,
+ *           authorizer: object, gate: object, audit: object, transaction?: Function }} deps
  */
 export function createCargaSigaService({
   registry,
   registryStore,
   parameters,
   ablSetup,
+  competences,
   authorizer,
   gate,
   audit,
@@ -79,6 +88,8 @@ export function createCargaSigaService({
   async function buildPlan({ inicio, extract, mapa }) {
     const erros = [];
     const existingGroups = await registryStore.listGroups();
+    // Revisão da E9.4 (M2): o cliente existente é achado pela mesma comparação (sem acento e sem caixa) das grafias.
+    const existingByFold = new Map((await registryStore.listClients()).map((client) => [foldName(client.shortName), client]));
     const groupByCode = new Map(existingGroups.map((group) => [group.code, group]));
 
     // ------------------------------------------------ nomes → clientes
@@ -116,7 +127,7 @@ export function createCargaSigaService({
       const target = targetOf.get(item.nome);
       const key = foldName(target);
       if (!clients.has(key)) {
-        const existing = await registryStore.findClientByShortName(target);
+        const existing = existingByFold.get(key) ?? null;
         clients.set(key, {
           nome: existing?.shortName ?? target,
           existenteId: existing?.id ?? null,
@@ -144,6 +155,8 @@ export function createCargaSigaService({
       for (const variant of client.variantes) {
         for (const origem of variant.origens) {
           if (variant.nome === client.nome || client.existenteId) continue;
+          // O índice dos nomes na planilha não diferencia caixa: uma grafia por origem (revisão da E9.4, B).
+          if (client.aliases.some((a) => a.origem === origem && a.texto.toLowerCase() === variant.nome.toLowerCase())) continue;
           const owner = await registryStore.findAlias(origem, variant.nome);
           if (owner && owner.clientId !== client.existenteId)
             erros.push(`"${variant.nome}" (${origem}) já é nome de outro cliente do Pulso.`);
@@ -188,17 +201,47 @@ export function createCargaSigaService({
         continue;
       }
 
+      // As mesmas regras da tela (Cadastros do ABL): área > 0 com até 6 casas; % fixo maior que 0 e menor que 100.
+      if (area.pctFixo !== undefined) {
+        const fixed = lerNumeroPtBr(ptBr(area.pctFixo), { tipo: 'percentual', negativo: false });
+        if (!fixed.ok || !inRange(fixed.valor, '0.000000000000001', '99.999999999999999')) {
+          erros.push(`Área do ABL de ${client.nome} no grupo ${codigo}: % fixo precisa ser maior que 0 e menor que 100.`);
+          continue;
+        }
+      } else {
+        const m2 = lerNumeroPtBr(ptBr(area.area), { tipo: 'kwh', negativo: false });
+        if (!m2.ok || Number(m2.valor) <= 0) {
+          erros.push(`Área do ABL de ${client.nome} no grupo ${codigo}: área (m²) maior que zero, com até 6 casas.`);
+          continue;
+        }
+      }
+
       client.grupos.add(codigo);
-      areas.push({ cliente: client.nome, grupo: codigo, ...(area.pctFixo ? { pctFixo: area.pctFixo } : { area: area.area }) });
+      areas.push({
+        cliente: client.nome,
+        grupo: codigo,
+        ...(area.pctFixo !== undefined ? { pctFixo: area.pctFixo } : { area: area.area }),
+      });
     }
 
     for (const rule of extract.fiscal) {
       const client = clientOf(rule.cliente);
-      if (client) client.fiscal = { emiteNf: rule.emiteNf, pctImposto: rule.pctImposto };
+      if (!client) continue;
+      if (!client.existenteId && !inRange(rule.pctImposto, '0', '99.999999999999999')) {
+        erros.push(`Regra fiscal de ${client.nome}: o % de imposto precisa ser menor que 100.`);
+        continue;
+      }
+
+      client.fiscal = { emiteNf: rule.emiteNf, pctImposto: rule.pctImposto };
     }
 
     for (const code of extract.codigos) {
       const client = clientOf(code.cliente);
+      if (client && !client.existenteId && code.codigo.length > 40) {
+        erros.push(`Código CV de ${client.nome} (${code.rateio}): até 40 caracteres.`);
+        continue;
+      }
+
       if (client && !client.codigos.some((c) => c.rateio === code.rateio && c.tipo === code.tipo)) {
         client.codigos.push({ rateio: code.rateio, tipo: code.tipo, codigo: code.codigo });
       }
@@ -244,7 +287,11 @@ export function createCargaSigaService({
         negativo: !definition.min || Number(definition.min) < 0,
       });
       if (!parsed.ok) erros.push(`${definition.label} (${item.origem}): ${parsed.erro}`);
-      else valores.push({ chave: item.chave, valor: parsed.valor, origem: item.origem });
+      else if (!inRange(parsed.valor, definition.min, definition.max)) {
+        erros.push(
+          `${definition.label} (${item.origem}): ${formatarNumeroPtBr(parsed.valor)} fora da faixa${definition.min !== undefined ? ` (mínimo ${formatarNumeroPtBr(definition.min)})` : ''}${definition.max !== undefined ? ` (máximo ${formatarNumeroPtBr(definition.max)})` : ''}.`,
+        );
+      } else valores.push({ chave: item.chave, valor: parsed.valor, origem: item.origem });
     }
 
     const distribuicoes = [];
@@ -259,13 +306,19 @@ export function createCargaSigaService({
           continue;
         }
 
-        itens.push({ cliente: client.nome, percentual: item.percentual, ...(item.extras ? { extras: item.extras } : {}) });
+        const pct = lerNumeroPtBr(ptBr(item.percentual), { tipo: 'percentual', negativo: false });
+        if (!pct.ok || !inRange(pct.valor, '0', '100')) {
+          erros.push(`${definition.label}: o % de ${client.nome} precisa ficar entre 0 e 100.`);
+          continue;
+        }
+
+        itens.push({ cliente: client.nome, percentual: pct.valor, ...(item.extras ? { extras: item.extras } : {}) });
       }
 
-      const soma = itens.reduce((sum, i) => sum + Number(i.percentual), 0);
-      if (definition.soma === 'soma-100' && Math.abs(soma - 100) > 1e-9) {
+      if (definition.soma === 'soma-100' && compare(exactSum(itens.map((i) => i.percentual)), ratio(100n)) !== 0) {
+        const total = itens.reduce((sum, i) => sum + Number(i.percentual), 0);
         erros.push(
-          `${definition.label} (${table.origem}): a soma é ${formatarNumeroPtBr(String(Number(soma.toPrecision(12))))}%, precisa dar 100%.`,
+          `${definition.label} (${table.origem}): a soma é ${formatarNumeroPtBr(String(Number(total.toPrecision(12))))}%, precisa dar exatamente 100%.`,
         );
       }
 
@@ -279,6 +332,7 @@ export function createCargaSigaService({
         return {
           nome: client.nome,
           existe,
+          ...(existe ? { id: client.existenteId } : {}),
           variantes: client.variantes.map((v) => ({ nome: v.nome, origens: v.origens })),
           grupos: existe ? [] : [...client.grupos].sort(),
           fiscal: existe ? null : client.fiscal,
@@ -288,6 +342,11 @@ export function createCargaSigaService({
         };
       })
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    const closed = await competences.closedFrom(inicio, RATEIO_KEYS);
+    if (closed) {
+      erros.push(`O mês ${monthLabel(closed)} já está fechado: o mês inicial precisa ser depois dele (o cadastro não muda mês fechado).`);
+    }
 
     // A vigência nova de cada parâmetro precisa caber (depois da vigência atual e de mês fechado), como na tela.
     for (const chave of new Set([...valores.map((v) => v.chave), ...distribuicoes.map((d) => d.chave)])) {
@@ -365,7 +424,12 @@ export function createCargaSigaService({
     const clientIds = new Map();
     for (const client of plan.clientes) {
       if (client.existe) {
-        clientIds.set(client.nome, (await registryStore.findClientByShortName(client.nome)).id);
+        const current = await registryStore.getClient(client.id);
+        if (!current) {
+          throw new ValidationError('client-gone', `O cliente ${client.nome} não existe mais no Pulso: reprove e faça a carga de novo.`);
+        }
+
+        clientIds.set(client.nome, current.id);
         continue;
       }
 
@@ -388,7 +452,7 @@ export function createCargaSigaService({
         {
           cliente: clientIds.get(area.cliente),
           grupo: groupIds.get(area.grupo),
-          ...(area.pctFixo ? { pctFixo: ptBr(area.pctFixo) } : { area: ptBr(area.area) }),
+          ...(area.pctFixo !== undefined ? { pctFixo: ptBr(area.pctFixo) } : { area: ptBr(area.area) }),
           inicio: plan.inicio,
           justificativa,
         },

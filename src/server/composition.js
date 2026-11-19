@@ -215,7 +215,7 @@ export function composeApp({ prisma, logger, config }) {
   const ablSetup = createSetupService({ rateio: 'ABL', store: g3SetupStore, clients: registryStore, competences, ...e1 });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
   // E9.4 (DA-82): carga inicial do SIGA — um pedido; aprovado, reexecuta pelos casos de uso do cadastro, dos parâmetros e do ABL.
-  const cargaSiga = createCargaSigaService({ registry, registryStore, parameters, ablSetup, ...e1 });
+  const cargaSiga = createCargaSigaService({ registry, registryStore, parameters, ablSetup, competences, ...e1 });
   approvals.registerExecutor('carga-siga', cargaSigaExecutor(cargaSiga));
   const abl = createAblLancamentosService({
     store: ablStore,

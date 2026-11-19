@@ -1003,11 +1003,15 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   - do G3, do gerador e do lixo vale o **mês mais novo** do backup (no SIGA, cada mês copia o anterior);
   - a regra fiscal de cada cliente vem do lançamento do ABL **mais novo**;
   - **cliente que já existe no Pulso não muda**: só entra, pelo id, nas tabelas de parâmetros;
-  - a prévia recusa a tabela de divisão que não soma 100% e a vigência que não cabe (a mesma regra da tela).
+  - a prévia confere as **mesmas regras da tela** e mostra o erro antes do envio: tabela que não soma exatamente 100%,
+    percentuais fora de 0 a 100, % fixo e % de imposto fora da faixa, parâmetro fora do mínimo e do máximo, código com mais
+    de 40 caracteres, vigência que não cabe e mês inicial antes de um mês fechado. Contato sem nome ou com e-mail inválido
+    não entra e aparece na lista do que não entra (revisão da E9.4, A1).
 - **O que não entra (a tela de prévia lista):**
   - **CNPJ e razão social** (não existem no SIGA): completar depois, no cadastro;
   - **o cliente dividido G2/G3 e o cliente com contrato fixo** do lixo: no SIGA são campos do código, sem nome, então são
-    escolhidos em Parâmetros, assim como os códigos CV deles;
+    escolhidos em Parâmetros. Os códigos CV deles estão no backup (`xodoCv`, `swiftCv`) e aparecem na prévia, para cadastrar
+    na tela;
   - **as pesagens do lixo** (no SIGA são frações, não kg, e desde a DA-81 são dado do mês);
   - **os relógios, as categorias de custo e o CM % ALVO** do G3;
   - **os lançamentos e as exceções** dos meses passados.
