@@ -959,6 +959,31 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Por que não é poder novo:** o mesmo da DA-79: quem tem acesso ao Docker da máquina já tem o banco inteiro; o comando
   deixa rastreável o que, sem ele, exigiria mexer no banco à mão.
 
+### DA-81 — Regra × dado do mês: o dado do mês é lançamento, sem aprovação
+- **Situação:** DECIDIDA (Bruno, 19/11/2026, depois do teste do Pedro na homologação; E9.3). Inclui o C8.
+- **Regra:**
+  - **dado do mês** (preço do diesel, pesagens, faturas, kWh, ocorrências do gerador) é **lançamento** na competência
+    **aberta**, sem aprovação; a trava continua no **fechamento**, que é aprovado e mostra o cálculo;
+  - **regra** (parâmetro com vigência: percentuais, fatores, tabelas de divisão, contrato, os clientes de papel especial)
+    continua **com aprovação** (DA-31, DA-41).
+- **O que já era lançamento:** faturas e custos do mês, leituras e consumos do G3 e do G1+G2, câmaras, ocorrências do gerador,
+  valores do lixo (lixo G1/G2, G3 e CADRI), lançamentos do ABL e ajustes (DA-42).
+- **O que muda nesta entrega:**
+  - **preço do diesel** (`gerador.preco_diesel`, C8): campo do mês no gerador;
+  - **pesagens do lixo** em kg (`lixo.pesagem_g12`, `_cliente_g2g3`, `_cliente_contrato`, `_via`; DA-55): campos do mês no
+    lixo.
+- **Como fica o parâmetro antigo (decisão de implementação, a confirmar):**
+  - continua existindo e vale **só quando o mês não tem o lançamento**. Assim, os meses já lançados não mudam de valor nem de
+    hash;
+  - sem lançamento no mês e sem parâmetro, o cálculo recusa com "… (lance no mês)";
+  - quando o Pedro confirmar que o valor vem sempre do mês, o parâmetro pode sair do catálogo numa entrega futura (com a
+    migração dos valores vigentes para os meses abertos).
+- **Pergunta ao Pedro:** caminhão e controle de pragas (`lixo.caminhao`, `lixo.pragas`, "valor mensal") e os fatores do
+  gerador (consumo L/h, geração kW, manutenção e depreciação por kW) também mudam todo mês? No SIGA eles ficam no mês (são
+  copiados do mês anterior). Se sim, entram nesta mesma regra.
+- **Implementação:** `src/server/core/shared/month-values.js`; seções `valores` (gerador) e `pesagens` (lixo); migration
+  `20261119120000_e9_3_dados_do_mes` (só `ADD COLUMN NULL`); testes DM-001 a 004.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

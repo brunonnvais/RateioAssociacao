@@ -5,6 +5,7 @@ import { clientOrder } from '../shared/calculation-record.js';
 import { createMonthCalcService } from '../shared/month-calc-service.js';
 import { DEFINITION_BY_KEY } from '../parameters/definitions.js';
 import { calculateLixo } from './calculation.js';
+import { applyMonthValues } from '../shared/month-values.js';
 
 const RATEIO = 'LIXO';
 const PARAMETER_KEYS = Object.freeze({
@@ -25,20 +26,32 @@ const PARAMETER_KEYS = Object.freeze({
   clienteContrato: 'lixo.cliente_contrato',
 });
 
+/** Campo das pesagens do mês → nome do parâmetro no cálculo. */
+const PESAGEM_PARAM = Object.freeze({
+  pesagemG12: 'pesagemG12',
+  pesagemClienteG2g3: 'pesagemDividido',
+  pesagemClienteContrato: 'pesagemContrato',
+  pesagemVia: 'pesagemVia',
+});
+
 /** @param {{ entries: object, parameters: object, competences: object, clients: object } & object} deps */
 export function createLixoCalcService({ entries, parameters, competences, clients, ...deps }) {
   async function gather(month) {
+    const { valores, pesagens } = await entries.entriesAt(month);
     const params = {};
-    const missing = [];
-    for (const [name, key] of Object.entries(PARAMETER_KEYS)) {
-      params[name] = await parameters.valueAt(key, month);
-      if (params[name] === null) missing.push(DEFINITION_BY_KEY.get(key).label);
-    }
+    for (const [name, key] of Object.entries(PARAMETER_KEYS)) params[name] = await parameters.valueAt(key, month);
+    // E9.3 (DA-81): as pesagens lançadas no mês valem no lugar dos parâmetros; sem lançamento, o parâmetro vigente.
+    const doMes = applyMonthValues(params, pesagens, PESAGEM_PARAM);
+    const fromMonth = new Set(Object.values(PESAGEM_PARAM));
+    const missing = Object.entries(PARAMETER_KEYS)
+      .filter(([name]) => params[name] === null)
+      .map(([name, key]) =>
+        fromMonth.has(name) ? `${DEFINITION_BY_KEY.get(key).label} (lance no mês)` : DEFINITION_BY_KEY.get(key).label,
+      );
 
     const distribuicao = await parameters.distributionAt('lixo.clientes', month);
     if (distribuicao === null) missing.push(DEFINITION_BY_KEY.get('lixo.clientes').label);
 
-    const { valores } = await entries.entriesAt(month);
     const ajustes = (await competences.adjustmentsAt(month, RATEIO)).map(({ id, clienteId, tipo, valorCentavos }) => ({
       id,
       clienteId,
@@ -55,6 +68,8 @@ export function createLixoCalcService({ entries, parameters, competences, client
       faltando: missing, // parâmetros sem vigência no mês: o cálculo puro recusa (a foto registra assim mesmo)
       entries: { lixoG12: valores.lixoG12 ?? '0', lixoG3: valores.lixoG3 ?? '0', cadri: valores.cadri ?? '0' },
       params,
+      // Só quando há: o hash dos meses sem pesagem lançada no mês continua o mesmo.
+      ...(doMes.length > 0 ? { valoresDoMes: doMes } : {}),
       clientes,
       ajustes,
       // DA-52 e DA-53: a ordem do código próprio do cliente, para o desempate do maior resto.

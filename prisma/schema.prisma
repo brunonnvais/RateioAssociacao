@@ -681,9 +681,11 @@ model AblParticipante {
 
 /// E5 — cabeçalho do mês do gerador: versão otimista e a observação do mês (DA-17: ocorrências em gerador_ocorrencias).
 model GeradorMes {
-  mes        String  @id @db.Char(7)
-  observacao String? @db.Text
-  version    Int
+  mes         String  @id @db.Char(7)
+  observacao  String? @db.Text
+  /// E9.3 (DA-81, C8): preço do diesel do mês (R$/L, texto canônico); vazio = o parâmetro gerador.preco_diesel
+  precoDiesel String? @map("preco_diesel") @db.VarChar(40)
+  version     Int
 
   @@map("gerador_meses")
 }
@@ -705,12 +707,17 @@ model GeradorOcorrencia {
 
 /// E5 — entradas do mês do lixo (docs/regras/lixo.md, seção 2): lixo G1/G2, lixo G3 e CADRI em texto canônico; observação.
 model LixoMes {
-  mes        String  @id @db.Char(7)
-  lixoG12    String? @map("lixo_g12") @db.VarChar(40)
-  lixoG3     String? @map("lixo_g3") @db.VarChar(40)
-  cadri      String? @db.VarChar(40)
-  observacao String? @db.Text
-  version    Int
+  mes                    String  @id @db.Char(7)
+  lixoG12                String? @map("lixo_g12") @db.VarChar(40)
+  lixoG3                 String? @map("lixo_g3") @db.VarChar(40)
+  cadri                  String? @db.VarChar(40)
+  observacao             String? @db.Text
+  /// E9.3 (DA-81): pesagens do mês em kg (DA-55); vazio = o parâmetro lixo.pesagem_* vigente
+  pesagemG12             String? @map("pesagem_g12") @db.VarChar(40)
+  pesagemClienteG2g3     String? @map("pesagem_cliente_g2g3") @db.VarChar(40)
+  pesagemClienteContrato String? @map("pesagem_cliente_contrato") @db.VarChar(40)
+  pesagemVia             String? @map("pesagem_via") @db.VarChar(40)
+  version                Int
 
   @@map("lixo_meses")
 }
