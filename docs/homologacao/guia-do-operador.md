@@ -41,6 +41,8 @@ Quase tudo o que muda um cadastro, um valor ou o estado de um mês vira um **ped
    - **Para eu decidir**: os pedidos que você pode aprovar. Abra o pedido, confira o "de → para" e clique em **Aprovar** ou
      **Reprovar** (reprovar pede o motivo).
    - **Minhas solicitações**: os pedidos que você fez e a situação de cada um.
+   - Quem não aprova nada abre **Aprovações** direto em **Minhas solicitações**, com o aviso "Você não aprova pedidos"
+     (E9.2). Se a lista não carregar, aparece a mensagem com **Tentar novamente**.
 
 **Não vão para a fila** (a revisão delas é o fechamento do mês, que é aprovado): as contas e leituras do mês, o cálculo, os
 ajustes do mês e lançar ou excluir um lançamento do ABL. **Alterar** um lançamento do ABL vai para a fila, com justificativa.

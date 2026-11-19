@@ -61,6 +61,9 @@ O menu à esquerda mostra só o que o seu perfil pode usar.
 - **O que se faz nela:**
   - em **Minhas solicitações**, você vê cada pedido que fez e a situação: esperando, aprovado ou reprovado (com o motivo);
   - em **Para eu decidir**, o aprovador vê os pedidos que pode aprovar. Você não decide pedidos.
+  - **A partir da E9.2:** quem não aprova (o seu caso) abre **Aprovações** e cai direto em **Minhas solicitações**, com o
+    aviso "Você não aprova pedidos". Se a lista não carregar, aparece uma mensagem com **Tentar novamente** (antes, ficava em
+    "Carregando…").
 - **Passo a passo:**
   1. Abra **Aprovações › Minhas solicitações**.
   2. Clique num pedido para ver o "de → para" (o que muda).
@@ -184,7 +187,7 @@ quinhentos e quatro, ou doze vírgula quinhentos e quatro?). O sistema **recusa*
 3. **Consumos (kWh):** o kWh de cada cliente e **Gravar**.
 4. Clique em **Calcular**. Confira quanto cada cliente paga e os avisos.
 5. **kWh só de exibição** (quando o cliente deve ver no demonstrativo um kWh diferente do real): na competência, em **Lançar
-   ajuste em Energia G1+G2**, escolha o tipo **kWh de exibição**, o valor e a justificativa. O R$ e o % continuam pelo kWh
+   ajuste (exceção do mês) em Energia G1+G2**, escolha o tipo **kWh de exibição**, o valor e a justificativa. O R$ e o % continuam pelo kWh
    real. Calcule de novo.
 
 ![Lançamentos do G1+G2](guia-do-pedro/07-g1g2-mes.png)
@@ -196,7 +199,7 @@ quinhentos e quatro, ou doze vírgula quinhentos e quatro?). O sistema **recusa*
    - **Leituras dos relógios**;
    - **Consumos e CM % da planilha**;
    - **Câmaras** (kWh por câmara, SEM 1 a 5).
-3. **kWh só de exibição no G3 (novo nesta versão):** como no G1+G2, pelo **Lançar ajuste em Energia G3**, tipo **kWh de
+3. **kWh só de exibição no G3 (novo nesta versão):** como no G1+G2, pelo **Lançar ajuste (exceção do mês) em Energia G3**, tipo **kWh de
    exibição**. Muda só o "Consumo total (kWh)" que o cliente vê no demonstrativo; o R$ e o % seguem o real. Se houver mais de
    um para o mesmo cliente no mês, vale o primeiro lançado (como no SIGA).
 
@@ -296,7 +299,18 @@ O mês fechado **não reabre**. O erro vira **ajuste no mês seguinte**:
 2. Em **Corrige o mês (fechado)**, escolha o mês do erro.
 3. Calcule, feche e emita o mês seguinte normalmente.
 
-## 5. O que mudou em relação ao SIGA
+## 5. Onde fica (o que você perguntou em 18/11)
+
+| No SIGA | No Pulso |
+|---|---|
+| **Exceção do mês no G3** (ajuste em R$ ou kWh só de exibição) | **Competências** › o mês › **Lançar ajuste (exceção do mês) em Energia G3**. Tipo **Valor (R$)** soma ou desconta no total do cliente; tipo **kWh de exibição** muda só o kWh que o cliente vê. Justificativa obrigatória; o aprovador vê todos os ajustes no fechamento. A partir da E9.2, a tela do G3 do mês tem o atalho para lá |
+| **Exceção do mês no G1+G2** (kWh de exibição) | Mesmo lugar: **Lançar ajuste (exceção do mês) em Energia G1+G2**, tipo **kWh de exibição** (o R$ não muda) |
+| **CADRI** (lixo) | **Competências** › o mês › **Abrir Lixo orgânico do mês** › campo **CADRI — taxa anual da prefeitura (R$)**, no mês em que é paga. Entra no pool ADM (caminhão + pragas + taxa adm. + CADRI) e fica fora da base da taxa adm., como no SIGA |
+| **% de imposto / emite NF** (ABL) | No **cadastro do cliente**: **Clientes** › o cliente › **Editar** › **Fiscal (com vigência)** (emite NF e % de imposto). No ABL do mês, cada lançamento pode usar outra regra em **Exceção de pagamento ou NF diferente**, com justificativa. A partir da E9.2, o ABL do mês tem o atalho |
+| **Relógio 6** (vestiário) | **Cadastros do G3** › **Relógios** › Relógio 6, com o destino **Tabela de divisão**; a tabela (cliente → %) fica em **Parâmetros** › **Energia G3** › tabela do vestiário. No SIGA, essa tabela divide o Relógio 6 entre **3** clientes; a tabela de **2** clientes é a das tomadas **VUC**, também em Parâmetros. Se você pensava numa terceira tabela, só para 2 clientes do Relógio 6, me mostre onde ela está (planilha ou SIGA) |
+| **Importar planilha** (G3: "Relat. Rateio Financeiro" e "Análise Energia Elétrica"; G1+G2: JSON) | **Ainda não existe no Pulso.** Hoje os valores são digitados nas telas do mês. A importação está planejada para a próxima entrega e precisa de um **exemplo de cada planilha** (pergunta 5 abaixo) |
+
+## 6. O que mudou em relação ao SIGA
 
 | No SIGA | No Pulso |
 |---|---|
@@ -305,7 +319,7 @@ O mês fechado **não reabre**. O erro vira **ajuste no mês seguinte**:
 | No demonstrativo, os outros clientes apareciam com letras fixas pela posição (dava para adivinhar quem era quem) | **Letras sorteadas:** cada demonstrativo mostra o próprio cliente pelo nome ("você") e os outros como A, B, C…, numa ordem **sorteada a cada emissão**. Só o registro interno guarda quem é cada letra |
 | Um arquivo só, no computador | Um sistema na rede, com login próprio, senha forte e cópia de segurança cifrada toda noite |
 
-## 6. Perguntas para você
+## 7. Perguntas para você
 
 Nenhuma impede o teste. A primeira libera um ajuste que está esperando a sua resposta.
 
@@ -315,7 +329,8 @@ Nenhuma impede o teste. A primeira libera um ajuste que está esperando a sua re
 3. **Excedente do contrato do lixo:** o "50% / 50%" do seu desenho já inclui os 5% do bloco G1/G2 (o que dá 47,5% ao bloco e
    52,5% ao cliente dividido, como no SIGA)?
 4. **CM % pela "regra":** é a mesma do Pulso (ALVO %, ajuste entre o cliente que cede e o que recebe, câmaras pelo prefixo)?
-5. **kWh do G1+G2 "importado (JSON)":** em que formato chega? Se puder, mande um arquivo de exemplo, sem dados reais.
+5. **Planilhas para importar:** mande um exemplo de cada (G3: "Relat. Rateio Financeiro" e "Análise Energia Elétrica";
+   G1+G2: o JSON do kWh). Pode ser com dados reais: o exemplo fica só com o TI, fora do repositório.
 6. **Preço do diesel:** muda todo mês? (Hoje é um parâmetro com vigência, e mudar pede aprovação.)
 
 **A aba "Contas":** para fazer a aba que você pediu, mande **2 ou 3 exemplos** das contas que você faz hoje fora do SIGA. Pode
