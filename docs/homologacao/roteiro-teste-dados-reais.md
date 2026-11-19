@@ -103,6 +103,9 @@ operador.
     mudança. Conferido: regra ativa, Domínio, 8543, remoto `Any`. Login, limite de tentativas e origem permitida continuam
     valendo. Para voltar ao escopo anterior: `Set-NetFirewallRule -DisplayName 'Pulso homologacao - HTTPS 8543 (rede
     interna)' -RemoteAddress 10.0.0.0/8,192.168.0.0/16`.
+  - 18/11/2026, 17:34: o Pedro entrou (nenhum login recusado) e trocou a senha às 17:45. 19/11/2026: conferido só leitura
+    (provisória desligada); o `pedro-20261118.txt` foi **apagado sem abrir**. Na pasta `primeiro-acesso` ficou só o
+    `LEIA-ME.txt`.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
