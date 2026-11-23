@@ -127,6 +127,14 @@ operador.
     Arquivos copiados, menos `.env`, `certificado`, `logo` e `primeiro-acesso`. O `.env` ficou sem mudança (faltam só as
     duas linhas opcionais de sempre), e o `PULSO_ENDERECO` é igual ao IP da estação. Nenhuma migration pendente. O serviço
     de cópia foi reiniciado, e `/api/ambiente` responde `checkpoint-e9.4-approved`.
+  - 23/11/2026, 10:00 a 10:01: **`checkpoint/e9.4.1-approved` instalada pelo passo 9**, atualizando da E9.4, com a
+    autorização do Bruno.
+    - **Conferências antes:** cópia `pulso_homolog-20261123-100015.sql.gz.enc`, com a restauração conferida (44 tabelas,
+      254 linhas); `SHA256SUMS` 2/2 OK.
+    - **`.env`:** só acrescentada a linha autorizada `PULSO_HOMOLOG_AUTOAPROVACAO=1` (DA-83). `PULSO_ENDERECO` sem mudança.
+    - **Depois:** nenhuma migration pendente; serviço de cópia reiniciado; `/api/ambiente` responde
+      `checkpoint-e9.4.1-approved` com `autoaprovacao: true`.
+    - **Pendência de produção:** desligar a chave, ter o APROVADOR e começar com base nova.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
