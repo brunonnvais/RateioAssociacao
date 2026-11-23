@@ -144,7 +144,14 @@ export function composeApp({ prisma, logger, config }) {
   });
   approvals.registerExecutor('competences', competencesExecutor(competences));
   // Vigência nova não pode começar num mês já fechado (closedFrom vem da competência).
-  const parameters = createParametersService({ store: createPrismaParameterStore(context), clients: registryStore, competences, ...e1 });
+  const parameters = createParametersService({
+    store: createPrismaParameterStore(context),
+    clients: registryStore,
+    competences,
+    // E9.5 (revisão, M1): lote × pedido de um parâmetro na mesma chave.
+    pendingByLock: (lockKey) => approvalStore.findPendingByLock(lockKey),
+    ...e1,
+  });
   approvals.registerExecutor('parameters', parametersExecutor(parameters));
   // E2: estrutura do G3 (espelho, custos, relógios), pela fila de cadastro, com vigência que não cobre mês fechado (DA-49).
   const g3SetupStore = createPrismaG3SetupStore(context); // cadastros com vigência de todos os rateios (por rateio)

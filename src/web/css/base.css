@@ -970,7 +970,9 @@ body[data-layout='login'] .pf-main {
 }
 
 .pf-field input,
-.pf-field select {
+.pf-field select,
+.pf-parameters-table input,
+.pf-parameters-table select {
   min-height: var(--pf-touch);
   padding: 0 0.75rem;
   border: 1px solid var(--pf-field-border);
@@ -2219,4 +2221,11 @@ button.pf-org-box[data-nivel]:hover {
 
 .pf-disclosure[open] > summary {
   margin-bottom: 0.75rem;
+}
+
+/* E9.5: o campo do lote ocupa a célula (no celular, a linha do cartão). */
+.pf-parameters-table input,
+.pf-parameters-table select {
+  width: 100%;
+  min-width: 8rem;
 }

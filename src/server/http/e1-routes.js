@@ -7,6 +7,7 @@
 //               GET/PUT /api/clientes/:id · PUT /api/clientes/:id/contatos · GET /api/clientes/:id/historico
 //   Parâmetros  GET /api/parametros?mes= · GET /api/parametros/:chave · POST /api/parametros/:chave/vigencias
 //               POST /api/parametros/:chave/vigencias/:id/cancelamento (DA-48)
+//               POST /api/parametros/lote { itens: [{ chave, valor, cliente? }], inicio, justificativa } (E9.5, um pedido)
 //   Competência GET/POST /api/competencias · GET /api/competencias/:mes
 //               POST /api/competencias/:mes/:rateio/(conferencia|voltar|fechamento|ajustes); sem reabertura (DA-69)
 //   Ajustes     POST /api/ajustes/:id/exclusao
@@ -179,6 +180,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
         ...definitionBody(item.definition),
         rateioRotulo: item.rateioLabel,
         vigente: item.vigente,
+        ultima: item.ultima ?? null, // E9.5 (revisão, M4)
         papel: item.papel ?? null,
       })),
     });
@@ -233,6 +235,13 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       await parameters.proposeValue(identity, { ...body, chave: key }, response.locals.correlationId);
     }
 
+    done(response);
+  }
+
+  /** E9.5: várias vigências de valores num pedido só (a fila responde 202). */
+  async function proposeBatch(request, response, identity) {
+    const body = await readBody(request, response, ['itens', 'inicio', 'justificativa']);
+    await parameters.proposeBatch(identity, body, response.locals.correlationId);
     done(response);
   }
 
@@ -330,6 +339,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
       ['GET', re(`/api/clientes/${ID}`), ['clients', 'view'], clientDetail],
       ['PUT', re(`/api/clientes/${ID}`), ['clients', 'edit'], updateClient],
       ['GET', re('/api/parametros'), ['parameters', 'view'], listParameters],
+      ['POST', re('/api/parametros/lote'), ['parameters', 'edit'], proposeBatch],
       ['GET', re(`/api/parametros/${KEY}`), ['parameters', 'view'], parameterDetail],
       ['POST', re(`/api/parametros/${KEY}/vigencias`), ['parameters', 'edit'], proposeVigencia],
       ['POST', re(`/api/parametros/${KEY}/vigencias/${ID}/cancelamento`), ['parameters', 'edit'], cancelVigencia],

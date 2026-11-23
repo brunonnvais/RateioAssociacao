@@ -54,7 +54,7 @@ ajustes do mês e lançar ou excluir um lançamento do ABL. **Alterar** um lanç
 |---|---|
 | **Clientes** | Cada cliente com o grupo, a NF e o % de imposto, os códigos (UC, CV), os contatos e os nomes que aparecem nas planilhas |
 | **Grupos** | G1, G2, G3 e os grupos do ABL |
-| **Parâmetros** | Os valores de cada rateio: tarifas, fatores, taxa de administração, divisões entre clientes. O preço do diesel e as pesagens do lixo do mês são lançados no próprio mês (vazio = o parâmetro) |
+| **Parâmetros** | Os valores de cada rateio: tarifas, fatores, taxa de administração, divisões entre clientes. Numa tabela por rateio, com filtro; **Editar em lote** muda vários valores num pedido só (E9.5). O preço do diesel e as pesagens do lixo do mês são lançados no próprio mês (vazio = o parâmetro) |
 | **Cadastros do G3** | Categorias de custo, linhas do espelho da fatura ENEL e os relógios internos |
 | **Cadastros do G1+G2** | Categorias de custo |
 | **Cadastros do ABL** | Área de cada cliente em cada grupo e o modelo do comunicado (um só ativo) |
