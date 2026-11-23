@@ -21,6 +21,7 @@ export async function createApprovalWorld({
   now = () => new Date('2026-10-15T12:00:00.000Z'),
   approvalClock = undefined,
   randomInt = undefined,
+  selfApproval = false, // E9.4.1 (DA-83): a autoaprovação da homologação
 } = {}) {
   const world = await createAccessWorld();
   const approvalStore = world.track(createMemoryApprovalStore());
@@ -45,6 +46,7 @@ export async function createApprovalWorld({
     audit: world.audit,
     transaction: world.transaction,
     newId: sequentialIds('pedido'),
+    selfApproval,
     ...(approvalClock ? { clock: approvalClock } : {}),
   });
   const gate = createApprovalQueueGate({ approvals });

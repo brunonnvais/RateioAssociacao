@@ -87,7 +87,15 @@ export function composeApp({ prisma, logger, config }) {
 
   // Dupla aprovação (K06): toda gravação de usuários e perfis vira pedido; outra pessoa aprova.
   const approvalStore = createPrismaApprovalStore(context);
-  const approvals = createApprovalService({ store: approvalStore, users, authorizer, audit, transaction });
+  // E9.4.1 (DA-83): na homologação, com PULSO_HOMOLOG_AUTOAPROVACAO=1, quem pediu pode aprovar (nunca em produção: config.js).
+  const approvals = createApprovalService({
+    store: approvalStore,
+    users,
+    authorizer,
+    audit,
+    transaction,
+    selfApproval: config.selfApproval === true,
+  });
   const gate = createApprovalQueueGate({ approvals });
   const readUser = createCurrentUserReader({ accessStore, credentials, authorizer });
 
@@ -320,7 +328,7 @@ export function composeApp({ prisma, logger, config }) {
   });
 
   const app = createApp({
-    environmentInfo: { environment: config.environment, version: config.version ?? null },
+    environmentInfo: { environment: config.environment, version: config.version ?? null, selfApproval: config.selfApproval === true },
     logger,
     trustProxy: config.trustProxy,
     apiRoutes: [

@@ -1018,6 +1018,28 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
 - **Testes:** só com o backup **fictício** `tests/fixtures/siga-backup-ficticio.json` (gerado por
   `scripts/montar-backup-siga-ficticio.mjs`; clientes CLI-xx, e-mails @exemplo.test).
 
+### DA-83 — Autoaprovação na homologação (o Pedro testa sozinho)
+- **Situação:** DECIDIDA para a homologação (Bruno, 23/11/2026; E9.4.1). **Pendência de produção:** desligar e ter o
+  APROVADOR (o Jhony; decisão do Pedro em 23/11/2026: o Jhony só entra na produção).
+- **Contexto:** o Pedro (OPERADOR + DIRETORIA) testa sozinho na homologação, e ninguém aprova os pedidos dele (quem pede não
+  aprova, K06).
+- **Decisão:** a configuração `PULSO_HOMOLOG_AUTOAPROVACAO=1` (no `.env` da homologação) deixa **quem fez o pedido decidir as
+  etapas do próprio pedido**, mesmo sem a permissão de aprovar:
+  - cada etapa continua sendo uma decisão (a carga do SIGA continua com cadastro e parâmetros, DA-41): a pessoa aprova uma
+    de cada vez;
+  - a tela de Aprovações e o pedido mostram o aviso **"Aprovação pelo próprio solicitante (homologação)"**, e o pedido abre em
+    "Para eu decidir";
+  - **na trilha**, cada decisão assim leva a marca `selfApproval` (no contexto da decisão e na etapa), e o pedido mostra
+    "(aprovação pelo próprio solicitante)" na etapa e na decisão;
+  - **nada mais muda:** quem não fez o pedido continua precisando da permissão da etapa; a pessoa afetada pelo pedido (ex.:
+    incluída num perfil) continua sem decidir; os bloqueios da senha provisória e da segregação de perfis (DA-41) continuam.
+- **Onde vale:** homologação e o computador do TI (development e test, para o QA e os testes). **Em produção o servidor recusa
+  subir** com a chave em 1 (teste AUTO-001). Vazio ou `0` = desligada (o padrão). O nome do ambiente no sistema é `PULSO_ENV`
+  (no pacote, já fixo em `homologacao`).
+- **Implementação:** `src/server/config.js` (`selfApproval`), `core/approvals/approval-service.js`, `/api/ambiente`
+  (`autoaprovacao`), tela `pages/approvals.js`; testes AUTO-001 a 005 e o E2E `e9-4-1-autoaprovacao` (num segundo servidor
+  de teste com a chave ligada).
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.

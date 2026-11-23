@@ -1,5 +1,6 @@
 // Listas da tela "Aprovações" no grid padrão, em memória (poucas dezenas de pedidos por pessoa). Base: PeopleFlow b1.
-//   - "decidir": pedidos pendentes que esta pessoa pode decidir (nunca os que ela gerou);
+//   - "decidir": pedidos pendentes que esta pessoa pode decidir (nunca os que ela gerou, salvo a autoaprovação da
+//     homologação, DA-83);
 //   - "minhas": pedidos que esta pessoa gerou, em qualquer situação.
 // CSV das linhas visíveis; quem vê a lista é quem pode decidir ou quem gerou, por isso sem permissão extra.
 import { CSV_MAX_ROWS, csvFileName, csvHeader, csvRow } from '../grid/csv.js';

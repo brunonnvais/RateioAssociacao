@@ -34,7 +34,7 @@ Você tem dois perfis: **Operador** e **Diretoria**.
 
 | Você pode | Você não pode |
 |---|---|
-| Lançar as contas e leituras de cada rateio, calcular e conferir | Aprovar pedidos (nem os seus): quem aprova é o **Aprovador** (o Jhony) |
+| Lançar as contas e leituras de cada rateio, calcular e conferir | Aprovar pedidos de outras pessoas. **Na produção**, nem os seus: quem aprova é o **Aprovador** (o Jhony) |
 | Pedir mudanças de cadastro (clientes, grupos, valores) | Criar usuários ou mudar perfis |
 | Pedir o fechamento do mês e a emissão dos demonstrativos | Reabrir um mês fechado (não existe reabertura) |
 | Lançar ajustes do mês, com justificativa | |
@@ -42,6 +42,11 @@ Você tem dois perfis: **Operador** e **Diretoria**.
 
 **Regra de ouro:** quase tudo o que muda um cadastro, um valor ou o estado de um mês vira um **pedido**. A mudança só vale
 depois que **outra pessoa aprova**. Quem pede nunca aprova o próprio pedido.
+
+> **Na homologação, a partir da E9.4.1 (23/11/2026):** você testa **sozinho**, e o Jhony só entra na produção. Por isso a
+> **autoaprovação da homologação** está ligada: **você aprova os seus próprios pedidos**, em **Aprovações › Para eu
+> decidir**. A tela avisa **"Aprovação pelo próprio solicitante (homologação)"**, e cada decisão sua fica marcada na trilha.
+> Na produção isso não existe.
 
 O menu à esquerda mostra só o que o seu perfil pode usar.
 
@@ -59,7 +64,9 @@ O menu à esquerda mostra só o que o seu perfil pode usar.
 - **Para que serve:** acompanhar os pedidos.
 - **O que se faz nela:**
   - em **Minhas solicitações**, você vê cada pedido que fez e a situação: esperando, aprovado ou reprovado (com o motivo);
-  - em **Para eu decidir**, o aprovador vê os pedidos que pode aprovar. Você não decide pedidos.
+  - em **Para eu decidir**, o aprovador vê os pedidos que pode aprovar. **Na homologação** (E9.4.1), você também vê ali os
+    seus próprios pedidos e decide cada etapa: abra o pedido, clique em **Aprovar** (ou **Reprovar**, com o motivo), uma
+    etapa por vez. Com a autoaprovação ligada, o aviso "Você não aprova pedidos" (abaixo) dá lugar ao aviso da autoaprovação.
   - **A partir da E9.2:** quem não aprova (o seu caso) abre **Aprovações** e cai direto em **Minhas solicitações**, com o
     aviso "Você não aprova pedidos". Se a lista não carregar, aparece uma mensagem com **Tentar novamente** (antes, ficava em
     "Carregando…").
@@ -179,7 +186,9 @@ Do lado do aprovador, o mesmo pedido aparece em **Para eu decidir**, com **Aprov
      - **Não entram:** CNPJ e razão social, o cliente dividido e o do contrato fixo do lixo, as pesagens, os relógios e as
        categorias do G3.
      - Se aparecer um erro, ele diz o que corrigir.
-  5. Clique em **Enviar para aprovação (um pedido)**. O Jhony aprova as duas etapas (cadastro e parâmetros) em **Aprovações**.
+  5. Clique em **Enviar para aprovação (um pedido)**.
+  6. **Na homologação, você mesmo aprova:** **Aprovações › Para eu decidir** › abra o pedido › **Aprovar** duas vezes (uma
+     para o cadastro e outra para os parâmetros). Na produção, quem aprova é o Jhony.
 - **Do seu computador**, só saem os dados dos rateios. Fotos e o resto do backup ficam com você.
 
 ## 4. Como fechar um mês
@@ -335,7 +344,7 @@ aprovador aprova vendo o cálculo.
 | Ajustes do mês (exceção do mês), com justificativa | Emitir os demonstrativos |
 | Calcular e conferir no painel | Alterar um lançamento do ABL já gravado |
 
-Hoje, **todo pedido seu fica esperando** até o aprovador (o Jhony) ter acesso.
+**Na homologação**, você aprova os próprios pedidos (autoaprovação da E9.4.1). **Na produção**, quem aprova é o Jhony.
 
 Em **Parâmetros**, ao lado de "cliente dividido G2/G3" e "cliente com contrato fixo", aparece o cliente do cadastro que
 ocupa o papel naquele mês.

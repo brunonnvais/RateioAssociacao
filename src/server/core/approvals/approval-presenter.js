@@ -129,6 +129,8 @@ export const presentSteps = (request, current = request.steps.findIndex((step) =
       decisao: STEP_STATES[state],
       por: step.decidedByLogin ?? null,
       quando: step.decidedAt ? formatDateTime(step.decidedAt) : null,
+      // E9.4.1 (DA-83): decidida por quem pediu (autoaprovação da homologação).
+      autoaprovacao: step.selfApproval === true,
     };
   });
 
@@ -137,7 +139,13 @@ export const presentEvents = (request) =>
   (request.events ?? []).map((event) => {
     const step = request.steps[event.step]?.label ?? 'etapa';
     const what = { approve: `Aprovou (${step})`, reject: `Reprovou (${step})` }[event.type];
-    return { oQue: what ?? event.type, por: event.byLogin ?? null, quando: formatDateTime(event.at), motivo: event.reason ?? null };
+    return {
+      oQue: what ?? event.type,
+      por: event.byLogin ?? null,
+      quando: formatDateTime(event.at),
+      motivo: event.reason ?? null,
+      autoaprovacao: event.selfApproval === true,
+    };
   });
 
 /** Resumo das etapas numa linha (para a lista): "Aprovação de acesso: pendente". */
