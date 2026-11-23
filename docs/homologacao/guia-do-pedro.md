@@ -118,19 +118,47 @@ Do lado do aprovador, o mesmo pedido aparece em **Para eu decidir**, com **Aprov
   - a variação máxima da conferência.
 - **A partir da E9.5:** os parâmetros aparecem numa **tabela por rateio**, com o valor vigente no mês e o mês de início.
   Para achar um parâmetro, use o filtro **Rateio** e a **busca**.
-- **Passo a passo (vários valores de uma vez, E9.5):**
-  1. Clique em **Editar em lote**.
-  2. Escolha o mês em **A partir de** e escreva a **justificativa**. Os dois valem para todas as mudanças.
-  3. Mude os valores na coluna **Novo valor**. O filtro ajuda a achar cada um.
-  4. Clique em **Revisar e enviar (um pedido)**, confira o "de → para" e clique em **Enviar para aprovação**. Vai **um
-     pedido só**. Se um valor estiver errado, a linha dele fica marcada com o motivo.
-- **Passo a passo (um parâmetro, ou tabela de divisão, ou valor por cliente):**
+- **Vários valores de uma vez:** use a **edição em lote** (seção 3.5.1).
+- **Passo a passo (um parâmetro, uma tabela de divisão ou um valor por cliente):**
   1. Abra o parâmetro (clique no nome).
   2. **Nova vigência:** o mês em que o valor passa a valer, o valor e a justificativa.
   3. **Enviar para aprovação.** O valor antigo continua valendo para os meses anteriores.
 - **Precisa de aprovação:** sim. Uma vigência não pode começar num mês já fechado.
 
-![Parâmetros](guia-do-pedro/19-parametros.png)
+![Parâmetros: uma tabela por rateio, com o valor vigente e o início](guia-do-pedro/19-parametros.png)
+
+#### 3.5.1 Editar vários valores de uma vez (edição em lote, a partir da E9.5)
+
+- **Para que serve:** mudar vários parâmetros num **pedido só**, por exemplo no reajuste anual. Antes, cada um era um pedido.
+- **Passo a passo:**
+  1. Em **Parâmetros**, clique em **Editar em lote**. Aparece a coluna **Novo valor**, já preenchida com o valor atual.
+  2. Escolha o mês em **A partir de**: o primeiro mês em que os valores novos valem.
+  3. Escreva a **justificativa**. Ela vale para todas as mudanças.
+  4. Mude os valores que quiser na coluna **Novo valor**. Use o filtro **Rateio** e a **busca** para achar cada um; filtrar
+     não apaga o que você digitou.
+  5. Clique em **Revisar e enviar (um pedido)**. A janela mostra o **"de → para"** de cada mudança. O "de" é a última
+     vigência do parâmetro, a mesma que o aprovador vai ver.
+  6. Clique em **Enviar para aprovação**. Você vai para **Aprovações › Minhas solicitações**, com o pedido "Parâmetros em
+     lote: N alterações".
+  7. **Na homologação, você mesmo aprova:** **Aprovações › Para eu decidir** › abra o pedido › **Aprovar**. Na produção,
+     quem aprova é o Jhony.
+- **Se algo estiver errado:**
+  - **valor fora do formato ou da faixa:** a linha fica marcada com o motivo, e nada é enviado;
+  - **mês que não cabe** (por exemplo, antes de um mês fechado): o campo **A partir de** fica marcado.
+- **Bom saber:**
+  - **Ficam fora do lote** e são feitos na tela de cada parâmetro: as **tabelas de divisão** (são um conjunto) e os
+    **valores por cliente**. Na coluna desses aparece **Na tela do parâmetro**.
+  - **Mês da lista travado:** enquanto você edita, não dá para trocar o mês, para não perder o que foi digitado. Para
+    trocar, envie ou clique em **Cancelar a edição**.
+  - **Um lote pendente por vez.** Um parâmetro que está num lote pendente não recebe outro pedido até a decisão, e
+    vice-versa.
+  - **Mesmo número escrito de outro jeito** (ex.: "12,50" no lugar de "12,5") conta como mudança. Confira o "de → para"
+    antes de enviar.
+  - **Depois de aprovado,** cada valor vale a partir do mês escolhido, e a trilha de cada parâmetro mostra o pedido.
+
+![Edição em lote: o mês, a justificativa e a coluna Novo valor](guia-do-pedro/24-parametros-lote.png)
+
+![A revisão do "de → para" antes de enviar](guia-do-pedro/25-parametros-lote-revisao.png)
 
 ### 3.6 Competências
 

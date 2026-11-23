@@ -135,6 +135,14 @@ operador.
     - **Depois:** nenhuma migration pendente; serviço de cópia reiniciado; `/api/ambiente` responde
       `checkpoint-e9.4.1-approved` com `autoaprovacao: true`.
     - **Pendência de produção:** desligar a chave, ter o APROVADOR e começar com base nova.
+  - 23/11/2026, 10:35 a 10:36: **`checkpoint/e9.5-approved` instalada pelo passo 9** (parâmetros em tabela e edição em
+    lote), atualizando da E9.4.1, com a autorização do Bruno.
+    - **Conferências antes:** cópia `pulso_homolog-20261123-103556.sql.gz.enc`, com a restauração conferida (44 tabelas,
+      254 linhas); `SHA256SUMS` 2/2 OK.
+    - **`.env`:** sem mudança (`PULSO_HOMOLOG_AUTOAPROVACAO=1` mantida; `PULSO_ENDERECO` igual ao IP da estação).
+    - **Depois:** nenhuma migration pendente; serviço de cópia reiniciado; `/api/ambiente` responde
+      `checkpoint-e9.5-approved` com `autoaprovacao: true`.
+    - **Guia do Pedro:** seção 3.5.1 (edição em lote), com cópia do `.docx` na pasta de trabalho do Bruno.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)
