@@ -112,6 +112,8 @@ export function createApp({ logger, publicRoot = PUBLIC_ROOT, auth, trustProxy =
         ambiente: environment,
         faixa: environment === 'homologacao' ? 'HOMOLOGAÇÃO' : null,
         versao: environment === 'homologacao' ? (environmentInfo?.version ?? 'versão não informada') : null,
+        // E9.4.1 (DA-83): a autoaprovação da homologação está ligada (a tela de Aprovações avisa). Nunca em produção (config.js).
+        ...(environmentInfo?.selfApproval === true ? { autoaprovacao: true } : {}),
       });
     } else if (path.startsWith('/api/')) {
       // Recurso de API inexistente (padrão da casa: prefixo /api/).

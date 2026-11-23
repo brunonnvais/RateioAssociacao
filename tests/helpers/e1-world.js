@@ -58,8 +58,9 @@ export async function createE1World({
   conference,
   travaDoFechamento = true,
   approvalClock = undefined, // E9 (1.1): o relógio da fila, para os testes da janela da senha provisória
+  selfApproval = false, // E9.4.1 (DA-83)
 } = {}) {
-  const env = await createApprovalWorld(approvalClock ? { approvalClock } : {});
+  const env = await createApprovalWorld({ ...(approvalClock ? { approvalClock } : {}), selfApproval });
   const { world, approvals, gate } = env;
   const registryStore = world.track(createMemoryRegistryStore());
   const parameterStore = world.track(createMemoryParameterStore());

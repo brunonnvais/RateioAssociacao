@@ -295,6 +295,8 @@ emissões.
      máquina, com a porta). Se o IP mudou (por exemplo, por DHCP), o login é recusado com "Origem da requisição não
      permitida". No PowerShell, `Get-NetIPAddress -AddressFamily IPv4` mostra os IPs da máquina. Se for diferente, corrija só
      essa linha antes do passo 6 e peça ao TI a reserva do IP (T2).
+   - **Desde a E9.4.1** existe a linha opcional `PULSO_HOMOLOG_AUTOAPROVACAO`. Com 1, quem pede pode aprovar o próprio
+     pedido, só na homologação (DA-83). Sem a linha, ou com 0, nada muda. **Na produção, nunca:** o sistema não sobe com 1.
    - **Desde a E9.1**, cada recusa por origem fica no log com a origem recebida e a esperada (só esquema, host e porta):
      `docker compose logs app | Select-String "Origem da requisição"` mostra `origemRecebida` e `origemEsperada`.
 6. Rode `docker compose up -d`. O serviço `migracao` aplica sozinho as atualizações do banco e o sistema sobe.

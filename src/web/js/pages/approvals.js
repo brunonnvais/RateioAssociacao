@@ -28,15 +28,44 @@ function tabs(current, keys) {
  */
 const approvesSomething = (user) => (user?.permissions ?? []).some((permission) => permission.endsWith(':approve'));
 
-/** @param {'decidir'|'minhas'} requested @param {{ user?: { permissions?: string[] } }} [context] */
+/** E9.4.1 (DA-83): o aviso da autoaprovação da homologação (na lista e no pedido). */
+const ENVIRONMENT_WAIT_MS = 5_000;
+
+export const SELF_APPROVAL_TITLE = 'Aprovação pelo próprio solicitante (homologação)';
+const selfApprovalNotice = (text) =>
+  el('p', { class: 'pf-d10 pf-self-approval', role: 'note' }, [el('strong', {}, [SELF_APPROVAL_TITLE]), `: ${text}`]);
+
+/**
+ * @param {'decidir'|'minhas'} requested
+ * @param {{ user?: { permissions?: string[] }, environment?: Promise<{ autoaprovacao?: boolean }|null>, takeFlash?: Function }} [context]
+ */
 export function approvalsPage(requested, context = {}) {
-  const approver = approvesSomething(context.user);
-  const list = approver ? requested : 'minhas';
+  // E9.4.1: com a autoaprovação da homologação ligada, quem pediu decide os próprios pedidos (a API diz o que cada um pode).
+  // A lista é montada uma vez só, depois da resposta do ambiente (revisão, M2); sem resposta em 5 s, vale a regra normal.
+  const content = el('div', {}, [stateView('loading', 'Carregando…')]);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), ENVIRONMENT_WAIT_MS));
+  Promise.race([Promise.resolve(context.environment).catch(() => null), timeout]).then((environment) => {
+    if (content.isConnected) content.replaceChildren(...listView(requested, context, environment?.autoaprovacao === true));
+  });
   return [
     el('h1', {}, ['Aprovações']),
     // E9.4: o aviso de quem chega de outra tela (ex.: "Carga enviada para aprovação").
     createStatusRegion({ notice: context.takeFlash?.() ?? null }).node,
-    el('p', { class: 'pf-muted' }, ['Toda alteração passa por aprovação antes de valer. Quem pediu não pode aprovar o próprio pedido.']),
+    content,
+  ];
+}
+
+function listView(requested, context, selfApproval) {
+  const approver = selfApproval || approvesSomething(context.user);
+  const list = approver ? requested : 'minhas';
+  return [
+    selfApproval
+      ? selfApprovalNotice(
+          'em geral, você pode aprovar os pedidos que você mesmo fez, em "Para eu decidir" (não os que afetam o seu próprio acesso). Cada decisão assim fica marcada no pedido e na trilha. Na produção, outra pessoa decide.',
+        )
+      : el('p', { class: 'pf-muted' }, [
+          'Toda alteração passa por aprovação antes de valer. Quem pediu não pode aprovar o próprio pedido.',
+        ]),
     ...(approver
       ? []
       : [
@@ -133,6 +162,7 @@ export function approvalDetailPage(id, { navigate, takeFlash }) {
           statusBadge(step.situacao, step.decisao),
           ...(step.por ? [` por ${step.por}`] : []),
           ...(step.quando ? [` em ${step.quando}`] : []),
+          ...(step.autoaprovacao ? [' (aprovação pelo próprio solicitante)'] : []),
         ]),
       ),
     );
@@ -156,6 +186,7 @@ export function approvalDetailPage(id, { navigate, takeFlash }) {
               event.oQue,
               ...(event.por ? [` — ${event.por}`] : []),
               ` em ${event.quando}`,
+              ...(event.autoaprovacao ? [' (aprovação pelo próprio solicitante)'] : []),
               ...(event.motivo ? [`. Motivo: ${event.motivo}`] : []),
             ]),
           ),
@@ -163,7 +194,13 @@ export function approvalDetailPage(id, { navigate, takeFlash }) {
       );
     }
 
-    if (data.souSolicitante && data.situacao === 'pendente') {
+    if (data.autoaprovacao) {
+      children.push(
+        selfApprovalNotice(
+          'você fez este pedido e pode decidi-lo, porque a autoaprovação da homologação está ligada. Cada decisão fica marcada no pedido e na trilha. Na produção, outra pessoa decide.',
+        ),
+      );
+    } else if (data.souSolicitante && data.situacao === 'pendente') {
       children.push(el('p', { class: 'pf-d10', role: 'note' }, ['Você pediu esta alteração: outra pessoa precisa decidir.']));
     }
 

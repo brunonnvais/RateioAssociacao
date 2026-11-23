@@ -140,7 +140,7 @@ export function createApprovalRoutes({ approvals, listService, logger, authorize
   }
 
   async function detailBody(identity, id) {
-    const { request, canDecide, isRequester, currentStep } = await approvals.get(identity, id);
+    const { request, canDecide, isRequester, currentStep, selfApproval } = await approvals.get(identity, id);
     return {
       id: request.id,
       oQue: request.label,
@@ -158,6 +158,8 @@ export function createApprovalRoutes({ approvals, listService, logger, authorize
       versao: request.version,
       podeDecidir: canDecide,
       souSolicitante: isRequester,
+      // E9.4.1 (DA-83): quem pediu pode decidir este pedido (autoaprovação da homologação).
+      autoaprovacao: selfApproval === true && isRequester && canDecide,
       modulo: request.module,
       // Registro alterado (ou criado, depois de aprovado): a tela leva a ele (ex.: o usuário ou o perfil).
       registro: request.result?.entityId ?? request.entityId ?? null,

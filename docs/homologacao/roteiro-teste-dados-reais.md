@@ -115,6 +115,18 @@ operador.
     simulação e depois `--confirmar`, perfil **APROVADOR**. Senha provisória num arquivo novo em `primeiro-acesso`, não
     aberto, que vence em 20/11/2026 às 10:27. Trilha `server-create`; aviso para os 2 administradores. O arquivo é apagado
     depois do primeiro acesso do Jhony.
+  - 20/11/2026, 10:27: a senha provisória do Jhony **venceu sem o primeiro acesso**.
+  - 23/11/2026: **Jhony só na produção** (decisão do Pedro, 23/11). Não foi renovado, e o `jhony-20261119.txt` (vencido) foi
+    **apagado sem abrir**. Na pasta `primeiro-acesso` ficou só o `LEIA-ME.txt`. O Pedro testa sozinho na homologação, com a
+    autoaprovação (E9.4.1, DA-83).
+  - 23/11/2026, 09:13 a 09:15: **`checkpoint/e9.4-approved` instalada pelo passo 9**, atualizando da E9.3, com a autorização
+    do Bruno. Conferências antes:
+    - cópia `pulso_homolog-20261123-091329.sql.gz.enc`, com a restauração conferida (44 tabelas, 254 linhas);
+    - `SHA256SUMS` 2/2 OK e imagens carregadas.
+
+    Arquivos copiados, menos `.env`, `certificado`, `logo` e `primeiro-acesso`. O `.env` ficou sem mudança (faltam só as
+    duas linhas opcionais de sempre), e o `PULSO_ENDERECO` é igual ao IP da estação. Nenhuma migration pendente. O serviço
+    de cópia foi reiniciado, e `/api/ambiente` responde `checkpoint-e9.4-approved`.
 - Nomes, e-mails e senhas das pessoas não entram neste roteiro nem no repositório.
 
 ### 0.1 Pré-requisito antes de qualquer dado real (Bruno, 09/11/2026)

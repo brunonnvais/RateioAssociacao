@@ -61,7 +61,26 @@ export function loadConfig(env = process.env) {
   const auth = Object.freeze({ jwtSecret, sessionMinutes: 30, maxSessionHours: 10, publicOrigin, loginLimitPerIp });
   // Opcional: outro logo para o cabeçalho dos PDFs (padrão: src/server/assets/logo-documentos.png).
   const documentLogo = env.PULSO_LOGO_DOCUMENTOS || null;
-  return Object.freeze({ environment, port, bindHost, database, auth, trustProxy, version, documentLogo });
+  const selfApproval = parseSelfApproval(env.PULSO_HOMOLOG_AUTOAPROVACAO, environment);
+  return Object.freeze({ environment, port, bindHost, database, auth, trustProxy, version, documentLogo, selfApproval });
+}
+
+/**
+ * E9.4.1 (DA-83): autoaprovação da homologação — com "1", quem fez o pedido pode aprová-lo. Vazio ou "0" = desligada.
+ * [DECISÃO TÉCNICA DE SEGURANÇA] Em produção o servidor RECUSA subir com ela ligada (falha fechada): lá quem pede não aprova
+ * (K06, DA-41). Fora da produção vale na homologação e no computador do TI (development e test, para os testes).
+ */
+function parseSelfApproval(value, environment) {
+  const text = (value ?? '').trim();
+  if (text === '' || text === '0') return false;
+  if (text !== '1') throw new Error('PULSO_HOMOLOG_AUTOAPROVACAO inválida: use 1 (ligada) ou 0 (desligada).');
+  if (environment === 'production') {
+    throw new Error(
+      'PULSO_HOMOLOG_AUTOAPROVACAO=1 não é aceita em produção: apague a linha ou use 0. Em produção, quem pede não aprova (DA-41).',
+    );
+  }
+
+  return true;
 }
 
 function parseOrigin(value) {

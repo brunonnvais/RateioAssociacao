@@ -52,6 +52,8 @@ services:
       PULSO_TRUST_PROXY: uniquelocal
       # E9 (2.5): falhas de login por IP antes da espera progressiva; 0 = desligado (todos chegam com o mesmo IP).
       PULSO_LOGIN_LIMITE_POR_IP: ${PULSO_LOGIN_LIMITE_POR_IP:-30}
+      # E9.4.1 (DA-83): 1 = quem pediu pode aprovar o próprio pedido (só homologação; em produção o app não sobe com 1).
+      PULSO_HOMOLOG_AUTOAPROVACAO: ${PULSO_HOMOLOG_AUTOAPROVACAO:-0}
       PULSO_PUBLIC_ORIGIN: ${PULSO_ENDERECO:?preencha PULSO_ENDERECO no .env}
       PULSO_DB_HOST: mysql
       PULSO_DB_PORT: '3306'

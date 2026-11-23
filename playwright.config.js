@@ -14,6 +14,8 @@ if (existsSync('.env')) {
 
 // Porta própria do E2E (o app de desenvolvimento usa a 5190): os dois podem estar no ar ao mesmo tempo.
 const port = Number(process.env.PULSO_E2E_PORT ?? 5191);
+// E9.4.1 (DA-83): um segundo servidor, igual, com a autoaprovação da homologação ligada — só para os testes e9-4-1-*.
+const selfApprovalPort = port + 10;
 
 // Registro do servidor desta execução (logs/e2e/, fora do Git): calculado uma vez e herdado pelos workers e pelo teardown.
 process.env.PULSO_E2E_LOG_FILE ??= join(logDirectory(), logFileName());
@@ -32,14 +34,30 @@ export default defineConfig({
     locale: 'pt-BR',
     trace: 'retain-on-failure',
   },
-  webServer: {
+  projects: [
+    { name: 'padrao', testIgnore: /e9-4-1-/ },
+    { name: 'autoaprovacao', testMatch: /e9-4-1-/, use: { baseURL: `http://127.0.0.1:${selfApprovalPort}` } },
+  ],
+  webServer: [
+    server(port, { PULSO_HOMOLOG_AUTOAPROVACAO: '0' }),
+    server(selfApprovalPort, {
+      PULSO_HOMOLOG_AUTOAPROVACAO: '1',
+      // revisão da E9.4.1 (B6): registro próprio, para não misturar com o do servidor de sempre
+      PULSO_E2E_LOG_FILE: process.env.PULSO_E2E_LOG_FILE.replace(/(.[a-z]+)?$/, '-autoaprovacao$1'),
+    }),
+  ],
+});
+
+/** O servidor do E2E na porta dada (o mesmo banco de teste e o mesmo segredo de sessão da execução). */
+function server(listenPort, extraEnv) {
+  return {
     // Invólucro (E9, 16/11/2026): sobe src/server/index.js sem mudar nada nele e registra como o servidor terminou.
     command: 'node tests/e2e/servidor-e2e.js',
-    url: `http://127.0.0.1:${port}/health/live`,
+    url: `http://127.0.0.1:${listenPort}/health/live`,
     reuseExistingServer: false,
     env: {
       PULSO_ENV: 'test',
-      PULSO_HTTP_PORT: String(port),
+      PULSO_HTTP_PORT: String(listenPort),
       PULSO_BIND_HOST: '127.0.0.1',
       PULSO_DB_NAME: E2E_DATABASE,
       // Credenciais do usuário de TESTE do MySQL (nunca as de Development, que também estão no .env).
@@ -51,6 +69,7 @@ export default defineConfig({
       PULSO_VERSION: '',
       PULSO_LOG_LEVEL: 'warn',
       PULSO_E2E_LOG_FILE: process.env.PULSO_E2E_LOG_FILE,
+      ...extraEnv,
     },
-  },
-});
+  };
+}

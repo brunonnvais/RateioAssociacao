@@ -151,6 +151,8 @@ function render() {
   document.body.dataset.layout = route.public ? 'login' : 'app';
   const context = {
     user: currentUser,
+    // Resposta de /api/ambiente (promessa; null sem resposta).
+    environment: showEnvironment(),
     // refreshUser: depois de gravar algo que pode mudar as permissões do próprio usuário (ex.: a matriz de um perfil que
     // ele tem), relê /api/usuarios/me antes de desenhar a próxima tela: o menu acompanha o que o servidor já aplica.
     navigate: async (href, { notice, refreshUser = false } = {}) => {
@@ -319,22 +321,31 @@ window.addEventListener(SESSION_ENDED_EVENT, () => endSession());
  * Verifica a sessão no servidor e mostra a tela pedida (ou o login).
  * @param {string} [path] destino explícito (ex.: volta após o login); sem ele, o endereço ATUAL depois da verificação.
  */
-/** Faixa da homologação (fixa, com a versão), mostrada uma vez, antes do login. Sem resposta, nada muda. */
-let environmentShown = false;
-async function showEnvironment() {
-  if (environmentShown) return;
-  environmentShown = true;
+/**
+ * Faixa da homologação (fixa, com a versão), mostrada uma vez, antes do login. Sem resposta, nada muda. Guarda a resposta:
+ * as telas leem `context.environment` (E9.4.1: a tela de Aprovações avisa da autoaprovação da homologação).
+ */
+let environmentReady = null;
+function showEnvironment() {
+  environmentReady ??= loadEnvironment();
+  return environmentReady;
+}
+
+async function loadEnvironment() {
   try {
     const response = await fetch('/api/ambiente', { credentials: 'same-origin', headers: { accept: 'application/json' } });
     const info = response.ok ? await response.json() : null;
-    if (!info?.faixa) return;
+    if (!info?.faixa) return info;
     const banner = el('div', { class: 'pf-env-banner', role: 'note' }, [
       `${info.faixa} — ambiente de teste${info.versao ? ` · versão ${info.versao}` : ''}`,
     ]);
     document.body.prepend(banner);
     document.documentElement.style.setProperty('--pf-env-banner', '32px');
+    return info;
   } catch {
-    // Sem conexão: a tela de erro de conexão já aparece no start().
+    // Sem conexão: a tela de erro de conexão já aparece no start(). Sem cache: a próxima tela tenta de novo (revisão, B1).
+    environmentReady = null;
+    return null;
   }
 }
 

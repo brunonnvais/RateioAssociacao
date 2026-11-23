@@ -196,3 +196,23 @@ test('HSTS só em homologação e produção (atrás de HTTPS); /api/ambiente mo
     }
   }
 });
+
+test('E9.4.1 (DA-83): /api/ambiente avisa a autoaprovação da homologação só quando ela está ligada', async () => {
+  for (const [selfApproval, expected] of [
+    [true, true],
+    [false, undefined],
+  ]) {
+    const app = createApp({
+      logger: createLogger({ sink: () => {} }),
+      environmentInfo: { environment: 'homologacao', version: 'v1', selfApproval },
+    });
+    const server = createServer(app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const body = await (await fetch(`http://127.0.0.1:${server.address().port}/api/ambiente`)).json();
+      assert.equal(body.autoaprovacao, expected);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
+});

@@ -3,7 +3,8 @@
 // Uma gravação vira PEDIDO (o portão da fila chama submit); nada muda no dado até o pedido ser aprovado. Aprovar
 // reexecuta o MESMO caso de uso (as mesmas validações, de novo) com a referência do pedido, na mesma transação da
 // decisão; a trilha registra quem gerou (ator) e quem aprovou. Reprovar exige motivo e não muda nada.
-// Quem gerou NUNCA aprova, nem pela API. Uma pendência por registro: a segunda espera a decisão da primeira.
+// Quem gerou NUNCA aprova, nem pela API — exceto com a autoaprovação da homologação (E9.4.1, DA-83: `selfApproval`, que o
+// servidor recusa em produção), e cada decisão assim fica marcada no pedido e na trilha. Uma pendência por registro: a segunda espera a decisão da primeira.
 // Etapas em sequência: cada etapa tem um tipo, e o tipo diz qual permissão decide (STEP_PERMISSIONS).
 import { randomUUID } from 'node:crypto';
 import { AccessDeniedError, NotFoundError, PendingChangeExistsError, ValidationError } from '../shared/errors.js';
@@ -50,6 +51,7 @@ const UNDECIDED = Object.freeze({ decision: null, decidedBy: null, decidedByLogi
  *            issuancesFor?(userId: string): Promise<Array<{ issuedBy: string, issuedAt: string }>> },
  *   authorizer: { can(identity: object, module: string, action: string): Promise<boolean> },
  *   audit: { record(entry: object): Promise<object> }, transaction?: Function, clock?: () => Date, newId?: () => string,
+ *   selfApproval?: boolean,
  * }} deps
  */
 export function createApprovalService({
@@ -60,7 +62,11 @@ export function createApprovalService({
   transaction = (work) => work(),
   clock = () => new Date(),
   newId = randomUUID,
+  // E9.4.1 (DA-83): só a homologação liga (PULSO_HOMOLOG_AUTOAPROVACAO=1; config.js recusa em produção).
+  selfApproval = false,
 }) {
+  const isRequester = (identity, request) => request.requestedBy === identity.userId;
+
   /** Executores por módulo: reexecutam o caso de uso aprovado. Registrados na composição (evita dependência circular). */
   const executors = new Map();
   /** Ganchos por módulo: conferir antes de aprovar e efeito da reprovação. */
@@ -177,9 +183,14 @@ export function createApprovalService({
     return fromStored(stored);
   }
 
-  /** Pode decidir a etapa: tem a permissão da etapa e não é quem gerou. */
+  /**
+   * Pode decidir a etapa: tem a permissão da etapa e não é quem gerou. Com a autoaprovação da homologação (DA-83), quem gerou
+   * decide as etapas do PRÓPRIO pedido (mesmo sem a permissão de aprovar: é o teste de uma pessoa só); os outros bloqueios
+   * (ex.: a pessoa afetada) continuam valendo, e para os demais nada muda.
+   */
   async function canDecideStep(identity, request, step) {
-    if (!step || request.requestedBy === identity.userId) return false;
+    if (!step) return false;
+    if (isRequester(identity, request)) return selfApproval && !(await blockedReason(identity, request));
     if (await blockedReason(identity, request)) return false;
     const permission = STEP_PERMISSIONS[step.kind];
     return authorizer.can(identity, permission.module, permission.action);
@@ -207,7 +218,13 @@ export function createApprovalService({
     operation: request.operation,
     label: request.label,
     status: request.status,
-    steps: request.steps.map(({ kind, label, decision, decidedByLogin }) => ({ kind, label, decision, decidedByLogin })),
+    steps: request.steps.map(({ kind, label, decision, decidedByLogin, selfApproval: self }) => ({
+      kind,
+      label,
+      decision,
+      decidedByLogin,
+      ...(self ? { selfApproval: true } : {}),
+    })),
     ...(request.reason ? { reason: request.reason } : {}),
   });
 
@@ -217,7 +234,7 @@ export function createApprovalService({
     const request = await requireRequest(id);
     if (!(await canSee(identity, request))) throw new NotFoundError();
     if (request.status !== 'pending') throw new ValidationError('already-decided', 'Este pedido já foi decidido.');
-    if (request.requestedBy === identity.userId) throw new AccessDeniedError('Quem gerou o pedido não pode aprová-lo.');
+    if (isRequester(identity, request) && !selfApproval) throw new AccessDeniedError('Quem gerou o pedido não pode aprová-lo.');
     const blocked = await blockedReason(identity, request);
     if (blocked) throw new AccessDeniedError(blocked);
     if (!(await canDecide(identity, request))) throw new AccessDeniedError();
@@ -231,6 +248,15 @@ export function createApprovalService({
   /** Decide a etapa atual. Aprovada a última, aplica a alteração (executor) na mesma transação da decisão. */
   async function decide(identity, id, { version, decision, reason, correlationId }) {
     const request = await requireForDecision(identity, id, version);
+    // Revisão da E9.4.1 (M1): sem a autoaprovação (ex.: a produção a partir de uma cópia da homologação), um pedido com
+    // etapa autoaprovada não fecha com a aprovação que falta: reprove-o e peça de novo.
+    if (decision === 'approve' && !selfApproval && request.steps.some((step) => step.selfApproval === true)) {
+      throw new ValidationError(
+        'self-approved-step',
+        'Este pedido tem uma etapa aprovada pelo próprio solicitante (autoaprovação da homologação). Reprove-o e peça de novo.',
+      );
+    }
+
     const text = typeof reason === 'string' ? String(normalizeText(reason)) : '';
     if (decision === 'reject' && text === '') {
       throw new ValidationError('reason-required', 'Informe o motivo da reprovação.', { field: 'motivo' });
@@ -243,9 +269,14 @@ export function createApprovalService({
     const now = clock().toISOString();
     const login = identity.login ?? (await users.loginOf(identity.userId));
     const index = currentStepIndex(request);
+    // DA-83: decisão de quem pediu (autoaprovação da homologação) — marcada na etapa, no evento e na trilha.
+    const self = isRequester(identity, request);
+    const selfMark = self ? { selfApproval: true } : {};
     const verdict = decision === 'approve' ? 'approved' : 'rejected';
     const steps = request.steps.map((step, position) =>
-      position === index ? { ...step, decision: verdict, decidedBy: identity.userId, decidedByLogin: login, decidedAt: now } : step,
+      position === index
+        ? { ...step, decision: verdict, decidedBy: identity.userId, decidedByLogin: login, decidedAt: now, ...selfMark }
+        : step,
     );
     const status = decision === 'reject' ? 'rejected' : steps.every((step) => step.decision === 'approved') ? 'approved' : 'pending';
     const after = {
@@ -258,7 +289,7 @@ export function createApprovalService({
       version: request.version + 1,
       events: [
         ...request.events,
-        { type: decision, by: identity.userId, byLogin: login, at: now, step: index, ...(text ? { reason: text } : {}) },
+        { type: decision, by: identity.userId, byLogin: login, at: now, step: index, ...(text ? { reason: text } : {}), ...selfMark },
       ],
     };
 
@@ -286,7 +317,7 @@ export function createApprovalService({
         before: auditSummary(request),
         after: auditSummary(after),
         correlationId,
-        context: { gate: 'approval-queue', ...(login ? { actorLogin: login } : {}) },
+        context: { gate: 'approval-queue', ...(login ? { actorLogin: login } : {}), ...selfMark },
       });
       return after;
     });
@@ -389,7 +420,9 @@ export function createApprovalService({
       return {
         request,
         canDecide: await canDecide(identity, request),
-        isRequester: request.requestedBy === identity.userId,
+        isRequester: isRequester(identity, request),
+        // DA-83: a autoaprovação da homologação está ligada (a tela avisa quem pediu).
+        selfApproval,
         currentStep: currentStepIndex(request),
       };
     },
