@@ -128,3 +128,18 @@ test('AUTO-005 ligada: a pessoa afetada pelo pedido continua sem decidir (o bloq
   await assert.rejects(env.approvals.approve(env.as('admin'), id, { version, correlationId: 'c' }), /pessoa afetada/);
   assert.equal((await env.approvalStore.get(id)).status, 'pending');
 });
+
+test('AUTO-006 sem a chave (ex.: a produção vinda de uma cópia), pedido com etapa autoaprovada não fecha: só reprovar (revisão, M1)', async () => {
+  const env = await createE1World();
+  const id = await submitCarga(env);
+  await decide(env, 'aprovador', id);
+  // Simula a etapa 1 decidida pelo próprio solicitante na homologação (o pedido veio numa cópia da base).
+  const stored = await env.approvalStore.get(id);
+  const steps = stored.payload.steps.map((step, index) => (index === 0 ? { ...step, selfApproval: true } : step));
+  await env.approvalStore.update({ ...stored, payload: { ...stored.payload, steps }, version: stored.version + 1 }, stored.version);
+  await assert.rejects(decide(env, 'aprovador', id), /aprovada pelo próprio solicitante/);
+  assert.equal((await env.approvalStore.get(id)).status, 'pending');
+  const { version } = await env.approvalStore.get(id);
+  await env.approvals.reject(env.as('aprovador'), id, { version, reason: 'Autoaprovado na homologação', correlationId: 'c' });
+  assert.equal((await env.approvalStore.get(id)).status, 'rejected');
+});

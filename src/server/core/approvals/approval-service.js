@@ -248,6 +248,15 @@ export function createApprovalService({
   /** Decide a etapa atual. Aprovada a última, aplica a alteração (executor) na mesma transação da decisão. */
   async function decide(identity, id, { version, decision, reason, correlationId }) {
     const request = await requireForDecision(identity, id, version);
+    // Revisão da E9.4.1 (M1): sem a autoaprovação (ex.: a produção a partir de uma cópia da homologação), um pedido com
+    // etapa autoaprovada não fecha com a aprovação que falta: reprove-o e peça de novo.
+    if (decision === 'approve' && !selfApproval && request.steps.some((step) => step.selfApproval === true)) {
+      throw new ValidationError(
+        'self-approved-step',
+        'Este pedido tem uma etapa aprovada pelo próprio solicitante (autoaprovação da homologação). Reprove-o e peça de novo.',
+      );
+    }
+
     const text = typeof reason === 'string' ? String(normalizeText(reason)) : '';
     if (decision === 'reject' && text === '') {
       throw new ValidationError('reason-required', 'Informe o motivo da reprovação.', { field: 'motivo' });

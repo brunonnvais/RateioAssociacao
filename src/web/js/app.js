@@ -343,7 +343,8 @@ async function loadEnvironment() {
     document.documentElement.style.setProperty('--pf-env-banner', '32px');
     return info;
   } catch {
-    // Sem conexão: a tela de erro de conexão já aparece no start().
+    // Sem conexão: a tela de erro de conexão já aparece no start(). Sem cache: a próxima tela tenta de novo (revisão, B1).
+    environmentReady = null;
     return null;
   }
 }

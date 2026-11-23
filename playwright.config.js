@@ -38,7 +38,14 @@ export default defineConfig({
     { name: 'padrao', testIgnore: /e9-4-1-/ },
     { name: 'autoaprovacao', testMatch: /e9-4-1-/, use: { baseURL: `http://127.0.0.1:${selfApprovalPort}` } },
   ],
-  webServer: [server(port, { PULSO_HOMOLOG_AUTOAPROVACAO: '0' }), server(selfApprovalPort, { PULSO_HOMOLOG_AUTOAPROVACAO: '1' })],
+  webServer: [
+    server(port, { PULSO_HOMOLOG_AUTOAPROVACAO: '0' }),
+    server(selfApprovalPort, {
+      PULSO_HOMOLOG_AUTOAPROVACAO: '1',
+      // revisão da E9.4.1 (B6): registro próprio, para não misturar com o do servidor de sempre
+      PULSO_E2E_LOG_FILE: process.env.PULSO_E2E_LOG_FILE.replace(/(.[a-z]+)?$/, '-autoaprovacao$1'),
+    }),
+  ],
 });
 
 /** O servidor do E2E na porta dada (o mesmo banco de teste e o mesmo segredo de sessão da execução). */

@@ -25,6 +25,8 @@ export const QA_USERS = Object.freeze([
   Object.freeze({ login: 'qa.aprovador@exemplo.test', profile: 'APROVADOR' }),
   Object.freeze({ login: 'qa.financeiro@exemplo.test', profile: 'FINANCEIRO' }),
   Object.freeze({ login: 'qa.diretoria@exemplo.test', profile: 'DIRETORIA' }),
+  // E9.4.1 (DA-83): a combinação do usuário-chave da homologação (OPERADOR + DIRETORIA), para o QA da autoaprovação.
+  Object.freeze({ login: 'qa.operador.diretoria@exemplo.test', profile: Object.freeze(['OPERADOR', 'DIRETORIA']) }),
 ]);
 
 /**

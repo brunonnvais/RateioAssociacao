@@ -1019,8 +1019,12 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   `scripts/montar-backup-siga-ficticio.mjs`; clientes CLI-xx, e-mails @exemplo.test).
 
 ### DA-83 — Autoaprovação na homologação (o Pedro testa sozinho)
-- **Situação:** DECIDIDA para a homologação (Bruno, 23/11/2026; E9.4.1). **Pendência de produção:** desligar e ter o
-  APROVADOR (o Jhony; decisão do Pedro em 23/11/2026: o Jhony só entra na produção).
+- **Situação:** DECIDIDA para a homologação (Bruno, 23/11/2026; E9.4.1).
+- **Pendência de produção:**
+  - desligar a chave;
+  - ter o APROVADOR (o Jhony; decisão do Pedro em 23/11/2026: o Jhony só entra na produção);
+  - começar com **base nova**, sem cópia da homologação. Mesmo assim, sem a chave, um pedido com etapa autoaprovada
+    **não pode ser aprovado**: ele é reprovado e pedido de novo (revisão da E9.4.1, M1).
 - **Contexto:** o Pedro (OPERADOR + DIRETORIA) testa sozinho na homologação, e ninguém aprova os pedidos dele (quem pede não
   aprova, K06).
 - **Decisão:** a configuração `PULSO_HOMOLOG_AUTOAPROVACAO=1` (no `.env` da homologação) deixa **quem fez o pedido decidir as

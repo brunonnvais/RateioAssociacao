@@ -29,6 +29,8 @@ function tabs(current, keys) {
 const approvesSomething = (user) => (user?.permissions ?? []).some((permission) => permission.endsWith(':approve'));
 
 /** E9.4.1 (DA-83): o aviso da autoaprovação da homologação (na lista e no pedido). */
+const ENVIRONMENT_WAIT_MS = 5_000;
+
 export const SELF_APPROVAL_TITLE = 'Aprovação pelo próprio solicitante (homologação)';
 const selfApprovalNotice = (text) =>
   el('p', { class: 'pf-d10 pf-self-approval', role: 'note' }, [el('strong', {}, [SELF_APPROVAL_TITLE]), `: ${text}`]);
@@ -38,13 +40,13 @@ const selfApprovalNotice = (text) =>
  * @param {{ user?: { permissions?: string[] }, environment?: Promise<{ autoaprovacao?: boolean }|null>, takeFlash?: Function }} [context]
  */
 export function approvalsPage(requested, context = {}) {
-  const content = el('div', {}, listView(requested, context, false));
   // E9.4.1: com a autoaprovação da homologação ligada, quem pediu decide os próprios pedidos (a API diz o que cada um pode).
-  Promise.resolve(context.environment)
-    .catch(() => null)
-    .then((environment) => {
-      if (environment?.autoaprovacao === true) content.replaceChildren(...listView(requested, context, true));
-    });
+  // A lista é montada uma vez só, depois da resposta do ambiente (revisão, M2); sem resposta em 5 s, vale a regra normal.
+  const content = el('div', {}, [stateView('loading', 'Carregando…')]);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), ENVIRONMENT_WAIT_MS));
+  Promise.race([Promise.resolve(context.environment).catch(() => null), timeout]).then((environment) => {
+    if (content.isConnected) content.replaceChildren(...listView(requested, context, environment?.autoaprovacao === true));
+  });
   return [
     el('h1', {}, ['Aprovações']),
     // E9.4: o aviso de quem chega de outra tela (ex.: "Carga enviada para aprovação").
@@ -59,7 +61,7 @@ function listView(requested, context, selfApproval) {
   return [
     selfApproval
       ? selfApprovalNotice(
-          'você pode aprovar os pedidos que você mesmo fez, em "Para eu decidir". Cada decisão assim fica marcada no pedido e na trilha. Na produção, outra pessoa decide.',
+          'em geral, você pode aprovar os pedidos que você mesmo fez, em "Para eu decidir" (não os que afetam o seu próprio acesso). Cada decisão assim fica marcada no pedido e na trilha. Na produção, outra pessoa decide.',
         )
       : el('p', { class: 'pf-muted' }, [
           'Toda alteração passa por aprovação antes de valer. Quem pediu não pode aprovar o próprio pedido.',
