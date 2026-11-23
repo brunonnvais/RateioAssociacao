@@ -5,7 +5,7 @@
 import { el } from '../dom.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
-import { createRows, field, monthInput, periodText, select } from '../components/rows.js';
+import { createRows, field, monthInput, monthText, periodText, select } from '../components/rows.js';
 import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../compartilhado/numero-ptbr.js';
@@ -52,14 +52,145 @@ function checkNumber(input, error, definition) {
 
 // ------------------------------------------------------------------------------------------------------------- lista
 
-/** @param {{ takeFlash: () => string|null }} context */
-export function parametersPage({ takeFlash }) {
+const SENT_BATCH = 'Lote enviado para aprovação (um pedido). Os valores só valem depois de aprovados.';
+/** E9.5: entra no lote o valor global (tabelas de divisão e valores por cliente continuam no detalhe). */
+const batchable = (item) => item.tipo !== 'distribuicao' && item.escopo === 'global';
+/** Busca sem acento e sem caixa. */
+const fold = (text) =>
+  String(text ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+/** O valor guardado como o campo mostra (número em pt-BR; opção e cliente pelo valor do select). */
+const editText = (item) => {
+  const raw = item.vigente?.valor ?? '';
+  return raw !== '' && NUMERIC.has(item.tipo) ? formatarNumeroPtBr(raw) : raw;
+};
+
+/**
+ * E9.5 (pedido do Pedro, 18/11/2026): os parâmetros numa tabela por rateio, com o valor vigente, o mês de início e um
+ * filtro; "Editar em lote" muda vários valores e envia UM pedido com o "de → para" de cada mudança.
+ * @param {{ takeFlash: () => string|null, navigate: Function }} context
+ */
+export function parametersPage({ takeFlash, navigate }) {
   const status = createStatusRegion({ notice: takeFlash() });
   const params = new URLSearchParams(window.location.search);
   const month = monthInput('pf-parametros-mes', params.get('mes') ?? currentMonth());
   const show = el('button', { type: 'submit', class: 'pf-button' }, ['Mostrar']);
   const form = el('form', { class: 'pf-inline-form', novalidate: '' }, [field(month, 'Valores vigentes no mês'), show]);
+  const rateioFilter = el('select', { id: 'pf-parametros-rateio' }, [el('option', { value: '' }, ['Todos os rateios'])]);
+  const search = el('input', { id: 'pf-parametros-busca', type: 'search', autocomplete: 'off' });
+  const filters = el('div', { class: 'pf-inline-form' }, [field(rateioFilter, 'Rateio'), field(search, 'Buscar parâmetro')]);
+  const editButton = el('button', { type: 'button', class: 'pf-button pf-button--edit', hidden: '' }, ['Editar em lote']);
   const list = el('div', {}, [stateView('loading', 'Carregando os parâmetros…')]);
+  const batchPanel = el('div', { class: 'pf-block pf-batch-panel', hidden: '' });
+  /** @type {Array<{ item: object, row: HTMLElement, section: HTMLElement, control: HTMLElement|null, initial: string, error: HTMLElement|null }>} */
+  let rows = [];
+  let editing = false;
+  let clients = [];
+  let lastBody = null;
+
+  function applyFilter() {
+    const wanted = rateioFilter.value;
+    const text = fold(search.value.trim());
+    const visibleSections = new Set();
+    for (const entry of rows) {
+      const show = (!wanted || entry.item.rateioRotulo === wanted) && (!text || fold(entry.item.rotulo).includes(text));
+      entry.row.hidden = !show;
+      if (show) visibleSections.add(entry.section);
+    }
+
+    for (const section of list.querySelectorAll('section')) section.hidden = !visibleSections.has(section);
+  }
+
+  function control(item, index) {
+    const id = `pf-lote-${index}`;
+    if (item.tipo === 'opcao') return select(id, item.opcoes, item.vigente?.valor ?? '', 'Escolha');
+    if (item.tipo === 'cliente') return select(id, clients, item.vigente?.valor ?? '', 'Escolha o cliente');
+    const input = el('input', { id, type: 'text', inputmode: NUMERIC.has(item.tipo) ? 'decimal' : 'text', value: editText(item) });
+    return input;
+  }
+
+  function render(body) {
+    rows = [];
+    const byRateio = new Map();
+    for (const item of body.itens) {
+      if (!byRateio.has(item.rateioRotulo)) byRateio.set(item.rateioRotulo, []);
+      byRateio.get(item.rateioRotulo).push(item);
+    }
+
+    if (rateioFilter.options.length === 1) {
+      for (const rateio of byRateio.keys()) rateioFilter.append(el('option', { value: rateio }, [rateio]));
+    }
+
+    let index = 0;
+    const sections = [...byRateio].map(([rateio, items]) => {
+      const tbody = el('tbody');
+      const section = el('section', { class: 'pf-block' }, [
+        el('h2', {}, [rateio]),
+        el('div', { class: 'pf-grid-table-wrap' }, [
+          el('table', { class: 'pf-grid-table pf-parameters-table' }, [
+            el('caption', { class: 'pf-visually-hidden' }, [`Parâmetros: ${rateio}`]),
+            el('thead', {}, [
+              el('tr', {}, [
+                el('th', { class: 'pf-grid-th-static', scope: 'col' }, ['Parâmetro']),
+                el('th', { class: 'pf-grid-th-static', scope: 'col' }, ['Valor vigente']),
+                el('th', { class: 'pf-grid-th-static', scope: 'col' }, ['Início']),
+                ...(editing ? [el('th', { class: 'pf-grid-th-static', scope: 'col' }, ['Novo valor'])] : []),
+              ]),
+            ]),
+            tbody,
+          ]),
+        ]),
+      ]);
+      for (const item of items) {
+        const position = index++;
+        const editable = editing && batchable(item);
+        const input = editable ? control(item, position) : null;
+        const error = editable ? el('p', { class: 'pf-field-error', id: `pf-lote-${position}-erro`, hidden: '' }) : null;
+        if (input) {
+          input.setAttribute('aria-label', `Novo valor: ${item.rotulo}`);
+          input.setAttribute('aria-describedby', error.id);
+          if (NUMERIC.has(item.tipo)) checkNumber(input, error, item);
+        }
+
+        const row = el('tr', {}, [
+          el('td', { class: 'pf-grid-principal', 'data-label': 'Parâmetro' }, [
+            el('a', { href: `/parametros/${encodeURIComponent(item.chave)}`, 'data-link': '' }, [item.rotulo]),
+            ...(item.lancadoNoMes ? [monthNote(item.lancadoNoMes)] : []),
+            // E9.3 (item 5): o cliente do cadastro que ocupa o papel citado no nome do parâmetro.
+            ...(item.papel
+              ? [
+                  el('p', { class: 'pf-muted pf-role-client' }, [
+                    `${item.papel.rotulo}: `,
+                    el('strong', {}, [item.papel.cliente ?? 'não definido neste mês']),
+                  ]),
+                ]
+              : []),
+          ]),
+          el('td', { 'data-label': 'Valor vigente', class: item.vigente ? '' : 'pf-muted' }, [currentText(item)]),
+          el('td', { 'data-label': 'Início', class: 'pf-grid-nowrap' }, [item.vigente?.inicio ? monthText(item.vigente.inicio) : '—']),
+          ...(editing
+            ? [
+                el(
+                  'td',
+                  { 'data-label': 'Novo valor' },
+                  input
+                    ? [input, error]
+                    : [el('a', { href: `/parametros/${encodeURIComponent(item.chave)}`, 'data-link': '' }, ['Na tela do parâmetro'])],
+                ),
+              ]
+            : []),
+        ]);
+        tbody.append(row);
+        rows.push({ item, row, section, control: input, initial: input ? input.value.trim() : '', error });
+      }
+
+      return section;
+    });
+    list.replaceChildren(...sections);
+    applyFilter();
+  }
 
   async function load() {
     const query = month.value ? `?mes=${encodeURIComponent(month.value)}` : '';
@@ -70,42 +201,151 @@ export function parametersPage({ takeFlash }) {
     }
 
     month.value = body.mes;
-    const byRateio = new Map();
-    for (const item of body.itens) {
-      if (!byRateio.has(item.rateioRotulo)) byRateio.set(item.rateioRotulo, []);
-      byRateio.get(item.rateioRotulo).push(item);
-    }
-
-    const sections = [...byRateio].map(([rateio, items]) =>
-      el('section', { class: 'pf-block' }, [
-        el('h2', {}, [rateio]),
-        el(
-          'ul',
-          { class: 'pf-list-cards' },
-          items.map((item) =>
-            el('li', { class: 'pf-card pf-list-card' }, [
-              el('p', { class: 'pf-list-card-title' }, [
-                el('a', { href: `/parametros/${encodeURIComponent(item.chave)}`, 'data-link': '' }, [item.rotulo]),
-              ]),
-              ...(item.lancadoNoMes ? [monthNote(item.lancadoNoMes)] : []),
-              // E9.3 (item 5): o cliente do cadastro que ocupa o papel citado no nome do parâmetro.
-              ...(item.papel
-                ? [
-                    el('p', { class: 'pf-muted pf-role-client' }, [
-                      `${item.papel.rotulo}: `,
-                      el('strong', {}, [item.papel.cliente ?? 'não definido neste mês']),
-                    ]),
-                  ]
-                : []),
-              el('p', { class: item.vigente ? '' : 'pf-muted' }, [vigenteText(item)]),
-            ]),
-          ),
-        ),
-      ]),
-    );
-    list.replaceChildren(...sections);
+    lastBody = body;
+    editButton.hidden = !body.podeEditar || editing;
+    render(body);
   }
 
+  // ---------------------------------------------------------------- lote
+  const batchStart = monthInput('pf-lote-inicio', '');
+  const batchReason = el('textarea', { id: 'pf-lote-justificativa', rows: '3', maxlength: '500' });
+  const review = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Revisar e enviar (um pedido)']);
+  const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar a edição']);
+  const reviewList = el('ul', { class: 'pf-history-changes' });
+  const reviewMessage = el('div', { class: 'pf-dialog-message' });
+  const send = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Enviar para aprovação']);
+  const back = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Voltar e corrigir']);
+  const dialog = el('dialog', { class: 'pf-dialog', 'aria-labelledby': 'pf-lote-titulo' }, [
+    el('h2', { id: 'pf-lote-titulo' }, ['Enviar estas mudanças num pedido só?']),
+    el('p', {}, ['Cada valor só vale depois de aprovado, a partir do mês escolhido. Confira o "de → para":']),
+    reviewList,
+    reviewMessage,
+    el('div', { class: 'pf-dialog-actions' }, [back, send]),
+  ]);
+  batchPanel.append(
+    el('h2', {}, ['Editar em lote']),
+    el('p', { class: 'pf-muted' }, [
+      'Mude os valores na coluna "Novo valor" (o filtro acima ajuda a achar). Tabelas de divisão e valores por cliente ficam na tela de cada parâmetro. Tudo vai num pedido só, com o "de → para" de cada mudança.',
+    ]),
+    el('div', { class: 'pf-inline-form' }, [field(batchStart, 'A partir de (mês)', 'O primeiro mês em que os valores novos valem.')]),
+    field(batchReason, 'Justificativa (vale para todas as mudanças)'),
+    el('div', { class: 'pf-form-actions' }, [cancel, review]),
+    dialog,
+  );
+
+  const shown = (entry) => {
+    const node = entry.control;
+    if (node.tagName === 'SELECT') return node.selectedOptions[0]?.textContent ?? '';
+    return node.value.trim();
+  };
+  const changed = () =>
+    rows.filter((entry) => entry.control && entry.control.value.trim() !== '' && entry.control.value.trim() !== entry.initial);
+  const clearErrors = () => {
+    for (const entry of rows) {
+      if (!entry.error) continue;
+      entry.error.hidden = true;
+      entry.control.removeAttribute('aria-invalid');
+    }
+  };
+
+  editButton.addEventListener('click', async () => {
+    status.clear();
+    if (clients.length === 0 && lastBody?.itens.some((item) => item.tipo === 'cliente')) {
+      const answer = await requestJson('GET', '/api/clientes/opcoes');
+      clients = answer.status === 200 ? answer.body.itens.map((c) => ({ valor: c.id, rotulo: c.nome })) : [];
+    }
+
+    editing = true;
+    editButton.hidden = true;
+    batchPanel.hidden = false;
+    batchStart.value = batchStart.value || month.value;
+    render(lastBody);
+    batchStart.focus();
+  });
+
+  cancel.addEventListener('click', () => {
+    editing = false;
+    batchPanel.hidden = true;
+    editButton.hidden = !lastBody?.podeEditar;
+    status.clear();
+    render(lastBody);
+    editButton.focus();
+  });
+
+  review.addEventListener('click', () => {
+    status.clear();
+    clearErrors();
+    const pending = changed();
+    if (pending.length === 0) {
+      status.error('Mude pelo menos um valor na coluna "Novo valor" antes de enviar.');
+      return;
+    }
+
+    reviewList.replaceChildren(
+      ...pending.map((entry) =>
+        el('li', {}, [el('strong', {}, [entry.item.rotulo]), ': de ', currentText(entry.item), ' para ', el('strong', {}, [shown(entry)])]),
+      ),
+    );
+    reviewMessage.replaceChildren();
+    dialog.showModal();
+    back.focus();
+  });
+  back.addEventListener('click', () => dialog.close());
+
+  send.addEventListener('click', async () => {
+    if (send.disabled) return;
+    send.disabled = true;
+    const pending = changed();
+    const { status: code, body } = await requestJson('POST', '/api/parametros/lote', {
+      inicio: batchStart.value,
+      justificativa: batchReason.value,
+      itens: pending.map((entry) => ({ chave: entry.item.chave, valor: entry.control.value.trim() })),
+    });
+    send.disabled = false;
+    if (code === 202) {
+      dialog.close();
+      navigate('/aprovacoes/minhas', { notice: SENT_BATCH });
+      return;
+    }
+
+    if (code === 409 && body?.aprovacao) {
+      reviewMessage.replaceChildren(
+        stateView('error', body.error, [
+          el('a', { href: `/aprovacoes/${encodeURIComponent(body.aprovacao)}`, 'data-link': '' }, ['Ver o pedido pendente']),
+        ]),
+      );
+      return;
+    }
+
+    // Erro de um item: aponta a linha (o servidor diz "itens.N"); os outros erros ficam no diálogo.
+    const match = /^itens\.(\d+)$/.exec(body?.campo ?? '');
+    const entry = match ? pending[Number(match[1])] : null;
+    if (entry) {
+      dialog.close();
+      for (const section of list.querySelectorAll('section')) section.hidden = false;
+      entry.row.hidden = false;
+      entry.error.textContent = body.error;
+      entry.error.hidden = false;
+      entry.control.setAttribute('aria-invalid', 'true');
+      entry.control.focus();
+      return;
+    }
+
+    const target = { inicio: batchStart, justificativa: batchReason }[body?.campo];
+    if (target) {
+      dialog.close();
+      status.error(body.error);
+      target.focus();
+      return;
+    }
+
+    reviewMessage.replaceChildren(
+      stateView('error', code === 0 ? 'Não foi possível conectar ao servidor.' : (body?.error ?? 'Não foi possível enviar.')),
+    );
+  });
+
+  rateioFilter.addEventListener('change', applyFilter);
+  search.addEventListener('input', applyFilter);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const url = month.value ? `/parametros?mes=${encodeURIComponent(month.value)}` : '/parametros';
@@ -122,6 +362,9 @@ export function parametersPage({ takeFlash }) {
     ]),
     status.node,
     form,
+    filters,
+    el('div', { class: 'pf-form-actions' }, [editButton]),
+    batchPanel,
     list,
   ];
 }
@@ -133,10 +376,11 @@ function monthNote(where) {
   ]);
 }
 
-function vigenteText(item) {
-  if (!item.vigente) return 'Sem valor neste mês.';
-  if (item.vigente.porCliente) return `Definido para ${item.vigente.porCliente} cliente(s) neste mês.`;
-  return `${item.vigente.texto} · ${periodText(item.vigente.inicio, item.vigente.fim)}`;
+/** O valor vigente no mês (o início fica na coluna ao lado). */
+function currentText(item) {
+  if (!item.vigente) return 'Sem valor neste mês';
+  if (item.vigente.porCliente) return `Definido para ${item.vigente.porCliente} cliente(s)`;
+  return item.vigente.texto;
 }
 
 // ------------------------------------------------------------------------------------------------------------- detalhe

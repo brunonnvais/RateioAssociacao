@@ -116,8 +116,16 @@ Do lado do aprovador, o mesmo pedido aparece em **Para eu decidir**, com **Aprov
   - preço do diesel;
   - as divisões entre clientes (ex.: quem divide o gerador e com que %);
   - a variação máxima da conferência.
-- **Passo a passo:**
-  1. Abra o parâmetro.
+- **A partir da E9.5:** os parâmetros aparecem numa **tabela por rateio**, com o valor vigente no mês e o mês de início.
+  Para achar um parâmetro, use o filtro **Rateio** e a **busca**.
+- **Passo a passo (vários valores de uma vez, E9.5):**
+  1. Clique em **Editar em lote**.
+  2. Escolha o mês em **A partir de** e escreva a **justificativa**. Os dois valem para todas as mudanças.
+  3. Mude os valores na coluna **Novo valor**. O filtro ajuda a achar cada um.
+  4. Clique em **Revisar e enviar (um pedido)**, confira o "de → para" e clique em **Enviar para aprovação**. Vai **um
+     pedido só**. Se um valor estiver errado, a linha dele fica marcada com o motivo.
+- **Passo a passo (um parâmetro, ou tabela de divisão, ou valor por cliente):**
+  1. Abra o parâmetro (clique no nome).
   2. **Nova vigência:** o mês em que o valor passa a valer, o valor e a justificativa.
   3. **Enviar para aprovação.** O valor antigo continua valendo para os meses anteriores.
 - **Precisa de aprovação:** sim. Uma vigência não pode começar num mês já fechado.

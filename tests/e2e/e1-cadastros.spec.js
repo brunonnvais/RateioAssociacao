@@ -108,7 +108,10 @@ test('parâmetro: o leitor pt-BR recusa "1.234" na tela; nova vigência de 12,5%
   await approver.decide(await sentForApproval(page));
 
   await page.goto('/parametros?mes=2026-02');
-  await expect(page.getByText('12,5% · desde 01/2026')).toBeVisible();
+  // E9.5: a lista é uma tabela (valor vigente e início em colunas).
+  const row = page.locator('tr', { hasText: 'Taxa de administração do lixo' });
+  await expect(row).toContainText('12,5%');
+  await expect(row).toContainText('01/2026');
   await approver.close();
 });
 

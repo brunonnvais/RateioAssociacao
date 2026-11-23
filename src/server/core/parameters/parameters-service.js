@@ -16,6 +16,8 @@ import { DEFINITION_BY_KEY, PARAMETER_DEFINITIONS } from './definitions.js';
 const MODULE = 'parameters';
 const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'parametros' })] });
 const MAX_TEXT = 120;
+/** E9.5: alterações num pedido em lote (o catálogo tem ~60 parâmetros; mais que isso é engano). */
+export const MAX_BATCH = 100;
 const HUNDRED = ratio(100n);
 
 const requireDefinition = (key) => {
@@ -82,6 +84,37 @@ export function createParametersService({
       { actorUserId: identity.userId, actorLogin: identity.login, module: MODULE, ...change },
       persist,
     );
+
+  /**
+   * As conferências de uma vigência nova de VALOR (a tela de um parâmetro e o lote da E9.5 usam as mesmas): o parâmetro, o
+   * cliente (por cliente), o valor na faixa e o mês de início. Devolve o "de → para" para o pedido.
+   */
+  async function checkValue(input) {
+    const definition = requireDefinition(input?.chave);
+    if (definition.kind !== 'valor') throw new ValidationError('wrong-kind', 'Este parâmetro é uma tabela de divisão.', { field: 'chave' });
+    let clientId = null;
+    if (definition.escopo === 'por-cliente') {
+      clientId = typeof input?.cliente === 'string' ? input.cliente : '';
+      if (!(await clients.getClient(clientId))) throw new ValidationError('invalid-client', 'Escolha o cliente.', { field: 'cliente' });
+    }
+
+    const valor = await parseValue(definition, input?.valor);
+    const scope = active(await store.listValues(definition.key)).filter((v) => (v.clienteId ?? null) === clientId);
+    const latest = latestOf(scope);
+    await assertStart(definition, input?.inicio, latest);
+    const start = input.inicio;
+    const clientName = clientId ? (await clients.getClient(clientId)).shortName : null;
+    const subject = `${definition.label}${clientName ? ` — ${clientName}` : ''}`;
+    return {
+      definition,
+      clientId,
+      valor,
+      start,
+      subject,
+      beforeText: latest ? `${await display(definition, latest.valor)} (desde ${monthLabel(latest.inicio)})` : null,
+      afterText: `${await display(definition, valor)} (desde ${monthLabel(start)})`,
+    };
+  }
 
   /** Valor digitado (texto pt-BR, opção ou cliente) → valor canônico guardado. */
   async function parseValue(definition, raw) {
@@ -190,7 +223,7 @@ export function createParametersService({
     }
   }
 
-  return Object.freeze({
+  const service = Object.freeze({
     /** Catálogo com o que vale no mês (padrão: o mês atual). */
     async list(identity, month = monthInSaoPaulo(clock())) {
       await authorizer.ensure(identity, MODULE, 'view');
@@ -210,7 +243,9 @@ export function createParametersService({
           entry.vigente = current.length ? { porCliente: current.length } : null;
         } else {
           const current = values.find((v) => v.chave === definition.key && !v.clienteId && covers(v, month)) ?? null;
-          entry.vigente = current ? { inicio: current.inicio, fim: current.fim, texto: await display(definition, current.valor) } : null;
+          entry.vigente = current
+            ? { inicio: current.inicio, fim: current.fim, texto: await display(definition, current.valor), valor: current.valor }
+            : null;
         }
 
         result.push(entry);
@@ -266,25 +301,10 @@ export function createParametersService({
     /** Nova vigência de um valor (global ou do cliente): pedido na fila (DA-31). */
     async proposeValue(identity, input, correlationId, { approval } = {}) {
       await authorizer.ensure(identity, MODULE, 'edit');
-      const definition = requireDefinition(input?.chave);
-      if (definition.kind !== 'valor')
-        throw new ValidationError('wrong-kind', 'Este parâmetro é uma tabela de divisão.', { field: 'chave' });
-      let clientId = null;
-      if (definition.escopo === 'por-cliente') {
-        clientId = typeof input?.cliente === 'string' ? input.cliente : '';
-        if (!(await clients.getClient(clientId))) throw new ValidationError('invalid-client', 'Escolha o cliente.', { field: 'cliente' });
-      }
-
-      const valor = await parseValue(definition, input?.valor);
+      const { definition, clientId, valor, start, subject, beforeText, afterText } = await checkValue(input);
       const reason = justification(input?.justificativa);
-      const scope = active(await store.listValues(definition.key)).filter((v) => (v.clienteId ?? null) === clientId);
-      const latest = latestOf(scope);
-      await assertStart(definition, input?.inicio, latest);
-      const start = input.inicio;
-      const clientName = clientId ? (await clients.getClient(clientId)).shortName : null;
-      const subject = `${definition.label}${clientName ? ` — ${clientName}` : ''}`;
-      const before = latest ? { [subject]: `${await display(definition, latest.valor)} (desde ${monthLabel(latest.inicio)})` } : null;
-      const after = { [subject]: `${await display(definition, valor)} (desde ${monthLabel(start)})`, Justificativa: reason };
+      const before = beforeText ? { [subject]: beforeText } : null;
+      const after = { [subject]: afterText, Justificativa: reason };
       const id = newId();
       return write(
         identity,
@@ -470,6 +490,81 @@ export function createParametersService({
      * E9.4 (carga do SIGA, DA-82): a nova vigência global de `key` pode começar em `start`? Devolve a mensagem do problema
      * (a mesma da tela) ou null. Só leitura: a prévia avisa antes do pedido, e a aprovação confere de novo.
      */
+    /**
+     * E9.5: várias vigências novas de VALORES (globais ou por cliente) num pedido só, a partir do mesmo mês. Cada item passa
+     * pelas MESMAS conferências da tela do parâmetro (checkValue); aprovado, cada um é aplicado por proposeValue, com a trilha
+     * de cada parâmetro ligada ao pedido. Tabelas de divisão continuam no detalhe do parâmetro (são um conjunto).
+     */
+    async proposeBatch(identity, input, correlationId, { approval } = {}) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const raw = Array.isArray(input?.itens) ? input.itens : [];
+      if (raw.length === 0) throw new ValidationError('empty-batch', 'Mude pelo menos um valor antes de enviar.', { field: 'itens' });
+      if (raw.length > MAX_BATCH) {
+        throw new ValidationError('too-many', `Um pedido em lote tem no máximo ${MAX_BATCH} alterações.`, { field: 'itens' });
+      }
+
+      const reason = justification(input?.justificativa);
+      const before = {};
+      const after = {};
+      const itens = [];
+      const seen = new Set();
+      for (const [index, item] of raw.entries()) {
+        const field = `itens.${index}`;
+        const label = DEFINITION_BY_KEY.get(item?.chave)?.label ?? 'Parâmetro';
+        const entry = {
+          chave: item?.chave,
+          valor: item?.valor,
+          inicio: item?.inicio ?? input?.inicio,
+          ...(item?.cliente ? { cliente: item.cliente } : {}),
+        };
+        let checked;
+        try {
+          checked = await checkValue(entry);
+        } catch (error) {
+          if (error instanceof NotFoundError) throw new ValidationError('unknown-parameter', 'Parâmetro desconhecido no lote.', { field });
+          if (error instanceof ValidationError) {
+            throw new ValidationError(error.code, `${label}: ${error.message}`, { field, index, campo: error.details.field ?? null });
+          }
+
+          throw error;
+        }
+
+        const key = `${checked.definition.key}:${checked.clientId ?? '-'}`;
+        if (seen.has(key)) throw new ValidationError('duplicate', `${label}: aparece duas vezes no lote.`, { field, index });
+        seen.add(key);
+        if (checked.beforeText) before[checked.subject] = checked.beforeText;
+        after[checked.subject] = checked.afterText;
+        itens.push(entry);
+      }
+
+      after.Justificativa = reason;
+      const label = `Parâmetros em lote: ${itens.length} ${itens.length === 1 ? 'alteração' : 'alterações'}`;
+      return write(
+        identity,
+        {
+          operation: 'update',
+          entityType: 'parameter',
+          entityId: 'lote',
+          correlationId,
+          approval,
+          proposal: {
+            label,
+            // Um lote pendente por vez: o segundo espera a decisão do primeiro (cada item é conferido de novo ao aplicar).
+            lockKey: 'parameter-batch',
+            before: Object.keys(before).length ? before : null,
+            after,
+            routing: ROUTING,
+            replay: { action: 'proposeBatch', args: { input: { itens, justificativa: reason } } },
+          },
+        },
+        async () => {
+          // Aprovado: cada item pelo caso de uso de um parâmetro (as mesmas conferências, de novo, na transação do pedido).
+          for (const entry of itens) await service.proposeValue(identity, { ...entry, justificativa: reason }, correlationId, { approval });
+          return { before, after, result: { id: 'lote' } };
+        },
+      );
+    },
+
     async startProblem(key, start) {
       const definition = requireDefinition(key);
       const scope =
@@ -498,6 +593,7 @@ export function createParametersService({
       return active(await store.listDistributions(key)).find((t) => covers(t, month))?.itens ?? null;
     },
   });
+  return service;
 }
 
 /** Executor da fila: reaplica a vigência aprovada como quem pediu. */
@@ -508,5 +604,6 @@ export const parametersExecutor = (service) => (request, approval) => {
   if (action === 'proposeValue') return service.proposeValue(identity, args.input, request.correlationId, options);
   if (action === 'proposeDistribution') return service.proposeDistribution(identity, args.input, request.correlationId, options);
   if (action === 'cancelVigencia') return service.cancelVigencia(identity, args.input, request.correlationId, options);
+  if (action === 'proposeBatch') return service.proposeBatch(identity, args.input, request.correlationId, options);
   throw new TypeError(`Ação desconhecida na fila: ${action}`);
 };
