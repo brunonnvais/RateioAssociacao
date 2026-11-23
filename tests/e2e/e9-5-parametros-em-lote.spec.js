@@ -56,7 +56,7 @@ test('lote: filtro → dois valores → "de → para" → erro na linha → um p
   await page.getByRole('button', { name: 'Revisar e enviar (um pedido)' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('li')).toHaveCount(2);
-  await expect(dialog).toContainText('Fonte do CM % de um mês novo: de Sem valor neste mês para Regra ALVO ± ajuste AC');
+  await expect(dialog).toContainText('Fonte do CM % de um mês novo: de sem valor para Regra ALVO ± ajuste AC');
   await dialog.getByRole('button', { name: 'Enviar para aprovação' }).click();
   await expect(prefix).toHaveAttribute('aria-invalid', 'true');
   await expect(prefix).toBeFocused();

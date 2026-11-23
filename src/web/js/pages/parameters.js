@@ -63,7 +63,7 @@ const fold = (text) =>
     .toLowerCase();
 /** O valor guardado como o campo mostra (número em pt-BR; opção e cliente pelo valor do select). */
 const editText = (item) => {
-  const raw = item.vigente?.valor ?? '';
+  const raw = item.ultima?.valor ?? '';
   return raw !== '' && NUMERIC.has(item.tipo) ? formatarNumeroPtBr(raw) : raw;
 };
 
@@ -88,6 +88,7 @@ export function parametersPage({ takeFlash, navigate }) {
   let rows = [];
   let editing = false;
   let clients = [];
+  let clientsFailed = false;
   let lastBody = null;
 
   function applyFilter() {
@@ -105,8 +106,8 @@ export function parametersPage({ takeFlash, navigate }) {
 
   function control(item, index) {
     const id = `pf-lote-${index}`;
-    if (item.tipo === 'opcao') return select(id, item.opcoes, item.vigente?.valor ?? '', 'Escolha');
-    if (item.tipo === 'cliente') return select(id, clients, item.vigente?.valor ?? '', 'Escolha o cliente');
+    if (item.tipo === 'opcao') return select(id, item.opcoes, item.ultima?.valor ?? '', 'Escolha');
+    if (item.tipo === 'cliente') return select(id, clients, item.ultima?.valor ?? '', 'Escolha o cliente');
     const input = el('input', { id, type: 'text', inputmode: NUMERIC.has(item.tipo) ? 'decimal' : 'text', value: editText(item) });
     return input;
   }
@@ -145,7 +146,8 @@ export function parametersPage({ takeFlash, navigate }) {
       ]);
       for (const item of items) {
         const position = index++;
-        const editable = editing && batchable(item);
+        // Revisão, B3: sem a lista de clientes, o parâmetro do tipo cliente fica na tela dele.
+        const editable = editing && batchable(item) && !(item.tipo === 'cliente' && clientsFailed);
         const input = editable ? control(item, position) : null;
         const error = editable ? el('p', { class: 'pf-field-error', id: `pf-lote-${position}-erro`, hidden: '' }) : null;
         if (input) {
@@ -253,9 +255,14 @@ export function parametersPage({ takeFlash, navigate }) {
     if (clients.length === 0 && lastBody?.itens.some((item) => item.tipo === 'cliente')) {
       const answer = await requestJson('GET', '/api/clientes/opcoes');
       clients = answer.status === 200 ? answer.body.itens.map((c) => ({ valor: c.id, rotulo: c.nome })) : [];
+      clientsFailed = answer.status !== 200;
+      if (clientsFailed) status.error('Não foi possível carregar os clientes: os parâmetros do tipo cliente ficam na tela de cada um.');
     }
 
     editing = true;
+    // Revisão, M3: trocar o mês da lista no meio da edição apagaria o que foi digitado; o mês fica travado até enviar ou cancelar.
+    month.disabled = true;
+    show.disabled = true;
     editButton.hidden = true;
     batchPanel.hidden = false;
     batchStart.value = batchStart.value || month.value;
@@ -265,6 +272,8 @@ export function parametersPage({ takeFlash, navigate }) {
 
   cancel.addEventListener('click', () => {
     editing = false;
+    month.disabled = false;
+    show.disabled = false;
     batchPanel.hidden = true;
     editButton.hidden = !lastBody?.podeEditar;
     status.clear();
@@ -283,7 +292,14 @@ export function parametersPage({ takeFlash, navigate }) {
 
     reviewList.replaceChildren(
       ...pending.map((entry) =>
-        el('li', {}, [el('strong', {}, [entry.item.rotulo]), ': de ', currentText(entry.item), ' para ', el('strong', {}, [shown(entry)])]),
+        el('li', {}, [
+          el('strong', {}, [entry.item.rotulo]),
+          ': de ',
+          // Revisão, M4: o "de" é a última vigência (o mesmo que o aprovador vê), não o valor do mês da lista.
+          entry.item.ultima ? `${entry.item.ultima.texto} (desde ${monthText(entry.item.ultima.inicio)})` : 'sem valor',
+          ' para ',
+          el('strong', {}, [shown(entry)]),
+        ]),
       ),
     );
     reviewMessage.replaceChildren();
@@ -322,8 +338,10 @@ export function parametersPage({ takeFlash, navigate }) {
     const entry = match ? pending[Number(match[1])] : null;
     if (entry) {
       dialog.close();
-      for (const section of list.querySelectorAll('section')) section.hidden = false;
-      entry.row.hidden = false;
+      // Revisão, B5: limpa o filtro para a linha com erro aparecer junto com as outras.
+      rateioFilter.value = '';
+      search.value = '';
+      applyFilter();
       entry.error.textContent = body.error;
       entry.error.hidden = false;
       entry.control.setAttribute('aria-invalid', 'true');

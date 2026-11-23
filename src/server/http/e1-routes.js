@@ -180,6 +180,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
         ...definitionBody(item.definition),
         rateioRotulo: item.rateioLabel,
         vigente: item.vigente,
+        ultima: item.ultima ?? null, // E9.5 (revisão, M4)
         papel: item.papel ?? null,
       })),
     });

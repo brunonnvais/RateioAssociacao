@@ -94,6 +94,7 @@ export async function createE1World({
     clients: registryStore,
     competences,
     newId: sequentialIds('par'),
+    pendingByLock: (lockKey) => env.approvalStore.findPendingByLock(lockKey),
   });
   approvals.registerExecutor('parameters', parametersExecutor(parameters));
   // E2: cadastros do G3, pela mesma fila (aprovação de cadastro).
