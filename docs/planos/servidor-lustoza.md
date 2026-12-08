@@ -1,0 +1,175 @@
+# Homologação do Pulso no servidor da Lustoza (CT105)
+
+Plano de 08/12/2026. **Etapa 1: levantamento e plano.** Até a aprovação deste plano, nada é instalado nem mudado no CT105 nem
+na homologação atual da estação (8543).
+
+- **Branch:** `deploy/servidor-lustoza`, a partir da `main` (`f9785d0`). O código do app é o da `checkpoint/e9.5-approved`, a
+  versão no ar na 8543. Depois de `f9785d0` só entraram documentos.
+- **Modelo:** a publicação do PeopleFlow no CT101 (Node + MySQL 8.4, em 02/12/2026), que seguiu a do Cadence no CT100. Os
+  scripts são **copiados e adaptados** para o repositório do Pulso. Nada é lido ou executado a partir do repositório do
+  PeopleFlow, e nada é instalado no CT100, no CT101 ou no CT104.
+- **Por quê:** a 8543 roda na estação do Bruno. O endereço muda quando o IP muda (10.100.2.52 → 10.100.2.40 em 01/12), e o
+  sistema só responde com a estação ligada.
+
+## 1. O servidor
+
+| | |
+|---|---|
+| Container | **CT105 "pulso"** (marca `hmg`), Ubuntu, sem privilégios, no Proxmox da Lustoza |
+| Endereço | `10.108.0.8` (rede da Lustoza), alcançado **pela VPN da Lustoza** |
+| Recursos | 1 CPU, 1 GB de memória, 512 MB de swap, 14,66 GB de disco |
+| Acesso de administração | `ssh pulso-hmg`, configurado no `~/.ssh/config` com o usuário `deploy` e a chave **dedicada** `~/.ssh/id_ed25519_pulso` (não é a do Cadence nem a do PeopleFlow) |
+| Chave do servidor | ED25519 `SHA256:1X8jCkChx5yJdmRdu7SnGcmvY682rSnLQTHTS6f5ogk` |
+
+**Medido em 08/12, pela VPN:**
+- A porta 22 responde.
+- O usuário `deploy` foi criado pelo Console, mas a chave ainda não está no `authorized_keys`.
+- Dependem do login, e por isso ainda não foram medidos: a versão do Ubuntu, a memória e o disco livres, e as saídas para a
+  internet.
+
+## 2. Como fica montado (sem Docker, como o PeopleFlow)
+
+```
+/opt/pulso/
+  app/              a aplicação (Node 24): é o que o systemd executa
+  app.anterior/     a versão de antes
+  releases/         os 3 pacotes mais novos, cada um com o .sha256 ao lado
+  segredos/         backup_key e backup.cnf (root, 700)
+  .env              configuração e senhas do app (dono pulso, 600)
+  .env.migracao     senha da conta das migrações (root, 600; o app não lê)
+  VERSAO            versão e commit no ar
+  instalar.sh  backup.sh  restaurar.sh  conferir-banco.sh  medir-recursos.sh  listar-backups.sh
+/var/backups/pulso/  cópias cifradas (root, 700), as 14 mais novas
+```
+
+| Serviço | O quê |
+|---|---|
+| `pulso.service` | a aplicação, com o usuário `pulso` (sem shell), escutando em `0.0.0.0:5190` (`PULSO_BIND_HOST`). Teto de memória: 480 MB; heap do Node: 256 MB |
+| `mysql.service` | MySQL **8.4 LTS** (o mesmo ramo da 8543), só em `127.0.0.1`, com fuso `+00:00` |
+| `cron` | a cópia de segurança, todo dia às 02:00, em Brasília |
+
+**Scripts em `deploy/servidor/`, adaptados do PeopleFlow:**
+
+| Script | Onde roda | Para quê |
+|---|---|---|
+| `montar-pacote.mjs` + `Dockerfile.pacote` | estação | monta o pacote a partir de uma **tag** (git archive), num container Linux sobre a mesma base fixa do `Dockerfile` (Node 24.22.1, Debian 12), com o motor do Prisma para OpenSSL 3; gera o `.sha256` |
+| `enviar.ps1` | estação | monta (ou reaproveita) o pacote, envia por `scp` e chama o `instalar.sh` |
+| `primeira-vez.sh` | CT105, com a senha do deploy | `chave-mysql.sh` → `preparar-servidor.sh` → (só com o MySQL respondendo) `.env` e segredos → `criar-banco.sh` → sudoers. Pode rodar de novo: pula o que já está feito |
+| `chave-mysql.sh` | CT105 | a chave da Oracle com a impressão digital fixa (`BCA4 3417 … 785C`, válida até 23/10/2027). Vencida ou diferente: **para** |
+| `preparar-servidor.sh` | CT105 | fuso de Brasília, MySQL 8.4, Node 24, o usuário `pulso`, as pastas, a unit do systemd e o cron |
+| `criar-banco.sh` | CT105, uma vez | o banco `pulso_homolog` e as **três** contas que a 8543 já usa (seção 5) |
+| `instalar.sh` | CT105 | confere o sha256, roda **só** `prisma migrate deploy` com a conta das migrações, troca a aplicação, sobe, confere `/api/ambiente` e guarda 3 pacotes |
+| `backup.sh` | CT105 (cron e à mão) | `mysqldump` → gzip → AES-256 (`openssl -pbkdf2 -iter 200000`), **o mesmo formato da 8543**; guarda as 14 mais novas |
+| `restaurar.sh` | CT105 | `testar` (banco temporário, apagado no fim) ou `carregar` (só em banco **vazio**, com o serviço parado e `--confirmo`) |
+| `conferir-banco.sh` | CT105, 8543 e MySQL descartável | contagem e sha256 por tabela e um sha256 geral; **nunca mostra dado** |
+| `medir-recursos.sh` | CT105 | memória, swap e disco, com aviso acima de 80% |
+| `listar-backups.sh` + `baixar-backups.ps1` | CT105 e estação | baixa as cópias para `C:\Users\bsnovais\pulso-backups\servidor\` e confere o sha256 |
+| `gerar-env-servidor.ps1` | estação | gera os segredos do CT105 em `~/.segredos/pulso-servidor/`, sem mostrar nenhum, e se recusa a sobrescrever |
+| `sudoers-deploy` | CT105 | o sudo curto do `deploy` |
+
+**Ajustes para 1 GB** (os mesmos do PeopleFlow, que tem pico medido de 28%):
+- MySQL: `innodb_buffer_pool_size=128M`, `performance_schema=OFF`, `max_connections=30`, `sort_buffer_size=2M`, sem log
+  binário. O `.cnf` vai com modo 644, senão o MySQL o ignora.
+- Nada é compilado no servidor.
+
+## 3. O que muda no código do Pulso
+
+**Nada no app.** `src/server/config.js` já aceita tudo o que o servidor precisa:
+- `PULSO_PUBLIC_ORIGIN=https://pulso.serbom.com.br`: a homologação já exige `https://`;
+- `PULSO_TRUST_PROXY=<IP do proxy do firewall>`;
+- `PULSO_BIND_HOST=0.0.0.0` e `PULSO_HTTP_PORT=5190`.
+
+**O que entra é só `deploy/servidor/`**, mais este plano e o runbook. O pacote Docker do TI (`deploy/pacote-ti/`) continua
+como está. Ele é o caminho da 8543 e de uma eventual instalação em servidor do TI da Serbom.
+
+**Segredos:** a 8543 gera os segredos dentro do volume. No CT105 eles saem do `gerar-env-servidor.ps1`:
+- **novos:** as senhas `pulso_app`, `pulso_migracao` e `pulso_backup`, e a assinatura da sessão (`PULSO_JWT_SECRET`). Por isso
+  todos entram de novo depois da mudança;
+- **trazido da 8543:** a `backup_key`. Sem ela, a cópia da 8543 não abre do outro lado. É lida do volume de segredos da 8543
+  por um container descartável, **direto para arquivo**, sem aparecer na tela;
+- **configuração da 8543 mantida:** `PULSO_HOMOLOG_AUTOAPROVACAO=1` (DA-83, homologação) e o logo padrão.
+
+## 4. Endereço, HTTPS e DNS
+
+1. **HTTPS** no **firewall da Lustoza** (Henrique), como no CT100 e no CT101: openresty, Let's Encrypt e HSTS. Ele repassa
+   para `http://10.108.0.8:5190`. O certificado é válido, então o aviso do navegador some.
+2. **DNS:** `pulso.serbom.com.br` como **CNAME para `lustoza-vpn.ddns.com.br`** (nunca o IP), em dois lugares: no Registro.br e
+   no AD interno (`SRVANG-AD01`, 192.168.1.5). Sem o interno, quem está na empresa não acessa.
+3. **Proteção:** continua a mesma da 8543. O login só aceita a origem exata, e qualquer outra recebe 403. Os limites de login
+   por IP passam a contar o IP de cada pessoa, graças ao `PULSO_TRUST_PROXY`. Na 8543 o Docker juntava todo mundo num IP só.
+4. **Administração:** pelo SSH. Conferência sem tela: `curl 127.0.0.1:5190/api/ambiente` por dentro do SSH.
+
+## 5. Usuários e permissões
+
+| Quem | Como |
+|---|---|
+| `root` | do Henrique. Não usamos |
+| `deploy` | login só pela chave `id_ed25519_pulso`. Sudo sem senha **só** para o que está em `sudoers-deploy`: instalar um pacote de `releases/`, cópia, restauração de teste, conferência, medição e os verbos do serviço. Para o resto, inclusive `restaurar.sh carregar` e `criar-banco.sh`, o Bruno digita a senha |
+| `pulso` | usuário de sistema, sem shell. Roda a aplicação. Dono do `.env` |
+| MySQL `pulso_app@localhost` | só SELECT, INSERT, UPDATE e DELETE no `pulso_homolog`. Não consegue apagar a trilha nem os gatilhos (como na 8543) |
+| MySQL `pulso_migracao@localhost` | DDL no `pulso_homolog`, usada só pelo `instalar.sh` |
+| MySQL `pulso_backup@localhost` | leitura do `pulso_homolog` e o banco temporário `pulso_homolog_restauracao` |
+
+## 6. Mudança dos dados da 8543 para o CT105 (o Bruno decidiu levar a base atual)
+
+**Pré-requisitos:**
+- o CT105 preparado, com o `pulso_homolog` só com as tabelas das migrações;
+- os segredos enviados e o pacote da `checkpoint/e9.5-approved` montado;
+- o firewall e o DNS prontos.
+
+| # | Onde | O quê | Prova (só totais) |
+|---|---|---|---|
+| 1 | 8543 | sem uso nos 10 minutos anteriores (duas leituras do `conferir-banco.sh`, com 10 min de intervalo, iguais) | sha256 geral **A** |
+| 2 | 8543 | cópia **antes** (`copia-agora`) e teste de restauração | nome do arquivo e restauração OK |
+| 3 | estação | restaurar a mesma cópia num MySQL 8.4 descartável, `conferir-banco.sh`, e **apagar** o descartável | sha256 igual a **A** |
+| 4 | CT105 | `scp` da cópia para `/tmp`, `sha256sum` dos dois lados | sha256 igual |
+| 5 | CT105 | `restaurar.sh testar` e, com o serviço parado, `restaurar.sh carregar <cópia> --confirmo` (o Bruno digita a senha) | sha256 geral igual a **A** |
+| 6 | CT105 | `instalar.sh` do pacote e9.5: "No pending migrations"; o serviço sobe | `/api/ambiente` com `checkpoint-e9.5-approved` |
+| 7 | CT105 | cópia **depois** e `baixar-backups.ps1` | sha256 igual nos dois lados |
+| 8 | Bruno | telas pelo endereço público: login, Painel, um rateio, Aprovações e o PDF | ok do Bruno |
+| 9 | Bruno | **aceite** ou **volta** | — |
+
+**Regras:**
+- **Nada digitado no banco.** O dado só entra pela restauração da cópia.
+- **Nenhum dado real** no relatório nem no Git: só totais e sha256.
+- **A 8543 fica no ar, sem uso, intacta**, até o aceite do CT105. Depois, é desligada sem apagar volume nem cópia. Se o CT105
+  for recusado, volta-se para a 8543.
+- **Os usuários entram de novo**, porque a sessão é nova e o endereço muda. O Guia do Pedro passa a ter
+  `https://pulso.serbom.com.br`, sem o aviso de certificado.
+- **A janela é do Bruno.** Tempo estimado: 1 hora, com reserva de 1 h 30.
+
+## 7. Ensaio antes do CT105 (estação, dados fictícios)
+
+Num Ubuntu 24.04 descartável com Node 24, MySQL 8.4 e o `.cnf` do servidor:
+- as migrações num banco vazio, e na segunda rodada "No pending migrations";
+- os gatilhos da trilha funcionando;
+- `/api/ambiente` 200, login de outra origem 403;
+- memória em repouso;
+- cópia → restauração de teste → carga com o mesmo sha256;
+- recusa da carga sem `--confirmo`, com o banco cheio ou com a cópia alterada;
+- uma cópia gerada pela **imagem da 8543** restaurada no ensaio, para provar que o formato é o mesmo.
+
+Tudo apagado no fim. Nenhum outro volume da máquina é tocado.
+
+## 8. Pedidos
+
+**Henrique (Lustoza):**
+- proxy HTTPS de `pulso.serbom.com.br` para `http://10.108.0.8:5190`, com Let's Encrypt e HSTS;
+- a porta 5190 aberta só para o firewall e para a VPN;
+- as saídas do CT105 para `repo.mysql.com`, `deb.nodesource.com` e o espelho do Ubuntu. O Pulso não manda e-mail, então a 587
+  não é necessária;
+- o IP do proxy como o CT105 o vê. Ou conferimos com `ss` no primeiro acesso, como no PeopleFlow.
+
+**DNS:** o CNAME `pulso.serbom.com.br → lustoza-vpn.ddns.com.br` no Registro.br e no `SRVANG-AD01`.
+
+**Bruno:** a chave pública no `authorized_keys` do `deploy`, a senha do `deploy` nos passos marcados, a janela da mudança e o
+aceite.
+
+## 9. Entregas e aprovação
+
+1. **Este plano**: aprovação do Bruno.
+2. **Scripts e ensaio** (seção 7), com `npm run ci` verde, revisão independente e a Trilha de Validação curta em
+   `docs/auditoria/servidor-lustoza.md`.
+3. **Primeira vez no CT105:** pacote instalado, banco só com as migrações, firewall e DNS conferidos.
+4. **Mudança dos dados** (seção 6), na janela que o Bruno marcar.
+5. **Aceite** → merge na `main`, tag `checkpoint/servidor-lustoza-approved`, e o Guia do Pedro com o endereço novo.
