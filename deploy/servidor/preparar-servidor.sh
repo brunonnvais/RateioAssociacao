@@ -16,9 +16,12 @@ APP_DIR=/opt/pulso
 USUARIO=pulso
 BACKUPS=/var/backups/pulso
 AQUI=$(cd "$(dirname "$0")" && pwd)
-# Versões fixas (política do projeto: versão exata, publicada há pelo menos 2 semanas). O mesmo ramo da 8543 (MySQL 8.4.11)
-# e da imagem do pacote (Node 24.22.1). Se o repositório não tiver mais a versão, o apt para aqui e o pino é atualizado por nós.
-MYSQL_VERSAO=8.4.11-1ubuntu24.04
+# Versões fixas (política do projeto: versão exata, publicada há pelo menos 2 semanas). Se o repositório não tiver mais a
+# versão, o apt para aqui e nós atualizamos o pino.
+# - MySQL: o mesmo ramo LTS da 8543 (8.4). O repositório da Oracle só mantém a mais nova do ramo: em 08/12/2026, era a
+#   8.4.13.1, publicada em 15/10/2026. A 8543 roda a 8.4.11, da mesma linha LTS, e o dump é compatível (ensaiado).
+# - Node: o mesmo da imagem do pacote (24.22.1).
+MYSQL_VERSAO=8.4.13.1-1ubuntu24.04
 NODE_VERSAO=24.22.1-1nodesource1
 
 [[ $EUID -eq 0 ]] || { echo "Rode com sudo." >&2; exit 1; }

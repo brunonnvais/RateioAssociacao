@@ -155,6 +155,27 @@ Num Ubuntu 24.04 descartável com Node 24, MySQL 8.4 e o `.cnf` do servidor:
 
 Tudo apagado no fim. Nenhum outro volume da máquina é tocado.
 
+**Feito em 08/12/2026.** Ubuntu 24.04 com systemd, em container descartável; segredos e dados fictícios. Pacote
+`pulso-20261208-185359-395bd56` montado da `checkpoint/e9.5-approved` (94 MB, motor do Prisma `debian-openssl-3.0.x`).
+
+| Item | Resultado |
+|---|---|
+| `primeira-vez.sh` | Parou na 1ª rodada, como devia: o repositório da Oracle só tem o MySQL **8.4.13.1** (publicado em 15/10/2026), e o pino era 8.4.11. Com o pino trocado, rodou até o fim; a 3ª rodada não refez nada. Recusou segredos com `\r`, que vieram do `openssl` do Windows no ensaio (o `gerar-env-servidor.ps1` grava só `\n`) |
+| MySQL | 8.4.13; fuso `+00:00`; `performance_schema` OFF; 30 conexões; sem log binário; 128 MB de buffer |
+| Node | v24.22.1 (fixo) |
+| `instalar.sh` pelo `deploy`, com o sudo curto | sha256 conferido; as 24 migrações com a conta `pulso_migracao`; `/api/ambiente` = `checkpoint-e9.5-approved`, autoaprovação ligada. 2ª instalação: "No pending migrations" |
+| Memória em repouso | Pulso 48 MB, MySQL 150–189 MB. Teto do serviço: 380/480 MB |
+| Sudo curto | Sem senha, o `deploy` não roda o `criar-banco.sh` nem o `restaurar.sh carregar` e não lê o `.env` |
+| Origem | Login vindo de `http://10.108.0.8:5190`: **403**. Vindo do endereço público, com credencial fictícia: **401** |
+| Trilha, com a conta do app | INSERT ok; UPDATE e DELETE barrados pelo gatilho; DROP, ALTER e TRUNCATE negados |
+| Cópia → restauração de teste | `.hmac` gravado; sha256 geral igual ao do banco em uso |
+| Recusas | Sem `--confirmo`, com o serviço no ar, com o banco com dado (1 linha na trilha), cópia alterada (HMAC), sem `.hmac` e sem `--sha256`, e `--sha256` errado. Nas seis, o banco não mudou |
+| **Cópia da 8543 → CT105** | Cópia feita pelo **próprio `copia-seguranca.sh` da 8543** num MySQL **8.4.11** (44 tabelas, 26 linhas, `04b5e2ce…`). Transferida com o mesmo sha256. Teste e carga com `--sha256 --recriar-instalado` sobre o banco recém-instalado: `04b5e2ce…`, **igual**. Os 6 gatilhos voltaram e barram o UPDATE; data e hora (`2026-11-30 23:59:59`) e acentos preservados |
+| Limpeza | Os 2 containers, a imagem do ensaio e os segredos fictícios foram apagados. A 8543, o `pulso-mysql` e os outros projetos não foram tocados |
+
+**Para conferir no CT105:** no container de ensaio, o `deploy` não consegue rodar `systemctl is-active pulso` sem sudo,
+porque não há D-Bus. No Ubuntu normal do CT105, isso funciona.
+
 ## 8. Pedidos
 
 **Henrique (Lustoza):**

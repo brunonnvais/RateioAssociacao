@@ -76,7 +76,7 @@ systemctl start pulso
 
 echo "== 5/5 Conferindo =="
 for _ in $(seq 1 30); do
-  if curl -fsS -o /dev/null "http://127.0.0.1:$PORTA/health/live"; then
+  if curl -fs -o /dev/null "http://127.0.0.1:$PORTA/health/live"; then
     echo "No ar: /health/live respondeu. /api/ambiente: $(curl -fsS "http://127.0.0.1:$PORTA/api/ambiente")"
     systemctl --no-pager --lines=0 status pulso | head -4
     # Só os 3 pacotes mais novos ficam (o que acabou de subir é um deles).
