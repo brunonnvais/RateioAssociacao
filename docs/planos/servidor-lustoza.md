@@ -79,7 +79,7 @@ na homologação atual da estação (8543).
 ## 3. O que muda no código do Pulso
 
 **Nada no app.** `src/server/config.js` já aceita tudo o que o servidor precisa:
-- `PULSO_PUBLIC_ORIGIN=https://pulso.serbom.com.br`: a homologação já exige `https://`;
+- `PULSO_PUBLIC_ORIGIN=https://pulso.gruposerbom.com.br`: a homologação já exige `https://`;
 - `PULSO_TRUST_PROXY=<IP do proxy do firewall>`;
 - `PULSO_BIND_HOST=0.0.0.0` e `PULSO_HTTP_PORT=5190`.
 
@@ -97,7 +97,7 @@ como está. Ele é o caminho da 8543 e de uma eventual instalação em servidor 
 
 1. **HTTPS** no **firewall da Lustoza** (Henrique), como no CT100 e no CT101: openresty, Let's Encrypt e HSTS. Ele repassa
    para `http://10.108.0.8:5190`. O certificado é válido, então o aviso do navegador some.
-2. **DNS:** `pulso.serbom.com.br` como **CNAME para `lustoza-vpn.ddns.com.br`** (nunca o IP), em dois lugares: no Registro.br e
+2. **DNS:** `pulso.gruposerbom.com.br` como **CNAME para `lustoza-vpn.ddns.com.br`** (nunca o IP), em dois lugares: no Registro.br e
    no AD interno (`SRVANG-AD01`, 192.168.1.5). Sem o interno, quem está na empresa não acessa.
 3. **Proteção:** continua a mesma da 8543. O login só aceita a origem exata, e qualquer outra recebe 403. Os limites de login
    por IP passam a contar o IP de cada pessoa, graças ao `PULSO_TRUST_PROXY`. Na 8543 o Docker juntava todo mundo num IP só.
@@ -139,7 +139,7 @@ como está. Ele é o caminho da 8543 e de uma eventual instalação em servidor 
 - **A 8543 fica no ar, sem uso, intacta**, até o aceite do CT105. Depois, é desligada sem apagar volume nem cópia. Se o CT105
   for recusado, volta-se para a 8543.
 - **Os usuários entram de novo**, porque a sessão é nova e o endereço muda. O Guia do Pedro passa a ter
-  `https://pulso.serbom.com.br`, sem o aviso de certificado.
+  `https://pulso.gruposerbom.com.br`, sem o aviso de certificado.
 - **A janela é do Bruno.** Tempo estimado: 1 hora, com reserva de 1 h 30.
 
 ## 7. Ensaio antes do CT105 (estação, dados fictícios)
@@ -158,13 +158,13 @@ Tudo apagado no fim. Nenhum outro volume da máquina é tocado.
 ## 8. Pedidos
 
 **Henrique (Lustoza):**
-- proxy HTTPS de `pulso.serbom.com.br` para `http://10.108.0.8:5190`, com Let's Encrypt e HSTS;
+- proxy HTTPS de `pulso.gruposerbom.com.br` para `http://10.108.0.8:5190`, com Let's Encrypt e HSTS;
 - a porta 5190 aberta só para o firewall e para a VPN;
 - as saídas do CT105 para `repo.mysql.com`, `deb.nodesource.com` e o espelho do Ubuntu. O Pulso não manda e-mail, então a 587
   não é necessária;
 - o IP do proxy como o CT105 o vê. Ou conferimos com `ss` no primeiro acesso, como no PeopleFlow.
 
-**DNS:** o CNAME `pulso.serbom.com.br → lustoza-vpn.ddns.com.br` no Registro.br e no `SRVANG-AD01`.
+**DNS:** o CNAME `pulso.gruposerbom.com.br → lustoza-vpn.ddns.com.br` no Registro.br e no `SRVANG-AD01`.
 
 **Bruno:** a chave pública no `authorized_keys` do `deploy`, a senha do `deploy` nos passos marcados, a janela da mudança e o
 aceite.
