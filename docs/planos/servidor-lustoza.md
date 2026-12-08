@@ -22,10 +22,14 @@ na homologação atual da estação (8543).
 | Chave do servidor | ED25519 `SHA256:1X8jCkChx5yJdmRdu7SnGcmvY682rSnLQTHTS6f5ogk` |
 
 **Medido em 08/12, pela VPN:**
-- A porta 22 responde.
-- O usuário `deploy` foi criado pelo Console, mas a chave ainda não está no `authorized_keys`.
-- Dependem do login, e por isso ainda não foram medidos: a versão do Ubuntu, a memória e o disco livres, e as saídas para a
-  internet.
+- **Acesso:** `ssh pulso-hmg` entra. O `deploy` está no grupo `sudo`, e a chave foi enviada pelo PowerShell da estação com a
+  senha do `deploy`.
+- **Sistema:** Ubuntu 24.04 LTS, 1 CPU, 1024 MB de memória (49 MB em uso), 512 MB de swap, disco de 15 GB (5% usado). Fuso
+  ainda `Etc/UTC`.
+- **Já instalado:** nada do Pulso. Não há `node`, `mysql`, `docker` nem `curl`; há `wget` e `openssl`. Portas abertas: só a 22
+  e o correio local (25, em `127.0.0.1`).
+- **Saídas para a internet:** `repo.mysql.com`, `deb.nodesource.com`, `archive.ubuntu.com`, `security.ubuntu.com` e
+  `keyserver.ubuntu.com`, todos com as portas 80 e 443 abertas.
 
 ## 2. Como fica montado (sem Docker, como o PeopleFlow)
 
