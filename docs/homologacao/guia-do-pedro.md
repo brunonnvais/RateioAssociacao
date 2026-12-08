@@ -51,15 +51,14 @@ Cada item abaixo responde a algo do seu parecer. A última coluna diz onde ver.
 
 ## 4. Primeiro acesso
 
-1. Abra o **Microsoft Edge** ou o **Google Chrome** e digite o endereço: **https://10.100.2.52:8543**
-2. Vai aparecer um aviso de que a conexão não é particular (ou "não é segura"). É esperado: o certificado da homologação é provisório. Na produção entra o certificado da empresa. Clique em **Avançado** e depois em **Continuar para 10.100.2.52 (não seguro)**.
-3. Confira a faixa laranja no alto: **HOMOLOGAÇÃO — ambiente de teste**.
-4. Em **Usuário**, digite o seu e-mail corporativo. Em **Senha**, a senha provisória que o Bruno passou.
-5. Clique em **Acessar**.
-6. O sistema pede para **trocar a senha** antes de qualquer outra coisa. A senha nova precisa ter pelo menos 12 caracteres, com letra maiúscula, letra minúscula, número e símbolo (por exemplo: ! # -).
-7. Pronto: você entra na tela inicial.
+1. Abra o **Microsoft Edge** ou o **Google Chrome** e digite o endereço: **https://pulso.gruposerbom.com.br**
+2. Confira a faixa laranja no alto: **HOMOLOGAÇÃO — ambiente de teste**.
+3. Em **Usuário**, digite o seu e-mail corporativo. Em **Senha**, a senha provisória que o Bruno passou.
+4. Clique em **Acessar**.
+5. O sistema pede para **trocar a senha** antes de qualquer outra coisa. A senha nova precisa ter pelo menos 12 caracteres, com letra maiúscula, letra minúscula, número e símbolo (por exemplo: ! # -).
+6. Pronto: você entra na tela inicial.
 
-**A senha provisória vale 24 horas.** Se passar do prazo, peça uma nova ao Bruno. Se o endereço não abrir, confira se você está na rede da empresa (não na VPN de casa) e avise o Bruno.
+**A senha provisória vale 24 horas.** Se passar do prazo, peça uma nova ao Bruno. O endereço abre de dentro e de fora da empresa, com o cadeado normal do navegador (sem aviso de segurança). Se não abrir, avise o Bruno.
 
 ![Tela de entrada, com a faixa da homologação](guia-do-pedro/01-login.png)
 
@@ -284,11 +283,10 @@ Faça os testes **na ordem**: cada um usa o que o anterior deixou pronto. Em cad
 
 **Passos:**
 
-1. Abra https://10.100.2.52:8543 no Edge ou no Chrome.
-2. No aviso de conexão, clique em **Avançado** e em **Continuar para 10.100.2.52 (não seguro)**.
-3. Digite o seu e-mail corporativo e a senha provisória e clique em **Acessar**.
-4. Troque a senha (12 caracteres ou mais, com maiúscula, minúscula, número e símbolo).
-5. Clique em **Sair** e entre de novo com a senha nova.
+1. Abra https://pulso.gruposerbom.com.br no Edge ou no Chrome.
+2. Digite o seu e-mail corporativo e a senha provisória e clique em **Acessar**.
+3. Troque a senha (12 caracteres ou mais, com maiúscula, minúscula, número e símbolo).
+4. Clique em **Sair** e entre de novo com a senha nova.
 
 **Resultado esperado:**
 
@@ -792,4 +790,4 @@ Resposta:
 
 # Nota sobre a versão
 
-Este guia descreve a versão checkpoint-e9.5-approved do Pulso, instalada na homologação em 23/11/2026. A faixa laranja no alto da tela mostra a versão instalada.
+Este guia descreve a versão checkpoint-e9.5-approved do Pulso, instalada na homologação em 23/11/2026. Em 08/12/2026, a homologação foi para um servidor próprio, no endereço https://pulso.gruposerbom.com.br, com os mesmos dados e a mesma versão. A faixa laranja no alto da tela mostra a versão instalada.
