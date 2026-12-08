@@ -184,6 +184,21 @@ Tudo apagado no fim. Nenhum outro volume da máquina é tocado.
   `PULSO_TRUST_PROXY`, com `PULSO_LOGIN_LIMITE_POR_IP=30`, como na 8543. A troca no `.env` do servidor pede a senha do
   deploy; a cópia local dos segredos já está atualizada.
 
+**Mudança dos dados, 08/12/2026, 16h42–16h57** (só totais):
+
+| Passo | Resultado |
+|---|---|
+| 1. Sem uso na 8543 | Duas leituras (16h42 e 16h52) com a conta do app, em sessão READ ONLY, iguais: 44 tabelas, 254 linhas, `840536ae…` (**A**) |
+| 2. Cópia antes (8543) | `pulso_homolog-20261208-165258` (`62f4805f…`); o teste de restauração da 8543 deu OK, com 254 = 254 |
+| 3. Conferência | MySQL 8.4.11 descartável na estação: `840536ae…`, igual tabela a tabela; descartável apagado |
+| 4. Transferência | O mesmo sha256 `62f4805f…` nos dois lados |
+| 5. Carga (o Bruno, com a senha: `carga-mudanca.sh`) | Restauração de teste no CT105 com `840536ae…`; carga sobre o banco recém-instalado com `840536ae…`, **igual a A**; proxy `10.210.0.4` e limite de login por IP 30 ajustados |
+| 6. Subida | O serviço no ar; pelo endereço público, 200, certificado válido, `checkpoint-e9.5-approved` |
+| 7. Cópia depois | `pulso_homolog-20261208-165735-depois-mudanca` (`d48919ec…`), baixada para `C:\Users\bsnovais\pulso-backups\servidor\` com o sha256 conferido |
+| Memória | 23% (Pulso 46 MB, MySQL 176 MB) |
+
+A 8543 continua no ar e intacta, sem uso, até o aceite do Bruno. A cópia transferida foi apagada do `/tmp` do CT105.
+
 **Para conferir no CT105:** no container de ensaio, o `deploy` não consegue rodar `systemctl is-active pulso` sem sudo,
 porque não há D-Bus. No Ubuntu normal do CT105, isso funciona.
 
