@@ -173,6 +173,17 @@ Tudo apagado no fim. Nenhum outro volume da máquina é tocado.
 | **Cópia da 8543 → CT105** | Cópia feita pelo **próprio `copia-seguranca.sh` da 8543** num MySQL **8.4.11** (44 tabelas, 26 linhas, `04b5e2ce…`). Transferida com o mesmo sha256. Teste e carga com `--sha256 --recriar-instalado` sobre o banco recém-instalado: `04b5e2ce…`, **igual**. Os 6 gatilhos voltaram e barram o UPDATE; data e hora (`2026-11-30 23:59:59`) e acentos preservados |
 | Limpeza | Os 2 containers, a imagem do ensaio e os segredos fictícios foram apagados. A 8543, o `pulso-mysql` e os outros projetos não foram tocados |
 
+**CT105, 08/12/2026:**
+- 16h39: `primeira-vez.sh` rodado pelo Bruno, com a senha do deploy, até o fim. MySQL 8.4.13, Node 24.22.1, fuso de
+  Brasília, segredos no lugar e sudo curto instalado.
+- 16h40: `enviar.ps1` instalou o pacote `pulso-20261208-185359-395bd56`, com as 24 migrações. O banco ficou só com a
+  instalação. Memória: 21% (Pulso 52 MB, MySQL 153 MB).
+- Pelo endereço público: `https://pulso.gruposerbom.com.br/health/live` responde 200 com certificado válido, HSTS de 1
+  ano, `/api/ambiente` = `checkpoint-e9.5-approved`, e o login fictício dá 401.
+- IP do proxy do firewall, medido com `ss` durante os acessos públicos: **10.210.0.4**, o mesmo do CT101. Ele vai para
+  `PULSO_TRUST_PROXY`, com `PULSO_LOGIN_LIMITE_POR_IP=30`, como na 8543. A troca no `.env` do servidor pede a senha do
+  deploy; a cópia local dos segredos já está atualizada.
+
 **Para conferir no CT105:** no container de ensaio, o `deploy` não consegue rodar `systemctl is-active pulso` sem sudo,
 porque não há D-Bus. No Ubuntu normal do CT105, isso funciona.
 
