@@ -1,0 +1,31 @@
+# =============================================================================
+# Pulso: o que o usuário `deploy` pode fazer como root SEM senha no CT105.
+# Instalado em /etc/sudoers.d/90-deploy-pulso, modo 440, sempre validado antes com "visudo -c -f".
+#
+# A lista é curta de propósito (modelo do Cadence e do PeopleFlow). A chave SSH que chega aqui fica sem senha na estação do
+# Bruno: se vazar, o estrago fica restrito ao Pulso e não vira root na máquina. Os scripts são root:root 755, e o deploy
+# não consegue reescrevê-los.
+# Ficam de FORA, de propósito: restaurar.sh carregar (mexe no banco em uso), criar-banco.sh e qualquer apt ou configuração.
+# Nessas horas, o Bruno digita a senha do deploy.
+# =============================================================================
+
+# Trocar a versão (e voltar à anterior, com o pacote anterior).
+deploy ALL=(root) NOPASSWD: /opt/pulso/instalar.sh /opt/pulso/releases/*
+
+# Cópia de segurança sob demanda (antes de uma publicação) e a lista para baixar.
+deploy ALL=(root) NOPASSWD: /opt/pulso/backup.sh, /opt/pulso/backup.sh *
+deploy ALL=(root) NOPASSWD: /opt/pulso/listar-backups.sh, /opt/pulso/listar-backups.sh *
+
+# Restauração só de TESTE (banco temporário; não toca no pulso_homolog).
+deploy ALL=(root) NOPASSWD: /opt/pulso/restaurar.sh testar *
+
+# Conferência (contagens e resumos sha256, sem dado) e medição de memória e disco.
+deploy ALL=(root) NOPASSWD: /opt/pulso/conferir-banco.sh pulso_homolog
+deploy ALL=(root) NOPASSWD: /opt/pulso/medir-recursos.sh
+
+# Operar o serviço. Comandos fechados, sem curinga.
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl start pulso
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl stop pulso
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart pulso
+# "systemctl status pulso" e "journalctl -u pulso" NÃO entram aqui: os dois abrem o paginador (less), e um paginador como
+# root vira shell de root. O deploy lê o estado e o log sem sudo: o primeira-vez.sh o põe no grupo systemd-journal.

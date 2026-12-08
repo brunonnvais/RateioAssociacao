@@ -1,0 +1,42 @@
+# Pulso: MySQL 8.4 no CT105 da Lustoza (1 GB de memória, 512 MB de swap, 1 CPU, sem Docker). É o mesmo ajuste do
+# CT101 do PeopleFlow, que teve pico medido de 28% da memória.
+# Instalado em /etc/mysql/mysql.conf.d/zz-pulso.cnf (lido por último), com modo 644: o MySQL IGNORA um .cnf gravável por
+# todos.
+# A conta: buffer pool de 128 MB + sessões (até 30 × ~3 MB no pior caso) + o resto do servidor ≈ 250–300 MB. A aplicação fica
+# com o teto de 480 MB (pulso.service) e o sistema com o que sobra.
+[mysqld]
+# Só a própria máquina fala com o banco (a aplicação roda ao lado). Com skip-name-resolve, a conexão TCP em 127.0.0.1 só
+# casa com contas @'127.0.0.1', e não com @'localhost'. O criar-banco.sh cria a conta do app e a das migrações assim.
+bind-address = 127.0.0.1
+mysqlx = OFF
+skip-name-resolve
+
+# Igual à 8543: o Prisma grava DATETIME em UTC. Em outro fuso, as datas e horas da trilha mudariam 3 horas.
+default-time-zone = '+00:00'
+character-set-server = utf8mb4
+collation-server = utf8mb4_0900_ai_ci
+
+# Memória
+innodb_buffer_pool_size = 128M
+innodb_log_buffer_size = 8M
+innodb_redo_log_capacity = 128M
+performance_schema = OFF
+max_connections = 30
+thread_cache_size = 8
+table_open_cache = 512
+table_definition_cache = 512
+tmp_table_size = 16M
+max_heap_table_size = 16M
+temptable_max_ram = 64M
+join_buffer_size = 256K
+read_buffer_size = 128K
+read_rnd_buffer_size = 256K
+key_buffer_size = 8M
+sort_buffer_size = 2M
+
+# Sem log binário: não há réplica, e a cópia de segurança é o mysqldump diário. Os gatilhos da trilha (append-only) são
+# criados pela conta das migrações, que não tem SUPER. Sem log binário isso é permitido; a opção abaixo deixa isso explícito.
+skip-log-bin
+log_bin_trust_function_creators = 1
+innodb_flush_log_at_trx_commit = 1
+sync_binlog = 0
