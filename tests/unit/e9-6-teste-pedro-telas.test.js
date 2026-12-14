@@ -103,3 +103,20 @@ test('PEDRO-16 grupos pelo nome cadastrado (não SETORGERAL, G3FRIA) e em ordem 
   assert.match(routes, /grupos: sortByName\(data\.grupos\.map/);
   assert.match(routes, /numeric: true/);
 });
+
+test('PEDRO-17 "Abrir mês" mostra que está carregando: desabilitado, aria-busy e "Abrindo o mês…"; depois volta', async () => {
+  const { setBusy } = await import('../../src/web/js/components/busy.js');
+  const attributes = new Map();
+  const button = {
+    disabled: false,
+    textContent: 'Abrir mês',
+    dataset: {},
+    setAttribute: (name, value) => attributes.set(name, value),
+    removeAttribute: (name) => attributes.delete(name),
+  };
+  setBusy(button, true, 'Abrindo o mês…');
+  assert.deepEqual([button.disabled, button.textContent, attributes.get('aria-busy')], [true, 'Abrindo o mês…', 'true']);
+  setBusy(button, false);
+  assert.deepEqual([button.disabled, button.textContent, attributes.has('aria-busy')], [false, 'Abrir mês', false]);
+  assert.match(source('src/web/js/pages/competences.js'), /setBusy\(save, true, 'Abrindo o mês…'\)/);
+});

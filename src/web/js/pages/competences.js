@@ -8,6 +8,7 @@ import { createStatusRegion } from '../components/form-status.js';
 import { field, monthInput, select } from '../components/rows.js';
 import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
+import { setBusy } from '../components/busy.js';
 
 const SENT = 'Enviado para aprovação. O estado só muda depois de aprovado (acompanhe em "Aprovações").';
 const back = () => el('a', { href: '/competencias', 'data-link': '', class: 'pf-back-link' }, ['‹ Voltar às competências']);
@@ -41,9 +42,10 @@ export function competencesPage({ navigate, takeFlash }) {
       event.preventDefault();
       if (save.disabled) return;
       status.clear();
-      save.disabled = true;
+      // Teste do Pedro (12/12), item 17: sinal de carregamento enquanto o mês é aberto (os 5 rateios).
+      setBusy(save, true, 'Abrindo o mês…');
       const { status: code, body } = await requestJson('POST', '/api/competencias', { mes: month.value });
-      save.disabled = false;
+      setBusy(save, false);
       if (code === 200) return navigate(monthPath(body.mes), { notice: 'Mês aberto. Os 5 rateios começam em "Aberto".' });
       status.fieldErrors({
         errors: body?.erros ?? [],
