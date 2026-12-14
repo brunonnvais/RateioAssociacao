@@ -132,8 +132,14 @@ export function g1g2MonthPage(month, { navigate, takeFlash, user }) {
         ? [
             ...review(row),
             fieldOf(control, `${row.nome}: valor total do serviço (R$)`),
-            fieldOf(pct, `Manutenção G1/G2 (%) — de 0 a ${data.manutencaoPctMaximo || '?'}%`),
-            fieldOf(reason, `Justificativa (obrigatória se o % for diferente de ${data.manutencaoPctPadrao || '?'}%)`),
+            // Teste do Pedro de 12/12 (item 3): sem os parâmetros, o rótulo não mostra "?": o aviso do topo diz o que falta.
+            fieldOf(pct, data.manutencaoPctMaximo ? `Manutenção G1/G2 (%) — de 0 a ${data.manutencaoPctMaximo}%` : 'Manutenção G1/G2 (%)'),
+            fieldOf(
+              reason,
+              data.manutencaoPctPadrao
+                ? `Justificativa (obrigatória se o % for diferente de ${data.manutencaoPctPadrao}%)`
+                : 'Justificativa (obrigatória se o % for diferente do padrão)',
+            ),
           ]
         : [...review(row), fieldOf(control, `${row.nome} (R$)`)];
     const costSection = section({
@@ -143,7 +149,18 @@ export function g1g2MonthPage(month, { navigate, takeFlash, user }) {
       hint: 'Todas as categorias que valem no mês somam no total. Linha em branco não é gravada.',
       open: true,
       nodes: costs.length
-        ? costs.flatMap(costNodes)
+        ? [
+            ...(data.manutencaoAviso
+              ? [
+                  el('p', { class: 'pf-d10', role: 'alert', id: 'pf-g1g2-manutencao-aviso' }, [
+                    data.manutencaoAviso,
+                    ' ',
+                    el('a', { href: '/parametros', 'data-link': '' }, ['Abrir Parâmetros']),
+                  ]),
+                ]
+              : []),
+            ...costs.flatMap(costNodes),
+          ]
         : [el('p', { class: 'pf-muted' }, ['Nenhuma categoria vale neste mês (veja "Cadastros do G1+G2").'])],
       read: () =>
         costs.map(({ row, control, pct, reason }) => ({

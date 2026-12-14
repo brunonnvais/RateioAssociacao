@@ -30,6 +30,28 @@ function number(raw, { tipo, negativo = false, field, label }) {
  *           parameters: { valueAt(key: string, month: string): Promise<string|null> },
  *           authorizer: object, audit: object, transaction?: Function }} deps
  */
+/**
+ * Teste do Pedro de 12/12/2026 (item 3): o que falta para lançar a manutenção G1/G2, dito AO ABRIR o mês (antes, o erro só
+ * aparecia ao gravar e os rótulos mostravam "de 0 a ?%"). Null quando nada falta ou o mês não tem a categoria.
+ */
+export function manutencaoAviso(monthSetup, padrao, maximo, month) {
+  const categoria = (monthSetup?.categorias ?? []).find((c) => c.papel === MANUTENCAO_G1G2);
+  if (!categoria) return null;
+  const faltam = [
+    ...(padrao === null ? ['"Manutenção G1/G2: % padrão do lançamento"'] : []),
+    ...(maximo === null ? ['"Manutenção G1/G2: % máximo do lançamento"'] : []),
+  ];
+  if (faltam.length) {
+    return `Para lançar "${categoria.nome}", falta${faltam.length > 1 ? 'm' : ''} o${faltam.length > 1 ? 's' : ''} parâmetro${faltam.length > 1 ? 's' : ''} ${faltam.join(' e ')} vigente${faltam.length > 1 ? 's' : ''} em ${monthLabel(month)}. Cadastre em Parâmetros (rateio Energia G1+G2) antes de gravar os custos.`;
+  }
+
+  if (compare(fromDecimal(padrao), fromDecimal(maximo)) > 0) {
+    return `Os parâmetros da manutenção G1/G2 de ${monthLabel(month)} não fecham: o % padrão (${formatarNumeroPtBr(padrao)}%) passa do máximo (${formatarNumeroPtBr(maximo)}%). Corrija em Parâmetros.`;
+  }
+
+  return null;
+}
+
 export function createG1G2EntriesService({
   store,
   setup,
@@ -190,12 +212,18 @@ export function createG1G2EntriesService({
         }
       }
 
+      const monthSetup = await setup.setupAt(month);
+      const [padrao, maximo] = [
+        await parameters.valueAt('g1g2.manutencao_pct_padrao', month),
+        await parameters.valueAt('g1g2.manutencao_pct_maximo', month),
+      ];
       return {
         ...entries,
-        setup: await setup.setupAt(month),
+        setup: monthSetup,
         canEdit: writable,
-        manutencaoPctPadrao: await parameters.valueAt('g1g2.manutencao_pct_padrao', month),
-        manutencaoPctMaximo: await parameters.valueAt('g1g2.manutencao_pct_maximo', month),
+        manutencaoPctPadrao: padrao,
+        manutencaoPctMaximo: maximo,
+        manutencaoAviso: manutencaoAviso(monthSetup, padrao, maximo, month),
       };
     },
 
