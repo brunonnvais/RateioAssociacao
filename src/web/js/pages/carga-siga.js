@@ -19,6 +19,8 @@ const SIGA_KEYS = Object.freeze([
   'energia_g3_meses',
   'gerador_meses',
   'lixo_meses',
+  'rateios_comunicado_template',
+  'rateios_imposto_padrao',
 ]);
 const ORIGINS = Object.freeze({ ABL: 'ABL', G1G2: 'G1+G2', G3: 'G3', GERADOR: 'Gerador', LIXO: 'Lixo' });
 /** Parte do id a partir do nome (sem acento nem espaço). */
@@ -55,6 +57,8 @@ export function cargaSigaPage({ navigate, takeFlash }) {
   let fileName = null;
   /** grafia do SIGA → cliente no Pulso (o que a pessoa mudou na prévia) */
   const mapa = {};
+  /** Teste do Pedro de 12/12 (item 2): id da sugestão de de-para → true (juntar) ou false (manter separado). */
+  const depara = {};
   let sequence = 0; // ids únicos dos campos da prévia
 
   /** Algo mudou depois da prévia: o envio some até a prévia ser refeita. */
@@ -91,7 +95,7 @@ export function cargaSigaPage({ navigate, takeFlash }) {
 
     previewButton.disabled = true;
     result.replaceChildren(stateView('loading', 'Montando a prévia…'));
-    const { status: code, body } = await requestJson('POST', '/api/carga-siga/previa', { backup, inicio: month.value, mapa });
+    const { status: code, body } = await requestJson('POST', '/api/carga-siga/previa', { backup, inicio: month.value, mapa, depara });
     previewButton.disabled = false;
     if (code !== 200) {
       result.replaceChildren(stateView('error', body?.error ?? 'Não foi possível montar a prévia. Tente novamente.'));
@@ -115,6 +119,48 @@ export function cargaSigaPage({ navigate, takeFlash }) {
     if (plan.erros.length) {
       blocks.push(
         el('div', { class: 'pf-d10', role: 'alert' }, [el('h2', {}, [`Corrija antes de enviar (${plan.erros.length})`]), list(plan.erros)]),
+      );
+    }
+
+    // Item 2: o de-para sugerido — cada par precisa da decisão de quem carrega antes do envio.
+    if (plan.sugestoes?.length) {
+      const pending = plan.sugestoes.filter((s) => s.decisao === null).length;
+      blocks.push(
+        el('section', { class: 'pf-block' }, [
+          el('h2', {}, [`De-para: o mesmo cliente com outro nome? (${plan.sugestoes.length}${pending ? `, ${pending} sem decisão` : ''})`]),
+          el('p', { class: 'pf-muted' }, [
+            'No SIGA, a energia, o gerador e o lixo usam nomes curtos e o ABL usa o nome completo. Para cada par, diga se é o mesmo cliente (um cadastro e um demonstrativo só) ou se são clientes diferentes. Depois, clique em "Ver a prévia" de novo.',
+          ]),
+          el(
+            'ul',
+            { class: 'pf-list-cards' },
+            plan.sugestoes.map((sugestao) => {
+              const base = `pf-carga-depara-${foldId(sugestao.id)}-${(sequence += 1)}`;
+              const choice = (value, label) => {
+                const input = el('input', {
+                  id: `${base}-${value ? 'juntar' : 'separar'}`,
+                  type: 'radio',
+                  name: base,
+                  ...((depara[sugestao.id] ?? sugestao.decisao) === value ? { checked: '' } : {}),
+                });
+                input.addEventListener('change', () => {
+                  depara[sugestao.id] = value;
+                  staleSend();
+                });
+                return el('div', { class: 'pf-picker-option' }, [input, el('label', { for: input.id }, [label])]);
+              };
+              return el('li', { class: 'pf-card pf-list-card' }, [
+                el('p', { class: 'pf-list-card-title' }, [`"${sugestao.de}" → "${sugestao.para}"`]),
+                el('p', { class: 'pf-muted' }, [`Por quê: ${sugestao.motivo}.`]),
+                el('fieldset', { class: 'pf-rows' }, [
+                  el('legend', {}, ['É o mesmo cliente?']),
+                  choice(true, `Sim: juntar em "${sugestao.para}"`),
+                  choice(false, 'Não: manter separados'),
+                ]),
+              ]);
+            }),
+          ),
+        ]),
       );
     }
 
@@ -151,7 +197,30 @@ export function cargaSigaPage({ navigate, takeFlash }) {
         el('h2', {}, ['Cadastro']),
         list([
           `Grupos: ${plan.grupos.map((g) => `${g.codigo}${g.existe ? ' (já existe)' : ''}`).join(', ') || '—'}`,
-          `Áreas do ABL: ${plan.areas.length}`,
+          `Áreas do ABL: ${plan.areas.length} (${plan.areas.filter((a) => a.marcadoPorPadrao === false).length} desmarcadas no lançamento: vacância e "Outros")`,
+          ...(plan.cadastros
+            ? [
+                `Categorias do G1+G2 novas: ${
+                  plan.cadastros.G1G2.categorias
+                    .filter((c) => !c.existe)
+                    .map((c) => c.nome)
+                    .join(', ') || '—'
+                }`,
+                `G3 — linhas do espelho ENEL: ${plan.cadastros.G3.linhas.filter((c) => !c.existe).length} novas; categorias: ${
+                  plan.cadastros.G3.categorias
+                    .filter((c) => !c.existe)
+                    .map((c) => c.nome)
+                    .join(', ') || '—'
+                }`,
+                `G3 — relógios: ${
+                  plan.cadastros.G3.relogios
+                    .filter((c) => !c.existe)
+                    .map((c) => (c.cliente ? `${c.nome} (${c.cliente})` : c.nome))
+                    .join(', ') || '—'
+                }`,
+              ]
+            : []),
+          `Modelo do comunicado do ABL: ${plan.modelo ? 'o do SIGA (fica ativo)' : 'não entra'}`,
           `Regra fiscal (NF e % de imposto): ${plan.clientes.filter((c) => c.fiscal).length} cliente(s)`,
           `Códigos CV: ${plan.clientes.reduce((sum, c) => sum + c.codigos.length, 0)}`,
           `Contatos: ${plan.clientes.reduce((sum, c) => sum + c.contatos, 0)}`,
@@ -190,6 +259,7 @@ export function cargaSigaPage({ navigate, takeFlash }) {
         backup,
         inicio: month.value,
         mapa,
+        depara,
         justificativa: reason.value,
         arquivo: fileName,
       });
