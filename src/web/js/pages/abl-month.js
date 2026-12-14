@@ -15,6 +15,7 @@ import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
 import { comMilhar } from '../compartilhado/numero-ptbr.js';
 import { mailtoLink } from '../mailto.js';
+import { groupLabel } from '../group-label.js';
 
 const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
 const dateText = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -151,7 +152,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
         `${l.numero} — ${l.descricao}`,
         ...(removed ? [' · ', el('span', { class: 'pf-status pf-status--reprovada' }, ['Excluído'])] : []),
       ]),
-      el('p', { class: 'pf-muted' }, [`${dateText(l.data)} · ${l.grupos.map((g) => g.codigo).join(' + ')} · tx adm. ${l.txAdm}%`]),
+      el('p', { class: 'pf-muted' }, [`${dateText(l.data)} · ${l.grupos.map(groupLabel).join(' + ')} · tx adm. ${l.txAdm}%`]),
       el('p', {}, [`Valor do serviço: R$ ${l.valorTotal} · Total a cobrar (com tx adm. e impostos): R$ ${l.totalFinal}`]),
       ...(removed ? [el('p', { class: 'pf-muted' }, [`Motivo da exclusão: ${l.motivoExclusao}`])] : []),
       ...(!removed && l.atual === false
@@ -167,7 +168,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
         l.participantes.map((p) =>
           el('li', {}, [
             el('strong', {}, [p.clienteNome]),
-            ` (${p.grupoCodigo}${p.pctFixo ? `, ${p.pctFixo}% fixo` : `, ${comMilhar(p.area)} m²`}) · ${p.participacao}% · base R$ ${p.valorBase} → R$ ${p.valorFinal}`,
+            ` (${groupLabel({ nome: p.grupoNome, codigo: p.grupoCodigo })}${p.pctFixo ? `, ${p.pctFixo}% fixo` : `, ${comMilhar(p.area)} m²`}) · ${p.participacao}% · base R$ ${p.valorBase} → R$ ${p.valorFinal}`,
             p.emiteNf ? ` · NF ${p.pctImposto}%` : ' · sem NF',
             ...(p.valorNegociado ? [` · negociado: ${p.justificativaExcecao}`] : []),
             ...(p.justificativaNf ? [` · NF mudada: ${p.justificativaNf}`] : []),
@@ -248,11 +249,11 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
     // participantes dele sumiriam do pedido sem a pessoa tirar.
     const inactiveOwn = (existing?.grupos ?? [])
       .filter((g) => !options.grupos.some((o) => o.id === g.id))
-      .map((g) => ({ id: g.id, codigo: `${g.codigo} (inativo)` }));
+      .map((g) => ({ id: g.id, codigo: g.codigo, nome: `${groupLabel(g)} (inativo)` }));
     const groupBoxes = [...options.grupos, ...inactiveOwn].map((g) =>
       el('div', { class: 'pf-picker-option' }, [
         el('input', { id: `${ids}-grupo-${g.id}`, type: 'checkbox', value: g.id, ...(marked.has(g.id) ? { checked: '' } : {}) }),
-        el('label', { for: `${ids}-grupo-${g.id}` }, [g.codigo]),
+        el('label', { for: `${ids}-grupo-${g.id}` }, [groupLabel(g)]),
       ]),
     );
     // Na alteração, a primeira lista de candidatos marca e preenche quem já participa; depois, vale o que a pessoa mexer.
@@ -297,7 +298,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
           `${prefix}-grupo`,
           c.grupos.map((g) => ({
             valor: g.grupo,
-            rotulo: `${g.codigo} — ${g.pctFixo ? `${g.pctFixo}% fixo` : `${comMilhar(g.area)} m²`}`,
+            rotulo: `${groupLabel(g)} — ${g.pctFixo ? `${g.pctFixo}% fixo` : `${comMilhar(g.area)} m²`}`,
           })),
           was && c.grupos.some((g) => g.grupo === was.grupo) ? was.grupo : c.grupos[0].grupo,
         );
@@ -325,7 +326,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
             ? [field(grupo, 'Grupo de origem (a área usada)')]
             : [
                 el('p', { class: 'pf-muted' }, [
-                  c.grupos[0].pctFixo ? `${c.grupos[0].pctFixo}% fixo` : `${comMilhar(c.grupos[0].area)} m² (${c.grupos[0].codigo})`,
+                  c.grupos[0].pctFixo ? `${c.grupos[0].pctFixo}% fixo` : `${comMilhar(c.grupos[0].area)} m² (${groupLabel(c.grupos[0])})`,
                 ]),
               ]),
           el('p', { class: 'pf-muted' }, [c.emiteNf ? `Emite NF (${c.pctImposto}%, do cadastro)` : 'Não emite NF (do cadastro)']),

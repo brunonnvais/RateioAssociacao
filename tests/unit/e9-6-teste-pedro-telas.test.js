@@ -91,3 +91,15 @@ test('PEDRO-15 o aviso "quem pede não aprova" muda com a autoaprovação da hom
     assert.match(text, /approvalRule\(\)/, page);
   }
 });
+
+test('PEDRO-16 grupos pelo nome cadastrado (não SETORGERAL, G3FRIA) e em ordem no lançamento do ABL', async () => {
+  const { groupLabel } = await import('../../src/web/js/group-label.js');
+  assert.equal(groupLabel({ codigo: 'SETORGERAL', nome: 'Setor Geral' }), 'Setor Geral');
+  assert.equal(groupLabel({ codigo: 'G3FRIA', nome: '  ' }), 'G3FRIA');
+  assert.equal(groupLabel({ codigo: 'G1' }), 'G1');
+  const page = visibleText('src/web/js/pages/abl-month.js');
+  assert.doesNotMatch(page, /\[g\.codigo\]|g\.codigo\)\.join|\$\{g\.codigo\} —|\(\$\{p\.grupoCodigo\}/);
+  const routes = source('src/server/http/abl-routes.js');
+  assert.match(routes, /grupos: sortByName\(data\.grupos\.map/);
+  assert.match(routes, /numeric: true/);
+});
