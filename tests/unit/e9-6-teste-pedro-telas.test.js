@@ -57,3 +57,15 @@ test('PEDRO-13 os campos de justificativa e motivo mostram um exemplo do texto e
   };
   for (const [page, keys] of Object.entries(uses)) for (const key of keys) assert.ok(source(page).includes(key), `${page}: ${key}`);
 });
+
+test('PEDRO-14 "Nova área" do ABL sem clientes ou grupos: diz o que falta e a tela leva à Carga do SIGA, Clientes e Grupos', async () => {
+  const { faltasParaArea } = await import('../../src/web/js/abl-area-vazia.js');
+  assert.deepEqual(faltasParaArea([{ valor: 'c1' }], [{ valor: 'g1' }]), { falta: [], texto: null });
+  const nothing = faltasParaArea([], []);
+  assert.deepEqual(nothing.falta, ['clientes', 'grupos']);
+  assert.match(nothing.texto, /^Ainda não há clientes nem grupos cadastrados para a área\. .*Carga do SIGA/);
+  assert.deepEqual(faltasParaArea([{ valor: 'c1' }], undefined).falta, ['grupos']);
+  const page = source('src/web/js/pages/g3-setup.js');
+  for (const href of ["'/carga-siga'", "'/clientes'", "'/grupos'"]) assert.ok(page.includes(`link(${href}`), href);
+  assert.match(page, /section\.type === 'areas' \? faltasParaArea\(clients, data\.opcoes\.grupos\)/);
+});

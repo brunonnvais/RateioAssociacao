@@ -10,6 +10,7 @@ import { field, monthInput, periodText, select } from '../components/rows.js';
 import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
 import { comMilhar } from '../compartilhado/numero-ptbr.js';
+import { faltasParaArea } from '../abl-area-vazia.js';
 
 const SENT = 'Enviado para aprovação. O cadastro só muda depois de aprovado (acompanhe em "Aprovações").';
 const SENT_CANCEL = 'Enviado para aprovação. A vigência só é cancelada depois de aprovada (acompanhe em "Aprovações").';
@@ -112,6 +113,20 @@ function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
     active,
     ...vigencia,
   ];
+}
+
+/** Item 14: o aviso das listas vazias da área do ABL, com os links para resolver. */
+function emptyListsNote(text) {
+  const link = (href, label) => el('a', { href, 'data-link': '' }, [label]);
+  return el('p', { class: 'pf-d10', role: 'note' }, [
+    text,
+    ' ',
+    link('/carga-siga', 'Abrir a Carga do SIGA'),
+    ' · ',
+    link('/clientes', 'Clientes'),
+    ' · ',
+    link('/grupos', 'Grupos'),
+  ]);
 }
 
 /** Lê os campos para o corpo da API (checkbox → booleano; select vazio → null). */
@@ -515,7 +530,15 @@ function setupPage(page, { navigate, takeFlash }) {
           submitLabel: 'Enviar para aprovação',
           onSubmit: send('POST', `${page.api}/${section.type}`),
         });
-        children.push(el('details', { class: 'pf-disclosure' }, [el('summary', {}, [section.newLabel]), form]));
+        // Teste do Pedro (12/12), item 14: sem clientes ou grupos, a "Nova área" avisa e leva à Carga do SIGA.
+        const missing = section.type === 'areas' ? faltasParaArea(clients, data.opcoes.grupos) : { texto: null };
+        children.push(
+          el('details', { class: 'pf-disclosure', ...(missing.texto ? { open: '' } : {}) }, [
+            el('summary', {}, [section.newLabel]),
+            ...(missing.texto ? [emptyListsNote(missing.texto)] : []),
+            form,
+          ]),
+        );
       }
 
       return el('section', { class: 'pf-block', 'aria-labelledby': `pf-${page.key}-${section.type}` }, children);
