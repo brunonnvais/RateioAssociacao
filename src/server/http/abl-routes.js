@@ -177,6 +177,7 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
     sendJson(response, 200, {
       mes: data.month,
       txAdmPadrao: ptbr(data.txAdmPadrao),
+      impostoPadrao: ptbr(data.impostoPadrao),
       grupos: sortByName(data.grupos.map((g) => ({ ...g, nome: names.get(g.id) ?? g.codigo }))),
       candidatos: data.candidatos.map((c) => ({
         cliente: c.clienteId,

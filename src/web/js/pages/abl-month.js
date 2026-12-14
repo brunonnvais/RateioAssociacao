@@ -16,6 +16,7 @@ import { requestJson } from '../api.js';
 import { comMilhar } from '../compartilhado/numero-ptbr.js';
 import { mailtoLink } from '../mailto.js';
 import { groupLabel } from '../group-label.js';
+import { impostoSugerido } from '../imposto-sugerido.js';
 
 const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
 const dateText = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -305,6 +306,10 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
         const nf = was ? was.emiteNf : c.emiteNf;
         const emiteNf = el('input', { id: `${prefix}-nf`, type: 'checkbox', ...(nf ? { checked: '' } : {}) });
         const pctImposto = input(`${prefix}-imposto`, was?.emiteNf ? (was.pctImposto ?? '') : c.pctImposto, { inputmode: 'decimal' });
+        // Item 18: marcar NF com o % vazio sugere o imposto padrão do mês (parâmetro); o que foi digitado fica.
+        emiteNf.addEventListener('change', () => {
+          pctImposto.value = impostoSugerido({ checked: emiteNf.checked, current: pctImposto.value, padrao: reply.impostoPadrao });
+        });
         const justificativaNf = input(`${prefix}-jnf`, was?.justificativaNf ?? '', { maxlength: '500', placeholder: EXEMPLOS.nfAbl });
         const valorNegociado = input(`${prefix}-negociado`, was?.valorNegociado ?? '', { inputmode: 'decimal' });
         const justificativaExcecao = input(`${prefix}-jexc`, was?.justificativaExcecao ?? '', {

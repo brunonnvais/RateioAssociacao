@@ -120,3 +120,33 @@ test('PEDRO-17 "Abrir mês" mostra que está carregando: desabilitado, aria-busy
   assert.deepEqual([button.disabled, button.textContent, attributes.has('aria-busy')], [false, 'Abrir mês', false]);
   assert.match(source('src/web/js/pages/competences.js'), /setBusy\(save, true, 'Abrindo o mês…'\)/);
 });
+
+test('PEDRO-18 marcar NF sugere o imposto padrão do parâmetro abl.imposto_padrao só no campo vazio (sem constante na tela)', async () => {
+  const { impostoSugerido } = await import('../../src/web/js/imposto-sugerido.js');
+  assert.equal(impostoSugerido({ checked: true, current: '', padrao: '14,25' }), '14,25');
+  assert.equal(impostoSugerido({ checked: true, current: '12', padrao: '14,25' }), '12', 'não apaga o digitado');
+  assert.equal(impostoSugerido({ checked: true, current: '', padrao: '' }), '', 'sem parâmetro vigente, não inventa');
+  assert.equal(impostoSugerido({ checked: false, current: '', padrao: '14,25' }), '');
+  const { DEFINITION_BY_KEY } = await import('../../src/server/core/parameters/definitions.js');
+  const definition = DEFINITION_BY_KEY.get('abl.imposto_padrao');
+  assert.deepEqual([definition.rateio, definition.tipo, definition.min, definition.max], ['ABL', 'percentual', '0', '99.99']);
+  assert.doesNotMatch(visibleText('src/web/js/pages/abl-month.js'), /14[,.]25/);
+  assert.match(source('src/server/http/abl-routes.js'), /impostoPadrao: ptbr\(data\.impostoPadrao\)/);
+});
+
+test('PEDRO-18 (servidor) os candidatos do lançamento trazem o imposto padrão do mês (parâmetro com vigência; sem vigência, null)', async () => {
+  const { createE1World } = await import('../helpers/e1-world.js');
+  const { loadAblFixture } = await import('../helpers/abl-fixture.js');
+  const env = await createE1World();
+  const { groups } = await loadAblFixture(env);
+  const operador = env.as('operador');
+  assert.equal((await env.abl.prepare(operador, '2026-09', [groups.get('G3')])).impostoPadrao, null);
+  await env.passThrough(() =>
+    env.parameters.proposeValue(
+      operador,
+      { chave: 'abl.imposto_padrao', valor: '14,25', inicio: '2026-09', justificativa: 'Imposto do SIGA' },
+      'c',
+    ),
+  );
+  assert.equal((await env.abl.prepare(operador, '2026-09', [groups.get('G3')])).impostoPadrao, '14.25');
+});
