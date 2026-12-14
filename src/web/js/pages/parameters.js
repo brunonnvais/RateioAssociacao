@@ -595,8 +595,9 @@ export function parameterDetailPage(key, { navigate, takeFlash }) {
     const cancelControl = (v) => {
       const { button, dialog } = reasonDialog({
         id: `pf-cancelar-${v.id}`,
-        buttonLabel: 'Cancelar vigência',
-        buttonClass: 'pf-button--danger pf-button--small',
+        // Teste do Pedro (12/12), item 11: botão no tamanho normal, com o período no nome, e a explicação ao lado.
+        buttonLabel: `Cancelar vigência (${periodText(v.inicio, v.fim)})`,
+        buttonClass: 'pf-button--danger',
         heading: `Cancelar a vigência ${periodText(v.inicio, v.fim)}?`,
         text: 'Vai para aprovação do gestor. Aprovado, ela deixa de valer e a vigência anterior volta a cobrir o período. Nada é apagado: fica registrada como cancelada.',
         label: 'Justificativa',
@@ -613,7 +614,14 @@ export function parameterDetailPage(key, { navigate, takeFlash }) {
           return code === 0 ? 'Não foi possível conectar ao servidor.' : (answer?.error ?? 'Não foi possível enviar.');
         },
       });
-      return [el('div', { class: 'pf-form-actions' }, [button, dialog])];
+      return [
+        el('div', { class: 'pf-cancel-block' }, [
+          el('p', { class: 'pf-muted' }, [
+            'Lançou esta vigência errada? Cancele-a (vai para aprovação); a vigência anterior volta a valer no período.',
+          ]),
+          el('div', { class: 'pf-form-actions' }, [button, dialog]),
+        ]),
+      ];
     };
     const needsClients = data.tipo === 'distribuicao' || data.tipo === 'cliente' || data.escopo === 'por-cliente';
     let clients = [];

@@ -103,9 +103,10 @@ test('cadastros do G3 pela tela: linha do espelho, categoria e relógio vão par
   await expect(meters.getByText(`Destino: ${clientName}`).first()).toBeVisible();
   // DA-49: cada item mostra a vigência e o histórico; a vigência ainda não usada em mês fechado pode ser cancelada.
   await expect(lines.getByText(/^Vigência: desde \d{2}\/\d{4}$/)).toBeVisible();
+  // Teste do Pedro (12/12), item 11: o "Cancelar vigência" fica à vista no cartão, sem abrir o histórico.
+  await expect(lines.getByRole('button', { name: /^Cancelar vigência \(desde \d{2}\/\d{4}\)$/ })).toBeVisible();
   await lines.getByText('Vigências (1)').click();
   await expect(lines.getByText('Justificativa: Cadastro inicial')).toBeVisible();
-  await expect(lines.getByRole('button', { name: 'Cancelar vigência' })).toBeVisible();
 
   // QA da E2, item 5: a lista de vigências mostra todos os campos e o que mudou, inclusive a ordem.
   const { linhas } = await page.evaluate(async () => (await fetch('/api/g3/cadastros')).json());

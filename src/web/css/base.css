@@ -888,6 +888,18 @@ body[data-layout='login'] .pf-main {
   margin: 0;
 }
 
+/* Teste do Pedro (12/12), item 11: o "Cancelar vigência" à vista, separado do resto do cartão. */
+.pf-cancel-block {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--pf-shell-border);
+  border-radius: 6px;
+}
+
+.pf-cancel-block .pf-muted {
+  margin: 0 0 0.5rem;
+}
+
 .pf-detail-actions,
 .pf-form-actions,
 .pf-dialog-actions {
