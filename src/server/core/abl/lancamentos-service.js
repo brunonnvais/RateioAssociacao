@@ -337,8 +337,9 @@ export function createAblLancamentosService({
             area: a.areaM2,
             pctFixo: a.pctFixo,
           })),
-          // DA-21: vacância e "Outros" (e quem mais estiver assim no cadastro) não começam marcados.
-          marcado: options[0].marcadoPorPadrao,
+          // DA-21: vacância e "Outros" (e quem mais estiver assim no cadastro) não começam marcados. Teste do Pedro de 12/12
+          // (item 1): basta UMA área do cliente nos grupos marcados estar desmarcada (antes valia só a do primeiro grupo).
+          marcado: options.every((a) => a.marcadoPorPadrao !== false),
           ...(await fiscalAt(clienteId, month)),
         });
       }
