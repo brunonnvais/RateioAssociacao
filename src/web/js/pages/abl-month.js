@@ -5,6 +5,7 @@
 // com justificativa (DA-53). Só com o ABL do mês aberto ou em conferência. O servidor calcula e recusa (DA-19); a tela
 // só mostra. DOM só com el().
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
 import { EXEMPLOS } from '../components/exemplos.js';
 import { whereHint } from '../components/where-hint.js';
 import { stateView } from '../components/state.js';
@@ -356,11 +357,11 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
       ]),
       ...(existing
         ? [
-            field(
-              justificativa,
-              'Justificativa da alteração',
-              'A alteração vai para aprovação (quem pede não aprova); até lá, o lançamento fica como está.',
-            ),
+            field(justificativa, 'Justificativa da alteração', [
+              'A alteração vai para aprovação (',
+              approvalRule(),
+              '); até lá, o lançamento fica como está.',
+            ]),
           ]
         : []),
       el('div', { class: 'pf-form-actions' }, [save]),

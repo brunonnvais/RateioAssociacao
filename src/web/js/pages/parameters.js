@@ -3,6 +3,7 @@
 // rateio com o valor vigente no mês escolhido; detalhe com todas as vigências e "Nova vigência". Tabelas de divisão
 // (cliente → %) são versionadas inteiras; a soma é conferida no servidor (o leitor pt-BR é o mesmo dos dois lados).
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
 import { EXEMPLOS } from '../components/exemplos.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
@@ -544,7 +545,7 @@ function newVigenciaForm(data, clients, navigate, status) {
       errorOf(inicio.id),
     ]),
     el('div', { class: 'pf-field' }, [el('label', { for: justificativa.id }, ['Justificativa']), justificativa, errorOf(justificativa.id)]),
-    el('p', { class: 'pf-d10', role: 'note' }, ['A nova vigência vai para aprovação do gestor; quem pede não aprova.']),
+    el('p', { class: 'pf-d10', role: 'note' }, ['A nova vigência vai para aprovação do gestor; ', approvalRule(), '.']),
     el('div', { class: 'pf-form-actions' }, [save]),
   ]);
 

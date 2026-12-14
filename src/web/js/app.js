@@ -2,6 +2,7 @@
 // links reais (copiáveis, abrem em nova aba), voltar/avançar e refresh mantêm a tela (lições B9–B11 do protótipo).
 // Base: PeopleFlow v21. Sessão: login próprio. Sem sessão, telas protegidas levam ao login; a proteção real dos dados é no servidor.
 import { el } from './dom.js';
+import { rememberEnvironment } from './components/approval-rule.js';
 import { stateView } from './components/state.js';
 import { createStatusRegion } from './components/form-status.js';
 import { passwordIssuanceNotice } from './components/password-notice.js';
@@ -327,7 +328,8 @@ window.addEventListener(SESSION_ENDED_EVENT, () => endSession());
  */
 let environmentReady = null;
 function showEnvironment() {
-  environmentReady ??= loadEnvironment();
+  // Teste do Pedro (12/12), item 15: os avisos "quem pede não aprova" leem a mesma resposta (autoaprovação da homologação).
+  environmentReady ??= rememberEnvironment(loadEnvironment());
   return environmentReady;
 }
 

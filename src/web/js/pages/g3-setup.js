@@ -3,6 +3,7 @@
 // de aprovação (o gestor decide, DA-41) e a tela leva ao pedido. DA-49: cada alteração é uma vigência nova (a partir de um
 // mês, com justificativa); a vigência ainda não usada em mês fechado do G3 pode ser cancelada.
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
 import { EXEMPLOS } from '../components/exemplos.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
@@ -153,7 +154,9 @@ function itemForm({ type, options, clients, item, prefix, start, nextOrder, subm
     return node;
   });
   const note = el('p', { class: 'pf-d10', role: 'note' }, [
-    'A vigência anterior termina no mês de antes. Mês já fechado do G3 não muda. Vai para aprovação do gestor; quem pede não aprova.',
+    'A vigência anterior termina no mês de antes. Mês já fechado do G3 não muda. Vai para aprovação do gestor; ',
+    approvalRule(),
+    '.',
   ]);
   const actions = el('div', { class: 'pf-form-actions' }, [save]);
   if (onCancel) {

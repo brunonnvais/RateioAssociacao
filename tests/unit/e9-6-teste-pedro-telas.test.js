@@ -69,3 +69,25 @@ test('PEDRO-14 "Nova área" do ABL sem clientes ou grupos: diz o que falta e a t
   for (const href of ["'/carga-siga'", "'/clientes'", "'/grupos'"]) assert.ok(page.includes(`link(${href}`), href);
   assert.match(page, /section\.type === 'areas' \? faltasParaArea\(clients, data\.opcoes\.grupos\)/);
 });
+
+test('PEDRO-15 o aviso "quem pede não aprova" muda com a autoaprovação da homologação ligada (/api/ambiente)', async () => {
+  const { RULE, SELF_APPROVAL_RULE, ruleText } = await import('../../src/web/js/components/approval-rule.js');
+  assert.equal(ruleText(null), RULE);
+  assert.equal(ruleText({ ambiente: 'homologacao' }), RULE);
+  assert.equal(ruleText({ ambiente: 'homologacao', autoaprovacao: true }), SELF_APPROVAL_RULE);
+  assert.match(SELF_APPROVAL_RULE, /autoaprovação está ligada/);
+  assert.match(source('src/web/js/app.js'), /environmentReady \?\?= rememberEnvironment\(loadEnvironment\(\)\)/);
+  // Nenhuma tela escreve mais a regra fixa: todas usam approvalRule().
+  for (const page of [
+    'src/web/js/components/d10.js',
+    'src/web/js/pages/abl-month.js',
+    'src/web/js/pages/clients.js',
+    'src/web/js/pages/g3-setup.js',
+    'src/web/js/pages/parameters.js',
+    'src/web/js/pages/users.js',
+  ]) {
+    const text = visibleText(page);
+    assert.doesNotMatch(text, /quem (pede|cria) não aprova/, page);
+    assert.match(text, /approvalRule\(\)/, page);
+  }
+});

@@ -2,6 +2,7 @@
 // aprovação: a tela leva ao pedido. Sem e-mail (DA-29): aprovado, o usuário nasce sem senha e outro ADMIN gera a senha
 // provisória (DA-39), mostrada UMA vez nesta tela para ser entregue à pessoa.
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createGrid } from '../components/grid.js';
@@ -63,7 +64,9 @@ export function userNewPage({ user, navigate }) {
     ]),
     profiles,
     el('p', { class: 'pf-d10', role: 'note' }, [
-      'A criação vai para aprovação de outro administrador; quem cria não aprova. Aprovada, o usuário ainda não entra: um administrador gera a senha provisória (vale 24 horas) e a entrega à pessoa.',
+      'A criação vai para aprovação de outro administrador; ',
+      approvalRule(),
+      '. Aprovada, o usuário ainda não entra: um administrador gera a senha provisória (vale 24 horas) e a entrega à pessoa.',
     ]),
     el('div', { class: 'pf-form-actions' }, [
       el('a', { href: '/usuarios', 'data-link': '', class: 'pf-button pf-button--cancel' }, ['Cancelar']),
