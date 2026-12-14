@@ -11,6 +11,7 @@ import { add, compare, fromDecimal, ratio } from '../money/rational.js';
 import { DEFINITION_BY_KEY } from '../parameters/definitions.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { SigaBackupError, ptBr, readSigaBackup } from './siga-backup.js';
+import { PALAVRAS_GENERICAS, SIGA_RENOMEACOES } from './siga-formato.js';
 
 const MODULE = 'carga-siga';
 const LOCK = 'carga-siga';
@@ -31,6 +32,63 @@ export const groupCodeOf = (name) =>
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, 20);
 
+/** Palavra que identifica o cliente: a primeira não genérica ("JBS - Swift" → "swift"; um código "CLI-21 Extra" → "cli-21"). */
+const mainWord = (name) =>
+  foldName(name)
+    .split(/[^a-z0-9-]+/)
+    .map((word) => word.replace(/^-+|-+$/g, ''))
+    .find((word) => word !== '' && !PALAVRAS_GENERICAS.includes(word)) ?? '';
+
+/**
+ * Item 2 (Teste do Pedro, 12/12/2026): pares de nomes que parecem o mesmo cliente — um nome que não é do ABL × o nome do ABL.
+ * Fontes, nesta ordem: as renomeações do próprio SIGA (siga-formato.js) e a palavra principal igual a um só nome do ABL.
+ * Nunca junta dois nomes do ABL entre si (o ABL do SIGA tem, por exemplo, dois Xodó no mesmo grupo).
+ * @param {{ nome: string, origens: string[] }[]} nomes
+ * @param {Map<string, string>} preferredOf grafia → grafia escolhida do grupo sem acento e sem caixa
+ * @returns {{ id: string, de: string, para: string, motivo: string }[]}
+ */
+export function sugestoesDePara(nomes, preferredOf = new Map()) {
+  const reps = new Map();
+  for (const item of nomes) {
+    const key = foldName(item.nome);
+    const rep = reps.get(key) ?? { nome: preferredOf.get(item.nome) ?? item.nome, origens: new Set() };
+    for (const origem of item.origens) rep.origens.add(origem);
+    reps.set(key, rep);
+  }
+
+  const abl = [...reps.values()].filter((rep) => rep.origens.has('ABL'));
+  const out = [];
+  for (const [key, rep] of reps) {
+    if (rep.origens.has('ABL')) continue;
+    let target = null;
+    let motivo = null;
+    const renamed = Object.entries(SIGA_RENOMEACOES).find(([antigo]) => foldName(antigo) === key);
+    if (renamed) {
+      target = reps.get(foldName(renamed[1])) ?? null;
+      motivo = `o próprio SIGA renomeou "${renamed[0]}" para "${renamed[1]}" no ABL`;
+    }
+
+    if (!target) {
+      const same = abl.filter((candidate) => mainWord(candidate.nome) !== '' && mainWord(candidate.nome) === mainWord(rep.nome));
+      if (same.length === 1) {
+        target = same[0];
+        motivo = `mesmo nome principal ("${mainWord(rep.nome)}")`;
+      }
+    }
+
+    if (!target || foldName(target.nome) === key) continue;
+    const onde = [...rep.origens].sort().join(', ');
+    out.push({
+      id: `${key}>${foldName(target.nome)}`,
+      de: rep.nome,
+      para: target.nome,
+      motivo: `${motivo}; "${rep.nome}" aparece em ${onde}`,
+    });
+  }
+
+  return out.sort((a, b) => a.para.localeCompare(b.para, 'pt-BR') || a.de.localeCompare(b.de, 'pt-BR'));
+}
+
 /** Soma exata de percentuais em texto canônico (a tela de parâmetros exige a soma EXATA de 100). */
 const exactSum = (values) => values.reduce((sum, value) => add(sum, fromDecimal(value)), ratio(0n));
 const inRange = (canonical, min, max) =>
@@ -46,6 +104,8 @@ export function createCargaSigaService({
   registryStore,
   parameters,
   ablSetup,
+  g3Setup = null,
+  g1g2Setup = null,
   competences,
   authorizer,
   gate,
@@ -59,6 +119,8 @@ export function createCargaSigaService({
       ['client-contacts', 'edit'],
       ['parameters', 'edit'],
       ['abl-setup', 'edit'],
+      ...(g3Setup ? [['g3-setup', 'edit']] : []),
+      ...(g1g2Setup ? [['g1g2-setup', 'edit']] : []),
     ]) {
       await authorizer.ensure(identity, module, action);
     }
@@ -78,14 +140,15 @@ export function createCargaSigaService({
     }
 
     const mapa = input?.mapa && typeof input.mapa === 'object' && !Array.isArray(input.mapa) ? input.mapa : {};
-    return { inicio: input.inicio, extract, mapa };
+    const depara = input?.depara && typeof input.depara === 'object' && !Array.isArray(input.depara) ? input.depara : {};
+    return { inicio: input.inicio, extract, mapa, depara };
   }
 
   /**
    * O plano: a qual cliente vai cada nome do SIGA (o padrão junta as grafias iguais sem acento e sem caixa; `mapa` troca),
    * o que já existe no Pulso (reaproveitado, não muda) e o que será criado. `erros` impede o envio.
    */
-  async function buildPlan({ inicio, extract, mapa }) {
+  async function buildPlan(identity, { inicio, extract, mapa, depara }) {
     const erros = [];
     const existingGroups = await registryStore.listGroups();
     // Revisão da E9.4 (M2): o cliente existente é achado pela mesma comparação (sem acento e sem caixa) das grafias.
@@ -109,6 +172,25 @@ export function createCargaSigaService({
         (a, b) => b.origens.length - a.origens.length || capitals(b.nome) - capitals(a.nome) || a.nome.localeCompare(b.nome, 'pt-BR'),
       )[0];
       for (const variant of variants) targetOf.set(variant.nome, preferred.nome);
+    }
+
+    // Item 2: o de-para sugerido (o mesmo cliente com nomes diferentes na energia e no ABL). Cada sugestão precisa de uma
+    // decisão de quem carrega (juntar ou separar) antes do envio; juntar = todas as grafias vão para o nome do ABL.
+    const sugestoes = sugestoesDePara(extract.nomes, targetOf).map((s) => ({
+      ...s,
+      decisao: Object.hasOwn(depara, s.id) ? depara[s.id] === true : null,
+    }));
+    for (const sugestao of sugestoes) {
+      const decided =
+        sugestao.decisao !== null || extract.nomes.some((n) => foldName(n.nome) === foldName(sugestao.de) && Object.hasOwn(mapa, n.nome));
+      if (!decided) {
+        erros.push(`De-para: decida se "${sugestao.de}" é o mesmo cliente que "${sugestao.para}" (juntar ou manter separado).`);
+        continue;
+      }
+
+      if (sugestao.decisao === true) {
+        for (const item of extract.nomes) if (foldName(item.nome) === foldName(sugestao.de)) targetOf.set(item.nome, sugestao.para);
+      }
     }
 
     for (const [variant, target] of Object.entries(mapa)) {
@@ -221,6 +303,8 @@ export function createCargaSigaService({
         cliente: client.nome,
         grupo: codigo,
         ...(area.pctFixo !== undefined ? { pctFixo: area.pctFixo } : { area: area.area }),
+        // Item 1 (DA-21): vacância e "Outros" entram desmarcados no lançamento.
+        ...(area.marcadoPorPadrao === false ? { marcadoPorPadrao: false } : {}),
       });
     }
 
@@ -270,6 +354,7 @@ export function createCargaSigaService({
     const valores = [];
     for (const item of extract.valores) {
       const definition = DEFINITION_BY_KEY.get(item.chave);
+      if (!definition) continue; // parâmetro que esta versão do Pulso ainda não tem
       if (definition.tipo === 'cliente') {
         const client = clientOf(item.cliente);
         if (client) valores.push({ chave: item.chave, cliente: client.nome, origem: item.origem });
@@ -343,6 +428,50 @@ export function createCargaSigaService({
       })
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
+    // Itens 4, 5 e 8: os cadastros do G1+G2, do G3 e o modelo do comunicado. O que já existe no Pulso (mesmo nome, sem
+    // acento e sem caixa) não muda; um papel já ocupado por outro item também não é tocado.
+    const cadastros = { G1G2: { categorias: [] }, G3: { linhas: [], categorias: [], relogios: [] } };
+    const setupPlan = async (service, rateio, kind, type, items) => {
+      if (!service) {
+        if (items.length) notes.push(`${rateio}: ${items.length} item(ns) de cadastro não entram (cadastro indisponível).`);
+        return;
+      }
+
+      const current = (await service.list(identity, inicio))[type];
+      for (const item of items) {
+        const same = current.find((row) => foldName(row.nome) === foldName(item.nome));
+        const roleTaken = item.papel && current.find((row) => row.papel === item.papel && row.ativo);
+        if (same || roleTaken) {
+          cadastros[rateio][type].push({ ...item, existe: true });
+          continue;
+        }
+
+        if (kind === 'relogio' && item.cliente !== undefined) {
+          const client = item.cliente ? clientOf(item.cliente) : null;
+          if (!client) {
+            notes.push(`G3: ${item.nome} sem o cliente no backup: cadastre o relógio na tela.`);
+            continue;
+          }
+
+          cadastros[rateio][type].push({ ...item, cliente: client.nome, existe: false });
+          continue;
+        }
+
+        cadastros[rateio][type].push({ ...item, existe: false });
+      }
+    };
+    await setupPlan(g1g2Setup, 'G1G2', 'categoria', 'categorias', extract.cadastros.g1g2Categorias);
+    await setupPlan(g3Setup, 'G3', 'linha', 'linhas', extract.cadastros.g3Linhas);
+    await setupPlan(g3Setup, 'G3', 'categoria', 'categorias', extract.cadastros.g3Categorias);
+    await setupPlan(g3Setup, 'G3', 'relogio', 'relogios', extract.cadastros.g3Relogios);
+
+    let modelo = null;
+    if (extract.modelo) {
+      const ativo = (await ablSetup.list(identity, inicio)).modelos.find((m) => m.ativo);
+      if (ativo) notes.push(`ABL: o modelo do comunicado do SIGA não entra: "${ativo.nome}" já é o modelo ativo (DA-58).`);
+      else modelo = { nome: 'Comunicado do SIGA', texto: extract.modelo.texto };
+    }
+
     const closed = await competences.closedFrom(inicio, RATEIO_KEYS);
     if (closed) {
       erros.push(`O mês ${monthLabel(closed)} já está fechado: o mês inicial precisa ser depois dele (o cadastro não muda mês fechado).`);
@@ -354,7 +483,7 @@ export function createCargaSigaService({
       if (problem) erros.push(`${DEFINITION_BY_KEY.get(chave).label}: ${problem}`);
     }
 
-    return { inicio, clientes, grupos: groups, areas, valores, distribuicoes, naoImportado: notes, erros };
+    return { inicio, clientes, grupos: groups, areas, valores, distribuicoes, cadastros, modelo, sugestoes, naoImportado: notes, erros };
   }
 
   /** O que o aprovador vê no pedido (sem e-mail: os contatos vão só em número). */
@@ -398,6 +527,19 @@ export function createCargaSigaService({
         .join('; ');
     }
 
+    const novosItens = (list) => (list ?? []).filter((item) => !item.existe).length;
+    if (plan.cadastros) {
+      lines['Cadastros do G1+G2 (categorias novas)'] = String(novosItens(plan.cadastros.G1G2.categorias));
+      lines['Cadastros do G3 (linhas, categorias e relógios novos)'] = [
+        novosItens(plan.cadastros.G3.linhas),
+        novosItens(plan.cadastros.G3.categorias),
+        novosItens(plan.cadastros.G3.relogios),
+      ].join(' / ');
+    }
+
+    if (plan.modelo) lines['Modelo do comunicado do ABL'] = plan.modelo.nome;
+    const juntados = (plan.sugestoes ?? []).filter((s) => s.decisao === true);
+    if (juntados.length) lines['De-para aceito (mesmo cliente)'] = juntados.map((s) => `${s.de} → ${s.para}`).join('; ');
     lines['Não importado (fazer na tela)'] = String(plan.naoImportado.length);
     lines.Justificativa = justificativa;
     return lines;
@@ -453,6 +595,7 @@ export function createCargaSigaService({
           cliente: clientIds.get(area.cliente),
           grupo: groupIds.get(area.grupo),
           ...(area.pctFixo !== undefined ? { pctFixo: ptBr(area.pctFixo) } : { area: ptBr(area.area) }),
+          ...(area.marcadoPorPadrao === false ? { marcadoPorPadrao: false } : {}),
           inicio: plan.inicio,
           justificativa,
         },
@@ -485,6 +628,40 @@ export function createCargaSigaService({
       );
     }
 
+    // Itens 4, 5 e 8: cada item novo de cadastro pelo caso de uso da tela (com a vigência do mês inicial).
+    const setupInput = { inicio: plan.inicio, justificativa, ativo: true };
+    for (const [service, rateio, type] of [
+      [g1g2Setup, 'G1G2', 'categorias'],
+      [g3Setup, 'G3', 'linhas'],
+      [g3Setup, 'G3', 'categorias'],
+      [g3Setup, 'G3', 'relogios'],
+    ]) {
+      for (const item of plan.cadastros?.[rateio]?.[type] ?? []) {
+        if (item.existe || !service) continue;
+        const { cliente, ...fields } = item;
+        delete fields.existe;
+        await service.save(
+          identity,
+          type,
+          { ...fields, ...setupInput, ...(cliente ? { cliente: clientIds.get(cliente) } : {}) },
+          {},
+          correlationId,
+          options,
+        );
+      }
+    }
+
+    if (plan.modelo) {
+      await ablSetup.save(
+        identity,
+        'modelos',
+        { nome: plan.modelo.nome, texto: plan.modelo.texto, ordem: 1, ...setupInput },
+        {},
+        correlationId,
+        options,
+      );
+    }
+
     return { id: null, clientes: clientIds.size, grupos: groupIds.size };
   }
 
@@ -492,14 +669,14 @@ export function createCargaSigaService({
     /** Prévia: o plano, o que não entra e os erros que impedem o envio. Nada é gravado. */
     async preview(identity, input) {
       await ensureCanLoad(identity);
-      return buildPlan(readInput(input));
+      return buildPlan(identity, readInput(input));
     },
 
     /** Confirmar: refaz o plano e o manda para aprovação (UM pedido). Aprovado, a fila chama `execute`. */
     async submit(identity, input, correlationId, { approval } = {}) {
       await ensureCanLoad(identity);
       const reason = justification(input?.justificativa);
-      const plan = approval ? input.plan : await buildPlan(readInput(input));
+      const plan = approval ? input.plan : await buildPlan(identity, readInput(input));
       if (plan.erros.length) {
         throw new ValidationError('plan-errors', `A carga tem ${plan.erros.length} erro(s): corrija na prévia antes de enviar.`, {
           field: 'backup',

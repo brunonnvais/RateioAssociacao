@@ -175,7 +175,7 @@ export async function createE1World({
     newId: sequentialIds('abl'),
   });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
-  const cargaSiga = createCargaSigaService({ ...deps, registry, registryStore, parameters, ablSetup, competences });
+  const cargaSiga = createCargaSigaService({ ...deps, registry, registryStore, parameters, ablSetup, g3Setup, g1g2Setup, competences });
   approvals.registerExecutor('carga-siga', cargaSigaExecutor(cargaSiga));
   const ablStore = world.track(createMemoryAblStore());
   const abl = createAblLancamentosService({
