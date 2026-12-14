@@ -1,0 +1,45 @@
+// Teste do Pedro de 12/12/2026 (NSI-231), itens 11 a 21: telas e textos. Só o que dá para conferir sem navegador (o resto
+// está no E2E e9-6-teste-pedro-telas.spec.js): os textos e ids das telas e as opções que o servidor manda para elas.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { COST_ROLES, G1G2_COST_ROLES, LINE_ROLES } from '../../src/server/core/g3/setup-catalog.js';
+
+const source = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+/** Só o que a pessoa vê: tira os comentários de linha e de bloco (eles podem citar as DA). */
+const visibleText = (path) =>
+  source(path)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+    .replace(/\s\/\/ .*$/gm, '');
+
+test('PEDRO-11 "Cancelar vigência" à vista: botão no tamanho normal, com o período, fora do histórico recolhido', () => {
+  for (const page of ['src/web/js/pages/g3-setup.js', 'src/web/js/pages/parameters.js']) {
+    const text = source(page);
+    assert.match(text, /buttonLabel: `Cancelar vigência \(\$\{periodText\(v\.inicio, v\.fim\)\}\)`/, page);
+    assert.doesNotMatch(text, /buttonLabel: 'Cancelar vigência',\s*buttonClass: 'pf-button--danger pf-button--small'/, page);
+    assert.match(text, /pf-cancel-block/, page);
+  }
+
+  // No cadastro (G3, G1+G2, ABL) o botão sai do histórico recolhido para o cartão do item.
+  assert.match(source('src/web/js/pages/g3-setup.js'), /\.\.\.cancelBlock\(section, item\),\s*history\(section, item, data\.opcoes\)/);
+});
+
+test('PEDRO-12 "Papel no cálculo" sem códigos de decisão (DA-xx) para quem usa a tela; o da manutenção G1/G2 se explica', () => {
+  for (const roles of [COST_ROLES, G1G2_COST_ROLES]) {
+    for (const role of Object.values(roles)) assert.doesNotMatch(role.label, /DA-\d/, role.label);
+  }
+
+  for (const label of Object.values(LINE_ROLES)) assert.doesNotMatch(label, /DA-\d/, label);
+  assert.equal(
+    G1G2_COST_ROLES.MANUTENCAO_G1G2.label,
+    'Manutenção G1/G2: o lançamento recebe o valor total do serviço e aplica o % do G1/G2',
+  );
+  assert.doesNotMatch(visibleText('src/web/js/pages/g3-setup.js'), /DA-\d/);
+});
+
+test('PEDRO-20 o diálogo "Cancelar vigência" dos cadastros usa o id do rateio da tela (pf-g1g2-…, pf-abl-…), não sempre pf-g3-', () => {
+  const text = source('src/web/js/pages/g3-setup.js');
+  assert.doesNotMatch(text, /pf-g3-cancelar/);
+  assert.match(text, /id: `pf-\$\{page\.key\}-cancelar-\$\{v\.id\}`/);
+});
