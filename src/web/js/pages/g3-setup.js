@@ -3,6 +3,7 @@
 // de aprovação (o gestor decide, DA-41) e a tela leva ao pedido. DA-49: cada alteração é uma vigência nova (a partir de um
 // mês, com justificativa); a vigência ainda não usada em mês fechado do G3 pode ser cancelada.
 import { el } from '../dom.js';
+import { EXEMPLOS } from '../components/exemplos.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { field, monthInput, periodText, select } from '../components/rows.js';
@@ -26,7 +27,11 @@ function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
   ];
   const vigencia = [
     ['inicio', 'Vale a partir de (mês)', monthInput(`${prefix}-inicio`, start)],
-    ['justificativa', 'Justificativa', el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '2' })],
+    [
+      'justificativa',
+      'Justificativa',
+      el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '2', placeholder: EXEMPLOS.cadastro }),
+    ],
   ];
   const active = ['ativo', 'Ativo', check('ativo', item ? item.ativo : true)];
   if (type === 'areas') {
@@ -362,6 +367,7 @@ function setupPage(page, { navigate, takeFlash }) {
       heading: `Cancelar a vigência ${periodText(v.inicio, v.fim)}?`,
       text: 'Vai para aprovação do gestor. Aprovado, ela deixa de valer e a vigência anterior volta a cobrir o período. Nada é apagado: fica registrada como cancelada.',
       label: 'Justificativa',
+      placeholder: EXEMPLOS.cancelarVigencia,
       confirmLabel: 'Enviar para aprovação',
       onConfirm: async (justificativa) => {
         status.clear();

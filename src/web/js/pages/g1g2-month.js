@@ -3,6 +3,7 @@
 // sem fila, só com o G1+G2 do mês aberto ou em conferência; o servidor decide, calcula e formata — a tela só mostra.
 // Erro de um campo: a seção abre, o campo fica marcado e recebe o foco (padrão da E2).
 import { el } from '../dom.js';
+import { EXEMPLOS } from '../components/exemplos.js';
 import { whereHint } from '../components/where-hint.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
@@ -110,6 +111,7 @@ export function g1g2MonthPage(month, { navigate, takeFlash, user }) {
             {
               id: `pf-g1g2-custo-${index}-justificativa`,
               maxlength: '500',
+              placeholder: EXEMPLOS.manutencaoG1g2,
               rows: '2',
               ...(editable ? {} : { disabled: '' }),
             },

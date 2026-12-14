@@ -43,3 +43,17 @@ test('PEDRO-20 o diálogo "Cancelar vigência" dos cadastros usa o id do rateio 
   assert.doesNotMatch(text, /pf-g3-cancelar/);
   assert.match(text, /id: `pf-\$\{page\.key\}-cancelar-\$\{v\.id\}`/);
 });
+
+test('PEDRO-13 os campos de justificativa e motivo mostram um exemplo do texto esperado (placeholder)', async () => {
+  const { EXEMPLOS } = await import('../../src/web/js/components/exemplos.js');
+  for (const [key, text] of Object.entries(EXEMPLOS)) assert.match(text, /^Ex\.: \S/, key);
+  assert.match(source('src/web/js/components/reason-dialog.js'), /placeholder \? \{ placeholder \} : \{\}/);
+  const uses = {
+    'src/web/js/pages/g3-setup.js': ['EXEMPLOS.cadastro', 'EXEMPLOS.cancelarVigencia'],
+    'src/web/js/pages/parameters.js': ['EXEMPLOS.lote', 'EXEMPLOS.parametro', 'EXEMPLOS.cancelarVigencia'],
+    'src/web/js/pages/competences.js': ['EXEMPLOS.ajuste', 'EXEMPLOS.motivo'],
+    'src/web/js/pages/abl-month.js': ['EXEMPLOS.alteracaoAbl', 'EXEMPLOS.nfAbl', 'EXEMPLOS.excecaoAbl', 'EXEMPLOS.motivo'],
+    'src/web/js/pages/g1g2-month.js': ['EXEMPLOS.manutencaoG1g2'],
+  };
+  for (const [page, keys] of Object.entries(uses)) for (const key of keys) assert.ok(source(page).includes(key), `${page}: ${key}`);
+});

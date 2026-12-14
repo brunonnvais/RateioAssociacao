@@ -5,6 +5,7 @@
 // com justificativa (DA-53). Só com o ABL do mês aberto ou em conferência. O servidor calcula e recusa (DA-19); a tela
 // só mostra. DOM só com el().
 import { el } from '../dom.js';
+import { EXEMPLOS } from '../components/exemplos.js';
 import { whereHint } from '../components/where-hint.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
@@ -195,6 +196,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
         heading: `Excluir ${l.numero}?`,
         text: 'Nada é apagado: o lançamento fica como excluído, com o motivo, e o número não volta a ser usado.',
         label: 'Motivo',
+        placeholder: EXEMPLOS.motivo,
         confirmLabel: 'Excluir',
         onConfirm: async (motivo) => {
           const { status: result, body: reply } = await requestJson('POST', `/api/abl/lancamentos/${encodeURIComponent(l.id)}/exclusao`, {
@@ -239,7 +241,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
     });
     const valorTotal = input(`${ids}-valor`, existing?.valorTotal ?? '', { inputmode: 'decimal' });
     const txAdm = input(`${ids}-txadm`, existing?.txAdm ?? options.txAdmPadrao, { inputmode: 'decimal' });
-    const justificativa = existing ? input(`${ids}-justificativa`, '', { maxlength: '500' }) : null;
+    const justificativa = existing ? input(`${ids}-justificativa`, '', { maxlength: '500', placeholder: EXEMPLOS.alteracaoAbl }) : null;
     const marked = new Set((existing?.grupos ?? []).map((g) => g.id));
     // Revisão da E6 (M3): na alteração, o grupo do lançamento que ficou inativo continua na lista (marcado), senão os
     // participantes dele sumiriam do pedido sem a pessoa tirar.
@@ -301,9 +303,12 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
         const nf = was ? was.emiteNf : c.emiteNf;
         const emiteNf = el('input', { id: `${prefix}-nf`, type: 'checkbox', ...(nf ? { checked: '' } : {}) });
         const pctImposto = input(`${prefix}-imposto`, was?.emiteNf ? (was.pctImposto ?? '') : c.pctImposto, { inputmode: 'decimal' });
-        const justificativaNf = input(`${prefix}-jnf`, was?.justificativaNf ?? '', { maxlength: '500' });
+        const justificativaNf = input(`${prefix}-jnf`, was?.justificativaNf ?? '', { maxlength: '500', placeholder: EXEMPLOS.nfAbl });
         const valorNegociado = input(`${prefix}-negociado`, was?.valorNegociado ?? '', { inputmode: 'decimal' });
-        const justificativaExcecao = input(`${prefix}-jexc`, was?.justificativaExcecao ?? '', { maxlength: '500' });
+        const justificativaExcecao = input(`${prefix}-jexc`, was?.justificativaExcecao ?? '', {
+          maxlength: '500',
+          placeholder: EXEMPLOS.excecaoAbl,
+        });
         const exception = el('details', { class: 'pf-disclosure', ...(was?.valorNegociado || was?.justificativaNf ? { open: '' } : {}) }, [
           el('summary', {}, ['Exceção de pagamento ou NF diferente', el('span', { class: 'pf-visually-hidden' }, [` — ${c.clienteNome}`])]),
           field(valorNegociado, 'Valor negociado (R$)'),

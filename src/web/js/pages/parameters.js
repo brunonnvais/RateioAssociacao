@@ -3,6 +3,7 @@
 // rateio com o valor vigente no mês escolhido; detalhe com todas as vigências e "Nova vigência". Tabelas de divisão
 // (cliente → %) são versionadas inteiras; a soma é conferida no servidor (o leitor pt-BR é o mesmo dos dois lados).
 import { el } from '../dom.js';
+import { EXEMPLOS } from '../components/exemplos.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createRows, field, monthInput, monthText, periodText, select } from '../components/rows.js';
@@ -210,7 +211,7 @@ export function parametersPage({ takeFlash, navigate }) {
 
   // ---------------------------------------------------------------- lote
   const batchStart = monthInput('pf-lote-inicio', '');
-  const batchReason = el('textarea', { id: 'pf-lote-justificativa', rows: '3', maxlength: '500' });
+  const batchReason = el('textarea', { id: 'pf-lote-justificativa', rows: '3', maxlength: '500', placeholder: EXEMPLOS.lote });
   const review = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Revisar e enviar (um pedido)']);
   const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar a edição']);
   const reviewList = el('ul', { class: 'pf-history-changes' });
@@ -465,7 +466,7 @@ function valueControl(data, clients, id) {
 
 function newVigenciaForm(data, clients, navigate, status) {
   const inicio = monthInput('pf-vigencia-inicio');
-  const justificativa = el('textarea', { id: 'pf-vigencia-justificativa', maxlength: '500', rows: '3' });
+  const justificativa = el('textarea', { id: 'pf-vigencia-justificativa', maxlength: '500', rows: '3', placeholder: EXEMPLOS.parametro });
   const errorOf = (id) => el('p', { id: `${id}-erro`, class: 'pf-field-error', hidden: '' });
   const nodes = [];
   const inputs = { inicio, justificativa };
@@ -601,6 +602,7 @@ export function parameterDetailPage(key, { navigate, takeFlash }) {
         heading: `Cancelar a vigência ${periodText(v.inicio, v.fim)}?`,
         text: 'Vai para aprovação do gestor. Aprovado, ela deixa de valer e a vigência anterior volta a cobrir o período. Nada é apagado: fica registrada como cancelada.',
         label: 'Justificativa',
+        placeholder: EXEMPLOS.cancelarVigencia,
         confirmLabel: 'Enviar para aprovação',
         onConfirm: async (justificativa) => {
           status.clear();
