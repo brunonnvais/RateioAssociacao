@@ -320,6 +320,8 @@ export function composeApp({ prisma, logger, config }) {
   });
   competences.registerConference(conference);
   // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
+  // NSI-35 (SIGA v39.47): marca discreta da versão nos relatórios — "P" + a versão do Pulso (sem versão: desenvolvimento).
+  const versionMark = `P ${config.version ?? 'dev'}`;
   const documentLogo = loadDocumentLogo(config.documentLogo); // o do SIGA por enquanto; trocável (PULSO_LOGO_DOCUMENTOS)
   const emissions = createEmissionService({
     ...e1,
@@ -328,7 +330,7 @@ export function composeApp({ prisma, logger, config }) {
     competences,
     clients: registryStore,
     builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
-    render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo }),
+    render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo, marca: versionMark }),
     shuffle: cryptoShuffle,
     spreadsheets: createSpreadsheetBuilders({
       clients: registryStore,
@@ -337,7 +339,7 @@ export function composeApp({ prisma, logger, config }) {
       competences,
       loginOf: (userId) => credentials.findLoginByUserId(userId),
     }),
-    renderSpreadsheet: renderWorkbook,
+    renderSpreadsheet: (model) => renderWorkbook(model, { marca: versionMark }),
   });
   approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));
   const clientHistory = createFlatHistoryService({
