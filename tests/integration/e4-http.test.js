@@ -114,6 +114,17 @@ test('E4-IT-001 ABL ponta a ponta: OPS-3641 pela API = oráculo (± R$ 0,01); ex
   ).json();
   assert.equal(prepared.txAdmPadrao, '15');
   assert.equal(prepared.candidatos.find((c) => c.clienteNome.startsWith('Vacância')).marcado, false);
+  // Teste do Pedro (12/12), item 16: os grupos vêm com o nome (não só o código) e em ordem pelo nome.
+  const groupNames = prepared.grupos.map((g) => g.nome);
+  assert.ok(
+    groupNames.every((name) => name.startsWith('Grupo ')),
+    groupNames.join(', '),
+  );
+  assert.deepEqual(
+    groupNames,
+    [...groupNames].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' })),
+  );
+  assert.ok(prepared.candidatos.every((c) => c.grupos.every((g) => g.nome.toLocaleUpperCase('pt-BR') === `GRUPO ${g.codigo}`)));
 
   const lancamento = (changes = {}) => ({
     descricao: fx.lancamento.descricao,
@@ -140,6 +151,11 @@ test('E4-IT-001 ABL ponta a ponta: OPS-3641 pela API = oráculo (± R$ 0,01); ex
 
   const listed = await (await get(`/api/abl/meses/${month}/lancamentos`, 'diretoria')).json();
   const [plain, negotiated] = listed.lancamentos;
+  assert.ok(
+    plain.grupos.every((g) => g.nome.toLocaleUpperCase('pt-BR') === `GRUPO ${g.codigo}`),
+    'item 16: o nome do grupo no lançamento',
+  );
+  assert.ok(plain.participantes.every((p) => p.grupoNome.toLocaleUpperCase('pt-BR') === `GRUPO ${p.grupoCodigo}`));
   const { valorBaseCalculado, calcularValoresFinais } = carregarOraculo('abl');
   const l = fixture('abl').lancamentos[0];
   for (const c of l.clientes) {

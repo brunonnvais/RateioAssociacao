@@ -1,7 +1,8 @@
 // E9.5: parâmetros em tabela e edição em lote, no navegador real (Edge), servidor real (PULSO_ENV=test), banco
 // pulso_test_e2e e usuários FICTÍCIOS. O OPERADOR filtra, muda dois valores (uma opção e um texto), vê o "de → para",
-// envia UM pedido; um erro aponta a linha; o APROVADOR aprova e a tabela mostra os valores novos. Parâmetros que a carga
-// fictícia do SIGA não usa, e mês à frente (2033-01), para não colidir com os outros arquivos do E2E.
+// envia UM pedido; um erro aponta a linha; o APROVADOR aprova e a tabela mostra os valores novos. Dados próprios
+// do arquivo, para não colidir com os outros arquivos do E2E: parâmetros que nenhum outro teste, semente ou a carga fictícia
+// do SIGA gravam (a carga grava a fonte do CM %, item 7 do teste de 12/12), e mês à frente (2033-01).
 import { test, expect } from '@playwright/test';
 import { openSession } from './e2e-approvals.js';
 import { deleteE2EApprovals } from './e2e-cleanup.js';
@@ -43,20 +44,20 @@ test('lote: filtro → dois valores → "de → para" → erro na linha → um p
   await page.goto('/parametros?mes=2033-01');
   await expect(page.locator('table.pf-parameters-table').first()).toBeVisible();
   await page.getByLabel('Rateio').selectOption({ label: 'Energia G3' });
-  await page.getByLabel('Buscar parâmetro').fill('fonte do cm');
+  await page.getByLabel('Buscar parâmetro').fill('relógios de outros');
   await expect(page.locator('table.pf-parameters-table tbody tr:not([hidden])')).toHaveCount(1);
   await page.getByLabel('Buscar parâmetro').fill('');
 
   await page.getByRole('button', { name: 'Editar em lote' }).click();
   await page.getByLabel('A partir de (mês)').fill('2033-01');
-  await page.getByLabel('Novo valor: Fonte do CM % de um mês novo').selectOption('REGRA');
+  await page.getByLabel('Novo valor: Relógios de outros clientes no demonstrativo').selectOption('NOMINAIS');
   const prefix = page.getByLabel('Novo valor: Ajuste AC: prefixo das câmaras');
   await prefix.fill('X'.repeat(130)); // passa do limite de texto: o servidor aponta a linha
   await page.getByLabel('Justificativa (vale para todas as mudanças)').fill('Teste do lote (fictício)');
   await page.getByRole('button', { name: 'Revisar e enviar (um pedido)' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('li')).toHaveCount(2);
-  await expect(dialog).toContainText('Fonte do CM % de um mês novo: de sem valor para Regra ALVO ± ajuste AC');
+  await expect(dialog).toContainText('Relógios de outros clientes no demonstrativo: de sem valor para Nominais');
   await dialog.getByRole('button', { name: 'Enviar para aprovação' }).click();
   await expect(prefix).toHaveAttribute('aria-invalid', 'true');
   await expect(prefix).toBeFocused();
@@ -88,5 +89,5 @@ test('lote: filtro → dois valores → "de → para" → erro na linha → um p
   const row = page.locator('tr', { hasText: 'Ajuste AC: prefixo das câmaras' });
   await expect(row).toContainText('CAM');
   await expect(row).toContainText('01/2033');
-  await expect(page.locator('tr', { hasText: 'Fonte do CM % de um mês novo' })).toContainText('Regra ALVO ± ajuste AC');
+  await expect(page.locator('tr', { hasText: 'Relógios de outros clientes no demonstrativo' })).toContainText('Nominais');
 });

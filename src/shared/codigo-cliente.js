@@ -5,3 +5,11 @@
 export function formatarCodigoCliente(codigo) {
   return Number.isInteger(codigo) && codigo > 0 ? `CLI-${String(codigo).padStart(4, '0')}` : '—';
 }
+
+/**
+ * NSI-37 (SIGA v39.50): o CV do cliente no gerador e no lixo tem no máximo 4 dígitos numéricos (o código de cobrança do
+ * SIGA: 2192, 2209, …). Os outros códigos (UC do G3 e do G1+G2) seguem livres, até 40 caracteres.
+ */
+export const CV_CURTO_RATEIOS = Object.freeze(['GERADOR', 'LIXO']);
+export const exigeCvCurto = (rateio, tipo) => tipo === 'CV' && CV_CURTO_RATEIOS.includes(rateio);
+export const cvCurtoValido = (codigo) => /^\d{1,4}$/.test(String(codigo ?? ''));

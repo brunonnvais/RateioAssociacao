@@ -1,0 +1,46 @@
+# Servidor da Lustoza (CT105, sem Docker): monta o PACOTE da aplicação num container Linux, na estação.
+# O servidor tem 1 GB de memória e 1 CPU, então nada é compilado lá. O que viaja é o /app pronto, num .tar.gz.
+# Por que num container: o Prisma baixa o motor de consulta do sistema em que roda o "npm ci". No Windows sairia o motor do
+# Windows. No Debian 12 sai o "debian-openssl-3.0.x", que é o do Ubuntu 24.04 do CT105 (OpenSSL 3).
+# A base fixa e as dependências são as mesmas do Dockerfile da imagem da 8543 (Node 24.22.1, Debian 12), para o código no
+# ar ser o mesmo nos dois lugares.
+# Uso (pelo montar-pacote.mjs): docker build -f deploy/servidor/Dockerfile.pacote --target pacote --output type=local,dest=<pasta> .
+FROM node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS montagem
+
+ARG COMMIT=desconhecido
+ARG VERSAO=desconhecida
+ENV NODE_ENV=production CHECKPOINT_DISABLE=1
+
+# O Prisma escolhe o motor pela versão do OpenSSL que ACHA no sistema. Sem o openssl instalado, ele cai no 1.1.x, que o
+# Ubuntu 24.04 não tem, e o serviço não subiria. O pino é o mesmo do Dockerfile da 8543.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl=3.0.22-1~deb12u2 ca-certificates=20250419~deb12u2 \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY prisma ./prisma
+# --no-bin-links: sem os atalhos de node_modules/.bin (links simbólicos), que o conferir-pacote.sh do servidor recusa (A1).
+# Nada no ar usa esses atalhos: o systemd roda "node src/server/index.js", e o instalar.sh chama o Prisma pelo arquivo
+# (scripts/db-migrate.js → node_modules/prisma/build/index.js). Pelo mesmo motivo, o generate aqui também é pelo arquivo.
+RUN npm ci --omit=dev --no-audit --no-fund --no-bin-links \
+  && node node_modules/prisma/build/index.js generate --no-hints \
+  && npm cache clean --force
+
+COPY src ./src
+COPY scripts/db-migrate.js ./scripts/db-migrate.js
+# comando inicial dos dois primeiros administradores (nosso, como no pacote da 8543)
+COPY scripts/criar-primeiro-admin.js ./scripts/criar-primeiro-admin.js
+COPY scripts/lib/bootstrap-users.js ./scripts/lib/bootstrap-users.js
+
+# O pacote: a aplicação inteira e o arquivo VERSAO (o que está no ar). Nenhum segredo, nenhum .env, nenhum teste.
+RUN rm -rf /app/node_modules/.cache \
+  && test -z "$(find /app -type l -print -quit)" \
+  && ls /app/node_modules/.prisma/client/ | grep -q 'libquery_engine-debian-openssl-3.0.x' \
+  && ! ls /app/node_modules/.prisma/client/ | grep -q 'openssl-1.1.x' \
+  && printf 'versao=%s\ncommit=%s\nmontado=%s\n' "$VERSAO" "$COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /app/VERSAO \
+  && mkdir /saida \
+  && tar -czf /saida/pulso.tar.gz -C /app .
+
+FROM scratch AS pacote
+COPY --from=montagem /saida/pulso.tar.gz /pulso.tar.gz

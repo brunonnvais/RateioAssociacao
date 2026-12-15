@@ -54,8 +54,12 @@ const KIND_FIELDS = Object.freeze({
   categoria: ['rateio', 'entraEmA', 'papel', 'descricaoCliente'],
   relogio: ['unidade', 'destino', 'clienteId', 'distribuicao'],
   area: ['clienteId', 'grupoId', 'areaM2', 'pctFixo', 'marcadoPorPadrao'],
-  modelo: ['texto'],
+  modelo: ['texto', 'tipo'],
 });
+
+/** NSI-28 (SIGA v39.51): os dois modelos do comunicado do ABL. Vazio no banco = REALIZADO (o de antes). */
+export const MODEL_TYPES = Object.freeze({ REALIZADO: 'Serviço realizado', PROGRAMADO: 'Serviço programado (aviso prévio)' });
+export const modelTypeOf = (row) => row?.tipo ?? 'REALIZADO';
 
 const KIND_LABELS = Object.freeze({
   linha: 'Linha do espelho ENEL',
@@ -70,7 +74,13 @@ const active = (rows) => rows.filter((row) => (row.situacao ?? VIGENTE) === VIGE
 const latestOf = (rows) => [...rows].sort((a, b) => b.inicio.localeCompare(a.inicio))[0] ?? null;
 /** A vigência alcança algum mês a partir de `month`? */
 const reaches = (row, month) => row.fim === null || row.fim === undefined || row.fim >= month;
-const fieldsOf = (kind, row) => Object.fromEntries(['nome', 'ordem', 'ativo', ...KIND_FIELDS[kind]].map((key) => [key, row[key] ?? null]));
+const fieldsOf = (kind, row) =>
+  Object.fromEntries(
+    ['nome', 'ordem', 'ativo', ...KIND_FIELDS[kind]].map((key) => [
+      key,
+      kind === 'modelo' && key === 'tipo' ? (row.tipo ?? 'REALIZADO') : (row[key] ?? null),
+    ]),
+  );
 
 function readOrder(value) {
   const raw = typeof value === 'number' ? String(value) : text(value);
@@ -108,6 +118,8 @@ export function createSetupService({
   newId = randomUUID,
   clock = () => new Date(),
   postedValue = async () => null,
+  // NSI-34 (só o ABL): a regra do Setor Geral automático num mês ({ grupoId, rotulo } ou null).
+  setorGeralAt = async () => null,
 }) {
   const config = RATEIO_SETUP[rateio];
   if (!config) throw new TypeError(`Rateio sem cadastro: ${rateio}`);
@@ -232,6 +244,18 @@ export function createSetupService({
         throw new ValidationError('out-of-range', 'Área (m²): maior que zero (revisão da E4, M1).', { field: 'area' });
       }
 
+      // NSI-34: no grupo do Setor Geral automático, a área é a soma dos grupos (só leitura): não se digita m².
+      if (areaM2 !== null && isMonth(start)) {
+        const rule = await setorGeralAt(start);
+        if (rule && rule.grupoId === areaKey.group.id) {
+          throw new ValidationError(
+            'setor-geral-calculado',
+            `A área do Setor Geral é calculada (soma de ${rule.rotulo}) e não se digita. Cadastre a área nos grupos somados ou use o % fixo.`,
+            { field: 'area' },
+          );
+        }
+      }
+
       const pctFixo = hasFixed ? parse(input.pctFixo, 'percentual', 'pctFixo', '% fixo') : null;
       if (pctFixo !== null && (Number(pctFixo) <= 0 || Number(pctFixo) >= 100)) {
         throw new ValidationError('out-of-range', '% fixo: maior que 0 e menor que 100.', { field: 'pctFixo' });
@@ -253,17 +277,19 @@ export function createSetupService({
         throw new ValidationError('invalid-text', 'Informe o texto do modelo (até 4.000 caracteres).', { field: 'texto' });
       }
 
-      // Bruno, aprovação da E6: só um modelo do comunicado ativo por vez (antes valia o primeiro pela ordem).
-      const otherActive = base.ativo && others.find((row) => row.ativo);
+      const tipo = input?.tipo === undefined || input?.tipo === null || input?.tipo === '' ? 'REALIZADO' : input.tipo;
+      if (!Object.hasOwn(MODEL_TYPES, tipo)) throw new ValidationError('invalid-type', 'Escolha o tipo do modelo.', { field: 'tipo' });
+      // Bruno, aprovação da E6 (DA-58): só um modelo do comunicado ativo por vez — NSI-28: um por TIPO (realizado e programado).
+      const otherActive = base.ativo && others.find((row) => row.ativo && modelTypeOf(row) === tipo);
       if (otherActive) {
         throw new ValidationError(
           'one-active-model',
-          `"${otherActive.nome}" já é o modelo ativo no período: só um modelo do comunicado ativo por vez. Inative o outro antes.`,
+          `"${otherActive.nome}" já é o modelo ativo de "${MODEL_TYPES[tipo]}" no período: só um modelo ativo de cada tipo. Inative o outro antes.`,
           { field: 'ativo' },
         );
       }
 
-      return { ...base, texto };
+      return { ...base, texto, tipo };
     }
 
     if (kind === 'linha') {
@@ -345,7 +371,7 @@ export function createSetupService({
       };
     }
 
-    if (kind === 'modelo') return { ...common, Texto: item.texto };
+    if (kind === 'modelo') return { ...common, Tipo: MODEL_TYPES[modelTypeOf(item)], Texto: item.texto };
     if (kind === 'categoria') {
       const described = { ...common, 'Descrição para o cliente': item.descricaoCliente ?? '—' };
       if (!config.entraEmA) return config.roles && item.papel ? { ...described, Papel: config.roles[item.papel].label } : described;
@@ -542,7 +568,7 @@ export function createSetupService({
         const sameRole =
           previous.ativo &&
           (kind === 'modelo'
-            ? others.find((other) => other.ativo)
+            ? others.find((other) => other.ativo && modelTypeOf(other) === modelTypeOf(previous))
             : previous.papel && others.find((other) => other.ativo && other.papel === previous.papel));
         if (sameName || sameRole) {
           throw new StateConflictError(

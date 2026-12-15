@@ -13,9 +13,30 @@
 //   energia_g3_meses     [{ mes, clientes: [{ nome }], rs: { mlTarifa, mlFonte, baseModo, relogios: { fp },
 //                          manutG3: { cliente }, dist: { rel6: {cliente: fração}, vuc: {cliente: fração} } } }]
 //   gerador_meses        { <mês>: { litrosHora, kwHora, precoLitro, manutKw, deprecKw, clientes: [{ nome, pct, cv }] } }
-//   lixo_meses           { <mês>: { caminhao, pragas, admPct, ajPesos: { g12, xodo }, xodoPctG12, swiftContrato,
-//                          swiftPartG12, xodoSplitG2, clientes: [{ nome, pct, ajAdm, cv }] } }
+//   lixo_meses           { <mês>: { caminhao, pragas, admPct, pesos: { g12, xodo, swift, via }, ajPesos: { g12, xodo },
+//                          xodoPctG12, swiftContrato, swiftPartG12, xodoSplitG2, xodoCv, swiftCv,
+//                          clientes: [{ nome, pct, ajAdm, cv }] } }
+//   rateios_comunicado_template  TEXTO (não JSON) do modelo do comunicado do ABL (22712)
+//   rateios_imposto_padrao       número (%) que o SIGA sugere ao marcar NF (22629)
 // Do G3, do gerador e do lixo vale o MÊS MAIS NOVO do backup (no SIGA, cada mês copia o anterior).
+// Teste do Pedro de 12/12/2026 (NSI-231): também os cadastros do G1+G2 e do G3, o restaurante (Ediva), os papéis do lixo,
+// as pesagens, o modelo do comunicado e o imposto padrão — o formato do SIGA está em siga-formato.js.
+import {
+  ABL_DESMARCADO_POR_PADRAO,
+  G1G2_CATEGORIAS,
+  G1G2_MANUTENCAO,
+  G1G2_MANUTENCAO_MAXIMO_DA23,
+  G3_BASE_MENOS_85,
+  G3_CATEGORIAS,
+  G3_CATEGORIAS_FORA,
+  G3_CLIENTE_RESTAURANTE,
+  G3_CM_FONTE,
+  G3_LINHAS,
+  G3_RELOGIOS,
+  LIXO_CLIENTE_CONTRATO,
+  LIXO_CLIENTE_DIVIDIDO,
+  LIXO_PESOS,
+} from './siga-formato.js';
 
 /** Chaves do backup que a carga lê; o navegador manda só estas (o backup inteiro pode ter fotos e passar de MB). */
 export const SIGA_KEYS = Object.freeze([
@@ -27,9 +48,52 @@ export const SIGA_KEYS = Object.freeze([
   'energia_g3_meses',
   'gerador_meses',
   'lixo_meses',
+  'rateios_comunicado_template',
+  'rateios_imposto_padrao',
 ]);
 
 export class SigaBackupError extends Error {}
+
+/**
+ * Fração exata de um número do SIGA (frações continuadas): 0.19603960396039603 → 99/505. Null se não houver fração com
+ * denominador até 1.000.000 a menos de 1e-12 (um número digitado que não é razão de pesagens).
+ * @returns {{ num: bigint, den: bigint }|null}
+ */
+export function exactFraction(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  let [h0, h1, k0, k1] = [0n, 1n, 1n, 0n];
+  let x = value;
+  for (let step = 0; step < 40; step += 1) {
+    const whole = Math.floor(x);
+    const a = BigInt(whole);
+    [h0, h1] = [h1, a * h1 + h0];
+    [k0, k1] = [k1, a * k1 + k0];
+    if (k1 > 1_000_000n) return null;
+    if (Math.abs(value - Number(h1) / Number(k1)) < 1e-12) return { num: h1, den: k1 };
+    const rest = x - whole;
+    if (rest < 1e-15) return null;
+    x = 1 / rest;
+  }
+
+  return null;
+}
+
+const gcd = (a, b) => (b === 0n ? a : gcd(b, a % b));
+
+/**
+ * Item 9: as frações dos pesos do lixo → pesagens em kg com as MESMAS proporções exatas (DA-55: o peso é kg ÷ total). Regra:
+ * cada fração vira p/q exata; o total é o menor múltiplo comum dos q; o kg de cada um é fração × total. Ex.: 1980/10100,
+ * 3720/10100, 1720/10100 e 2680/10100 → 99, 186, 86 e 134 kg (total 505): os mesmos pesos, mas não os kg da balança.
+ * @returns {{ kg: Record<string, string>, total: string }|null}
+ */
+export function pesagensDasFracoes(pesos) {
+  const fractions = Object.fromEntries(Object.entries(pesos).map(([key, value]) => [key, exactFraction(value)]));
+  if (Object.values(fractions).some((f) => f === null)) return null;
+  const lcm = Object.values(fractions).reduce((acc, f) => (acc * f.den) / gcd(acc, f.den), 1n);
+  const kg = Object.fromEntries(Object.entries(fractions).map(([key, f]) => [key, ((f.num * lcm) / f.den).toString()]));
+  const total = Object.values(kg).reduce((sum, v) => sum + BigInt(v), 0n);
+  return total > 0n ? { kg, total: total.toString() } : null;
+}
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = (raw) => (typeof raw === 'string' ? raw.normalize('NFC').replace(/\s+/g, ' ').trim() : '');
@@ -116,10 +180,12 @@ export function readSigaBackup(backup) {
         const area = finite(row?.area);
         const pctFixo = finite(row?.percentualFixo);
         // No SIGA, "percentualFixo" definido (mesmo 0) já faz o cliente ser de % fixo (revisão da E9.4, B).
+        // Item 1 (DA-21): vacância e "Outros" entram com "Entra marcado no lançamento" = não.
+        const marcadoPorPadrao = !ABL_DESMARCADO_POR_PADRAO.test(cliente);
         if (row?.percentualFixo !== undefined && row?.percentualFixo !== null) {
-          if (pctFixo !== null && pctFixo > 0) areas.push({ grupo: nome, cliente, pctFixo: decimalText(pctFixo) });
+          if (pctFixo !== null && pctFixo > 0) areas.push({ grupo: nome, cliente, pctFixo: decimalText(pctFixo), marcadoPorPadrao });
           else note(`Área ABL de ${cliente} em ${nome}: % fixo vazio ou zero no SIGA; cadastre na tela.`);
-        } else if (area !== null && area > 0) areas.push({ grupo: nome, cliente, area: decimalText(area) });
+        } else if (area !== null && area > 0) areas.push({ grupo: nome, cliente, area: decimalText(area), marcadoPorPadrao });
         else note(`Área ABL sem m² nem % fixo: ${cliente} em ${nome}.`);
       }
     }
@@ -146,20 +212,35 @@ export function readSigaBackup(backup) {
   }
 
   const fiscal = new Map();
+  /** Item 10: cliente → cada combinação (NF, %) vista nos lançamentos, com os números OPS (o SIGA decide por lançamento). */
+  const fiscalVisto = new Map();
   const lancamentos = readKey(dados, 'rateios_lancamentos');
   if (Array.isArray(lancamentos)) {
-    // O lançamento mais novo de cada cliente diz se ele emite NF e com que % (o SIGA guarda por lançamento).
+    // O lançamento mais novo de cada cliente diz se ele emite NF e com que % (o SIGA guarda por lançamento): vira só o
+    // PADRÃO do cadastro; no Pulso, cada lançamento pode mudar a NF com justificativa, como no SIGA (18:654).
     const ordered = [...lancamentos].filter(isObject).sort((a, b) => String(a.data ?? '').localeCompare(String(b.data ?? '')));
     for (const lancamento of ordered) {
       for (const row of Array.isArray(lancamento.clientes) ? lancamento.clientes : []) {
         const cliente = seen(row?.nome, 'ABL');
         if (!cliente) continue;
         const pct = finite(row?.pctImposto);
-        fiscal.set(cliente, {
+        const regra = {
           emiteNf: row?.notaFiscal === true,
           pctImposto: decimalText(row?.notaFiscal === true && pct !== null ? pct : 0),
-        });
+        };
+        fiscal.set(cliente, regra);
+        const label = regra.emiteNf ? `NF ${ptBr(regra.pctImposto)}%` : 'sem NF';
+        if (!fiscalVisto.has(cliente)) fiscalVisto.set(cliente, new Map());
+        const ops = text(lancamento.numOps) || text(lancamento.data) || '(sem número)';
+        fiscalVisto.get(cliente).set(label, [...(fiscalVisto.get(cliente).get(label) ?? []), ops]);
       }
+    }
+
+    for (const [cliente, vistos] of fiscalVisto) {
+      if (vistos.size < 2) continue;
+      note(
+        `NF de ${cliente} varia por lançamento no SIGA (${[...vistos].map(([label, ops]) => `${label}: ${ops.join(', ')}`).join('; ')}): o cadastro fica com o do lançamento mais novo (${fiscal.get(cliente).emiteNf ? `NF ${ptBr(fiscal.get(cliente).pctImposto)}%` : 'sem NF'}) e cada lançamento do Pulso pode mudar, com justificativa.`,
+      );
     }
 
     if (lancamentos.length)
@@ -181,9 +262,43 @@ export function readSigaBackup(backup) {
   if (finite(txAdm) !== null) value('abl.tx_adm_padrao', finite(txAdm), 'ABL: taxa adm. padrão');
   else note('ABL: a taxa adm. padrão não está no backup (o SIGA usa 15% se nunca foi mudada); cadastre em Parâmetros.');
 
-  // G1+G2: só os nomes dos clientes (os custos e o kWh são do mês).
-  for (const [, row] of monthsOf(readKey(dados, 'energia_meses'))) {
+  // G1+G2: os nomes dos clientes (o kWh e os custos são do mês) e, item 4, as categorias de custo = as chaves de `custos` dos
+  // meses do backup, na ordem do SIGA, com a descrição mostrada ao cliente e o papel da manutenção G1/G2 (DA-23).
+  const cadastros = { g1g2Categorias: [], g3Linhas: [], g3Categorias: [], g3Relogios: [] };
+  const g1g2Meses = monthsOf(readKey(dados, 'energia_meses'));
+  const g1g2Cats = new Set();
+  for (const [, row] of g1g2Meses) {
     for (const c of Array.isArray(row.clientes) ? row.clientes : []) seen(c?.nome, 'G1G2');
+    if (isObject(row.custos)) for (const key of Object.keys(row.custos)) if (text(key)) g1g2Cats.add(text(key));
+  }
+
+  const known = G1G2_CATEGORIAS.map(([nome]) => nome);
+  const g1g2Order = [...known.filter((nome) => g1g2Cats.has(nome)), ...[...g1g2Cats].filter((nome) => !known.includes(nome))];
+  let padraoManutencao = null;
+  for (const [index, nome] of g1g2Order.entries()) {
+    const manutencao = G1G2_MANUTENCAO.exec(nome);
+    if (manutencao) padraoManutencao = manutencao[1].replace(',', '.');
+    cadastros.g1g2Categorias.push({
+      nome: nome.slice(0, 80),
+      ordem: index + 1,
+      papel: manutencao ? 'MANUTENCAO_G1G2' : null,
+      descricaoCliente: G1G2_CATEGORIAS.find(([known]) => known === nome)?.[1] ?? null,
+    });
+  }
+
+  if (g1g2Meses.length && !g1g2Cats.size) note('G1+G2: o backup não tem custos por categoria: cadastre as categorias na tela.');
+  if (padraoManutencao !== null) {
+    // Item 7: o % padrão está no nome da categoria do SIGA (13:9); o máximo não existe no SIGA (DA-23, regra do Tadeu).
+    valores.push({
+      chave: 'g1g2.manutencao_pct_padrao',
+      valor: padraoManutencao,
+      origem: 'G1+G2: % padrão da manutenção (nome da categoria no SIGA)',
+    });
+    valores.push({
+      chave: 'g1g2.manutencao_pct_maximo',
+      valor: G1G2_MANUTENCAO_MAXIMO_DA23,
+      origem: 'G1+G2: % máximo da manutenção (não existe no SIGA: DA-23, regra do Tadeu)',
+    });
   }
 
   // G3: o mês mais novo.
@@ -229,7 +344,49 @@ export function readSigaBackup(backup) {
 
     if (Array.isArray(rs.excecoes) && rs.excecoes.length)
       note(`${from}: exceções do mês não entram (são ajustes do mês, lançados na competência).`);
-    note('G3: relógios e categorias de custo (Cadastros do G3) e o CM % ALVO por cliente ficam para cadastrar na tela.');
+    note('G3: o CM % ALVO por cliente fica para cadastrar em Parâmetros.');
+  }
+
+  if (g3.length) {
+    // Item 5: os cadastros do G3 como o cálculo do SIGA os usa (siga-formato.js): as 16 linhas do espelho ENEL, as
+    // categorias de custo que aparecem nos meses (com o papel e o "entra em A") e os 5 relógios internos.
+    cadastros.g3Linhas = G3_LINHAS.map(([, nome, unidade, papel], index) => ({ nome, unidade, papel, ordem: index + 1 }));
+    const g3Cats = new Set();
+    for (const [, row] of g3) if (isObject(row.custos)) for (const key of Object.keys(row.custos)) if (text(key)) g3Cats.add(text(key));
+    cadastros.g3Categorias = G3_CATEGORIAS.filter(([nome]) => g3Cats.has(nome) || g3Cats.size === 0).map(
+      ([nome, entraEmA, papel], index) => ({
+        nome,
+        entraEmA,
+        papel,
+        ordem: index + 1,
+      }),
+    );
+    const outras = [...g3Cats].filter((nome) => !G3_CATEGORIAS.some(([known]) => known === nome) && !G3_CATEGORIAS_FORA.includes(nome));
+    if (outras.length) note(`G3: categorias do SIGA fora do cálculo (não entram): ${outras.join(', ')}.`);
+    // Item 6: o restaurante (Ediva) é cliente no Pulso: recebe o próprio relógio.
+    seen(G3_CLIENTE_RESTAURANTE, 'G3');
+    cadastros.g3Relogios = G3_RELOGIOS.map((relogio, index) => ({
+      nome: relogio.nome,
+      unidade: relogio.unidade,
+      destino: relogio.destino,
+      ...(relogio.cliente ? { cliente: seen(relogio.cliente, 'G3') } : {}),
+      ...(relogio.distribuicao ? { distribuicao: relogio.distribuicao } : {}),
+      ordem: index + 1,
+    }));
+
+    // Item 7: fonte do CM % (o mês mais novo; 19942) e o cliente da base C − manutenção 85% (20455, /seara/i).
+    const [mes, latest] = g3.at(-1);
+    const fonte = latest.cmPctFonte || (isObject(latest.regraCm) ? 'regra' : 'simples');
+    if (G3_CM_FONTE[fonte]) valores.push({ chave: 'g3.cm_fonte_padrao', valor: G3_CM_FONTE[fonte], origem: `G3 (${mes}): fonte do CM %` });
+    const g3Names = g3.flatMap(([, row]) => (Array.isArray(row.clientes) ? row.clientes : []).map((c) => text(c?.nome)));
+    const seara = [...new Set(g3Names)].find((nome) => G3_BASE_MENOS_85.test(nome));
+    if (seara) {
+      valores.push({
+        chave: 'g3.cliente_base_menos_manutencao_85',
+        cliente: seen(seara, 'G3'),
+        origem: `G3 (${mes}): cliente com base C − manutenção 85%`,
+      });
+    } else note('G3: nenhum cliente do G3 é o da base C − manutenção 85% (no SIGA, o nome com "Seara"): escolha em Parâmetros.');
   }
 
   // Gerador: o mês mais novo.
@@ -283,13 +440,50 @@ export function readSigaBackup(backup) {
       if (text(c.cv)) codigos.push({ cliente, rateio: 'LIXO', tipo: 'CV', codigo: text(c.cv) });
     }
     if (itens.length) distribuicoes.push({ chave: 'lixo.clientes', itens, origem: `${from}: clientes do bloco G1/G2` });
-    note(
-      `Lixo: o cliente dividido G2/G3 e o cliente com contrato fixo não têm nome no backup do SIGA (só campos do código): escolha os dois em Parâmetros depois da carga e cadastre os códigos CV deles${
-        [m.xodoCv, m.swiftCv].some((v) => text(v)) ? ` (no backup: ${[m.xodoCv, m.swiftCv].map(text).filter(Boolean).join(' e ')})` : ''
-      }.`,
-    );
-    note('Lixo: as pesagens são frações no SIGA (não kg) e, desde a DA-81, são lançadas no mês; não entram como parâmetro.');
+    // Item 7: os dois papéis do lixo têm nome fixo no código do SIGA (17046-17047): viram cliente (com o de-para da prévia),
+    // o parâmetro do papel e o código CV do lixo.
+    for (const [nome, chave, cv, label] of [
+      [LIXO_CLIENTE_DIVIDIDO, 'lixo.cliente_g2g3', m.xodoCv, 'cliente dividido G2/G3'],
+      [LIXO_CLIENTE_CONTRATO, 'lixo.cliente_contrato', m.swiftCv, 'cliente com contrato fixo'],
+    ]) {
+      const cliente = seen(nome, 'LIXO');
+      valores.push({ chave, cliente, origem: `${from}: ${label}` });
+      if (text(cv)) codigos.push({ cliente, rateio: 'LIXO', tipo: 'CV', codigo: text(cv) });
+    }
+
+    // Item 9: as pesagens. No SIGA são frações (07:16); no Pulso, kg (DA-55). Mesmas proporções exatas (pesagensDasFracoes).
+    if (isObject(m.pesos)) {
+      const pesagens = pesagensDasFracoes(Object.fromEntries(LIXO_PESOS.map(([key]) => [key, finite(m.pesos[key]) ?? Number.NaN])));
+      if (pesagens) {
+        for (const [key, chave, label] of LIXO_PESOS) {
+          valores.push({
+            chave,
+            valor: pesagens.kg[key],
+            origem: `${from}: pesagem do ${label} (proporção do SIGA em kg, total ${pesagens.total})`,
+          });
+        }
+
+        note(
+          `Lixo: as pesagens do SIGA são proporções; entram em kg com as mesmas proporções exatas (total ${pesagens.total} kg), não os kg da balança. Para os kg reais, lance a pesagem do mês (DA-81).`,
+        );
+      } else note(`${from}: os pesos do lixo não são frações exatas de uma pesagem: cadastre as pesagens em Parâmetros.`);
+    } else note(`${from}: o backup não tem os pesos do lixo: cadastre as pesagens em Parâmetros.`);
   }
+
+  // Item 8: o modelo do comunicado do ABL (texto puro no backup; não é JSON).
+  const rawTemplate = dados.rateios_comunicado_template;
+  const modelo =
+    typeof rawTemplate === 'string' && rawTemplate.trim() !== ''
+      ? { texto: rawTemplate.normalize('NFC').replace(/\r\n?/g, '\n').trim() }
+      : null;
+  if (!modelo)
+    note('ABL: o backup não tem o modelo do comunicado (o SIGA usa o texto padrão dele): cadastre o modelo em Cadastros do ABL.');
+  else if (modelo.texto.length > 4000) note('ABL: o modelo do comunicado do SIGA passa de 4.000 caracteres: não entra (cadastre na tela).');
+
+  // Item 18: o % de imposto que o SIGA sugere ao marcar NF (14,25% se nunca foi mudado).
+  const impostoPadrao = readKey(dados, 'rateios_imposto_padrao');
+  if (finite(impostoPadrao) !== null) value('abl.imposto_padrao', finite(impostoPadrao), 'ABL: imposto padrão ao marcar NF');
+  else note('ABL: o imposto padrão ao marcar NF não está no backup (o SIGA usa 14,25% se nunca foi mudado); cadastre em Parâmetros.');
 
   note('CNPJ, razão social e vigências diferentes do mês inicial não existem no SIGA: completar depois, no cadastro.');
 
@@ -304,6 +498,8 @@ export function readSigaBackup(backup) {
     codigos,
     valores,
     distribuicoes,
+    cadastros,
+    modelo: modelo && modelo.texto.length <= 4000 ? modelo : null,
     naoImportado,
   };
 }

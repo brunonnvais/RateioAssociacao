@@ -31,6 +31,15 @@ de homologação para o TI), branch `feature/e7-homologacao`.
   - PDF de uma página por cliente, sem o nome de outro cliente, com letras sorteadas;
   - Excel interno com fórmulas vivas.
 - **Oráculo do SIGA v39.30** (ADR 0002): o código de cálculo do SIGA como gabarito de teste.
+- **Teste do Pedro de 12/12 e SIGA v39.46–v39.51** (dezembro de 2026, `docs/planos/siga-v39-46-a-51.md`):
+  - carga do SIGA com de-para e cadastros do G1+G2 e do G3;
+  - união de cadastros duplicados pela fila;
+  - comunicado realizado ou programado;
+  - edição do lançamento ABL com prévia, "a cobrar" e histórico;
+  - Setor Geral automático por parâmetros;
+  - marca da versão nos PDF e Excel;
+  - CV com 4 dígitos;
+  - Relatório de Conferência do ABL com "TX_ADM + Imposto embutidos".
 
 ## Pacote de homologação (E7)
 - `npm run pacote:ti`: imagem do app e do MySQL 8.4.11 por digest, montadas da tag aprovada (`git archive`), salvas em

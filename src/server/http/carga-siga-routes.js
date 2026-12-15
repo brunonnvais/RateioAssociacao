@@ -1,13 +1,14 @@
 // E9.4 (DA-82): API da carga inicial do SIGA. Sem regra aqui (núcleo em core/carga-siga).
-// - POST /api/carga-siga/previa  { backup, inicio, mapa? }                    → o plano (nada é gravado)
-// - POST /api/carga-siga         { backup, inicio, mapa?, justificativa, arquivo? } → UM pedido de aprovação (202)
+// - POST /api/carga-siga/previa  { backup, inicio, mapa?, depara? }                    → o plano (nada é gravado)
+// - POST /api/carga-siga         { backup, inicio, mapa?, depara?, justificativa, arquivo? } → UM pedido de aprovação (202)
+//   depara (Teste do Pedro, 12/12/2026, item 2): { <id da sugestão>: true (juntar) | false (manter separado) }
 // O navegador manda só as chaves dos rateios do backup (as fotos e o resto ficam no computador): até 4 MB.
 import express from 'express';
 import { ValidationError } from '../core/shared/errors.js';
 import { createRouter, sendJson } from './route-helpers.js';
 
 const parseLargeJson = express.json({ inflate: false, limit: '4mb', strict: true, type: 'application/json' });
-const FIELDS = Object.freeze(['backup', 'inicio', 'mapa', 'justificativa', 'arquivo']);
+const FIELDS = Object.freeze(['backup', 'inicio', 'mapa', 'depara', 'justificativa', 'arquivo']);
 
 async function readLargeBody(request, response) {
   if (!request.is('application/json')) throw new ValidationError('unsupported-media', 'Envie os dados em JSON.');
@@ -47,6 +48,10 @@ const planBody = (plan) => ({
   areas: plan.areas,
   valores: plan.valores,
   distribuicoes: plan.distribuicoes,
+  cadastros: plan.cadastros,
+  // O modelo vai só como "existe" (o texto fica no pedido; a prévia não precisa repetir).
+  modelo: plan.modelo ? { nome: plan.modelo.nome } : null,
+  sugestoes: plan.sugestoes,
   naoImportado: plan.naoImportado,
   erros: plan.erros,
 });

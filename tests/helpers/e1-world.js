@@ -48,6 +48,7 @@ import { calculateG3 } from '../../src/server/core/g3/calculation.js';
 import { calculateG1G2 } from '../../src/server/core/g1g2/calculation.js';
 import { calculateGerador } from '../../src/server/core/gerador/calculation.js';
 import { calculateLixo } from '../../src/server/core/lixo/calculation.js';
+import { SETOR_GERAL_KEYS, setorGeralRule } from '../../src/server/core/abl/setor-geral.js';
 
 /**
  * travaDoFechamento: false só nos testes sobre OUTRA proteção do mês fechado (cadastro, entradas, vigências), que fecham
@@ -173,9 +174,17 @@ export async function createE1World({
     clients: registryStore,
     competences,
     newId: sequentialIds('abl'),
+    setorGeralAt: async (month) =>
+      setorGeralRule(
+        {
+          grupo: await parameters.valueAt(SETOR_GERAL_KEYS.grupo, month),
+          somados: await parameters.valueAt(SETOR_GERAL_KEYS.somados, month),
+        },
+        await registryStore.listGroups(),
+      ),
   });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
-  const cargaSiga = createCargaSigaService({ ...deps, registry, registryStore, parameters, ablSetup, competences });
+  const cargaSiga = createCargaSigaService({ ...deps, registry, registryStore, parameters, ablSetup, g3Setup, g1g2Setup, competences });
   approvals.registerExecutor('carga-siga', cargaSigaExecutor(cargaSiga));
   const ablStore = world.track(createMemoryAblStore());
   const abl = createAblLancamentosService({

@@ -459,9 +459,12 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
     },
 
     async ABL({ month }) {
-      const sheet = createSheet('Relatório de Conferência', [30, 14, 22, 14, 16, 16, 8, 12, 16]);
+      // NSI-38 (SIGA v39.49): como o relatório do SIGA — Valor Inicial (a parte do cliente antes do gross-up), Valor Final e
+      // "TX_ADM + Imposto Embutidos" = Valor Final − Valor Inicial, por cliente, no SUBTOTAL de cada OPS e no TOTAL GERAL.
+      const sheet = createSheet('Relatório de Conferência', [30, 14, 22, 14, 16, 16, 18, 8, 12, 16]);
       title(sheet, 'Rateio por área (ABL) — lançamentos do mês', month);
       let grand = 0n; // centavos exatos; vira número só na célula
+      let grandInicial = 0n;
       const subtotals = [];
       for (const lanc of await abl.documentData(month)) {
         sheet.add([
@@ -473,14 +476,16 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
           'Grupo',
           'Área (m²) ou % fixo',
           'Participação',
-          'Valor base',
+          'Valor inicial (antes da tx adm. e do imposto)',
           'Valor final (cobrado)',
+          'TX_ADM + Imposto embutidos (final − inicial)',
           'NF',
           '% imposto',
           'Valor negociado',
         ]);
         const first = sheet.linhas.length + 1;
         for (const p of lanc.participantes) {
+          const line = sheet.linhas.length + 1;
           sheet.add([
             await name(p.clienteId),
             p.grupo,
@@ -488,6 +493,7 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
             p.participacao ? formula('', num(exact(p.participacao)), FORMAT.pct) : null,
             cents(p.valorBaseCentavos),
             cents(p.valorFinalCentavos),
+            formula(`${at(5, line)}-${at(4, line)}`, cents(BigInt(p.valorFinalCentavos) - BigInt(p.valorBaseCentavos))),
             p.emiteNf ? 'sim' : 'não',
             p.pctImposto ? formula('', num(div(dec(p.pctImposto), ratio(100n))), FORMAT.pct) : null,
             p.valorNegociadoCentavos !== null && p.valorNegociadoCentavos !== undefined ? cents(p.valorNegociadoCentavos) : null,
@@ -497,26 +503,31 @@ export function createSpreadsheetBuilders({ clients, setups, abl, competences = 
         const last = sheet.linhas.length;
         const total = lanc.participantes.reduce((t, p) => t + BigInt(p.valorFinalCentavos), 0n);
         grand += total;
+        grandInicial += BigInt(lanc.valorTotalCentavos);
+        const subtotalRow = sheet.linhas.length + 1;
         subtotals.push(
           sheet.add([
-            'SUBTOTAL',
+            `SUBTOTAL ${lanc.numero}`,
             null,
             null,
             null,
             formula(`SUM(${at(4, first)}:${at(4, last)})`, cents(lanc.valorTotalCentavos)),
             formula(`SUM(${at(5, first)}:${at(5, last)})`, cents(total)),
+            formula(`${at(5, subtotalRow)}-${at(4, subtotalRow)}`, cents(total - BigInt(lanc.valorTotalCentavos))),
           ]),
         );
         sheet.add([]);
       }
 
+      const grandRow = sheet.linhas.length + 1;
       sheet.add([
         'TOTAL GERAL',
         null,
         null,
         null,
-        null,
+        formula(subtotals.length ? subtotals.map((row) => at(4, row)).join('+') : '0', cents(grandInicial)),
         formula(subtotals.length ? subtotals.map((row) => at(5, row)).join('+') : '0', cents(grand)),
+        formula(`${at(5, grandRow)}-${at(4, grandRow)}`, cents(grand - grandInicial)),
       ]);
       return { nome: `Relatorio-Conferencia-Rateio-ABL-${month}`, abas: [sheet] };
     },

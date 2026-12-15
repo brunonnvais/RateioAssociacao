@@ -39,7 +39,9 @@ test('CARGA-001 leitura: só backup do SIGA; nomes com as origens; o mês mais n
     'o lançamento mais novo',
   );
   assert.equal(read.contatos.find((c) => c.cliente === 'CLI-01').contatos[1].email, 'dois@exemplo.test');
-  assert.ok(read.naoImportado.some((n) => /não têm nome no backup/.test(n)));
+  // Teste do Pedro de 12/12 (item 7): os dois papéis do lixo têm nome fixo no código do SIGA e viram parâmetro do tipo cliente.
+  assert.equal(read.valores.find((v) => v.chave === 'lixo.cliente_g2g3').cliente, 'XODO');
+  assert.equal(read.valores.find((v) => v.chave === 'lixo.cliente_contrato').cliente, 'SWIFT');
   assert.ok(read.naoImportado.some((n) => /CNPJ, razão social/.test(n)));
   assert.ok(!JSON.stringify(read).includes('cloro_foto'));
   assert.equal(decimalText(0.1 * 3), '0.3');

@@ -610,6 +610,8 @@ model AblModelo {
   ordem              Int
   ativo              Boolean
   texto              String    @db.Text
+  /// NSI-28: REALIZADO (nulo, o de antes) ou PROGRAMADO (aviso prévio). Um modelo ativo por tipo (DA-58).
+  tipo               String?   @db.VarChar(16)
   inicio             String    @db.Char(7)
   fim                String?   @db.Char(7)
   situacao           String    @default("VIGENTE") @db.VarChar(16)
@@ -625,26 +627,30 @@ model AblModelo {
 
 /// E4 — lançamento do rateio por área (número OPS-AAAA-NNNN, DA-34), com o resultado gravado (versão e hash).
 model AblLancamento {
-  id                 String            @id @db.VarChar(36)
-  numero             String            @unique @db.VarChar(20)
-  ano                Int
-  sequencia          Int
-  mes                String            @db.Char(7)
-  descricao          String            @db.VarChar(200)
-  data               String            @db.Char(10)
-  valorTotalCentavos BigInt            @map("valor_total_centavos")
-  txAdm              String            @map("tx_adm") @db.VarChar(40)
-  grupos             String            @db.Text
-  situacao           String            @default("ATIVO") @db.VarChar(16)
-  motivoExclusao     String?           @map("motivo_exclusao") @db.VarChar(500)
-  excluidoEm         DateTime?         @map("excluido_em") @db.DateTime(3)
-  excluidoPor        String?           @map("excluido_por") @db.VarChar(36)
-  versao             Int
-  hash               String            @db.Char(64)
-  resultado          String            @db.LongText
-  criadoEm           DateTime          @map("criado_em") @db.DateTime(3)
-  criadoPor          String            @map("criado_por") @db.VarChar(36)
-  participantes      AblParticipante[]
+  id                    String            @id @db.VarChar(36)
+  numero                String            @unique @db.VarChar(20)
+  ano                   Int
+  sequencia             Int
+  mes                   String            @db.Char(7)
+  descricao             String            @db.VarChar(200)
+  data                  String            @db.Char(10)
+  valorTotalCentavos    BigInt            @map("valor_total_centavos")
+  txAdm                 String            @map("tx_adm") @db.VarChar(40)
+  grupos                String            @db.Text
+  situacao              String            @default("ATIVO") @db.VarChar(16)
+  motivoExclusao        String?           @map("motivo_exclusao") @db.VarChar(500)
+  excluidoEm            DateTime?         @map("excluido_em") @db.DateTime(3)
+  excluidoPor           String?           @map("excluido_por") @db.VarChar(36)
+  versao                Int
+  hash                  String            @db.Char(64)
+  resultado             String            @db.LongText
+  criadoEm              DateTime          @map("criado_em") @db.DateTime(3)
+  criadoPor             String            @map("criado_por") @db.VarChar(36)
+  /// NSI-28: o modelo do comunicado escolhido no lançamento — REALIZADO (nulo) ou PROGRAMADO.
+  comunicadoTipo        String?           @map("comunicado_tipo") @db.VarChar(16)
+  /// NSI-34: total cobrado no lançamento original (centavos), para o "a cobrar" depois das alterações; nulo nos antigos.
+  totalOriginalCentavos BigInt?           @map("total_original_centavos")
+  participantes         AblParticipante[]
 
   @@unique([ano, sequencia])
   @@index([mes])

@@ -41,6 +41,27 @@ Cada item abaixo responde a algo do seu parecer. A última coluna diz onde ver.
 | **Onde fica o CADRI** | Lixo orgânico do mês › **CADRI — taxa anual da prefeitura (R$)** |
 | **Onde fica o % de imposto e a NF** (ABL) | Clientes › o cliente › **Editar** › **Fiscal (com vigência)**. No lançamento do ABL, a exceção fica em **Exceção de pagamento ou NF diferente** |
 
+## 2.1 O que mudou depois do seu teste de 12/12
+
+| O que mudou | Onde ver |
+|---|---|
+| **Vacância e "Outros"** vêm desmarcados na carga e no lançamento (basta uma área do cliente desmarcada) | ABL do mês › Novo lançamento |
+| **De-para na carga:** os nomes repetidos do SIGA (ex.: o nome antigo e o renomeado) aparecem como sugestão, e você decide se junta ou não | Carga do SIGA › Ver a prévia |
+| **Unir clientes que já ficaram duplicados:** prévia, pedido de aprovação, e o duplicado fica inativo | Carga do SIGA › **Unir clientes duplicados** |
+| **A carga traz** as categorias do G1+G2, o espelho, as categorias e os relógios do G3, o restaurante, os parâmetros, o modelo do comunicado e as pesagens do lixo em kg | Carga do SIGA |
+| **Aviso no G1+G2** quando falta o parâmetro da manutenção | Energia G1+G2 do mês |
+| **Comunicado "Serviço programado"** (aviso prévio, assunto "COMUNICADO PRÉVIO") além do "Serviço realizado"; o campo {{mesAno}} sai como "dezembro/2026" | ABL do mês › Novo lançamento › **Comunicado**; Cadastros do ABL › Modelo do comunicado › **Tipo** |
+| **Alterar o lançamento:** "Aplicar TX_ADM padrão", "Recalcular m² (ABL atual)" com a prévia, "a cobrar", "m² desatualizado" e o histórico de alterações | ABL do mês › o lançamento |
+| **Setor Geral automático** (soma dos grupos, só leitura), ligado por dois parâmetros | Parâmetros › ABL |
+| **Marca da versão** ("P" + a versão) no canto dos PDFs e nas propriedades e no rodapé de impressão do Excel | Demonstrativos e Excel interno |
+| **CV do gerador e do lixo** com até 4 dígitos, só números | Clientes › o cliente › Códigos |
+| **Relatório de Conferência do ABL** com a coluna "TX_ADM + Imposto embutidos" e os subtotais | Excel interno do ABL |
+| Telas: cancelar vigência à vista, exemplos nas justificativas, grupos pelo nome e em ordem, "Abrindo o mês…", NF sugere o imposto padrão | Várias telas |
+
+**Diferença de centavos é esperada.** Os custos e as tarifas guardam no máximo 2 casas, como as faturas. Por isso, em alguns
+clientes, o Pulso e o SIGA podem diferir em R$ 0,01: o Pulso arredonda cada linha e fecha o total pelo maior resto, e o total
+do rateio é sempre o mesmo. Diferença maior que R$ 0,01 é problema: avise (Parte 5).
+
 ## 3. O que ainda NÃO existe e quando vem
 
 | O que falta | Quando vem |
@@ -51,15 +72,14 @@ Cada item abaixo responde a algo do seu parecer. A última coluna diz onde ver.
 
 ## 4. Primeiro acesso
 
-1. Abra o **Microsoft Edge** ou o **Google Chrome** e digite o endereço: **https://10.100.2.52:8543**
-2. Vai aparecer um aviso de que a conexão não é particular (ou "não é segura"). É esperado: o certificado da homologação é provisório. Na produção entra o certificado da empresa. Clique em **Avançado** e depois em **Continuar para 10.100.2.52 (não seguro)**.
-3. Confira a faixa laranja no alto: **HOMOLOGAÇÃO — ambiente de teste**.
-4. Em **Usuário**, digite o seu e-mail corporativo. Em **Senha**, a senha provisória que o Bruno passou.
-5. Clique em **Acessar**.
-6. O sistema pede para **trocar a senha** antes de qualquer outra coisa. A senha nova precisa ter pelo menos 12 caracteres, com letra maiúscula, letra minúscula, número e símbolo (por exemplo: ! # -).
-7. Pronto: você entra na tela inicial.
+1. Abra o **Microsoft Edge** ou o **Google Chrome** e digite o endereço: **https://pulso.gruposerbom.com.br**
+2. Confira a faixa laranja no alto: **HOMOLOGAÇÃO — ambiente de teste**.
+3. Em **Usuário**, digite o seu e-mail corporativo. Em **Senha**, a senha provisória que o Bruno passou.
+4. Clique em **Acessar**.
+5. O sistema pede para **trocar a senha** antes de qualquer outra coisa. A senha nova precisa ter pelo menos 12 caracteres, com letra maiúscula, letra minúscula, número e símbolo (por exemplo: ! # -).
+6. Pronto: você entra na tela inicial.
 
-**A senha provisória vale 24 horas.** Se passar do prazo, peça uma nova ao Bruno. Se o endereço não abrir, confira se você está na rede da empresa (não na VPN de casa) e avise o Bruno.
+**A senha provisória vale 24 horas.** Se passar do prazo, peça uma nova ao Bruno. O endereço abre de dentro e de fora da empresa, com o cadeado normal do navegador (sem aviso de segurança). Se não abrir, avise o Bruno.
 
 ![Tela de entrada, com a faixa da homologação](guia-do-pedro/01-login.png)
 
@@ -284,11 +304,10 @@ Faça os testes **na ordem**: cada um usa o que o anterior deixou pronto. Em cad
 
 **Passos:**
 
-1. Abra https://10.100.2.52:8543 no Edge ou no Chrome.
-2. No aviso de conexão, clique em **Avançado** e em **Continuar para 10.100.2.52 (não seguro)**.
-3. Digite o seu e-mail corporativo e a senha provisória e clique em **Acessar**.
-4. Troque a senha (12 caracteres ou mais, com maiúscula, minúscula, número e símbolo).
-5. Clique em **Sair** e entre de novo com a senha nova.
+1. Abra https://pulso.gruposerbom.com.br no Edge ou no Chrome.
+2. Digite o seu e-mail corporativo e a senha provisória e clique em **Acessar**.
+3. Troque a senha (12 caracteres ou mais, com maiúscula, minúscula, número e símbolo).
+4. Clique em **Sair** e entre de novo com a senha nova.
 
 **Resultado esperado:**
 
@@ -742,6 +761,117 @@ Faça os testes **na ordem**: cada um usa o que o anterior deixou pronto. Em cad
 |---|---|
 | ☐ OK   ☐ Problema |  |
 
+## T17 — Comunicado "Serviço programado"
+
+**Objetivo:** mandar o aviso prévio de um serviço que ainda vai acontecer.
+
+**Antes:** ABL de outubro aberto e um modelo do tipo **Serviço programado** cadastrado (Cadastros do ABL › Modelo do comunicado › Novo modelo › Tipo).
+
+**Passos:**
+
+1. No ABL do mês, abra **Novo lançamento**, preencha e escolha **Comunicado: Serviço programado**.
+2. Lance e abra **Comunicados** do lançamento.
+3. Clique em **Abrir no e-mail**.
+
+**Resultado esperado:**
+
+- o texto é o do modelo do aviso prévio, com o mês por extenso no lugar de {{mesAno}} (ex.: outubro/2026);
+- o assunto do e-mail começa com **COMUNICADO PRÉVIO**.
+
+| Resultado | Observação |
+|---|---|
+| ☐ OK   ☐ Problema |  |
+
+## T18 — Alterar um lançamento do ABL com a prévia
+
+**Objetivo:** mudar o valor de um lançamento e ver o recálculo antes de enviar.
+
+**Antes:** um lançamento do T08 ou do T17.
+
+**Passos:**
+
+1. No lançamento, abra **Alterar lançamento**.
+2. Mude o valor total e clique em **Recalcular m² (ABL atual)**.
+3. Clique em **Aplicar TX_ADM padrão** e recalcule.
+4. Escreva a justificativa e envie para aprovação; aprove em **Aprovações**.
+5. Volte ao ABL do mês e abra **Histórico de alterações** do lançamento.
+
+**Resultado esperado:**
+
+- a prévia mostra o % e o valor de cada cliente, a diferença para o cobrado hoje e o "a cobrar desde o lançamento original", e nada é gravado antes do envio;
+- depois da aprovação, o cartão mostra **Alterado após o lançamento** e o valor **a cobrar**;
+- o histórico mostra quem pediu, quem aprovou e o "de → para".
+
+| Resultado | Observação |
+|---|---|
+| ☐ OK   ☐ Problema |  |
+
+## T19 — Setor Geral automático
+
+**Objetivo:** ver o Setor Geral como soma dos grupos.
+
+**Antes:** os parâmetros **Setor Geral automático: código do grupo calculado** e **códigos dos grupos somados** com vigência em outubro (Parâmetros › ABL).
+
+**Passos:**
+
+1. No ABL do mês, abra **Novo lançamento** e marque o grupo do Setor Geral.
+2. Confira a área de cada cliente e o aviso no alto da lista.
+3. Em Cadastros do ABL, tente cadastrar uma área em m² no grupo do Setor Geral.
+
+**Resultado esperado:**
+
+- a área de cada cliente é a soma das áreas dele nos grupos somados, marcada como "soma, só leitura";
+- se havia área digitada no Setor Geral que não bate com a soma, aparece o aviso (e o ALERTA no painel de conferência);
+- o cadastro recusa m² digitado no Setor Geral.
+
+| Resultado | Observação |
+|---|---|
+| ☐ OK   ☐ Problema |  |
+
+## T20 — Unir um cliente duplicado
+
+**Objetivo:** juntar dois cadastros do mesmo cliente que a carga deixou separados.
+
+**Antes:** um cliente que aparece duas vezes em Clientes (ex.: o nome antigo e o renomeado).
+
+**Passos:**
+
+1. Em **Carga do SIGA**, abra **Unir clientes duplicados**.
+2. Escolha o cliente que fica e o duplicado, e clique em **Ver a prévia**.
+3. Envie para aprovação e aprove.
+4. Em **Clientes**, abra os dois.
+
+**Resultado esperado:**
+
+- a prévia diz o que muda de dono (nomes das planilhas, códigos, áreas do ABL…) e o que impede, se houver;
+- depois de aprovado, o duplicado fica **inativo** e o que era dele está no cliente que fica;
+- pedir de novo diz "Já unido".
+
+| Resultado | Observação |
+|---|---|
+| ☐ OK   ☐ Problema |  |
+
+## T21 — Marca da versão e Relatório de Conferência
+
+**Objetivo:** conferir a marca da versão e a coluna nova do Excel do ABL.
+
+**Antes:** o T12 feito.
+
+**Passos:**
+
+1. Abra um PDF de demonstrativo e olhe o canto inferior direito; veja as propriedades do arquivo.
+2. Abra o Excel interno do ABL.
+
+**Resultado esperado:**
+
+- no PDF, uma marca pequena e cinza-clara com "P" e a versão, também nas palavras-chave das propriedades;
+- no Excel, a marca nas propriedades e no rodapé de impressão;
+- no Relatório de Conferência do ABL, as colunas Valor inicial, Valor final e **TX_ADM + Imposto embutidos** (final − inicial), com SUBTOTAL de cada OPS e TOTAL GERAL.
+
+| Resultado | Observação |
+|---|---|
+| ☐ OK   ☐ Problema |  |
+
 # PARTE 4 — PERGUNTAS PARA VOCÊ
 
 Nenhuma impede os testes. Escreva a resposta embaixo de cada uma.
@@ -770,6 +900,8 @@ Resposta:
 
 Resposta:
 
+**Perguntas do teste de 12/12 e das versões do SIGA:** estão na lista separada (Yusen nos dois grupos, Xodó, Yusen Extra, Setor Geral, pesagens em kg, NF por lançamento, ajuste do mês, texto do aviso prévio, arquivos das versões novas e CV). O Bruno manda a lista.
+
 **7. Aba Contas.** Para fazer a aba que você pediu, mande 2 ou 3 exemplos das contas que você faz hoje fora do SIGA (a planilha, o papel ou a foto da conta). Diga também de onde vem cada número e para onde vai o resultado (vira cobrança ou fica só de controle?).
 
 Resposta:
@@ -792,4 +924,4 @@ Resposta:
 
 # Nota sobre a versão
 
-Este guia descreve a versão checkpoint-e9.5-approved do Pulso, instalada na homologação em 23/11/2026. A faixa laranja no alto da tela mostra a versão instalada.
+Este guia descreve a versão com as correções do seu teste de 12/12 e as versões v39.46 a v39.51 do SIGA (dezembro de 2026). Antes dela, a homologação tinha a checkpoint-e9.5-approved, instalada em 23/11/2026. Em 08/12/2026, a homologação foi para um servidor próprio, no endereço https://pulso.gruposerbom.com.br, com os mesmos dados e a mesma versão. A faixa laranja no alto da tela mostra a versão instalada.

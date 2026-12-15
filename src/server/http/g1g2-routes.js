@@ -118,6 +118,7 @@ export function createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients, au
       // DA-23: na manutenção G1/G2, o valor é o total do serviço; o % vem com o lançado ou, em branco, o padrão do mês.
       manutencaoPctPadrao: ptbr(data.manutencaoPctPadrao),
       manutencaoPctMaximo: ptbr(data.manutencaoPctMaximo),
+      manutencaoAviso: data.manutencaoAviso ?? null,
       custos: data.setup.categorias.map((c) => ({
         categoria: c.id,
         nome: c.nome,

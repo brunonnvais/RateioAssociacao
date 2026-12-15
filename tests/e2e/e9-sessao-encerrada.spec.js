@@ -23,8 +23,20 @@ test('E9-SESSAO-001: dois 401 seguidos → uma navegação só para o login, sem
       };
     }
   });
+  // Chamadas à API em curso, até a resposta (o "networkidle" do Playwright não chegava: uma chamada de antes do login
+  // ficava sem o evento de fim).
+  const inFlight = new Set();
+  const isApi = (request) => new URL(request.url()).pathname.startsWith('/api/');
+  page.on('request', (request) => isApi(request) && inFlight.add(request));
+  page.on('response', (response) => inFlight.delete(response.request()));
+  page.on('requestfinished', (request) => inFlight.delete(request));
+  page.on('requestfailed', (request) => inFlight.delete(request));
   await signIn(page);
   await expect(page).toHaveURL(/\/$/);
+  // A tela inicial termina as chamadas dela antes de a sessão "acabar". Sem isso, a releitura de /api/usuarios/me da
+  // navegação anterior podia estar em curso no clique; o app faz uma releitura por vez (QA da E6, item 5), então reusava
+  // essa (que voltava 200) e só a chamada da tela caía no 401 (intermitente; trace de 15/12/2026).
+  await expect.poll(() => [...inFlight].map((r) => r.url()).join(' '), { message: 'a tela inicial terminou as chamadas à API' }).toBe('');
 
   // Marca no documento atual: some se a página recarregar.
   await page.evaluate(() => {

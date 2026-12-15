@@ -11,6 +11,8 @@ import { clientOrder, clientRegistryAt, hashOf, inputHash, reaisText, serialize 
 import { fromCents, fromDecimal, mul, ratio, toCents, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { calculateAbl } from './calculation.js';
+import { MODEL_TYPES, modelTypeOf } from '../g3/setup-service.js';
+import { applySetorGeral, SETOR_GERAL_KEYS, setorGeralRule } from './setor-geral.js';
 
 const MODULE = 'abl';
 const RATEIO = 'ABL';
@@ -18,6 +20,12 @@ const ATIVO = 'ATIVO';
 // DA-53: a alteração do lançamento é decidida por quem aprova o fechamento do mês (a revisão do ABL é o fechamento, plano da E4).
 const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'competencia' })] });
 const DATE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** NSI-28: {{mesAno}} do comunicado, pelo mês da data do lançamento ("2026-12-05" → "dezembro/2026"). */
+export const mesAnoDe = (data) =>
+  `${new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${data.slice(0, 7)}-01T00:00:00Z`))}/${data.slice(0, 4)}`;
+/** NSI-28: o assunto do e-mail de cada tipo de comunicado (o "programado" é o aviso prévio do SIGA v39.51). */
+export const assuntoDo = (tipo, { mes, numero, cliente }) =>
+  tipo === 'PROGRAMADO' ? `COMUNICADO PRÉVIO — ${numero} — ${cliente}` : `Rateio ABL ${monthLabel(mes)} — ${numero} — ${cliente}`;
 const reais = (cents) => formatarNumeroPtBr(toFixed(fromCents(BigInt(cents)), 2), { casas: 2 });
 
 const textOf = (value, { field, label, max }) => {
@@ -56,9 +64,28 @@ export function createAblLancamentosService({
 }) {
   const groupsById = async () => new Map((await clients.listGroups()).map((g) => [g.id, g]));
 
+  /** NSI-34: a regra do Setor Geral automático no mês (parâmetros com vigência), ou null. */
+  async function setorGeralAt(month) {
+    return setorGeralRule(
+      {
+        grupo: await parameters.valueAt(SETOR_GERAL_KEYS.grupo, month),
+        somados: await parameters.valueAt(SETOR_GERAL_KEYS.somados, month),
+      },
+      await clients.listGroups(),
+    );
+  }
+
+  /** O cadastro do mês com as áreas que valem no cálculo: as do Setor Geral calculadas (NSI-34), as demais como digitadas. */
+  async function effectiveSetup(month) {
+    const monthSetup = await setup.setupAt(month);
+    const setorGeral = await setorGeralAt(month);
+    const { areas, avisos } = applySetorGeral(monthSetup.areas, setorGeral);
+    return { ...monthSetup, areas, setorGeral, avisosSetorGeral: avisos };
+  }
+
   /** Os candidatos dos grupos marcados: cada cliente com os grupos em que tem área no mês (DA-21). */
   async function candidates(month, grupoIds) {
-    const { areas } = await setup.setupAt(month);
+    const { areas } = await effectiveSetup(month);
     const byClient = new Map();
     for (const grupoId of grupoIds) {
       for (const area of areas.filter((a) => a.grupoId === grupoId)) {
@@ -90,6 +117,14 @@ export function createAblLancamentosService({
     }
 
     const descricao = textOf(input?.descricao, { field: 'descricao', label: 'Informe a descrição', max: 200 });
+    // NSI-28: o modelo do comunicado escolhido (serviço realizado, o padrão, ou programado = aviso prévio).
+    const comunicadoTipo =
+      input?.comunicadoTipo === undefined || input?.comunicadoTipo === null || input?.comunicadoTipo === ''
+        ? 'REALIZADO'
+        : input.comunicadoTipo;
+    if (!Object.hasOwn(MODEL_TYPES, comunicadoTipo)) {
+      throw new ValidationError('invalid-type', 'Escolha o comunicado: serviço realizado ou programado.', { field: 'comunicadoTipo' });
+    }
     const valorTotalCentavos = money(input?.valorTotal, 'valorTotal', 'Valor total');
     if (valorTotalCentavos <= 0n) throw new ValidationError('invalid-value', 'Valor total: maior que zero.', { field: 'valorTotal' });
     let txAdm = await parameters.valueAt('abl.tx_adm_padrao', month);
@@ -204,7 +239,7 @@ export function createAblLancamentosService({
       ),
     };
     const result = calculateAbl(calcInput); // recusas do cálculo (DA-19 e plano): ValidationError com a mensagem
-    return { month, data, descricao, valorTotalCentavos, txAdm, grupos, participantes, calcInput, result };
+    return { month, data, descricao, comunicadoTipo, valorTotalCentavos, txAdm, grupos, participantes, calcInput, result };
   }
 
   /** Texto da trilha de um lançamento (rótulos, sem id). */
@@ -215,6 +250,7 @@ export function createAblLancamentosService({
       Competência: monthLabel(lanc.mes),
       Descrição: lanc.descricao,
       Data: lanc.data,
+      Comunicado: MODEL_TYPES[modelTypeOf({ tipo: lanc.comunicadoTipo })],
       'Valor total': `R$ ${reais(lanc.valorTotalCentavos)}`,
       'Taxa adm.': `${formatarNumeroPtBr(lanc.txAdm)}%`,
       Grupos: lanc.grupos.map((id) => groups.get(id)?.code ?? id).join(' + '),
@@ -271,11 +307,22 @@ export function createAblLancamentosService({
     return inputHash({ valorTotalCentavos: lanc.valorTotalCentavos, txAdm: lanc.txAdm, participantes }) === lanc.hash;
   }
 
+  /**
+   * NSI-34: o total cobrado no lançamento original (centavos, texto), ou null quando não se sabe (lançamento alterado antes
+   * da coluna existir). Na versão 1, o original é o próprio resultado gravado.
+   */
+  const originalOf = (lanc) =>
+    lanc.totalOriginalCentavos ?? (lanc.versao === 1 ? String(JSON.parse(lanc.resultado).totalFinalCentavos) : null);
+
+  /** Valor com sinal em reais pt-BR ("-12,34"). */
+  const signedReais = (cents) => (cents < 0n ? `-${reais(-cents)}` : reais(cents));
+
   /** Lançamento gravado → contrato da tela, com os nomes e os comunicados. */
   async function present(lanc, monthSetup) {
     const groups = await groupsById();
     const result = JSON.parse(lanc.resultado);
-    const modelo = monthSetup.modelos[0] ?? null;
+    const tipo = modelTypeOf({ tipo: lanc.comunicadoTipo });
+    const modelo = monthSetup.modelos.find((m) => modelTypeOf(m) === tipo) ?? null;
     const participantes = [];
     for (const p of lanc.participantes) {
       const name = (await clients.getClient(p.clienteId))?.shortName ?? '(cliente removido)';
@@ -290,10 +337,20 @@ export function createAblLancamentosService({
         valor: reais(p.valorFinalCentavos),
         numOps: lanc.numero,
         data: `${lanc.data.slice(8, 10)}/${lanc.data.slice(5, 7)}/${lanc.data.slice(0, 4)}`,
+        mesAno: mesAnoDe(lanc.data),
       };
+      // NSI-34: "m² desatualizado" — a área (ou o % fixo) que vale hoje no cadastro do mês, se mudou desde o lançamento.
+      const nowArea = monthSetup.areas.find((a) => a.clienteId === p.clienteId && a.grupoId === p.grupoId) ?? null;
+      const areaMudou =
+        lanc.situacao === ATIVO &&
+        (!nowArea || (nowArea.areaM2 ?? null) !== (p.area ?? null) || (nowArea.pctFixo ?? null) !== (p.pctFixo ?? null));
       participantes.push({
         ...p,
         cliente: name,
+        areaDesatualizada: areaMudou,
+        areaAtual: areaMudou && nowArea ? (nowArea.areaM2 ?? null) : null,
+        pctFixoAtual: areaMudou && nowArea ? (nowArea.pctFixo ?? null) : null,
+        foraDoCadastro: areaMudou && !nowArea,
         grupo: groups.get(p.grupoId)?.code ?? '',
         participacao,
         valorBase: reais(p.valorBaseCentavos),
@@ -303,11 +360,20 @@ export function createAblLancamentosService({
         comunicado: modelo
           ? modelo.texto.replace(/\{\{(\w+)\}\}/g, (match, key) => (Object.hasOwn(fields, key) ? fields[key] : match))
           : null,
+        assunto: assuntoDo(tipo, { mes: lanc.mes, numero: lanc.numero, cliente: name }),
       });
     }
 
+    const original = originalOf(lanc);
+    const diferenca = original === null ? null : BigInt(result.totalFinalCentavos) - BigInt(original);
     return {
       ...lanc,
+      // NSI-34: "alterado após lançamento" (versão > 1) e "a cobrar" = total de hoje − total do lançamento original.
+      alterado: lanc.versao > 1,
+      totalOriginal: original === null ? null : reais(original),
+      aCobrar: diferenca === null ? null : signedReais(diferenca),
+      comunicadoTipo: tipo,
+      comunicadoRotulo: MODEL_TYPES[tipo],
       atual: lanc.situacao !== ATIVO || (await matchesSetup(lanc, monthSetup)),
       grupos: lanc.grupos.map((id) => ({ id, codigo: groups.get(id)?.code ?? id })),
       valorTotal: reais(lanc.valorTotalCentavos),
@@ -336,18 +402,71 @@ export function createAblLancamentosService({
             codigo: groups.get(a.grupoId)?.code ?? '',
             area: a.areaM2,
             pctFixo: a.pctFixo,
+            calculada: a.calculada === true,
           })),
-          // DA-21: vacância e "Outros" (e quem mais estiver assim no cadastro) não começam marcados.
-          marcado: options[0].marcadoPorPadrao,
+          // DA-21: vacância e "Outros" (e quem mais estiver assim no cadastro) não começam marcados. Teste do Pedro de 12/12
+          // (item 1): basta UMA área do cliente nos grupos marcados estar desmarcada (antes valia só a do primeiro grupo).
+          marcado: options.every((a) => a.marcadoPorPadrao !== false),
           ...(await fiscalAt(clienteId, month)),
         });
       }
 
+      // NSI-34: com o grupo do Setor Geral marcado, a soma usada e os valores digitados antes que não batem.
+      const regra = await setorGeralAt(month);
+      let setorGeral = null;
+      if (regra && (grupoIds ?? []).includes(regra.grupoId)) {
+        const { avisosSetorGeral } = await effectiveSetup(month);
+        const avisos = [];
+        for (const aviso of avisosSetorGeral) {
+          avisos.push({ ...aviso, cliente: (await clients.getClient(aviso.clienteId))?.shortName ?? '(cliente removido)' });
+        }
+        setorGeral = { grupoId: regra.grupoId, rotulo: regra.rotulo, faltando: regra.faltando, avisos };
+      }
+
       return {
         month,
+        setorGeral,
         txAdmPadrao: await parameters.valueAt('abl.tx_adm_padrao', month),
+        // Teste do Pedro (12/12), item 18: o % sugerido ao marcar NF (parâmetro com vigência; null sem vigência).
+        impostoPadrao: await parameters.valueAt('abl.imposto_padrao', month),
         grupos: [...groups.values()].filter((g) => g.active).map((g) => ({ id: g.id, codigo: g.code, nome: g.name })),
         candidatos: rows.sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR')),
+      };
+    },
+
+    /**
+     * NSI-34: prévia do recálculo, sem gravar — o que a tela manda (novo ou alteração) com as áreas de HOJE no cadastro do mês
+     * ("Recalcular m²"), a tx adm. digitada ou a padrão; % e valores de cada participante e, na alteração, a diferença para o
+     * total cobrado hoje e para o do lançamento original.
+     */
+    async preview(identity, input, id = null) {
+      await authorizer.ensure(identity, MODULE, 'edit');
+      const current = id ? await requireActive(id) : null;
+      const parsed = await normalize(input, current);
+      const names = new Map();
+      for (const p of parsed.participantes)
+        names.set(p.clienteId, (await clients.getClient(p.clienteId))?.shortName ?? '(cliente removido)');
+      const linhas = parsed.result.linhas.map((line) => {
+        const p = parsed.participantes.find((x) => x.clienteId === line.clienteId);
+        return {
+          clienteId: line.clienteId,
+          cliente: names.get(line.clienteId),
+          area: p.area,
+          pctFixo: p.pctFixo,
+          participacao: formatarNumeroPtBr(toFixed(mul(line.participacao, ratio(100n)), 2), { casas: 2 }),
+          valorBase: reais(line.baseCentavos),
+          valorFinal: reais(line.centavos),
+        };
+      });
+      const total = BigInt(parsed.result.totalFinalCentavos);
+      const hoje = current ? BigInt(JSON.parse(current.resultado).totalFinalCentavos) : null;
+      const original = current ? originalOf(current) : null;
+      return {
+        txAdm: parsed.txAdm,
+        totalFinal: reais(total),
+        linhas,
+        diferencaHoje: hoje === null ? null : signedReais(total - hoje),
+        aCobrar: original === null ? null : signedReais(total - BigInt(original)),
       };
     },
 
@@ -355,7 +474,7 @@ export function createAblLancamentosService({
     async list(identity, month) {
       await authorizer.ensure(identity, MODULE, 'view');
       if (!isMonth(month)) throw new ValidationError('invalid-month', 'Mês inválido (AAAA-MM).', { field: 'mes' });
-      const monthSetup = await setup.setupAt(month);
+      const monthSetup = await effectiveSetup(month);
       const out = [];
       for (const lanc of await store.listByMonth(month)) out.push(await present(lanc, monthSetup));
       let canEdit = false;
@@ -390,6 +509,7 @@ export function createAblLancamentosService({
               sequencia,
               mes: parsed.month,
               descricao: parsed.descricao,
+              comunicadoTipo: parsed.comunicadoTipo,
               data: parsed.data,
               valorTotalCentavos: parsed.valorTotalCentavos.toString(),
               txAdm: parsed.txAdm,
@@ -398,6 +518,7 @@ export function createAblLancamentosService({
               versao: 1,
               hash: inputHash(parsed.calcInput),
               resultado: JSON.stringify(serialize(parsed.result)),
+              totalOriginalCentavos: parsed.result.totalFinalCentavos.toString(),
               criadoEm: clock().toISOString(),
               criadoPor: identity.userId,
             };
@@ -440,6 +561,7 @@ export function createAblLancamentosService({
       const next = {
         ...current,
         descricao: parsed.descricao,
+        comunicadoTipo: parsed.comunicadoTipo,
         data: parsed.data,
         valorTotalCentavos: parsed.valorTotalCentavos.toString(),
         txAdm: parsed.txAdm,
@@ -447,6 +569,7 @@ export function createAblLancamentosService({
         versao: current.versao + 1,
         hash: inputHash(parsed.calcInput),
         resultado: JSON.stringify(serialize(parsed.result)),
+        totalOriginalCentavos: originalOf(current),
       };
       const participantes = withValues(parsed.participantes, parsed.result).map((p, ordem) => ({ id: newId(), ordem, ...p }));
       const before = await auditView(current, current.participantes);
@@ -531,7 +654,7 @@ export function createAblLancamentosService({
         return { Lançamentos: 'nenhum (confirmado por quem pediu)', 'Total cobrado': reaisText('0') };
       }
 
-      const monthSetup = await setup.setupAt(month);
+      const monthSetup = await effectiveSetup(month);
       const divergentes = [];
       for (const lanc of lancamentos) if (!(await matchesSetup(lanc, monthSetup))) divergentes.push(lanc.numero);
       if (divergentes.length > 0) {
@@ -586,8 +709,17 @@ export function createAblLancamentosService({
     async conferenceSignals(month) {
       const lancamentos = (await store.listByMonth(month)).filter((l) => l.situacao === ATIVO);
       if (lancamentos.length === 0) return [{ codigo: 'sem-lancamentos', nivel: 'INFO', texto: 'Nenhum lançamento do ABL no mês.' }];
-      const monthSetup = await setup.setupAt(month);
+      const monthSetup = await effectiveSetup(month);
       const out = [{ codigo: 'lancamentos', nivel: 'INFO', texto: `${lancamentos.length} lançamento(s) no mês.` }];
+      // NSI-34: área digitada no Setor Geral antes da regra que não bate com a soma dos grupos (vale a soma).
+      for (const aviso of monthSetup.avisosSetorGeral ?? []) {
+        const name = (await clients.getClient(aviso.clienteId))?.shortName ?? '(cliente removido)';
+        out.push({
+          codigo: 'setor-geral-diferente',
+          nivel: 'ALERTA',
+          texto: `${name}: área digitada no Setor Geral (${formatarNumeroPtBr(aviso.digitada, { milhar: true })} m²) não bate com a soma dos grupos (${formatarNumeroPtBr(aviso.soma, { milhar: true })} m²); vale a soma.`,
+        });
+      }
       for (const lanc of lancamentos) {
         if (!(await matchesSetup(lanc, monthSetup))) {
           out.push({
@@ -613,7 +745,7 @@ export function createAblLancamentosService({
     /** DA-49: a foto do mês fechado — lançamentos ativos (com o resultado gravado), áreas vigentes e cadastro do cliente. */
     async snapshotOnClose(month, { userId }) {
       const lancamentos = (await store.listByMonth(month)).filter((l) => l.situacao === ATIVO);
-      const monthSetup = await setup.setupAt(month);
+      const monthSetup = await effectiveSetup(month);
       const entradas = {
         month,
         lancamentos: lancamentos.map(({ numero, versao, hash, valorTotalCentavos, txAdm, grupos, participantes }) => ({

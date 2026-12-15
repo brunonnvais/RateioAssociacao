@@ -3,12 +3,38 @@
 // SheetJS não calcula; o valor faz a planilha abrir certa em qualquer leitor).
 import * as XLSX from 'xlsx';
 
+const xmlText = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * NSI-35: o rodapé de impressão com a marca da versão, à direita, pequeno (o SheetJS CE não escreve headerFooter; a marca
+ * entra no XML de cada aba, no lugar que o formato manda: depois das margens, antes das quebras e dos erros ignorados).
+ */
+function withPrintFooter(buffer, marca) {
+  const zip = XLSX.CFB.read(buffer, { type: 'buffer' });
+  // No rodapé do Excel, "&" é comando (&R = à direita, &6 = tamanho 6): o "&" do texto vira "&&"; depois, escape do XML.
+  const footer = `<headerFooter><oddFooter>${xmlText(`&R&6Pulso ${marca.replace(/&/g, '&&')}`)}</oddFooter></headerFooter>`;
+  for (const entry of zip.FileIndex) {
+    if (!/^sheet\d+\.xml$/.test(entry.name) || !entry.content) continue;
+    const xml = Buffer.from(entry.content).toString('utf8');
+    if (xml.includes('<headerFooter')) continue;
+    const at = xml.search(
+      /<(rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<\/worksheet>/,
+    );
+    entry.content = Buffer.from(`${xml.slice(0, at)}${footer}${xml.slice(at)}`, 'utf8');
+  }
+
+  return Buffer.from(XLSX.CFB.write(zip, { fileType: 'zip', type: 'buffer', compression: true }));
+}
+
 /**
  * @param {{ abas: Array<{ nome: string, larguras?: number[], linhas: Array<Array<string|number|null|{ f?: string, v?: number|string, z?: string }>> }> }} model
+ * @param {{ marca?: string|null }} [options] NSI-35 (SIGA v39.47): a marca da versão ("P" + versão do Pulso) nas propriedades
+ *   (marcas/palavras-chave) e no rodapé de impressão de cada aba.
  * @returns {Buffer}
  */
-export function renderWorkbook(model) {
+export function renderWorkbook(model, { marca = null } = {}) {
   const workbook = XLSX.utils.book_new();
+  workbook.Props = { Author: 'Pulso', ...(marca ? { Keywords: `Pulso ${marca}` } : {}) };
   for (const sheet of model.abas) {
     const worksheet = {};
     let maxColumn = 0;
@@ -36,5 +62,6 @@ export function renderWorkbook(model) {
     XLSX.utils.book_append_sheet(workbook, worksheet, sheet.nome.slice(0, 31));
   }
 
-  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx', compression: true });
+  const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx', compression: true });
+  return marca ? withPrintFooter(buffer, marca) : buffer;
 }

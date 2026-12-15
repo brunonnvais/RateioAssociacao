@@ -2,6 +2,7 @@
 // grupos, fiscal e códigos com vigência, aliases da planilha, contatos (dado pessoal: só com "Contatos de clientes") e o
 // histórico. Toda gravação vira pedido de aprovação (o gestor decide, DA-41); a tela leva ao pedido.
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createGrid, lastListKey } from '../components/grid.js';
@@ -9,6 +10,7 @@ import { historySection } from '../components/history.js';
 import { createRows, field, monthInput, periodText, select } from '../components/rows.js';
 import { requestJson } from '../api.js';
 import { formatarNumeroPtBr } from '../compartilhado/numero-ptbr.js';
+import { exigeCvCurto } from '../compartilhado/codigo-cliente.js';
 
 const SENT = 'Enviado para aprovação. O cadastro só muda depois de aprovado (acompanhe em "Aprovações").';
 const can = (user, permission) => (user?.permissions ?? []).includes(permission);
@@ -115,10 +117,26 @@ function clientRows(options, data) {
       const rateio = select(`${prefix}-rateio`, options.rateios, values.rateio, 'Escolha o rateio');
       const tipo = select(`${prefix}-tipo`, options.tiposCodigo, values.tipo, 'Escolha o tipo');
       const codigo = textInput(`${prefix}-codigo`, values.codigo, { maxlength: '40' });
+      // NSI-37 (SIGA v39.50): CV do gerador e do lixo com no máximo 4 dígitos numéricos (o servidor também confere).
+      const shortCv = () => {
+        const curto = exigeCvCurto(rateio.value, tipo.value);
+        codigo.setAttribute('maxlength', curto ? '4' : '40');
+        codigo.setAttribute('inputmode', curto ? 'numeric' : 'text');
+        if (curto) codigo.setAttribute('pattern', '\\d{1,4}');
+        else codigo.removeAttribute('pattern');
+      };
+      rateio.addEventListener('change', shortCv);
+      tipo.addEventListener('change', shortCv);
+      shortCv();
       const p = period(values, prefix);
       return {
         first: rateio,
-        nodes: [field(rateio, 'Rateio'), field(tipo, 'Tipo'), field(codigo, 'Código'), ...p.nodes],
+        nodes: [
+          field(rateio, 'Rateio'),
+          field(tipo, 'Tipo'),
+          field(codigo, 'Código', 'CV do gerador e do lixo: até 4 dígitos, só números (ex.: 2192).'),
+          ...p.nodes,
+        ],
         read: () => ({ rateio: rateio.value, tipo: tipo.value, codigo: codigo.value, ...readPeriod(p) }),
       };
     },
@@ -169,7 +187,7 @@ function clientForm({ navigate, options, data = null }) {
     rows.fiscal.node,
     rows.codigos.node,
     rows.aliases.node,
-    el('p', { class: 'pf-d10', role: 'note' }, ['O cadastro vai para aprovação do gestor; quem pede não aprova.']),
+    el('p', { class: 'pf-d10', role: 'note' }, ['O cadastro vai para aprovação do gestor; ', approvalRule(), '.']),
     el('div', { class: 'pf-form-actions' }, [
       el('a', { href: cancelHref, 'data-link': '', class: 'pf-button pf-button--cancel' }, ['Cancelar']),
       save,

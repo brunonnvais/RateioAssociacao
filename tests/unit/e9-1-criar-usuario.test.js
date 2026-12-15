@@ -102,7 +102,8 @@ test('CRI-002 com --confirmar: ativo, perfis, provisória de 24 h só no arquivo
     createdByServer: true,
   });
   assert.equal(entry.context.exception, 'DA-80');
-  assert.doesNotMatch(JSON.stringify(entry), new RegExp(temporary), 'a senha nunca vai para a trilha');
+  // Texto, não expressão regular: a senha aleatória pode começar com "*" ou ter "+" (o teste falhava de vez em quando).
+  assert.ok(!JSON.stringify(entry).includes(temporary), 'a senha nunca vai para a trilha');
 
   for (const admin of [ADMIN, ADMIN2]) {
     const notices = await env.credentials.pendingRecoveryNotices(await env.idOf(admin));

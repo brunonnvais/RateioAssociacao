@@ -5,6 +5,8 @@
 // com justificativa (DA-53). Só com o ABL do mês aberto ou em conferência. O servidor calcula e recusa (DA-19); a tela
 // só mostra. DOM só com el().
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
+import { EXEMPLOS } from '../components/exemplos.js';
 import { whereHint } from '../components/where-hint.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
@@ -13,6 +15,8 @@ import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
 import { comMilhar } from '../compartilhado/numero-ptbr.js';
 import { mailtoLink } from '../mailto.js';
+import { groupLabel } from '../group-label.js';
+import { impostoSugerido } from '../imposto-sugerido.js';
 
 const monthText = (month) => `${month.slice(5)}/${month.slice(0, 4)}`;
 const dateText = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -68,7 +72,8 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
    * transferência para colar no corpo (Bruno, 18/11/2026).
    */
   function openInEmail(l, p, textarea) {
-    const subject = `Rateio ABL ${monthText(month)} — ${l.numero} — ${p.clienteNome}`;
+    // NSI-28: o assunto vem do servidor ("COMUNICADO PRÉVIO" no serviço programado).
+    const subject = p.assunto ?? `Rateio ABL ${monthText(month)} — ${l.numero} — ${p.clienteNome}`;
     const status = el('p', { class: 'pf-field-hint', role: 'status', 'aria-live': 'polite' });
     const link = el('a', { class: 'pf-button pf-button--small', href: '#' }, [
       'Abrir no e-mail',
@@ -119,7 +124,10 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
   function communiques(l, removed) {
     const emails = [];
     const box = el('details', { class: 'pf-disclosure' }, [
-      el('summary', {}, ['Comunicados', el('span', { class: 'pf-visually-hidden' }, [` de ${l.numero}`])]),
+      el('summary', {}, [
+        `Comunicados (${l.comunicadoRotulo ?? 'Serviço realizado'})`,
+        el('span', { class: 'pf-visually-hidden' }, [` de ${l.numero}`]),
+      ]),
       ...l.participantes.map((p) => {
         const id = `pf-abl-comunicado-${l.id}-${p.cliente}`;
         const text = p.comunicado ? el('textarea', { id, readonly: '', rows: '8' }, [p.comunicado]) : null;
@@ -141,6 +149,97 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
     return box;
   }
 
+  /**
+   * NSI-37 (SIGA v39.50): a tabela do rateio lançado cabe no cartão — números sem quebra, "Valor final" sempre inteiro e,
+   * só em tela estreita, rolagem lateral dentro do contêiner. NSI-34: "m² desatualizado" na linha cujo cadastro mudou.
+   */
+  function participantsTable(l) {
+    const head = ['Cliente', 'Grupo', 'm² / % fixo', 'Part. (%)', 'Base (R$)', 'NF', 'Valor final (R$)'];
+    const num = (text, extra = {}) => el('td', { class: 'pf-num', ...extra }, [text]);
+    const rows = l.participantes.map((p) => {
+      const notes = [
+        ...(p.areaDesatualizada
+          ? [
+              p.foraDoCadastro
+                ? 'm² desatualizado: o cliente saiu do cadastro deste grupo.'
+                : `m² desatualizado: hoje ${p.pctFixoAtual ? `${p.pctFixoAtual}% fixo` : `${comMilhar(p.areaAtual)} m²`}.`,
+            ]
+          : []),
+        ...(p.valorNegociado ? [`Negociado: ${p.justificativaExcecao}`] : []),
+        ...(p.justificativaNf ? [`NF mudada: ${p.justificativaNf}`] : []),
+      ];
+      return el('tr', {}, [
+        el('th', { scope: 'row' }, [
+          p.clienteNome,
+          ...notes.map((n) => el('span', { class: `pf-lanc-note${/^m² desatualizado/.test(n) ? ' pf-lanc-note--alert' : ''}` }, [n])),
+        ]),
+        el('td', {}, [groupLabel({ nome: p.grupoNome, codigo: p.grupoCodigo })]),
+        num(p.pctFixo ? `${p.pctFixo}% fixo` : comMilhar(p.area)),
+        num(p.participacao),
+        num(p.valorBase),
+        num(p.emiteNf ? `${p.pctImposto}%` : 'sem NF'),
+        num(p.valorFinal, { class: 'pf-num pf-num--strong' }),
+      ]);
+    });
+    return el('div', { class: 'pf-lanc-table-wrap' }, [
+      el('table', { class: 'pf-lanc-table' }, [
+        el('caption', { class: 'pf-visually-hidden' }, [`Participantes de ${l.numero}`]),
+        el('thead', {}, [
+          el(
+            'tr',
+            {},
+            head.map((h, i) => el('th', { scope: 'col', ...(i >= 2 ? { class: 'pf-num' } : {}) }, [h])),
+          ),
+        ]),
+        el('tbody', {}, rows),
+      ]),
+    ]);
+  }
+
+  /** NSI-34: histórico de alterações do lançamento (a trilha), lido ao abrir. */
+  function historyBox(l) {
+    const list = el('div', {}, []);
+    const box = el('details', { class: 'pf-disclosure' }, [
+      el('summary', {}, ['Histórico de alterações', el('span', { class: 'pf-visually-hidden' }, [` de ${l.numero}`])]),
+      list,
+    ]);
+    let loaded = false;
+    box.addEventListener('toggle', async () => {
+      if (!box.open || loaded) return;
+      loaded = true;
+      list.replaceChildren(stateView('loading', 'Carregando o histórico…'));
+      const { status: code, body: data } = await requestJson('GET', `/api/abl/lancamentos/${encodeURIComponent(l.id)}/historico`);
+      if (code !== 200) {
+        list.replaceChildren(stateView(code === 403 ? 'denied' : 'error', data?.error ?? 'Não foi possível carregar o histórico.'));
+        return;
+      }
+
+      const itens = data.itens ?? [];
+      list.replaceChildren(
+        itens.length
+          ? el(
+              'ul',
+              { class: 'pf-lanc-history' },
+              itens.map((item) =>
+                el('li', {}, [
+                  el('strong', {}, [`${item.quando} — ${item.operacao} por ${item.quem}`]),
+                  ...(item.aprovadoPor ? [` (aprovada por ${item.aprovadoPor})`] : []),
+                  el(
+                    'ul',
+                    {},
+                    (item.mudancas ?? []).map((m) =>
+                      el('li', {}, [m.antes === null ? `${m.campo}: ${m.depois}` : `${m.campo}: ${m.antes} → ${m.depois}`]),
+                    ),
+                  ),
+                ]),
+              ),
+            )
+          : el('p', { class: 'pf-muted' }, ['Sem registros.']),
+      );
+    });
+    return box;
+  }
+
   /** Um lançamento: cabeçalho, participantes com os valores, comunicados e "Excluir". */
   function card(l, canEdit) {
     const removed = l.situacao === 'excluido';
@@ -149,7 +248,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
         `${l.numero} — ${l.descricao}`,
         ...(removed ? [' · ', el('span', { class: 'pf-status pf-status--reprovada' }, ['Excluído'])] : []),
       ]),
-      el('p', { class: 'pf-muted' }, [`${dateText(l.data)} · ${l.grupos.map((g) => g.codigo).join(' + ')} · tx adm. ${l.txAdm}%`]),
+      el('p', { class: 'pf-muted' }, [`${dateText(l.data)} · ${l.grupos.map(groupLabel).join(' + ')} · tx adm. ${l.txAdm}%`]),
       el('p', {}, [`Valor do serviço: R$ ${l.valorTotal} · Total a cobrar (com tx adm. e impostos): R$ ${l.totalFinal}`]),
       ...(removed ? [el('p', { class: 'pf-muted' }, [`Motivo da exclusão: ${l.motivoExclusao}`])] : []),
       ...(!removed && l.atual === false
@@ -159,20 +258,17 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
             ]),
           ]
         : []),
-      el(
-        'ul',
-        {},
-        l.participantes.map((p) =>
-          el('li', {}, [
-            el('strong', {}, [p.clienteNome]),
-            ` (${p.grupoCodigo}${p.pctFixo ? `, ${p.pctFixo}% fixo` : `, ${comMilhar(p.area)} m²`}) · ${p.participacao}% · base R$ ${p.valorBase} → R$ ${p.valorFinal}`,
-            p.emiteNf ? ` · NF ${p.pctImposto}%` : ' · sem NF',
-            ...(p.valorNegociado ? [` · negociado: ${p.justificativaExcecao}`] : []),
-            ...(p.justificativaNf ? [` · NF mudada: ${p.justificativaNf}`] : []),
-          ]),
-        ),
-      ),
+      ...(!removed && l.alterado
+        ? [
+            el('p', { class: 'pf-d10', role: 'note' }, [
+              `Alterado após o lançamento (versão ${l.versao}).`,
+              ...(l.aCobrar !== null ? [` A cobrar desde o lançamento original (R$ ${l.totalOriginal}): R$ ${l.aCobrar}.`] : []),
+            ]),
+          ]
+        : []),
+      participantsTable(l),
       communiques(l, removed),
+      historyBox(l),
     ];
     if (canEdit && !removed) {
       // DA-53: alterar sem excluir e relançar; o formulário (com os candidatos do mês) carrega ao abrir.
@@ -195,6 +291,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
         heading: `Excluir ${l.numero}?`,
         text: 'Nada é apagado: o lançamento fica como excluído, com o motivo, e o número não volta a ser usado.',
         label: 'Motivo',
+        placeholder: EXEMPLOS.motivo,
         confirmLabel: 'Excluir',
         onConfirm: async (motivo) => {
           const { status: result, body: reply } = await requestJson('POST', `/api/abl/lancamentos/${encodeURIComponent(l.id)}/exclusao`, {
@@ -239,17 +336,38 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
     });
     const valorTotal = input(`${ids}-valor`, existing?.valorTotal ?? '', { inputmode: 'decimal' });
     const txAdm = input(`${ids}-txadm`, existing?.txAdm ?? options.txAdmPadrao, { inputmode: 'decimal' });
-    const justificativa = existing ? input(`${ids}-justificativa`, '', { maxlength: '500' }) : null;
+    const justificativa = existing ? input(`${ids}-justificativa`, '', { maxlength: '500', placeholder: EXEMPLOS.alteracaoAbl }) : null;
+    // NSI-28 (SIGA v39.51): o comunicado deste lançamento — serviço já realizado ou programado (aviso prévio).
+    const comunicadoTipo = select(
+      `${ids}-comunicado`,
+      [
+        { valor: 'REALIZADO', rotulo: 'Serviço realizado' },
+        { valor: 'PROGRAMADO', rotulo: 'Serviço programado (aviso prévio, assunto "COMUNICADO PRÉVIO")' },
+      ],
+      existing?.comunicadoTipo ?? 'REALIZADO',
+    );
+    // NSI-34: "Aplicar TX_ADM padrão" e a prévia do recálculo ("Recalcular m² (ABL atual)" na alteração), sem gravar.
+    const applyTx = el('button', { type: 'button', class: 'pf-button pf-button--small' }, ['Aplicar TX_ADM padrão']);
+    applyTx.disabled = !options.txAdmPadrao;
+    applyTx.addEventListener('click', () => {
+      txAdm.value = options.txAdmPadrao;
+      txAdm.dispatchEvent(new Event('input'));
+    });
+    const previewButton = el('button', { type: 'button', class: 'pf-button pf-button--small' }, [
+      existing ? 'Recalcular m² (ABL atual)' : 'Ver a prévia do cálculo',
+    ]);
+    const previewBox = el('div', { class: 'pf-lanc-preview', 'aria-live': 'polite' }, []);
+    const setorGeralBox = el('div', {}, []);
     const marked = new Set((existing?.grupos ?? []).map((g) => g.id));
     // Revisão da E6 (M3): na alteração, o grupo do lançamento que ficou inativo continua na lista (marcado), senão os
     // participantes dele sumiriam do pedido sem a pessoa tirar.
     const inactiveOwn = (existing?.grupos ?? [])
       .filter((g) => !options.grupos.some((o) => o.id === g.id))
-      .map((g) => ({ id: g.id, codigo: `${g.codigo} (inativo)` }));
+      .map((g) => ({ id: g.id, codigo: g.codigo, nome: `${groupLabel(g)} (inativo)` }));
     const groupBoxes = [...options.grupos, ...inactiveOwn].map((g) =>
       el('div', { class: 'pf-picker-option' }, [
         el('input', { id: `${ids}-grupo-${g.id}`, type: 'checkbox', value: g.id, ...(marked.has(g.id) ? { checked: '' } : {}) }),
-        el('label', { for: `${ids}-grupo-${g.id}` }, [g.codigo]),
+        el('label', { for: `${ids}-grupo-${g.id}` }, [groupLabel(g)]),
       ]),
     );
     // Na alteração, a primeira lista de candidatos marca e preenche quem já participa; depois, vale o que a pessoa mexer.
@@ -283,6 +401,32 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
         return;
       }
 
+      // NSI-34: o Setor Geral automático — de onde vem a área e os valores digitados antes que não batem.
+      const sg = reply.setorGeral;
+      setorGeralBox.replaceChildren(
+        ...(sg
+          ? [
+              el('p', { class: 'pf-d10', role: 'note' }, [
+                `Setor Geral automático: a área de cada cliente é a soma de ${sg.rotulo} (só leitura).`,
+                ...(sg.faltando?.length ? [` Grupos do parâmetro que não existem: ${sg.faltando.join(', ')}.`] : []),
+              ]),
+              ...(sg.avisos.length
+                ? [
+                    el('div', { class: 'pf-d10', role: 'alert' }, [
+                      el('p', {}, ['Área digitada antes no Setor Geral que não bate com a soma (vale a soma):']),
+                      el(
+                        'ul',
+                        {},
+                        sg.avisos.map((a) =>
+                          el('li', {}, [`${a.cliente}: digitada ${comMilhar(a.digitada)} m², soma ${comMilhar(a.soma)} m²`]),
+                        ),
+                      ),
+                    ]),
+                  ]
+                : []),
+            ]
+          : []),
+      );
       const previous = prefill;
       prefill = null;
       rows = reply.candidatos.map((c, index) => {
@@ -294,16 +438,23 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
           `${prefix}-grupo`,
           c.grupos.map((g) => ({
             valor: g.grupo,
-            rotulo: `${g.codigo} — ${g.pctFixo ? `${g.pctFixo}% fixo` : `${comMilhar(g.area)} m²`}`,
+            rotulo: `${groupLabel(g)} — ${g.pctFixo ? `${g.pctFixo}% fixo` : `${comMilhar(g.area)} m²${g.calculada ? ' (soma, só leitura)' : ''}`}`,
           })),
           was && c.grupos.some((g) => g.grupo === was.grupo) ? was.grupo : c.grupos[0].grupo,
         );
         const nf = was ? was.emiteNf : c.emiteNf;
         const emiteNf = el('input', { id: `${prefix}-nf`, type: 'checkbox', ...(nf ? { checked: '' } : {}) });
         const pctImposto = input(`${prefix}-imposto`, was?.emiteNf ? (was.pctImposto ?? '') : c.pctImposto, { inputmode: 'decimal' });
-        const justificativaNf = input(`${prefix}-jnf`, was?.justificativaNf ?? '', { maxlength: '500' });
+        // Item 18: marcar NF com o % vazio sugere o imposto padrão do mês (parâmetro); o que foi digitado fica.
+        emiteNf.addEventListener('change', () => {
+          pctImposto.value = impostoSugerido({ checked: emiteNf.checked, current: pctImposto.value, padrao: reply.impostoPadrao });
+        });
+        const justificativaNf = input(`${prefix}-jnf`, was?.justificativaNf ?? '', { maxlength: '500', placeholder: EXEMPLOS.nfAbl });
         const valorNegociado = input(`${prefix}-negociado`, was?.valorNegociado ?? '', { inputmode: 'decimal' });
-        const justificativaExcecao = input(`${prefix}-jexc`, was?.justificativaExcecao ?? '', { maxlength: '500' });
+        const justificativaExcecao = input(`${prefix}-jexc`, was?.justificativaExcecao ?? '', {
+          maxlength: '500',
+          placeholder: EXEMPLOS.excecaoAbl,
+        });
         const exception = el('details', { class: 'pf-disclosure', ...(was?.valorNegociado || was?.justificativaNf ? { open: '' } : {}) }, [
           el('summary', {}, ['Exceção de pagamento ou NF diferente', el('span', { class: 'pf-visually-hidden' }, [` — ${c.clienteNome}`])]),
           field(valorNegociado, 'Valor negociado (R$)'),
@@ -319,7 +470,9 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
             ? [field(grupo, 'Grupo de origem (a área usada)')]
             : [
                 el('p', { class: 'pf-muted' }, [
-                  c.grupos[0].pctFixo ? `${c.grupos[0].pctFixo}% fixo` : `${comMilhar(c.grupos[0].area)} m² (${c.grupos[0].codigo})`,
+                  c.grupos[0].pctFixo
+                    ? `${c.grupos[0].pctFixo}% fixo`
+                    : `${comMilhar(c.grupos[0].area)} m² (${groupLabel(c.grupos[0])}${c.grupos[0].calculada ? ', soma dos grupos — só leitura' : ''})`,
                 ]),
               ]),
           el('p', { class: 'pf-muted' }, [c.emiteNf ? `Emite NF (${c.pctImposto}%, do cadastro)` : 'Não emite NF (do cadastro)']),
@@ -343,19 +496,28 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
       field(data, 'Data'),
       field(valorTotal, 'Valor total (R$)'),
       field(txAdm, 'Taxa adm. (%)', 'Vem do parâmetro vigente; pode ser mudada neste lançamento.'),
+      el('div', { class: 'pf-form-actions' }, [applyTx]),
+      field(
+        comunicadoTipo,
+        'Comunicado',
+        'O "programado" usa o modelo do aviso prévio (Cadastros do ABL) e o assunto "COMUNICADO PRÉVIO".',
+      ),
       el('fieldset', { class: 'pf-rows' }, [el('legend', {}, ['Grupos de referência']), ...groupBoxes]),
       el('h3', {}, ['Participantes']),
+      setorGeralBox,
       participantsBox,
+      el('div', { class: 'pf-form-actions' }, [previewButton]),
+      previewBox,
       el('p', { class: 'pf-d10', role: 'note' }, [
         'O servidor calcula: fixos, área, gross-up (tx adm. e imposto) e exceções; recusa o que não fecha.',
       ]),
       ...(existing
         ? [
-            field(
-              justificativa,
-              'Justificativa da alteração',
-              'A alteração vai para aprovação (quem pede não aprova); até lá, o lançamento fica como está.',
-            ),
+            field(justificativa, 'Justificativa da alteração', [
+              'A alteração vai para aprovação (',
+              approvalRule(),
+              '); até lá, o lançamento fica como está.',
+            ]),
           ]
         : []),
       el('div', { class: 'pf-form-actions' }, [save]),
@@ -363,7 +525,7 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
     const sent = () => rows.filter((r) => r.marcado.checked);
     /** Campo do erro do servidor: "descricao" ou "participantes.N.campo" (N = posição entre os participantes enviados). */
     function controlOf(campo) {
-      const top = { descricao, data, valorTotal, txAdm, justificativa, grupos: groupBoxes[0]?.firstChild };
+      const top = { descricao, data, valorTotal, txAdm, comunicadoTipo, justificativa, grupos: groupBoxes[0]?.firstChild };
       if (top[campo]) return top[campo];
       const match = /^participantes\.(\d+)\.(\w+)$/.exec(campo ?? '');
       const row = match ? sent()[Number(match[1])] : null;
@@ -373,14 +535,11 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
       return control;
     }
 
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (save.disabled) return;
-      formStatus.clear();
-      for (const control of form.querySelectorAll('[aria-invalid]')) control.removeAttribute('aria-invalid');
-      save.disabled = true;
-      const payload = {
+    /** O que a tela manda (gravar ou a prévia). */
+    function payloadOf() {
+      return {
         descricao: descricao.value,
+        comunicadoTipo: comunicadoTipo.value,
         data: data.value,
         valorTotal: valorTotal.value,
         txAdm: txAdm.value,
@@ -400,6 +559,67 @@ export function ablMonthPage(month, { navigate, takeFlash, user }) {
             : {}),
         })),
       };
+    }
+
+    async function showPreview() {
+      formStatus.clear();
+      previewButton.disabled = true;
+      previewBox.replaceChildren(stateView('loading', 'Calculando…'));
+      const { status: code, body: reply } = await requestJson('POST', '/api/abl/lancamentos/previa', {
+        ...payloadOf(),
+        ...(existing ? { id: existing.id } : {}),
+      });
+      previewButton.disabled = false;
+      if (code !== 200) {
+        previewBox.replaceChildren(stateView('error', reply?.error ?? 'Não foi possível calcular a prévia.'));
+        return;
+      }
+
+      const num = (text) => el('td', { class: 'pf-num' }, [text]);
+      previewBox.replaceChildren(
+        el('h3', {}, ['Prévia (nada foi gravado)']),
+        el('div', { class: 'pf-lanc-table-wrap' }, [
+          el('table', { class: 'pf-lanc-table' }, [
+            el('thead', {}, [
+              el('tr', {}, [
+                el('th', { scope: 'col' }, ['Cliente']),
+                ...['m² / % fixo', 'Part. (%)', 'Base (R$)', 'Valor final (R$)'].map((h) =>
+                  el('th', { scope: 'col', class: 'pf-num' }, [h]),
+                ),
+              ]),
+            ]),
+            el(
+              'tbody',
+              {},
+              reply.linhas.map((x) =>
+                el('tr', {}, [
+                  el('th', { scope: 'row' }, [x.clienteNome]),
+                  num(x.pctFixo ? `${x.pctFixo}% fixo` : comMilhar(x.area)),
+                  num(x.participacao),
+                  num(x.valorBase),
+                  num(x.valorFinal),
+                ]),
+              ),
+            ),
+          ]),
+        ]),
+        el('p', {}, [`Tx adm.: ${reply.txAdm}% · Total a cobrar: R$ ${reply.totalFinal}`]),
+        ...(reply.diferencaHoje !== null ? [el('p', {}, [`Diferença para o cobrado hoje: R$ ${reply.diferencaHoje}`])] : []),
+        ...(reply.aCobrar !== null
+          ? [el('p', { class: 'pf-d10', role: 'note' }, [`A cobrar desde o lançamento original: R$ ${reply.aCobrar}`])]
+          : []),
+      );
+    }
+
+    previewButton.addEventListener('click', showPreview);
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (save.disabled) return;
+      formStatus.clear();
+      for (const control of form.querySelectorAll('[aria-invalid]')) control.removeAttribute('aria-invalid');
+      save.disabled = true;
+      const payload = payloadOf();
       const { status: result, body: reply } = existing
         ? await requestJson('PUT', `/api/abl/lancamentos/${encodeURIComponent(existing.id)}`, {
             ...payload,

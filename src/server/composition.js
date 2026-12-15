@@ -27,6 +27,10 @@ import { createRegistryService, registryExecutor } from './core/registry/registr
 import { createParametersService, parametersExecutor } from './core/parameters/parameters-service.js';
 import { competencesExecutor, createCompetencesService, listClosedMonths } from './core/competences/competences-service.js';
 import { createFlatHistoryService } from './core/audit/flat-history.js';
+import { SETOR_GERAL_KEYS, setorGeralRule } from './core/abl/setor-geral.js';
+import { clientMergeExecutor, createClientMergeService } from './core/registry/client-merge.js';
+import { createPrismaClientMergeStore } from './adapters/prisma/prisma-client-merge-store.js';
+import { createClientMergeRoutes } from './http/client-merge-routes.js';
 import { createApp } from './http/app.js';
 import { createProfileRoutes } from './http/profile-routes.js';
 import { createApprovalRoutes } from './http/approval-routes.js';
@@ -132,7 +136,13 @@ export function composeApp({ prisma, logger, config }) {
   const ablStore = createPrismaAblStore(context); // também lido no pedido de fechamento (quem lançou o ABL do mês)
   // DA-47: o cadastro do cliente não reescreve mês fechado (os meses vêm da competência).
   const registry = createRegistryService({ store: registryStore, closedMonths: () => listClosedMonths(competenceStore), ...e1 });
-  approvals.registerExecutor('clients', registryExecutor(registry));
+  // NSI-231 (item 2): unir um cadastro duplicado no que fica — pedido de cadastro (ação "merge"), pela mesma fila de clientes.
+  const clientMerge = createClientMergeService({ refs: createPrismaClientMergeStore(context), ...e1 });
+  const registryReplay = registryExecutor(registry);
+  const mergeReplay = clientMergeExecutor(clientMerge);
+  approvals.registerExecutor('clients', (request, approval) =>
+    request.replay?.action === 'merge' ? mergeReplay(request, approval) : registryReplay(request, approval),
+  );
   const competences = createCompetencesService({
     store: competenceStore,
     clients: registryStore,
@@ -227,10 +237,24 @@ export function composeApp({ prisma, logger, config }) {
   competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
   competences.registerCloseGuard('G1G2', (month) => g1g2Calc.closeCheck(month));
   // E4: ABL — áreas, % fixos e modelo do comunicado no cadastro por rateio (fila); lançamentos sem fila; foto no fechamento.
-  const ablSetup = createSetupService({ rateio: 'ABL', store: g3SetupStore, clients: registryStore, competences, ...e1 });
+  const ablSetup = createSetupService({
+    rateio: 'ABL',
+    store: g3SetupStore,
+    clients: registryStore,
+    competences,
+    ...e1,
+    setorGeralAt: async (month) =>
+      setorGeralRule(
+        {
+          grupo: await parameters.valueAt(SETOR_GERAL_KEYS.grupo, month),
+          somados: await parameters.valueAt(SETOR_GERAL_KEYS.somados, month),
+        },
+        await registryStore.listGroups(),
+      ),
+  });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
   // E9.4 (DA-82): carga inicial do SIGA — um pedido; aprovado, reexecuta pelos casos de uso do cadastro, dos parâmetros e do ABL.
-  const cargaSiga = createCargaSigaService({ registry, registryStore, parameters, ablSetup, competences, ...e1 });
+  const cargaSiga = createCargaSigaService({ registry, registryStore, parameters, ablSetup, g3Setup, g1g2Setup, competences, ...e1 });
   approvals.registerExecutor('carga-siga', cargaSigaExecutor(cargaSiga));
   const abl = createAblLancamentosService({
     store: ablStore,
@@ -305,6 +329,8 @@ export function composeApp({ prisma, logger, config }) {
   });
   competences.registerConference(conference);
   // E6: emissão dos demonstrativos — pedido na fila (dupla aprovação), número RA-AAAA-NNNNNN, arquivos guardados com hash.
+  // NSI-35 (SIGA v39.47): marca discreta da versão nos relatórios — "P" + a versão do Pulso (sem versão: desenvolvimento).
+  const versionMark = `P ${config.version ?? 'dev'}`;
   const documentLogo = loadDocumentLogo(config.documentLogo); // o do SIGA por enquanto; trocável (PULSO_LOGO_DOCUMENTOS)
   const emissions = createEmissionService({
     ...e1,
@@ -313,7 +339,7 @@ export function composeApp({ prisma, logger, config }) {
     competences,
     clients: registryStore,
     builders: createDocumentBuilders({ clients: registryStore, setups: { G1G2: g1g2Setup }, competences, parameters, abl }),
-    render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo }),
+    render: (model, options) => renderDocumentPdf(model, { ...options, logo: documentLogo, marca: versionMark }),
     shuffle: cryptoShuffle,
     spreadsheets: createSpreadsheetBuilders({
       clients: registryStore,
@@ -322,7 +348,7 @@ export function composeApp({ prisma, logger, config }) {
       competences,
       loginOf: (userId) => credentials.findLoginByUserId(userId),
     }),
-    renderSpreadsheet: renderWorkbook,
+    renderSpreadsheet: (model) => renderWorkbook(model, { marca: versionMark }),
   });
   approvals.registerExecutor('demonstrativos', emissionExecutor(emissions));
   const clientHistory = createFlatHistoryService({
@@ -356,9 +382,26 @@ export function composeApp({ prisma, logger, config }) {
       createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
       createG3Routes({ g3Setup, g3Entries, g3Calc, clients: registryStore, authorizer }),
       createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
-      createAblRoutes({ ablSetup, abl, clients: registryStore, authorizer }),
+      createAblRoutes({
+        ablSetup,
+        abl,
+        clients: registryStore,
+        authorizer,
+        // NSI-34: histórico de alterações do lançamento (a trilha, só leitura).
+        lancHistory: createFlatHistoryService({
+          audit: auditReader,
+          authorizer,
+          currentLoginOf: (userId) => credentials.findLoginByUserId(userId),
+          entityType: 'abl-lancamento',
+          viewPermission: { module: 'abl', action: 'view' },
+          exists: async (id) => (await ablStore.get(id)) !== null,
+          // Quem lança no ABL vê o histórico do lançamento mesmo sem "Auditoria × ver" (NSI-34: a tela mostra as alterações).
+          allowWithoutAudit: (identity) => authorizer.can(identity, 'abl', 'edit'),
+        }),
+      }),
       createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoCalc, authorizer }),
       createCargaSigaRoutes({ cargaSiga, authorizer }),
+      createClientMergeRoutes({ clientMerge, authorizer }),
       createE6Routes({ conference, emissions, authorizer }),
     ],
     auth: {

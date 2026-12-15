@@ -38,7 +38,15 @@ function docxText(buffer) {
     const extra = buffer.readUInt16LE(at + 28);
     const name = buffer.toString('utf8', at + 30, at + 30 + nameLength);
     const data = buffer.subarray(at + 30 + nameLength + extra, at + 30 + nameLength + extra + size);
-    if (/\.xml$/.test(name)) parts.push((method === 8 ? inflateRawSync(data) : data).toString('utf8').replace(/<[^>]+>/g, ''));
+    // Um parágrafo por linha: sem isso, o fim de um ("…rateio.") colava no começo do outro ("Se…") e parecia nome de arquivo.
+    if (/\.xml$/.test(name)) {
+      parts.push(
+        (method === 8 ? inflateRawSync(data) : data)
+          .toString('utf8')
+          .replace(/<\/w:p>/g, '\n')
+          .replace(/<[^>]+>/g, ''),
+      );
+    }
   }
 
   return parts.join('\n');

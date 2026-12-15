@@ -3,17 +3,26 @@
 // de aprovação (o gestor decide, DA-41) e a tela leva ao pedido. DA-49: cada alteração é uma vigência nova (a partir de um
 // mês, com justificativa); a vigência ainda não usada em mês fechado do G3 pode ser cancelada.
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
+import { EXEMPLOS } from '../components/exemplos.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { field, monthInput, periodText, select } from '../components/rows.js';
 import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
 import { comMilhar } from '../compartilhado/numero-ptbr.js';
+import { faltasParaArea } from '../abl-area-vazia.js';
 
 const SENT = 'Enviado para aprovação. O cadastro só muda depois de aprovado (acompanhe em "Aprovações").';
 const SENT_CANCEL = 'Enviado para aprovação. A vigência só é cancelada depois de aprovada (acompanhe em "Aprovações").';
 const NO_ROLE = { valor: '', rotulo: 'Nenhum' };
 const labelOf = (options, value, empty = '—') => options.find((option) => option.valor === (value ?? ''))?.rotulo ?? empty;
+
+const MODEL_TYPE_OPTIONS = [
+  { valor: 'REALIZADO', rotulo: 'Serviço realizado' },
+  { valor: 'PROGRAMADO', rotulo: 'Serviço programado (aviso prévio)' },
+];
+const modelTypeLabel = (tipo) => MODEL_TYPE_OPTIONS.find((o) => o.valor === tipo)?.rotulo ?? 'Serviço realizado';
 
 /** Os campos de cada tipo: [chave do corpo, rótulo, controle a partir do valor atual]. */
 function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
@@ -26,7 +35,11 @@ function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
   ];
   const vigencia = [
     ['inicio', 'Vale a partir de (mês)', monthInput(`${prefix}-inicio`, start)],
-    ['justificativa', 'Justificativa', el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '2' })],
+    [
+      'justificativa',
+      'Justificativa',
+      el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '2', placeholder: EXEMPLOS.cadastro }),
+    ],
   ];
   const active = ['ativo', 'Ativo', check('ativo', item ? item.ativo : true)];
   if (type === 'areas') {
@@ -46,9 +59,11 @@ function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
   if (type === 'modelos') {
     return [
       ...common,
+      // NSI-28 (SIGA v39.51): um modelo ativo por tipo — o do serviço realizado e o do programado (aviso prévio).
+      ['tipo', 'Tipo do comunicado', select(`${prefix}-tipo`, MODEL_TYPE_OPTIONS, item?.tipo ?? 'REALIZADO')],
       [
         'texto',
-        'Texto (campos: {{cliente}}, {{area}}, {{participacao}}, {{valor}}, {{numOps}}, {{data}}, {{descricao}})',
+        'Texto (campos: {{cliente}}, {{area}}, {{participacao}}, {{valor}}, {{numOps}}, {{data}}, {{mesAno}}, {{descricao}})',
         el('textarea', { id: `${prefix}-texto`, maxlength: '4000', rows: '10' }, [item?.texto ?? '']),
       ],
       active,
@@ -109,6 +124,20 @@ function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
   ];
 }
 
+/** Item 14: o aviso das listas vazias da área do ABL, com os links para resolver. */
+function emptyListsNote(text) {
+  const link = (href, label) => el('a', { href, 'data-link': '' }, [label]);
+  return el('p', { class: 'pf-d10', role: 'note' }, [
+    text,
+    ' ',
+    link('/carga-siga', 'Abrir a Carga do SIGA'),
+    ' · ',
+    link('/clientes', 'Clientes'),
+    ' · ',
+    link('/grupos', 'Grupos'),
+  ]);
+}
+
 /** Lê os campos para o corpo da API (checkbox → booleano; select vazio → null). */
 function readFields(fields) {
   return Object.fromEntries(
@@ -133,7 +162,9 @@ function itemForm({ type, options, clients, item, prefix, start, nextOrder, subm
     return node;
   });
   const note = el('p', { class: 'pf-d10', role: 'note' }, [
-    'A vigência anterior termina no mês de antes. Mês já fechado do G3 não muda. Vai para aprovação do gestor; quem pede não aprova.',
+    'A vigência anterior termina no mês de antes. Mês já fechado do G3 não muda. Vai para aprovação do gestor; ',
+    approvalRule(),
+    '.',
   ]);
   const actions = el('div', { class: 'pf-form-actions' }, [save]);
   if (onCancel) {
@@ -198,7 +229,7 @@ const SECTIONS = Object.freeze([
     type: 'categorias',
     title: 'Categorias de custo do G3',
     newLabel: 'Nova categoria de custo',
-    hint: 'A = soma das categorias que entram em A. A manutenção 85% G3 sai da base de um cliente; a manutenção designada é cobrada só do cliente designado (DA-06).',
+    hint: 'A = soma das categorias que entram em A. A manutenção 85% G3 sai da base de um cliente; a manutenção designada é cobrada só do cliente designado.',
     describe: (category, options) => [
       category.entraEmA ? 'Entra em A' : 'Fora de A',
       `Papel: ${labelOf(options.papeisCategoria, category.papel, 'nenhum')}`,
@@ -231,7 +262,7 @@ const PAGES = Object.freeze({
     title: 'Cadastros do ABL',
     loading: 'Carregando os cadastros do ABL…',
     intro:
-      'As áreas (m² ABL) de cada cliente em cada grupo — ou o % fixo no lugar da área — e o modelo do comunicado. Vacância e "Outros" não entram marcados no lançamento (DA-21). Cada alteração vale a partir de um mês (vigência).',
+      'As áreas (m² ABL) de cada cliente em cada grupo — ou o % fixo no lugar da área — e o modelo do comunicado. Vacância e "Outros" não entram marcados no lançamento. Cada alteração vale a partir de um mês (vigência).',
     sections: [
       {
         type: 'areas',
@@ -258,10 +289,13 @@ const PAGES = Object.freeze({
         hint:
           'O comunicado de cada cliente sai deste texto, com os campos trocados pelos valores do lançamento. Os números vêm ' +
           'SEM unidade: escreva no texto o "%" depois de {{participacao}} (vem 12,50), o "R$" antes de {{valor}} (vem ' +
-          '1.176,47) e o "m²" depois de {{area}} (vem 1.000,00). Ex.: "Participação: {{participacao}}% · Valor: R$ {{valor}}".',
-        describe: (row) => [row.texto.length > 140 ? `${row.texto.slice(0, 140)}…` : row.texto],
+          '1.176,47) e o "m²" depois de {{area}} (vem 1.000,00). Ex.: "Participação: {{participacao}}% · Valor: R$ {{valor}}". ' +
+          'Há um modelo para o serviço realizado e outro para o serviço programado (aviso prévio, assunto "COMUNICADO PRÉVIO"); ' +
+          'o lançamento escolhe qual usar. {{mesAno}} vem do mês da data do lançamento (ex.: dezembro/2026).',
+        describe: (row) => [`${modelTypeLabel(row.tipo)}: ${row.texto.length > 140 ? `${row.texto.slice(0, 140)}…` : row.texto}`],
         changes: [
           ['nome', 'nome'],
+          ['tipo', 'tipo'],
           ['texto', 'texto'],
           ['ordem', 'ordem'],
           ['ativo', 'situação'],
@@ -292,7 +326,7 @@ const PAGES = Object.freeze({
         type: 'categorias',
         title: 'Categorias de custo do G1+G2',
         newLabel: 'Nova categoria de custo',
-        hint: 'Todas as categorias que valem no mês somam no total. A descrição é o texto que o cliente vê no demonstrativo. A categoria com o papel "Manutenção G1/G2" é lançada com o valor total do serviço e o % do G1/G2 (DA-23).',
+        hint: 'Todas as categorias que valem no mês somam no total. A descrição é o texto que o cliente vê no demonstrativo. A categoria com o papel "Manutenção G1/G2" é lançada com o valor total do serviço e o % do G1/G2.',
         describe: (category, options) => [
           `Descrição para o cliente: ${category.descricaoCliente ?? '—'}`,
           ...(category.papel ? [`Papel: ${labelOf(options.papeisCategoria, category.papel, 'nenhum')}`] : []),
@@ -349,15 +383,20 @@ function setupPage(page, { navigate, takeFlash }) {
     return undefined;
   }
 
-  /** DA-49: cancelar vai para a fila; aprovado, a vigência fica "cancelada" e a anterior volta a valer no período. */
+  /**
+   * DA-49: cancelar vai para a fila; aprovado, a vigência fica "cancelada" e a anterior volta a valer no período. Teste do
+   * Pedro de 12/12, item 11: o botão fica no cartão do item (fora do histórico recolhido), com o período no nome. Item 20: o
+   * id é do cadastro da tela (pf-g1g2-…, pf-abl-…), não sempre "pf-g3-".
+   */
   const cancelControl = (section, v) => {
     const { button, dialog } = reasonDialog({
-      id: `pf-g3-cancelar-${v.id}`,
-      buttonLabel: 'Cancelar vigência',
-      buttonClass: 'pf-button--danger pf-button--small',
+      id: `pf-${page.key}-cancelar-${v.id}`,
+      buttonLabel: `Cancelar vigência (${periodText(v.inicio, v.fim)})`,
+      buttonClass: 'pf-button--danger',
       heading: `Cancelar a vigência ${periodText(v.inicio, v.fim)}?`,
       text: 'Vai para aprovação do gestor. Aprovado, ela deixa de valer e a vigência anterior volta a cobrir o período. Nada é apagado: fica registrada como cancelada.',
       label: 'Justificativa',
+      placeholder: EXEMPLOS.cancelarVigencia,
       confirmLabel: 'Enviar para aprovação',
       onConfirm: async (justificativa) => {
         status.clear();
@@ -372,6 +411,20 @@ function setupPage(page, { navigate, takeFlash }) {
       },
     });
     return el('div', { class: 'pf-form-actions' }, [button, dialog]);
+  };
+
+  /** Item 11 (teste do Pedro, 12/12): as vigências que podem ser canceladas, com o botão à vista no cartão do item. */
+  const cancelBlock = (section, item) => {
+    const cancelable = item.vigencias.filter((v) => v.podeCancelar);
+    if (cancelable.length === 0) return [];
+    return [
+      el('div', { class: 'pf-cancel-block' }, [
+        el('p', { class: 'pf-muted' }, [
+          'Lançou uma vigência errada? Cancele-a (vai para aprovação); a vigência anterior volta a valer no período.',
+        ]),
+        ...cancelable.map((v) => cancelControl(section, v)),
+      ]),
+    ];
   };
 
   /**
@@ -404,7 +457,7 @@ function setupPage(page, { navigate, takeFlash }) {
               : [el('p', {}, ['Primeira vigência'])]),
             el('p', { class: 'pf-muted' }, [`Justificativa: ${v.justificativa}`]),
             ...(canceled ? [el('p', { class: 'pf-muted' }, [`Motivo do cancelamento: ${v.motivoCancelamento}`])] : []),
-            ...(v.podeCancelar ? [cancelControl(section, v)] : []),
+            ...(v.podeCancelar ? [el('p', { class: 'pf-muted' }, ['Pode ser cancelada: use o botão "Cancelar vigência" do cartão.'])] : []),
           ]);
         }),
       ),
@@ -437,6 +490,7 @@ function setupPage(page, { navigate, takeFlash }) {
           el('p', { class: 'pf-list-card-title' }, [`${index + 1}. ${item.nome}`, ...(item.ativo ? [] : [' (inativo)'])]),
           ...section.describe(item, data.opcoes).map((line) => el('p', { class: 'pf-muted' }, [line])),
           el('p', { class: 'pf-muted' }, [`Vigência: ${periodText(item.inicio, item.fim)}`]),
+          ...cancelBlock(section, item),
           history(section, item, data.opcoes),
         ]);
         if (!data.podeEditar) return node;
@@ -490,7 +544,15 @@ function setupPage(page, { navigate, takeFlash }) {
           submitLabel: 'Enviar para aprovação',
           onSubmit: send('POST', `${page.api}/${section.type}`),
         });
-        children.push(el('details', { class: 'pf-disclosure' }, [el('summary', {}, [section.newLabel]), form]));
+        // Teste do Pedro (12/12), item 14: sem clientes ou grupos, a "Nova área" avisa e leva à Carga do SIGA.
+        const missing = section.type === 'areas' ? faltasParaArea(clients, data.opcoes.grupos) : { texto: null };
+        children.push(
+          el('details', { class: 'pf-disclosure', ...(missing.texto ? { open: '' } : {}) }, [
+            el('summary', {}, [section.newLabel]),
+            ...(missing.texto ? [emptyListsNote(missing.texto)] : []),
+            form,
+          ]),
+        );
       }
 
       return el('section', { class: 'pf-block', 'aria-labelledby': `pf-${page.key}-${section.type}` }, children);

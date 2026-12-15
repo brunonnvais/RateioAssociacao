@@ -162,11 +162,13 @@ function drawOrcamento(doc, model, { issue, preview, emitidoEm, logo }) {
  * @param {{ numero?: string|null, versao?: number, preview?: boolean, compress?: boolean, emitidoEm?: Date, logo?: Buffer|null }} options
  *   preview: marca "PRÉVIA — sem valor de emissão" e não mostra número; compress: false nos testes (texto legível);
  *   logo: PNG ou JPEG do cabeçalho (adapters/pdf/document-logo.js), ou null.
+ *   marca: NSI-35 (SIGA v39.47) — a marca discreta da versão ("P" + versão do Pulso), em cinza-claro e minúscula no canto
+ *   inferior direito de cada página e nas propriedades (palavras-chave); null = sem marca.
  * @returns {Promise<Buffer>}
  */
 export function renderDocumentPdf(
   rawModel,
-  { numero = null, versao = 1, preview = false, compress = true, emitidoEm = new Date(), logo = null } = {},
+  { numero = null, versao = 1, preview = false, compress = true, emitidoEm = new Date(), logo = null, marca = null } = {},
 ) {
   const model = sanitized(rawModel);
   return new Promise((resolve, reject) => {
@@ -174,8 +176,18 @@ export function renderDocumentPdf(
       size: 'A4',
       margins: { top: PAGE.margin, left: PAGE.margin, right: PAGE.margin, bottom: 0 }, // sem página nova: o conteúdo é medido para caber
       compress,
-      info: { Title: `${model.titulo} — ${model.cliente}`, Author: 'Pulso', CreationDate: emitidoEm },
+      bufferPages: true, // NSI-35: a marca da versão vai em cada página, no fim
+      info: {
+        Title: `${model.titulo} — ${model.cliente}`,
+        Author: 'Pulso',
+        CreationDate: emitidoEm,
+        ...(marca ? { Keywords: `Pulso ${marca}` } : {}),
+      },
     });
+    const end = () => {
+      if (marca) stampMark(doc, marca);
+      doc.end();
+    };
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -184,7 +196,7 @@ export function renderDocumentPdf(
     const issue = preview ? 'PRÉVIA — sem valor de emissão' : `Nº emissão ${numero}${versao > 1 ? `/v${versao}` : ''}`;
     if (model.orcamento) {
       drawOrcamento(doc, model, { issue, preview, emitidoEm, logo });
-      doc.end();
+      end();
       return;
     }
 
@@ -399,6 +411,19 @@ export function renderDocumentPdf(
     }
 
     doc.text(`${model.identificacao} · ${issue} · Página 1 de 1`, PAGE.margin, footerY, { width: inner, align: 'right', lineBreak: false });
-    doc.end();
+    end();
   });
+}
+
+/** NSI-35: a marca da versão, cinza-claro e minúscula, no canto inferior direito de cada página. */
+function stampMark(doc, marca) {
+  const range = doc.bufferedPageRange();
+  for (let i = range.start; i < range.start + range.count; i += 1) {
+    doc.switchToPage(i);
+    doc
+      .fillColor('#C8CDD3')
+      .font('Helvetica')
+      .fontSize(5)
+      .text(marca, PAGE.width - PAGE.margin - 120, PAGE.height - 10, { width: 120, align: 'right', lineBreak: false });
+  }
 }
