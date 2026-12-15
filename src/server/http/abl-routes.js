@@ -3,7 +3,8 @@
 //   Cadastros    GET /api/abl/cadastros · POST /api/abl/cadastros/:tipo (areas|modelos) · PUT /api/abl/cadastros/:tipo/:id
 //                POST /api/abl/cadastros/:tipo/vigencias/:id/cancelamento (tudo pela fila, com vigência)
 //   Lançamentos  GET /api/abl/meses/:mes/lancamentos · GET /api/abl/meses/:mes/candidatos?grupos=id,id
-//                POST /api/abl/lancamentos · PUT /api/abl/lancamentos/:id (pela fila, DA-53) · POST /api/abl/lancamentos/:id/exclusao (sem fila)
+//                POST /api/abl/lancamentos · POST /api/abl/lancamentos/previa (NSI-34, sem gravar)
+//                GET /api/abl/lancamentos/:id/historico (NSI-34, trilha) · PUT /api/abl/lancamentos/:id (pela fila, DA-53) · POST /api/abl/lancamentos/:id/exclusao (sem fila)
 import { ValidationError } from '../core/shared/errors.js';
 import { formatarNumeroPtBr } from '../../shared/numero-ptbr.js';
 import { createRouter, readBody, sendJson } from './route-helpers.js';
@@ -36,7 +37,7 @@ function readVersion(body, kind) {
 }
 
 /** @param {{ ablSetup: object, abl: object, clients: { getClient(id: string): Promise<object|null>, listGroups(): Promise<object[]> }, authorizer: object }} deps */
-export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
+export function createAblRoutes({ ablSetup, abl, clients, authorizer, lancHistory = null }) {
   // ---------------------------------------------------------------- cadastros
   async function fieldsOf(type, row, groups) {
     const base = { ordem: row.ordem, ativo: row.ativo };
@@ -142,6 +143,9 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
     versao: l.versao,
     hash: l.hash,
     atual: l.atual,
+    alterado: l.alterado === true,
+    totalOriginal: l.totalOriginal ?? null,
+    aCobrar: l.aCobrar ?? null,
     participantes: l.participantes.map((p) => ({
       cliente: p.clienteId,
       clienteNome: p.cliente,
@@ -160,6 +164,10 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
       valorFinal: p.valorFinal,
       comunicado: p.comunicado,
       assunto: p.assunto,
+      areaDesatualizada: p.areaDesatualizada === true,
+      areaAtual: ptbr(p.areaAtual),
+      pctFixoAtual: ptbr(p.pctFixoAtual),
+      foraDoCadastro: p.foraDoCadastro === true,
     })),
   });
 
@@ -182,6 +190,14 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
       txAdmPadrao: ptbr(data.txAdmPadrao),
       impostoPadrao: ptbr(data.impostoPadrao),
       grupos: sortByName(data.grupos.map((g) => ({ ...g, nome: names.get(g.id) ?? g.codigo }))),
+      setorGeral: data.setorGeral
+        ? {
+            grupo: data.setorGeral.grupoId,
+            rotulo: data.setorGeral.rotulo,
+            faltando: data.setorGeral.faltando,
+            avisos: data.setorGeral.avisos.map((a) => ({ cliente: a.cliente, digitada: ptbr(a.digitada), soma: ptbr(a.soma) })),
+          }
+        : null,
       candidatos: data.candidatos.map((c) => ({
         cliente: c.clienteId,
         clienteNome: c.cliente,
@@ -194,6 +210,7 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
           nome: names.get(g.grupoId) ?? g.codigo,
           area: ptbr(g.area),
           pctFixo: ptbr(g.pctFixo),
+          calculada: g.calculada === true,
         })),
       })),
     });
@@ -212,6 +229,34 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
     sendJson(response, 200, result.unchanged ? { semMudanca: true } : result);
   }
 
+  /** NSI-34: prévia do recálculo (nada é gravado); "id" na alteração. */
+  async function previewLanc(request, response, identity) {
+    const body = await readBody(request, response, [...LANC_FIELDS, 'id']);
+    const { id = null, ...input } = body;
+    const data = await abl.preview(identity, input, typeof id === 'string' && id !== '' ? id : null);
+    sendJson(response, 200, {
+      txAdm: ptbr(data.txAdm),
+      totalFinal: data.totalFinal,
+      diferencaHoje: data.diferencaHoje,
+      aCobrar: data.aCobrar,
+      linhas: data.linhas.map((l) => ({
+        cliente: l.clienteId,
+        clienteNome: l.cliente,
+        area: ptbr(l.area),
+        pctFixo: ptbr(l.pctFixo),
+        participacao: l.participacao,
+        valorBase: l.valorBase,
+        valorFinal: l.valorFinal,
+      })),
+    });
+  }
+
+  async function lancHistoryRoute(request, response, identity, id) {
+    if (!lancHistory) throw new ValidationError('unavailable', 'Histórico indisponível.');
+    const raw = new URL(request.originalUrl, 'http://localhost').searchParams.get('pagina') ?? '1';
+    sendJson(response, 200, await lancHistory.history(identity, id, /^[1-9]\d{0,4}$/.test(raw) ? Number(raw) : Number.NaN));
+  }
+
   async function removeLanc(request, response, identity, id) {
     const body = await readBody(request, response, ['motivo', 'versao']);
     sendJson(response, 200, await abl.remove(identity, id, body.motivo, readVersion(body, 'inteiro'), response.locals.correlationId));
@@ -226,6 +271,8 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
       ['GET', re(`/api/abl/meses/${MONTH}/lancamentos`), ['abl', 'view'], listLancamentos],
       ['GET', re(`/api/abl/meses/${MONTH}/candidatos`), ['abl', 'view'], candidates],
       ['POST', re('/api/abl/lancamentos'), ['abl', 'edit'], createLanc],
+      ['POST', re('/api/abl/lancamentos/previa'), ['abl', 'edit'], previewLanc],
+      ['GET', re(`/api/abl/lancamentos/${ID}/historico`), ['abl', 'view'], lancHistoryRoute],
       ['PUT', re(`/api/abl/lancamentos/${ID}`), ['abl', 'edit'], updateLanc],
       ['POST', re(`/api/abl/lancamentos/${ID}/exclusao`), ['abl', 'edit'], removeLanc],
     ],

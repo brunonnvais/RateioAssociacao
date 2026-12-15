@@ -27,6 +27,7 @@ import { createRegistryService, registryExecutor } from './core/registry/registr
 import { createParametersService, parametersExecutor } from './core/parameters/parameters-service.js';
 import { competencesExecutor, createCompetencesService, listClosedMonths } from './core/competences/competences-service.js';
 import { createFlatHistoryService } from './core/audit/flat-history.js';
+import { SETOR_GERAL_KEYS, setorGeralRule } from './core/abl/setor-geral.js';
 import { createApp } from './http/app.js';
 import { createProfileRoutes } from './http/profile-routes.js';
 import { createApprovalRoutes } from './http/approval-routes.js';
@@ -227,7 +228,21 @@ export function composeApp({ prisma, logger, config }) {
   competences.registerCloseHook('G1G2', (month, actor) => g1g2Calc.snapshotOnClose(month, actor));
   competences.registerCloseGuard('G1G2', (month) => g1g2Calc.closeCheck(month));
   // E4: ABL — áreas, % fixos e modelo do comunicado no cadastro por rateio (fila); lançamentos sem fila; foto no fechamento.
-  const ablSetup = createSetupService({ rateio: 'ABL', store: g3SetupStore, clients: registryStore, competences, ...e1 });
+  const ablSetup = createSetupService({
+    rateio: 'ABL',
+    store: g3SetupStore,
+    clients: registryStore,
+    competences,
+    ...e1,
+    setorGeralAt: async (month) =>
+      setorGeralRule(
+        {
+          grupo: await parameters.valueAt(SETOR_GERAL_KEYS.grupo, month),
+          somados: await parameters.valueAt(SETOR_GERAL_KEYS.somados, month),
+        },
+        await registryStore.listGroups(),
+      ),
+  });
   approvals.registerExecutor('abl-setup', g3SetupExecutor(ablSetup));
   // E9.4 (DA-82): carga inicial do SIGA — um pedido; aprovado, reexecuta pelos casos de uso do cadastro, dos parâmetros e do ABL.
   const cargaSiga = createCargaSigaService({ registry, registryStore, parameters, ablSetup, g3Setup, g1g2Setup, competences, ...e1 });
@@ -356,7 +371,21 @@ export function composeApp({ prisma, logger, config }) {
       createE1Routes({ registry, parameters, competences, clientHistory, authorizer, logger }),
       createG3Routes({ g3Setup, g3Entries, g3Calc, clients: registryStore, authorizer }),
       createG1G2Routes({ g1g2Setup, g1g2Entries, g1g2Calc, clients: registryStore, authorizer }),
-      createAblRoutes({ ablSetup, abl, clients: registryStore, authorizer }),
+      createAblRoutes({
+        ablSetup,
+        abl,
+        clients: registryStore,
+        authorizer,
+        // NSI-34: histórico de alterações do lançamento (a trilha, só leitura).
+        lancHistory: createFlatHistoryService({
+          audit: auditReader,
+          authorizer,
+          currentLoginOf: (userId) => credentials.findLoginByUserId(userId),
+          entityType: 'abl-lancamento',
+          viewPermission: { module: 'abl', action: 'view' },
+          exists: async (id) => (await ablStore.get(id)) !== null,
+        }),
+      }),
       createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoCalc, authorizer }),
       createCargaSigaRoutes({ cargaSiga, authorizer }),
       createE6Routes({ conference, emissions, authorizer }),

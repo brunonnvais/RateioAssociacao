@@ -118,6 +118,8 @@ export function createSetupService({
   newId = randomUUID,
   clock = () => new Date(),
   postedValue = async () => null,
+  // NSI-34 (só o ABL): a regra do Setor Geral automático num mês ({ grupoId, rotulo } ou null).
+  setorGeralAt = async () => null,
 }) {
   const config = RATEIO_SETUP[rateio];
   if (!config) throw new TypeError(`Rateio sem cadastro: ${rateio}`);
@@ -240,6 +242,18 @@ export function createSetupService({
       const areaM2 = hasArea ? parse(input.area, 'kwh', 'area', 'Área (m²)') : null;
       if (areaM2 !== null && Number(areaM2) <= 0) {
         throw new ValidationError('out-of-range', 'Área (m²): maior que zero (revisão da E4, M1).', { field: 'area' });
+      }
+
+      // NSI-34: no grupo do Setor Geral automático, a área é a soma dos grupos (só leitura): não se digita m².
+      if (areaM2 !== null && isMonth(start)) {
+        const rule = await setorGeralAt(start);
+        if (rule && rule.grupoId === areaKey.group.id) {
+          throw new ValidationError(
+            'setor-geral-calculado',
+            `A área do Setor Geral é calculada (soma de ${rule.rotulo}) e não se digita. Cadastre a área nos grupos somados ou use o % fixo.`,
+            { field: 'area' },
+          );
+        }
       }
 
       const pctFixo = hasFixed ? parse(input.pctFixo, 'percentual', 'pctFixo', '% fixo') : null;

@@ -17,6 +17,8 @@ const toParticipant = (row) => ({
 const toLanc = (row, participantes) => ({
   ...row,
   valorTotalCentavos: row.valorTotalCentavos.toString(),
+  totalOriginalCentavos:
+    row.totalOriginalCentavos === null || row.totalOriginalCentavos === undefined ? null : row.totalOriginalCentavos.toString(),
   grupos: JSON.parse(row.grupos),
   excluidoEm: row.excluidoEm ? row.excluidoEm.toISOString() : null,
   criadoEm: row.criadoEm.toISOString(),
@@ -43,6 +45,8 @@ const lancData = (lanc) => ({
   criadoEm: new Date(lanc.criadoEm),
   criadoPor: lanc.criadoPor,
   comunicadoTipo: lanc.comunicadoTipo ?? null,
+  totalOriginalCentavos:
+    lanc.totalOriginalCentavos === null || lanc.totalOriginalCentavos === undefined ? null : BigInt(lanc.totalOriginalCentavos),
 });
 
 const participantData = (lancamentoId, p) => ({

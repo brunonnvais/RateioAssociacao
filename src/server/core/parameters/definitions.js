@@ -72,6 +72,14 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
     max: '99.99',
     origem: '18:629 (rateioImpostoPadrao do SIGA, 14,25%)',
   }),
+  // NSI-34 (SIGA v39.46): o Setor Geral automático — a área do cliente no grupo do Setor Geral é a soma das áreas dele nos
+  // grupos somados, só leitura. Os dois juntos ligam a regra; sem eles, a área digitada vale (como antes).
+  value('abl.setor_geral_grupo', 'ABL', 'Setor Geral automático: código do grupo calculado', 'texto', {
+    origem: 'SIGA v39.46 (NSI-34): Setor Geral = soma dos grupos',
+  }),
+  value('abl.setor_geral_grupos_somados', 'ABL', 'Setor Geral automático: códigos dos grupos somados (separados por vírgula)', 'texto', {
+    origem: 'SIGA v39.46 (NSI-34): G1 + G2 + G2 ADM + G3 + Diversos',
+  }),
   // O % fixo do ABL fica no cadastro de áreas, por cliente E grupo, com vigência (E4, DA-21): não é parâmetro.
   // ------------------------------------------------------------------ Gerador G3 (06-rateios-gerador.js)
   value('gerador.litros_hora', 'GERADOR', 'Consumo do gerador', 'decimal', { casas: 4, min: '0', unidade: 'L/h', origem: '06:13' }),
