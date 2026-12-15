@@ -9,7 +9,7 @@ import { assertPeriods, covers, monthInSaoPaulo, monthLabel, nextMonth } from '.
 import { closedMonthViolation } from './closed-months.js';
 import { RATEIOS, isRateio } from '../shared/rateios.js';
 import { lerNumeroPtBr, formatarNumeroPtBr } from '../../../shared/numero-ptbr.js';
-import { formatarCodigoCliente } from '../../../shared/codigo-cliente.js';
+import { cvCurtoValido, exigeCvCurto, formatarCodigoCliente } from '../../../shared/codigo-cliente.js';
 import { compare, fromDecimal, ratio } from '../money/rational.js';
 import { cnpjChars, formatCnpj, isValidCnpj } from './cnpj.js';
 import { ExportTooLargeError, defineGrid, parseGridQuery, projectRow } from '../grid/grid.js';
@@ -156,6 +156,15 @@ export function createRegistryService({
         throw new ValidationError('invalid-code-type', 'Tipo do código: CV ou UC.', { field: 'codigos' });
       if (item.codigo === '' || item.codigo.length > 40) {
         throw new ValidationError('invalid-code', 'Informe o código (até 40 caracteres).', { field: 'codigos' });
+      }
+
+      // NSI-37 (SIGA v39.50): o CV do gerador e do lixo tem no máximo 4 dígitos numéricos.
+      if (exigeCvCurto(item.rateio, item.tipo) && !cvCurtoValido(item.codigo)) {
+        throw new ValidationError(
+          'invalid-cv',
+          `CV do ${RATEIOS[item.rateio]}: no máximo 4 dígitos, só números (ex.: 2192). Recebido: "${item.codigo}".`,
+          { field: 'codigos' },
+        );
       }
     }
 

@@ -10,6 +10,7 @@ import { RATEIO_KEYS } from '../shared/rateios.js';
 import { add, compare, fromDecimal, ratio } from '../money/rational.js';
 import { DEFINITION_BY_KEY } from '../parameters/definitions.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
+import { cvCurtoValido, exigeCvCurto } from '../../../shared/codigo-cliente.js';
 import { SigaBackupError, ptBr, readSigaBackup } from './siga-backup.js';
 import { PALAVRAS_GENERICAS, SIGA_RENOMEACOES } from './siga-formato.js';
 
@@ -323,6 +324,14 @@ export function createCargaSigaService({
       const client = clientOf(code.cliente);
       if (client && !client.existenteId && code.codigo.length > 40) {
         erros.push(`Código CV de ${client.nome} (${code.rateio}): até 40 caracteres.`);
+        continue;
+      }
+
+      // NSI-37 (SIGA v39.50): o CV do gerador e do lixo tem no máximo 4 dígitos numéricos — o que não cabe é listado.
+      if (client && !client.existenteId && exigeCvCurto(code.rateio, code.tipo) && !cvCurtoValido(code.codigo)) {
+        erros.push(
+          `CV de ${client.nome} (${code.rateio}) "${code.codigo}": no máximo 4 dígitos, só números. Corrija no SIGA e gere o backup de novo.`,
+        );
         continue;
       }
 
