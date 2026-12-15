@@ -80,6 +80,9 @@ export const MODULES = Object.freeze({
     feature: 'E6',
     actions: Object.freeze(['view', 'edit']),
   }),
+  // NSI-36 (Fase 2, SIGA v39.48): base do módulo PROJETOS (GEP). Sem fila por enquanto (GEP-B6) e sem permissão em nenhum
+  // perfil oficial (GEP-B2): quem usa aguarda o Pedro (docs/planos/nsi36-projetos-gep.md).
+  projetos: Object.freeze({ label: 'Projetos (GEP)', feature: 'NSI-36', actions: Object.freeze(['view', 'create', 'edit']) }),
   // DA-41: o gestor (APROVADOR) decide cadastro, parâmetros e o fechamento do mês (a reabertura saiu, DA-69).
   'approvals-registry': Object.freeze({
     label: 'Aprovações de cadastro (clientes e grupos)',
