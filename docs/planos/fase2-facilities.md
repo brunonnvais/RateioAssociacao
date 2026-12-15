@@ -765,3 +765,18 @@ Implementação.
 
 Não foram lidos os arquivos dos 5 rateios (`06`, `07`, `13`–`16`, `18`, `html/07`, `html/08`), fora do escopo da fase 2, nem
 o `siga.css`.
+
+## 17. Demandas do Cadence que ficam para a Fase 2 (registradas em 15/12/2026)
+
+Pedido do Bruno em 15/12/2026: as três demandas abaixo vieram das versões do SIGA posteriores à v39.45 (e de pedidos do
+Departamento Condomínio) e **não entram na Fase 1 (rateios)**. Ficam registradas aqui para a ordem das entregas da Fase 2,
+**sem código** até a aprovação (seção 15). Nenhum HTML dessas versões existe na máquina (só v39.30 e v39.45): o escopo
+vem da descrição do card e precisa ser confirmado com o Pedro antes do plano da entrega.
+
+| Card | Versão do SIGA | O quê | Situação |
+|---|---|---|---|
+| NSI-36 | v39.48 | PROJETOS (GEP): o módulo de gestão de projetos do SIGA | Fase 2; pedir o HTML/backup da v39.48 e a descrição do módulo |
+| NSI-32 | — | Modo celular do SIGA (uso no celular pela equipe de campo) | Fase 2; o Pulso já é responsivo (QA de celular das E2–E4), mas o "modo celular" do SIGA é outro fluxo (campo); ver SC1–SC7 |
+| NSI-33 | — | GMP (como descrito no card) | Fase 2; o escopo precisa ser descrito pelo Pedro (não há código do SIGA para ler) |
+
+Perguntas abertas: as três estão em `docs/perguntas-pedro.md` (pedir os arquivos e o escopo).

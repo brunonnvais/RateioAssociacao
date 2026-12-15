@@ -5,7 +5,7 @@
 import { el } from '../dom.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
-import { field, monthInput } from '../components/rows.js';
+import { field, monthInput, select } from '../components/rows.js';
 import { requestJson } from '../api.js';
 import { formatarNumeroPtBr } from '../compartilhado/numero-ptbr.js';
 
@@ -300,5 +300,97 @@ export function cargaSigaPage({ navigate, takeFlash }) {
     status.node,
     form,
     result,
+    mergeSection(navigate),
   ];
+}
+
+/**
+ * Teste do Pedro de 12/12 (NSI-231, item 2): unir um cliente que ficou DUPLICADO na carga (antes do de-para) no que fica.
+ * Prévia sem gravar; o envio é UM pedido de aprovação (quem pede não aprova). O servidor recusa se o duplicado já tem dado de
+ * mês, cálculo ou lançamento, ou se há conflito que pede decisão (mesmo grupo do ABL, mesmo parâmetro, mesma tabela).
+ */
+function mergeSection(navigate) {
+  const box = el('div', {}, [stateView('loading', 'Carregando os clientes…')]);
+  const out = el('div', { 'aria-live': 'polite' }, []);
+  const section = el('details', { class: 'pf-disclosure' }, [
+    el('summary', {}, ['Unir clientes duplicados (já cadastrados)']),
+    el('p', { class: 'pf-muted' }, [
+      'Para os nomes que a carga deixou em dobro (ex.: o nome antigo e o renomeado do mesmo cliente). O que é cadastro (nomes das planilhas, códigos, contatos, áreas do ABL, parâmetros) passa para o cliente que fica; o duplicado fica inativo. Nada se apaga.',
+    ]),
+    box,
+    out,
+  ]);
+  let loaded = false;
+  section.addEventListener('toggle', async () => {
+    if (!section.open || loaded) return;
+    loaded = true;
+    const { status: code, body } = await requestJson('GET', '/api/clientes/opcoes');
+    if (code !== 200) {
+      box.replaceChildren(stateView(code === 403 ? 'denied' : 'error', body?.error ?? 'Não foi possível carregar os clientes.'));
+      return;
+    }
+
+    const options = body.itens.map((c) => ({ valor: c.id, rotulo: c.nome }));
+    const manter = select('pf-unir-manter', options, '', 'Escolha o cliente que fica');
+    const juntar = select('pf-unir-juntar', options, '', 'Escolha o duplicado');
+    const previewButton = el('button', { type: 'button', class: 'pf-button' }, ['Ver a prévia']);
+    const sendButton = el('button', { type: 'button', class: 'pf-button pf-button--confirm', disabled: '' }, ['Enviar para aprovação']);
+    const pair = () => ({ manter: manter.value, juntar: juntar.value });
+    const stale = () => {
+      sendButton.disabled = true;
+      out.replaceChildren();
+    };
+    manter.addEventListener('change', stale);
+    juntar.addEventListener('change', stale);
+    previewButton.addEventListener('click', async () => {
+      out.replaceChildren(stateView('loading', 'Montando a prévia…'));
+      const { status: result, body: plan } = await requestJson('POST', '/api/clientes/unir/previa', pair());
+      if (result !== 200) {
+        out.replaceChildren(stateView('error', plan?.error ?? 'Não foi possível montar a prévia.'));
+        return;
+      }
+
+      const list = (items) =>
+        el(
+          'ul',
+          {},
+          items.map((t) => el('li', {}, [t])),
+        );
+      out.replaceChildren(
+        ...(plan.bloqueios.length
+          ? [el('div', { class: 'pf-d10', role: 'alert' }, [el('p', {}, ['Não dá para unir:']), list(plan.bloqueios)])]
+          : []),
+        ...(plan.jaUnido ? [el('p', { class: 'pf-d10', role: 'note' }, ['Já unido: nada a fazer.'])] : []),
+        el(
+          'dl',
+          { class: 'pf-summary' },
+          Object.entries(plan.resumo).flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]),
+        ),
+      );
+      sendButton.disabled = plan.bloqueios.length > 0 || plan.jaUnido;
+    });
+    sendButton.addEventListener('click', async () => {
+      sendButton.disabled = true;
+      const { status: result, body: reply } = await requestJson('POST', '/api/clientes/unir', pair());
+      if (result === 202) {
+        navigate('/carga-siga', {
+          notice: [
+            'União enviada para aprovação. ',
+            el('a', { href: `/aprovacoes/${encodeURIComponent(reply.aprovacao)}`, 'data-link': '' }, ['Ver o pedido']),
+          ],
+        });
+        return;
+      }
+
+      out.append(stateView('error', reply?.error ?? (result === 200 ? 'Já unido: nada a fazer.' : 'Não foi possível enviar.')));
+    });
+    box.replaceChildren(
+      el('div', { class: 'pf-form' }, [
+        field(manter, 'Cliente que fica'),
+        field(juntar, 'Duplicado (fica inativo)'),
+        el('div', { class: 'pf-form-actions' }, [previewButton, sendButton]),
+      ]),
+    );
+  });
+  return section;
 }

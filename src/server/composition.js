@@ -28,6 +28,9 @@ import { createParametersService, parametersExecutor } from './core/parameters/p
 import { competencesExecutor, createCompetencesService, listClosedMonths } from './core/competences/competences-service.js';
 import { createFlatHistoryService } from './core/audit/flat-history.js';
 import { SETOR_GERAL_KEYS, setorGeralRule } from './core/abl/setor-geral.js';
+import { clientMergeExecutor, createClientMergeService } from './core/registry/client-merge.js';
+import { createPrismaClientMergeStore } from './adapters/prisma/prisma-client-merge-store.js';
+import { createClientMergeRoutes } from './http/client-merge-routes.js';
 import { createApp } from './http/app.js';
 import { createProfileRoutes } from './http/profile-routes.js';
 import { createApprovalRoutes } from './http/approval-routes.js';
@@ -133,7 +136,13 @@ export function composeApp({ prisma, logger, config }) {
   const ablStore = createPrismaAblStore(context); // também lido no pedido de fechamento (quem lançou o ABL do mês)
   // DA-47: o cadastro do cliente não reescreve mês fechado (os meses vêm da competência).
   const registry = createRegistryService({ store: registryStore, closedMonths: () => listClosedMonths(competenceStore), ...e1 });
-  approvals.registerExecutor('clients', registryExecutor(registry));
+  // NSI-231 (item 2): unir um cadastro duplicado no que fica — pedido de cadastro (ação "merge"), pela mesma fila de clientes.
+  const clientMerge = createClientMergeService({ refs: createPrismaClientMergeStore(context), ...e1 });
+  const registryReplay = registryExecutor(registry);
+  const mergeReplay = clientMergeExecutor(clientMerge);
+  approvals.registerExecutor('clients', (request, approval) =>
+    request.replay?.action === 'merge' ? mergeReplay(request, approval) : registryReplay(request, approval),
+  );
   const competences = createCompetencesService({
     store: competenceStore,
     clients: registryStore,
@@ -386,10 +395,13 @@ export function composeApp({ prisma, logger, config }) {
           entityType: 'abl-lancamento',
           viewPermission: { module: 'abl', action: 'view' },
           exists: async (id) => (await ablStore.get(id)) !== null,
+          // Quem lança no ABL vê o histórico do lançamento mesmo sem "Auditoria × ver" (NSI-34: a tela mostra as alterações).
+          allowWithoutAudit: (identity) => authorizer.can(identity, 'abl', 'edit'),
         }),
       }),
       createE5Routes({ geradorEntries, geradorCalc, lixoEntries, lixoCalc, authorizer }),
       createCargaSigaRoutes({ cargaSiga, authorizer }),
+      createClientMergeRoutes({ clientMerge, authorizer }),
       createE6Routes({ conference, emissions, authorizer }),
     ],
     auth: {
