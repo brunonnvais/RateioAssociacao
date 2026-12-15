@@ -75,7 +75,8 @@ if [[ -e "$ENTRADA" ]]; then
   devolver_entrada() { chown deploy:deploy "$ENTRADA" 2>/dev/null || true; }
   trap devolver_entrada EXIT
   for f in "${CHEGANDO[@]}"; do
-    [[ ! -e "$f" && ! -L "$f" ]] || [[ -f "$f" && ! -L "$f" ]] \
+    # Arquivo comum, sem link simbólico e sem link físico (o shred apagaria o conteúdo do outro nome também).
+    [[ ! -e "$f" && ! -L "$f" ]] || [[ -f "$f" && ! -L "$f" && "$(stat -c %h "$f")" == 1 ]] \
       || { echo "PARADO: $f não é um arquivo comum (link?). Nada foi feito." >&2; exit 1; }
   done
 fi

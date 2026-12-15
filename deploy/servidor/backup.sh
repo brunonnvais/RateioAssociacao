@@ -28,15 +28,15 @@ CNF=/opt/pulso/segredos/backup.cnf
 [[ -s "$KEY" && -s "$CNF" ]] || { echo "Falta a chave da cópia ou o backup.cnf em /opt/pulso/segredos/." >&2; exit 1; }
 ROTULO="${1:-}"
 [[ -z "$ROTULO" || "$ROTULO" =~ ^[a-z0-9.-]{1,40}$ ]] || { echo "Rótulo: letras minúsculas, números, ponto e hífen." >&2; exit 1; }
+mkdir -p "$DIR"
 if [[ -n "$ROTULO" ]]; then
-  HOJE=$(find "$DIR" -maxdepth 1 -type f -name 'pulso_homolog-*-*-*.sql.gz.enc' -mmin -1440 2>/dev/null | wc -l)
+  HOJE=$(find "$DIR" -maxdepth 1 -type f -name 'pulso_homolog-*-*-*.sql.gz.enc' -mmin -1440 | wc -l)
   (( HOJE < 5 )) || { echo "Já há $HOJE cópias com rótulo nas últimas 24 h (máximo 5). Nada foi feito." >&2; exit 1; }
 fi
 
 mac_key() { printf 'pulso-backup-hmac|' | cat - "$KEY" | sha256sum | cut -d' ' -f1; }
 file_mac() { openssl dgst -sha256 -mac HMAC -macopt "hexkey:$(mac_key)" -r "$1" | cut -d' ' -f1; }
 
-mkdir -p "$DIR"
 NOME="$DIR/pulso_homolog-$(date +%Y%m%d-%H%M%S)${ROTULO:+-$ROTULO}.sql.gz.enc"
 PARCIAL="$NOME.parcial"
 if ! mysqldump --defaults-extra-file="$CNF" --single-transaction --no-tablespaces --routines --triggers --events \
