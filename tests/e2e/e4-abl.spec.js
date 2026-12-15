@@ -124,7 +124,8 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
     await areas.getByText('Nova área').click();
     const form = areas.locator('details', { hasText: 'Nova área' }).locator('form');
     await form.getByLabel('Cliente').selectOption({ label: 'CLI-26' });
-    await form.getByLabel('Grupo').selectOption({ label: 'ABL1' });
+    // Teste do Pedro (12/12), item 16: o grupo aparece pelo nome cadastrado.
+    await form.getByLabel('Grupo').selectOption({ label: 'Grupo ABL de teste' });
     await form.getByLabel('Área (m² ABL)').fill('1.000,00');
     await form.getByLabel('Vale a partir de (mês)').fill(month);
     await form.getByLabel('Justificativa').fill('Cadastro inicial');
@@ -146,7 +147,7 @@ test('ABL: área pela tela, lançamento pelo formulário (valores e comunicado),
   await page.getByLabel('Descrição do serviço').fill('Esgotamento E2E');
   await page.getByLabel('Valor total (R$)').fill('4.000,00');
   await expect(page.getByLabel('Taxa adm. (%)')).toHaveValue('15');
-  await page.getByLabel('ABL1', { exact: true }).check();
+  await page.getByLabel('Grupo ABL de teste', { exact: true }).check();
   await expect(page.getByRole('group', { name: 'CLI-26' })).toBeVisible();
   await page.getByRole('button', { name: 'Lançar' }).click();
   await expect(page.locator('.pf-flash')).toContainText(/Lançamento OPS-\d{4}-\d{4} gravado\./);
@@ -254,7 +255,7 @@ test('QA da E4 (ALTA): marcar o grupo com área, % fixo e cliente não marcado n
   await page.locator('summary', { hasText: 'Novo lançamento' }).click();
   await page.getByLabel('Descrição do serviço').fill('Rateio QA ABL2');
   await page.getByLabel('Valor total (R$)').fill('10.000,00');
-  await page.getByLabel('ABL2', { exact: true }).check();
+  await page.getByLabel('Grupo ABL do QA', { exact: true }).check();
   await expect(page.getByRole('group', { name: 'CLI-30' })).toBeVisible();
   // A página continua respondendo depois de marcar o grupo (o defeito do QA era o renderer travado).
   const alive = await Promise.race([page.evaluate(() => 'ok'), new Promise((resolve) => setTimeout(() => resolve('travou'), 3000))]);
@@ -263,8 +264,8 @@ test('QA da E4 (ALTA): marcar o grupo com área, % fixo e cliente não marcado n
   await expect(page.getByRole('group', { name: 'CLI-29' }).getByText('10% fixo')).toBeVisible();
   await expect(page.getByRole('group', { name: 'CLI-30' }).getByLabel('Participa')).not.toBeChecked();
   // Marcar e desmarcar depressa: só a última resposta monta a lista.
-  await page.getByLabel('ABL2', { exact: true }).uncheck();
-  await page.getByLabel('ABL2', { exact: true }).check();
+  await page.getByLabel('Grupo ABL do QA', { exact: true }).uncheck();
+  await page.getByLabel('Grupo ABL do QA', { exact: true }).check();
   await expect(page.getByRole('group', { name: 'CLI-30' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Lançar' }).click();
   await expect(page.locator('.pf-flash')).toContainText(/Lançamento OPS-\d{4}-\d{4} gravado\./);

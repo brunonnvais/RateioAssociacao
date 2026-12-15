@@ -2,6 +2,7 @@
 // grupos, fiscal e códigos com vigência, aliases da planilha, contatos (dado pessoal: só com "Contatos de clientes") e o
 // histórico. Toda gravação vira pedido de aprovação (o gestor decide, DA-41); a tela leva ao pedido.
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createGrid, lastListKey } from '../components/grid.js';
@@ -169,7 +170,7 @@ function clientForm({ navigate, options, data = null }) {
     rows.fiscal.node,
     rows.codigos.node,
     rows.aliases.node,
-    el('p', { class: 'pf-d10', role: 'note' }, ['O cadastro vai para aprovação do gestor; quem pede não aprova.']),
+    el('p', { class: 'pf-d10', role: 'note' }, ['O cadastro vai para aprovação do gestor; ', approvalRule(), '.']),
     el('div', { class: 'pf-form-actions' }, [
       el('a', { href: cancelHref, 'data-link': '', class: 'pf-button pf-button--cancel' }, ['Cancelar']),
       save,

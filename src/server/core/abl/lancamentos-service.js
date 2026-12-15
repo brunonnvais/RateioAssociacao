@@ -368,6 +368,8 @@ export function createAblLancamentosService({
       return {
         month,
         txAdmPadrao: await parameters.valueAt('abl.tx_adm_padrao', month),
+        // Teste do Pedro (12/12), item 18: o % sugerido ao marcar NF (parâmetro com vigência; null sem vigência).
+        impostoPadrao: await parameters.valueAt('abl.imposto_padrao', month),
         grupos: [...groups.values()].filter((g) => g.active).map((g) => ({ id: g.id, codigo: g.code, nome: g.name })),
         candidatos: rows.sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR')),
       };

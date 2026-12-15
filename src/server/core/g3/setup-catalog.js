@@ -19,10 +19,10 @@ export const LINE_UNITS = Object.freeze({ kW: 'kW', kWh: 'kWh', '': 'Sem quantid
  */
 export const COST_ROLES = Object.freeze({
   // Só para o controle da DA-04 (conta ENEL de A × soma do espelho); no cálculo ela soma em A como qualquer categoria.
-  CONTA_ENEL: Object.freeze({ label: 'Conta ENEL (comparada com o espelho da fatura, DA-04)', inA: true }),
-  MERCADO_LIVRE: Object.freeze({ label: 'Mercado Livre (o "ML do mês" da tarifa, DA-05)', inA: true }),
+  CONTA_ENEL: Object.freeze({ label: 'Conta ENEL (comparada com a soma do espelho da fatura)', inA: true }),
+  MERCADO_LIVRE: Object.freeze({ label: 'Mercado Livre (o custo do mês que pode entrar na tarifa)', inA: true }),
   MANUTENCAO_85_G3: Object.freeze({
-    label: 'Manutenção 85% G3 (sai da base do cliente de "base menos manutenção 85%", DA-06)',
+    label: 'Manutenção 85% G3 (sai da base do cliente com "base menos manutenção 85%")',
     inA: true,
   }),
   VUC: Object.freeze({ label: 'Tomadas de carro elétrico (VUC), quando não há kWh', inA: false }),
@@ -33,7 +33,11 @@ export const COST_ROLES = Object.freeze({
  * valor TOTAL do serviço e o % do G1/G2 (padrão e máximo nos parâmetros g1g2.manutencao_pct_*); o custo do mês é total × %.
  */
 export const G1G2_COST_ROLES = Object.freeze({
-  MANUTENCAO_G1G2: Object.freeze({ label: 'Manutenção G1/G2 (o lançamento aplica o %, DA-23)', inA: false }),
+  // Teste do Pedro (12/12), item 12: o rótulo explica o papel (antes mostrava "DA-23" a quem usa a tela).
+  MANUTENCAO_G1G2: Object.freeze({
+    label: 'Manutenção G1/G2: o lançamento recebe o valor total do serviço e aplica o % do G1/G2',
+    inA: false,
+  }),
 });
 
 /** Relógios internos (DA-07): leitura × fator `g3.fator_relogio` ou kWh direto. */

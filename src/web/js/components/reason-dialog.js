@@ -6,9 +6,10 @@ import { el } from '../dom.js';
  * Diálogo com um campo de texto obrigatório (motivo ou justificativa). Foco no campo; Esc cancela; o foco volta ao botão.
  * @returns {{ button: HTMLButtonElement, dialog: HTMLDialogElement }}
  */
-export function reasonDialog({ id, buttonLabel, buttonClass, heading, text, label, confirmLabel, onConfirm }) {
+export function reasonDialog({ id, buttonLabel, buttonClass, heading, text, label, confirmLabel, onConfirm, placeholder = null }) {
   const button = el('button', { type: 'button', class: `pf-button ${buttonClass}` }, [buttonLabel]);
-  const input = el('textarea', { id, maxlength: '500', rows: '3' });
+  // Teste do Pedro (12/12), item 13: um exemplo do texto esperado (o servidor continua exigindo o texto).
+  const input = el('textarea', { id, maxlength: '500', rows: '3', ...(placeholder ? { placeholder } : {}) });
   const error = el('p', { id: `${id}-erro`, class: 'pf-field-error', hidden: '' });
   input.setAttribute('aria-describedby', error.id);
   const confirm = el('button', { type: 'submit', class: `pf-button ${buttonClass}` }, [confirmLabel]);

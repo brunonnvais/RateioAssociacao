@@ -3,6 +3,8 @@
 // rateio com o valor vigente no mês escolhido; detalhe com todas as vigências e "Nova vigência". Tabelas de divisão
 // (cliente → %) são versionadas inteiras; a soma é conferida no servidor (o leitor pt-BR é o mesmo dos dois lados).
 import { el } from '../dom.js';
+import { approvalRule } from '../components/approval-rule.js';
+import { EXEMPLOS } from '../components/exemplos.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { createRows, field, monthInput, monthText, periodText, select } from '../components/rows.js';
@@ -210,7 +212,7 @@ export function parametersPage({ takeFlash, navigate }) {
 
   // ---------------------------------------------------------------- lote
   const batchStart = monthInput('pf-lote-inicio', '');
-  const batchReason = el('textarea', { id: 'pf-lote-justificativa', rows: '3', maxlength: '500' });
+  const batchReason = el('textarea', { id: 'pf-lote-justificativa', rows: '3', maxlength: '500', placeholder: EXEMPLOS.lote });
   const review = el('button', { type: 'button', class: 'pf-button pf-button--confirm' }, ['Revisar e enviar (um pedido)']);
   const cancel = el('button', { type: 'button', class: 'pf-button pf-button--cancel' }, ['Cancelar a edição']);
   const reviewList = el('ul', { class: 'pf-history-changes' });
@@ -465,7 +467,7 @@ function valueControl(data, clients, id) {
 
 function newVigenciaForm(data, clients, navigate, status) {
   const inicio = monthInput('pf-vigencia-inicio');
-  const justificativa = el('textarea', { id: 'pf-vigencia-justificativa', maxlength: '500', rows: '3' });
+  const justificativa = el('textarea', { id: 'pf-vigencia-justificativa', maxlength: '500', rows: '3', placeholder: EXEMPLOS.parametro });
   const errorOf = (id) => el('p', { id: `${id}-erro`, class: 'pf-field-error', hidden: '' });
   const nodes = [];
   const inputs = { inicio, justificativa };
@@ -543,7 +545,7 @@ function newVigenciaForm(data, clients, navigate, status) {
       errorOf(inicio.id),
     ]),
     el('div', { class: 'pf-field' }, [el('label', { for: justificativa.id }, ['Justificativa']), justificativa, errorOf(justificativa.id)]),
-    el('p', { class: 'pf-d10', role: 'note' }, ['A nova vigência vai para aprovação do gestor; quem pede não aprova.']),
+    el('p', { class: 'pf-d10', role: 'note' }, ['A nova vigência vai para aprovação do gestor; ', approvalRule(), '.']),
     el('div', { class: 'pf-form-actions' }, [save]),
   ]);
 
@@ -595,11 +597,13 @@ export function parameterDetailPage(key, { navigate, takeFlash }) {
     const cancelControl = (v) => {
       const { button, dialog } = reasonDialog({
         id: `pf-cancelar-${v.id}`,
-        buttonLabel: 'Cancelar vigência',
-        buttonClass: 'pf-button--danger pf-button--small',
+        // Teste do Pedro (12/12), item 11: botão no tamanho normal, com o período no nome, e a explicação ao lado.
+        buttonLabel: `Cancelar vigência (${periodText(v.inicio, v.fim)})`,
+        buttonClass: 'pf-button--danger',
         heading: `Cancelar a vigência ${periodText(v.inicio, v.fim)}?`,
         text: 'Vai para aprovação do gestor. Aprovado, ela deixa de valer e a vigência anterior volta a cobrir o período. Nada é apagado: fica registrada como cancelada.',
         label: 'Justificativa',
+        placeholder: EXEMPLOS.cancelarVigencia,
         confirmLabel: 'Enviar para aprovação',
         onConfirm: async (justificativa) => {
           status.clear();
@@ -613,7 +617,14 @@ export function parameterDetailPage(key, { navigate, takeFlash }) {
           return code === 0 ? 'Não foi possível conectar ao servidor.' : (answer?.error ?? 'Não foi possível enviar.');
         },
       });
-      return [el('div', { class: 'pf-form-actions' }, [button, dialog])];
+      return [
+        el('div', { class: 'pf-cancel-block' }, [
+          el('p', { class: 'pf-muted' }, [
+            'Lançou esta vigência errada? Cancele-a (vai para aprovação); a vigência anterior volta a valer no período.',
+          ]),
+          el('div', { class: 'pf-form-actions' }, [button, dialog]),
+        ]),
+      ];
     };
     const needsClients = data.tipo === 'distribuicao' || data.tipo === 'cliente' || data.escopo === 'por-cliente';
     let clients = [];

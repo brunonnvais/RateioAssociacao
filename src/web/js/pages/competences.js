@@ -2,11 +2,13 @@
 // para lançamento pede motivo; o fechamento vira pedido para o gestor (DA-41); fechado é definitivo (DA-69). Ajustes
 // manuais (DA-42) só com o rateio aberto ou em conferência; excluir pede motivo e nada some da trilha.
 import { el } from '../dom.js';
+import { EXEMPLOS } from '../components/exemplos.js';
 import { stateView } from '../components/state.js';
 import { createStatusRegion } from '../components/form-status.js';
 import { field, monthInput, select } from '../components/rows.js';
 import { reasonDialog } from '../components/reason-dialog.js';
 import { requestJson } from '../api.js';
+import { setBusy } from '../components/busy.js';
 
 const SENT = 'Enviado para aprovação. O estado só muda depois de aprovado (acompanhe em "Aprovações").';
 const back = () => el('a', { href: '/competencias', 'data-link': '', class: 'pf-back-link' }, ['‹ Voltar às competências']);
@@ -40,9 +42,10 @@ export function competencesPage({ navigate, takeFlash }) {
       event.preventDefault();
       if (save.disabled) return;
       status.clear();
-      save.disabled = true;
+      // Teste do Pedro (12/12), item 17: sinal de carregamento enquanto o mês é aberto (os 5 rateios).
+      setBusy(save, true, 'Abrindo o mês…');
       const { status: code, body } = await requestJson('POST', '/api/competencias', { mes: month.value });
-      save.disabled = false;
+      setBusy(save, false);
       if (code === 200) return navigate(monthPath(body.mes), { notice: 'Mês aberto. Os 5 rateios começam em "Aberto".' });
       status.fieldErrors({
         errors: body?.erros ?? [],
@@ -230,6 +233,7 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
         heading: `Excluir o ajuste de ${adjustment.cliente} (${adjustment.valor})?`,
         text: 'O ajuste deixa de valer, mas continua registrado com o motivo (nada se apaga da trilha).',
         label: 'Motivo da exclusão',
+        placeholder: EXEMPLOS.motivo,
         confirmLabel: 'Excluir',
         onConfirm: (motivo) => act('POST', `/api/ajustes/${encodeURIComponent(adjustment.id)}/exclusao`, { motivo }, 'Ajuste excluído.'),
       });
@@ -246,7 +250,7 @@ export function competenceDetailPage(month, { navigate, takeFlash, user }) {
     const cliente = select(`${prefix}-cliente`, allowed ? clients.filter((c) => allowed.has(c.valor)) : clients, '', 'Escolha o cliente');
     const tipo = select(`${prefix}-tipo`, entry.tiposAjuste, 'VALOR');
     const valor = el('input', { id: `${prefix}-valor`, type: 'text', inputmode: 'decimal' });
-    const justificativa = el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '3' });
+    const justificativa = el('textarea', { id: `${prefix}-justificativa`, maxlength: '500', rows: '3', placeholder: EXEMPLOS.ajuste });
     // DA-69: o mês fechado não reabre; o erro dele se corrige aqui, com a referência ao mês original.
     const referencia = select(`${prefix}-referencia`, entry.mesesReferencia, '', 'Nenhum (ajuste deste mês)');
     const mostrar = el('input', { type: 'checkbox', id: `${prefix}-mostrar`, checked: '' });

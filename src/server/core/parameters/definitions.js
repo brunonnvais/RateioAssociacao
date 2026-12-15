@@ -65,6 +65,13 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   }),
   // ------------------------------------------------------------------ Rateio por área (18-rateios.js)
   value('abl.tx_adm_padrao', 'ABL', 'Taxa de administração padrão', 'percentual', { min: '0', max: '99.99', origem: '18:158' }),
+  // Teste do Pedro (12/12/2026), item 18: o % de imposto sugerido quando o cliente passa a emitir NF no lançamento (o SIGA
+  // usa 14,25%, rateioImpostoPadrao). Só sugestão na tela: o % gravado é o do lançamento.
+  value('abl.imposto_padrao', 'ABL', 'Imposto padrão quando o cliente passa a emitir NF', 'percentual', {
+    min: '0',
+    max: '99.99',
+    origem: '18:629 (rateioImpostoPadrao do SIGA, 14,25%)',
+  }),
   // O % fixo do ABL fica no cadastro de áreas, por cliente E grupo, com vigência (E4, DA-21): não é parâmetro.
   // ------------------------------------------------------------------ Gerador G3 (06-rateios-gerador.js)
   value('gerador.litros_hora', 'GERADOR', 'Consumo do gerador', 'decimal', { casas: 4, min: '0', unidade: 'L/h', origem: '06:13' }),

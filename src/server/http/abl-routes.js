@@ -8,6 +8,12 @@ import { ValidationError } from '../core/shared/errors.js';
 import { formatarNumeroPtBr } from '../../shared/numero-ptbr.js';
 import { createRouter, readBody, sendJson } from './route-helpers.js';
 
+/** Teste do Pedro (12/12), item 16: nome legível do grupo (o cadastrado; sem nome, o código). */
+const groupName = (group) => (typeof group.name === 'string' && group.name.trim() !== '' ? group.name : group.code);
+/** Em ordem pelo nome, com os números em ordem natural (G2 antes de G10). */
+const sortByName = (list) =>
+  [...list].sort((a, b) => (a.nome ?? a.rotulo).localeCompare(b.nome ?? b.rotulo, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+
 const ID = '([A-Za-z0-9-]{1,64})';
 const MONTH = '(\\d{4}-(?:0[1-9]|1[0-2]))';
 const TYPE = '(areas|modelos)';
@@ -87,7 +93,12 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
       podeEditar: data.canEdit,
       areas: await many('areas', data.areas),
       modelos: await many('modelos', data.modelos),
-      opcoes: { grupos: [...groups.values()].filter((g) => g.active !== false).map((g) => ({ valor: g.id, rotulo: g.code })) },
+      // Teste do Pedro (12/12), item 16: o grupo pelo nome (não o código, ex.: SETORGERAL), em ordem.
+      opcoes: {
+        grupos: sortByName(
+          [...groups.values()].filter((g) => g.active !== false).map((g) => ({ valor: g.id, rotulo: groupName(g), codigo: g.code })),
+        ),
+      },
     });
   }
 
@@ -112,7 +123,9 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
   }
 
   // ---------------------------------------------------------------- lançamentos
-  const lancBody = (l) => ({
+  /** Item 16: o nome de cada grupo pelo id (o serviço devolve só o código). */
+  const groupNames = async () => new Map((await clients.listGroups()).map((g) => [g.id, groupName(g)]));
+  const lancBody = (l, names = new Map()) => ({
     id: l.id,
     numero: l.numero,
     mes: l.mes,
@@ -123,7 +136,7 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
     valorTotal: l.valorTotal,
     totalFinal: l.totalFinal,
     txAdm: ptbr(l.txAdm),
-    grupos: l.grupos,
+    grupos: l.grupos.map((g) => ({ ...g, nome: names.get(g.id) ?? g.codigo })),
     situacao: l.situacao === 'ATIVO' ? 'ativo' : 'excluido',
     motivoExclusao: l.motivoExclusao ?? null,
     versao: l.versao,
@@ -134,6 +147,7 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
       clienteNome: p.cliente,
       grupo: p.grupoId,
       grupoCodigo: p.grupo,
+      grupoNome: names.get(p.grupoId) ?? p.grupo,
       area: ptbr(p.area),
       pctFixo: ptbr(p.pctFixo),
       emiteNf: p.emiteNf,
@@ -151,23 +165,36 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
 
   async function listLancamentos(_request, response, identity, month) {
     const data = await abl.list(identity, month);
-    sendJson(response, 200, { mes: data.month, podeEditar: data.canEdit, lancamentos: data.lancamentos.map(lancBody) });
+    const names = await groupNames();
+    sendJson(response, 200, {
+      mes: data.month,
+      podeEditar: data.canEdit,
+      lancamentos: data.lancamentos.map((l) => lancBody(l, names)),
+    });
   }
 
   async function candidates(request, response, identity, month) {
     const raw = new URL(request.originalUrl, 'http://localhost').searchParams.get('grupos') ?? '';
     const data = await abl.prepare(identity, month, raw.split(',').filter(Boolean));
+    const names = await groupNames();
     sendJson(response, 200, {
       mes: data.month,
       txAdmPadrao: ptbr(data.txAdmPadrao),
-      grupos: data.grupos,
+      impostoPadrao: ptbr(data.impostoPadrao),
+      grupos: sortByName(data.grupos.map((g) => ({ ...g, nome: names.get(g.id) ?? g.codigo }))),
       candidatos: data.candidatos.map((c) => ({
         cliente: c.clienteId,
         clienteNome: c.cliente,
         marcado: c.marcado,
         emiteNf: c.emiteNf,
         pctImposto: ptbr(c.pctImposto),
-        grupos: c.grupos.map((g) => ({ grupo: g.grupoId, codigo: g.codigo, area: ptbr(g.area), pctFixo: ptbr(g.pctFixo) })),
+        grupos: c.grupos.map((g) => ({
+          grupo: g.grupoId,
+          codigo: g.codigo,
+          nome: names.get(g.grupoId) ?? g.codigo,
+          area: ptbr(g.area),
+          pctFixo: ptbr(g.pctFixo),
+        })),
       })),
     });
   }
