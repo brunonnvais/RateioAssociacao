@@ -18,6 +18,12 @@ const SENT_CANCEL = 'Enviado para aprovação. A vigência só é cancelada depo
 const NO_ROLE = { valor: '', rotulo: 'Nenhum' };
 const labelOf = (options, value, empty = '—') => options.find((option) => option.valor === (value ?? ''))?.rotulo ?? empty;
 
+const MODEL_TYPE_OPTIONS = [
+  { valor: 'REALIZADO', rotulo: 'Serviço realizado' },
+  { valor: 'PROGRAMADO', rotulo: 'Serviço programado (aviso prévio)' },
+];
+const modelTypeLabel = (tipo) => MODEL_TYPE_OPTIONS.find((o) => o.valor === tipo)?.rotulo ?? 'Serviço realizado';
+
 /** Os campos de cada tipo: [chave do corpo, rótulo, controle a partir do valor atual]. */
 function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
   const text = (key, value, attributes = {}) => el('input', { id: `${prefix}-${key}`, type: 'text', value: value ?? '', ...attributes });
@@ -53,9 +59,11 @@ function fieldsOf(type, options, clients, item, prefix, start, nextOrder) {
   if (type === 'modelos') {
     return [
       ...common,
+      // NSI-28 (SIGA v39.51): um modelo ativo por tipo — o do serviço realizado e o do programado (aviso prévio).
+      ['tipo', 'Tipo do comunicado', select(`${prefix}-tipo`, MODEL_TYPE_OPTIONS, item?.tipo ?? 'REALIZADO')],
       [
         'texto',
-        'Texto (campos: {{cliente}}, {{area}}, {{participacao}}, {{valor}}, {{numOps}}, {{data}}, {{descricao}})',
+        'Texto (campos: {{cliente}}, {{area}}, {{participacao}}, {{valor}}, {{numOps}}, {{data}}, {{mesAno}}, {{descricao}})',
         el('textarea', { id: `${prefix}-texto`, maxlength: '4000', rows: '10' }, [item?.texto ?? '']),
       ],
       active,
@@ -281,10 +289,13 @@ const PAGES = Object.freeze({
         hint:
           'O comunicado de cada cliente sai deste texto, com os campos trocados pelos valores do lançamento. Os números vêm ' +
           'SEM unidade: escreva no texto o "%" depois de {{participacao}} (vem 12,50), o "R$" antes de {{valor}} (vem ' +
-          '1.176,47) e o "m²" depois de {{area}} (vem 1.000,00). Ex.: "Participação: {{participacao}}% · Valor: R$ {{valor}}".',
-        describe: (row) => [row.texto.length > 140 ? `${row.texto.slice(0, 140)}…` : row.texto],
+          '1.176,47) e o "m²" depois de {{area}} (vem 1.000,00). Ex.: "Participação: {{participacao}}% · Valor: R$ {{valor}}". ' +
+          'Há um modelo para o serviço realizado e outro para o serviço programado (aviso prévio, assunto "COMUNICADO PRÉVIO"); ' +
+          'o lançamento escolhe qual usar. {{mesAno}} vem do mês da data do lançamento (ex.: dezembro/2026).',
+        describe: (row) => [`${modelTypeLabel(row.tipo)}: ${row.texto.length > 140 ? `${row.texto.slice(0, 140)}…` : row.texto}`],
         changes: [
           ['nome', 'nome'],
+          ['tipo', 'tipo'],
           ['texto', 'texto'],
           ['ordem', 'ordem'],
           ['ativo', 'situação'],

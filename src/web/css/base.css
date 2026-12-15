@@ -2241,3 +2241,67 @@ button.pf-org-box[data-nivel]:hover {
   width: 100%;
   min-width: 8rem;
 }
+
+/* NSI-37 (SIGA v39.50): a tabela do rateio lançado cabe no cartão — números sem quebra, "Valor final" sempre inteiro; só em
+   tela estreita a tabela rola de lado, dentro do contêiner (nunca a página). NSI-34: notas da linha (m² desatualizado). */
+.pf-lanc-table-wrap {
+  max-width: 100%;
+  margin: 0.75rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-control);
+}
+
+.pf-lanc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.pf-lanc-table th,
+.pf-lanc-table td {
+  padding: 0.45rem 0.6rem;
+  border-top: 1px solid var(--pf-shell-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.pf-lanc-table thead th {
+  border-top: 0;
+  background: var(--pf-bg-table-head);
+  white-space: nowrap;
+}
+
+.pf-lanc-table tbody th {
+  min-width: 8rem;
+  font-weight: 600;
+}
+
+.pf-lanc-table .pf-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lanc-table .pf-num--strong {
+  font-weight: 700;
+}
+
+.pf-lanc-note {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--pf-text-secondary);
+}
+
+.pf-lanc-note--alert {
+  color: var(--pf-text-primary);
+  border-left: 3px solid var(--pf-warning);
+  padding-left: 0.35rem;
+}
+
+.pf-lanc-history ul {
+  margin: 0.25rem 0 0.75rem;
+}
