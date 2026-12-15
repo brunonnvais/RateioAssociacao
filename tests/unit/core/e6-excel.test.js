@@ -170,3 +170,41 @@ test('E6-XLS-004 ABL: um bloco por lançamento com subtotal e o total geral; val
   assert.equal(Math.round(grand[5] * 100), final);
   assert.ok(rows.some((row) => typeof row[0] === 'string' && row[0].startsWith(data.numero)));
 });
+
+test('NSI38-01 ABL (SIGA v39.49): "TX_ADM + Imposto embutidos" = valor final − valor inicial por cliente, no SUBTOTAL de cada OPS e no TOTAL GERAL', async () => {
+  const env = await createE1World();
+  const { lancamento } = await loadAblFixture(env);
+  await env.abl.create(env.as('operador'), await lancamento(), 'c');
+  await env.abl.create(env.as('operador'), { ...(await lancamento()), descricao: 'Segundo serviço', valorTotal: '777,77' }, 'c');
+  const { rows } = await excelOf(env, '2026-09', 'ABL'); // readBack recalcula cada fórmula e confere com o valor guardado
+  const header = rows.find((row) => row[0] === 'Cliente');
+  assert.deepEqual(header.slice(4, 7), [
+    'Valor inicial (antes da tx adm. e do imposto)',
+    'Valor final (cobrado)',
+    'TX_ADM + Imposto embutidos (final − inicial)',
+  ]);
+  const cents = (value) => Math.round(value * 100);
+  const data = await env.abl.documentData('2026-09');
+  for (const lanc of data) {
+    for (const p of lanc.participantes) {
+      const name = (await env.registryStore.getClient(p.clienteId)).shortName;
+      const row = rows.find((r) => r[0] === name && cents(r[5]) === Number(p.valorFinalCentavos));
+      assert.ok(row, `${name} em ${lanc.numero}`);
+      assert.equal(cents(row[4]), Number(p.valorBaseCentavos), 'valor inicial');
+      assert.equal(cents(row[6]), Number(p.valorFinalCentavos) - Number(p.valorBaseCentavos), 'embutidos = final − inicial');
+    }
+
+    const subtotal = rows.find((r) => r[0] === `SUBTOTAL ${lanc.numero}`);
+    const final = lanc.participantes.reduce((t, p) => t + Number(p.valorFinalCentavos), 0);
+    assert.equal(cents(subtotal[4]), Number(lanc.valorTotalCentavos), 'subtotal inicial = valor do lançamento');
+    assert.equal(cents(subtotal[5]), final);
+    assert.equal(cents(subtotal[6]), final - Number(lanc.valorTotalCentavos));
+  }
+
+  const grand = rows.find((row) => row[0] === 'TOTAL GERAL');
+  const inicial = data.reduce((t, l) => t + Number(l.valorTotalCentavos), 0);
+  const final = data.flatMap((l) => l.participantes).reduce((t, p) => t + Number(p.valorFinalCentavos), 0);
+  assert.equal(cents(grand[4]), inicial);
+  assert.equal(cents(grand[5]), final);
+  assert.equal(cents(grand[6]), final - inicial);
+});
