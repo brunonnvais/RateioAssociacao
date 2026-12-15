@@ -14,6 +14,7 @@ set -euo pipefail
 
 APP_DIR=/opt/pulso
 USUARIO=pulso
+MIGRADOR=pulso-migracao
 BACKUPS=/var/backups/pulso
 AQUI=$(cd "$(dirname "$0")" && pwd)
 # Versões fixas (política do projeto: versão exata, publicada há pelo menos 2 semanas). Se o repositório não tiver mais a
@@ -60,6 +61,9 @@ mysql -N -e "SELECT VERSION(), @@time_zone, @@innodb_buffer_pool_size DIV 104857
 echo "== 4/8 Node 24 (NodeSource) =="
 if [[ "$(node --version 2>/dev/null || true)" != "v${NODE_VERSAO%%-*}" ]]; then
   install -d -m 0755 /etc/apt/keyrings
+  # PENDENTE (revisão de 14/12/2026, B8): a chave da NodeSource entra sem impressão digital fixada (a da Oracle é conferida
+  # no chave-mysql.sh). Fixar depende de uma fonte da impressão que não seja o próprio site; até lá, o Node fica no pino e
+  # retido (apt-mark hold), e a chave só é baixada quando o Node muda de versão.
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
   echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" \
     > /etc/apt/sources.list.d/nodesource.list
@@ -72,14 +76,20 @@ node --version
 echo "== 5/8 Usuário e pastas =="
 # Usuário de sistema, sem shell e sem senha: quem invadir a aplicação não tem onde entrar.
 id -u "$USUARIO" >/dev/null 2>&1 || useradd --system --home "$APP_DIR" --shell /usr/sbin/nologin "$USUARIO"
+# Revisão de 14/12/2026 (M1): as migrações rodam com um usuário só delas, também sem shell. Ele lê o código (grupo pulso),
+# mas a aplicação, que roda como pulso, não enxerga o processo dele (nem a senha da conta DDL no ambiente).
+id -u "$MIGRADOR" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$MIGRADOR"
+usermod -aG "$USUARIO" "$MIGRADOR"
 install -d -m 0755 -o root -g root "$APP_DIR"
-install -d -m 0750 -o "$USUARIO" -g "$USUARIO" "$APP_DIR/app"
+# Só na 1ª vez: depois, o app/ é do root com o grupo pulso (instalar.sh), e uma nova rodada não pode devolvê-lo ao pulso.
+[[ -d "$APP_DIR/app" ]] || install -d -m 0750 -o "$USUARIO" -g "$USUARIO" "$APP_DIR/app"
 # releases/ é do deploy: o scp entrega o pacote sem sudo e sem pôr o deploy no grupo da aplicação.
 install -d -m 0750 -o deploy -g deploy "$APP_DIR/releases"
 # Segredos que não são da aplicação (a chave da cópia, a conta da cópia e a das migrações): só root.
 install -d -m 0700 -o root -g root "$APP_DIR/segredos"
 install -d -m 0700 -o root -g root "$BACKUPS"
-for script in criar-banco.sh instalar.sh backup.sh restaurar.sh conferir-banco.sh medir-recursos.sh listar-backups.sh; do
+for script in criar-banco.sh instalar.sh conferir-pacote.sh backup.sh rotacao-copias.sh restaurar.sh conferir-banco.sh \
+  medir-recursos.sh listar-backups.sh; do
   install -m 0755 -o root -g root "$AQUI/$script" "$APP_DIR/$script"
 done
 
@@ -132,6 +142,18 @@ MAILTO=""
 0 2 * * * root $APP_DIR/backup.sh >> $BACKUPS/backup.log 2>&1
 CRON
 chmod 0644 /etc/cron.d/pulso-backup
+# B9 (revisão de 14/12): o log das cópias gira toda semana (8 semanas guardadas, compactadas).
+cat > /etc/logrotate.d/pulso-backup <<ROTATE
+$BACKUPS/backup.log {
+  weekly
+  rotate 8
+  compress
+  missingok
+  notifempty
+  create 0600 root root
+}
+ROTATE
+chmod 0644 /etc/logrotate.d/pulso-backup
 
 echo "== 8/8 Conferência =="
 "$APP_DIR/medir-recursos.sh" || true

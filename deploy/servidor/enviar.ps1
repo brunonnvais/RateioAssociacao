@@ -47,6 +47,12 @@ if ($codigo -eq 0) {
   Write-Host "No ar: $nome" -ForegroundColor Green
   Write-Host "  Log: ssh $Servidor 'journalctl -u pulso -f'" -ForegroundColor DarkGray
 } else {
-  Write-Host "A instalacao falhou (codigo $codigo). A versao anterior esta em /opt/pulso/app.anterior." -ForegroundColor Red
+  # Revisao de 14/12/2026 (B3): o instalar.sh diz pelo codigo o que ficou no ar.
+  switch ($codigo) {
+    3 { $estado = 'A migracao falhou: a aplicacao NAO foi trocada, a versao de antes continua no ar.' }
+    4 { $estado = 'A versao nova nao subiu: a de antes esta em /opt/pulso/app.anterior (volte com o pacote anterior de releases/).' }
+    default { $estado = 'Recusado antes de mexer em qualquer coisa (pacote, sha256 ou segredos): nada mudou no ar.' }
+  }
+  Write-Host "A instalacao falhou (codigo $codigo). $estado" -ForegroundColor Red
   exit $codigo
 }
