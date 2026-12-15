@@ -11,6 +11,7 @@ import { clientOrder, clientRegistryAt, hashOf, inputHash, reaisText, serialize 
 import { fromCents, fromDecimal, mul, ratio, toCents, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 import { calculateAbl } from './calculation.js';
+import { MODEL_TYPES, modelTypeOf } from '../g3/setup-service.js';
 
 const MODULE = 'abl';
 const RATEIO = 'ABL';
@@ -18,6 +19,12 @@ const ATIVO = 'ATIVO';
 // DA-53: a alteração do lançamento é decidida por quem aprova o fechamento do mês (a revisão do ABL é o fechamento, plano da E4).
 const ROUTING = Object.freeze({ steps: [Object.freeze({ kind: 'competencia' })] });
 const DATE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** NSI-28: {{mesAno}} do comunicado, pelo mês da data do lançamento ("2026-12-05" → "dezembro/2026"). */
+export const mesAnoDe = (data) =>
+  `${new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${data.slice(0, 7)}-01T00:00:00Z`))}/${data.slice(0, 4)}`;
+/** NSI-28: o assunto do e-mail de cada tipo de comunicado (o "programado" é o aviso prévio do SIGA v39.51). */
+export const assuntoDo = (tipo, { mes, numero, cliente }) =>
+  tipo === 'PROGRAMADO' ? `COMUNICADO PRÉVIO — ${numero} — ${cliente}` : `Rateio ABL ${monthLabel(mes)} — ${numero} — ${cliente}`;
 const reais = (cents) => formatarNumeroPtBr(toFixed(fromCents(BigInt(cents)), 2), { casas: 2 });
 
 const textOf = (value, { field, label, max }) => {
@@ -90,6 +97,14 @@ export function createAblLancamentosService({
     }
 
     const descricao = textOf(input?.descricao, { field: 'descricao', label: 'Informe a descrição', max: 200 });
+    // NSI-28: o modelo do comunicado escolhido (serviço realizado, o padrão, ou programado = aviso prévio).
+    const comunicadoTipo =
+      input?.comunicadoTipo === undefined || input?.comunicadoTipo === null || input?.comunicadoTipo === ''
+        ? 'REALIZADO'
+        : input.comunicadoTipo;
+    if (!Object.hasOwn(MODEL_TYPES, comunicadoTipo)) {
+      throw new ValidationError('invalid-type', 'Escolha o comunicado: serviço realizado ou programado.', { field: 'comunicadoTipo' });
+    }
     const valorTotalCentavos = money(input?.valorTotal, 'valorTotal', 'Valor total');
     if (valorTotalCentavos <= 0n) throw new ValidationError('invalid-value', 'Valor total: maior que zero.', { field: 'valorTotal' });
     let txAdm = await parameters.valueAt('abl.tx_adm_padrao', month);
@@ -204,7 +219,7 @@ export function createAblLancamentosService({
       ),
     };
     const result = calculateAbl(calcInput); // recusas do cálculo (DA-19 e plano): ValidationError com a mensagem
-    return { month, data, descricao, valorTotalCentavos, txAdm, grupos, participantes, calcInput, result };
+    return { month, data, descricao, comunicadoTipo, valorTotalCentavos, txAdm, grupos, participantes, calcInput, result };
   }
 
   /** Texto da trilha de um lançamento (rótulos, sem id). */
@@ -215,6 +230,7 @@ export function createAblLancamentosService({
       Competência: monthLabel(lanc.mes),
       Descrição: lanc.descricao,
       Data: lanc.data,
+      Comunicado: MODEL_TYPES[modelTypeOf({ tipo: lanc.comunicadoTipo })],
       'Valor total': `R$ ${reais(lanc.valorTotalCentavos)}`,
       'Taxa adm.': `${formatarNumeroPtBr(lanc.txAdm)}%`,
       Grupos: lanc.grupos.map((id) => groups.get(id)?.code ?? id).join(' + '),
@@ -275,7 +291,8 @@ export function createAblLancamentosService({
   async function present(lanc, monthSetup) {
     const groups = await groupsById();
     const result = JSON.parse(lanc.resultado);
-    const modelo = monthSetup.modelos[0] ?? null;
+    const tipo = modelTypeOf({ tipo: lanc.comunicadoTipo });
+    const modelo = monthSetup.modelos.find((m) => modelTypeOf(m) === tipo) ?? null;
     const participantes = [];
     for (const p of lanc.participantes) {
       const name = (await clients.getClient(p.clienteId))?.shortName ?? '(cliente removido)';
@@ -290,6 +307,7 @@ export function createAblLancamentosService({
         valor: reais(p.valorFinalCentavos),
         numOps: lanc.numero,
         data: `${lanc.data.slice(8, 10)}/${lanc.data.slice(5, 7)}/${lanc.data.slice(0, 4)}`,
+        mesAno: mesAnoDe(lanc.data),
       };
       participantes.push({
         ...p,
@@ -303,11 +321,14 @@ export function createAblLancamentosService({
         comunicado: modelo
           ? modelo.texto.replace(/\{\{(\w+)\}\}/g, (match, key) => (Object.hasOwn(fields, key) ? fields[key] : match))
           : null,
+        assunto: assuntoDo(tipo, { mes: lanc.mes, numero: lanc.numero, cliente: name }),
       });
     }
 
     return {
       ...lanc,
+      comunicadoTipo: tipo,
+      comunicadoRotulo: MODEL_TYPES[tipo],
       atual: lanc.situacao !== ATIVO || (await matchesSetup(lanc, monthSetup)),
       grupos: lanc.grupos.map((id) => ({ id, codigo: groups.get(id)?.code ?? id })),
       valorTotal: reais(lanc.valorTotalCentavos),
@@ -391,6 +412,7 @@ export function createAblLancamentosService({
               sequencia,
               mes: parsed.month,
               descricao: parsed.descricao,
+              comunicadoTipo: parsed.comunicadoTipo,
               data: parsed.data,
               valorTotalCentavos: parsed.valorTotalCentavos.toString(),
               txAdm: parsed.txAdm,
@@ -441,6 +463,7 @@ export function createAblLancamentosService({
       const next = {
         ...current,
         descricao: parsed.descricao,
+        comunicadoTipo: parsed.comunicadoTipo,
         data: parsed.data,
         valorTotalCentavos: parsed.valorTotalCentavos.toString(),
         txAdm: parsed.txAdm,

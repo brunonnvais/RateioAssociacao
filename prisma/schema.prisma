@@ -610,6 +610,8 @@ model AblModelo {
   ordem              Int
   ativo              Boolean
   texto              String    @db.Text
+  /// NSI-28: REALIZADO (nulo, o de antes) ou PROGRAMADO (aviso prévio). Um modelo ativo por tipo (DA-58).
+  tipo               String?   @db.VarChar(16)
   inicio             String    @db.Char(7)
   fim                String?   @db.Char(7)
   situacao           String    @default("VIGENTE") @db.VarChar(16)
@@ -644,6 +646,8 @@ model AblLancamento {
   resultado          String            @db.LongText
   criadoEm           DateTime          @map("criado_em") @db.DateTime(3)
   criadoPor          String            @map("criado_por") @db.VarChar(36)
+  /// NSI-28: o modelo do comunicado escolhido no lançamento — REALIZADO (nulo) ou PROGRAMADO.
+  comunicadoTipo     String?           @map("comunicado_tipo") @db.VarChar(16)
   participantes      AblParticipante[]
 
   @@unique([ano, sequencia])

@@ -16,9 +16,9 @@ const ptbr = (value) => (value === null || value === undefined ? '' : formatarNu
 const VIGENCIA = ['inicio', 'justificativa'];
 const FIELDS = Object.freeze({
   areas: ['cliente', 'grupo', 'area', 'pctFixo', 'marcadoPorPadrao', 'ordem', 'ativo', ...VIGENCIA],
-  modelos: ['nome', 'texto', 'ordem', 'ativo', ...VIGENCIA],
+  modelos: ['nome', 'texto', 'tipo', 'ordem', 'ativo', ...VIGENCIA],
 });
-const LANC_FIELDS = ['descricao', 'data', 'valorTotal', 'txAdm', 'grupos', 'participantes'];
+const LANC_FIELDS = ['descricao', 'data', 'valorTotal', 'txAdm', 'grupos', 'participantes', 'comunicadoTipo'];
 
 function readVersion(body, kind) {
   const ok =
@@ -34,7 +34,7 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
   // ---------------------------------------------------------------- cadastros
   async function fieldsOf(type, row, groups) {
     const base = { ordem: row.ordem, ativo: row.ativo };
-    if (type === 'modelos') return { ...base, nome: row.nome, texto: row.texto };
+    if (type === 'modelos') return { ...base, nome: row.nome, texto: row.texto, tipo: row.tipo ?? 'REALIZADO' };
     return {
       ...base,
       nome: row.nome,
@@ -118,6 +118,8 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
     mes: l.mes,
     descricao: l.descricao,
     data: l.data,
+    comunicadoTipo: l.comunicadoTipo,
+    comunicadoRotulo: l.comunicadoRotulo,
     valorTotal: l.valorTotal,
     totalFinal: l.totalFinal,
     txAdm: ptbr(l.txAdm),
@@ -143,6 +145,7 @@ export function createAblRoutes({ ablSetup, abl, clients, authorizer }) {
       valorBase: p.valorBase,
       valorFinal: p.valorFinal,
       comunicado: p.comunicado,
+      assunto: p.assunto,
     })),
   });
 

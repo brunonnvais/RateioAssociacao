@@ -42,6 +42,7 @@ const lancData = (lanc) => ({
   resultado: lanc.resultado,
   criadoEm: new Date(lanc.criadoEm),
   criadoPor: lanc.criadoPor,
+  comunicadoTipo: lanc.comunicadoTipo ?? null,
 });
 
 const participantData = (lancamentoId, p) => ({
