@@ -1,7 +1,8 @@
 # Trilha de Validação TI Serbom (v1.1) — homologação no servidor da Lustoza (CT105)
 
 **Escopo:** a branch `deploy/servidor-lustoza` (só `deploy/servidor/`, o plano `docs/planos/servidor-lustoza.md`, o Guia do
-Pedro e um teste unitário). **O código do app é o da `checkpoint/e9.5-approved`, sem mudança.** O que esta entrega troca é
+Pedro e os testes dos scripts). **O código do app desta entrega é o da `checkpoint/e9.5-approved`, sem mudança**; desde
+15/12 o CT105 roda a `3ac9bde` (teste do Pedro e SIGA v39.46–51, ainda sem aceite). O que esta entrega troca é
 onde a homologação roda: da 8543 (Docker na estação) para o CT105 da Lustoza (Ubuntu 24.04, sem Docker, 1 GB, 1 CPU), em
 `https://pulso.gruposerbom.com.br`.
 
@@ -10,11 +11,12 @@ a 8543 foi desligada depois do aceite do Bruno em 08/12. **O merge na `main` e a
 curta.
 
 ## 1. Parecer
-**Aprovada, com uma condição pendente:**
+**Aprovada; falta só o aceite do Bruno:**
 1. revisão independente sem Crítico; o único Alto (A1) e os cinco Médios foram corrigidos (seção 3);
-2. o lint e os testes unitários verdes sobre o código final (seção 4);
-3. **pendente:** aplicar as correções no CT105 (seção 5). Os scripts que estão hoje no servidor são os de 08/12, sem as
-   correções da revisão. O app no ar não muda.
+2. `npm run ci` verde sobre o código final (seção 4);
+3. **correções instaladas no CT105 em 15/12/2026** (seção 4): A1 e M1 rodaram de verdade na reinstalação da `3ac9bde`. O
+   A1 barrou o primeiro pacote real (links de `node_modules/.bin`); o pacote passou a sair sem eles, e o
+   `conferir-pacote.sh` continua rígido.
 
 ## 2. Blocos A a K
 | Bloco | Situação | Evidência |
@@ -25,7 +27,7 @@ curta.
 | D. Acesso e auditoria | ✅ | A trilha continua append-only: os gatilhos voltaram na carga e barram UPDATE e DELETE com a conta do app. A conta do app não tem DDL. Os DEFINER passam a ser a conta das migrações (M2) |
 | E. Persistência e continuidade | ✅ | Cópia diária às 02:00 com rotação que não perde as diárias (M4); carga com ensaio num temporário e estado explícito se falhar no meio (M5); cópia fora do CT105 todo dia (agendador da estação, sha256 e `.hmac` conferidos) |
 | F. Cálculos | ✅ | Nenhum cálculo muda (o app é o da E9.5) |
-| G. Qualidade | ✅ | `tests/unit/servidor-lustoza-scripts.test.js` (12 testes) e o ensaio completo num Ubuntu 24.04 descartável (plano, seção 7) |
+| G. Qualidade | ✅ | `tests/unit/servidor-lustoza-scripts.test.js` (13 testes), `tests/integration/servidor-pacote-real.test.js` (o pacote REAL, montado no container, passa pelo `conferir-pacote.sh`; falha com o Dockerfile antigo) e o ensaio completo num Ubuntu 24.04 descartável (plano, seção 7) |
 | H. Operação | ✅ | `enviar.ps1` diz o que ficou no ar pelo código de saída (B3); log das cópias gira (B9); medição de memória e disco em cada instalação |
 | I. Documentação | ✅ | Plano atualizado para bater com o código (B10), Guia do Pedro com o endereço novo e esta Trilha |
 | J. Migração | ✅ | Mudança dos dados em 08/12 com o mesmo sha256 geral nos quatro pontos (seção 4) |
@@ -36,8 +38,8 @@ Revisou `deploy/servidor/` da branch só lendo, em 14/12/2026. **Nenhum Crítico
 
 | # | Severidade | Achado | Tratamento |
 |---|---|---|---|
-| A1 | Alto | O `instalar.sh` abria como root um pacote de `releases/` (pasta do `deploy`) sem olhar o conteúdo: um link no pacote (ex.: `VERSAO` → a chave da cópia) mostraria um segredo, e o tar mantinha dono e modo de dentro | **Corrigido:** `conferir-pacote.sh` recusa link simbólico, link físico, dispositivo, fifo, caminho absoluto ou com `..`, antes de abrir; `tar --no-same-owner --no-same-permissions`; nova conferência depois de abrir; `VERSAO` só se for arquivo comum; `app.novo` é do root enquanto abre |
-| M1 | Médio | A migração rodava com o usuário do app (`pulso`), com a senha DDL no ambiente: o app no ar conseguiria lê-la em `/proc/<pid>/environ` | **Corrigido** com um usuário de sistema só para a migração, `pulso-migracao` (sem shell, no grupo `pulso` só para ler o código), criado pelo `preparar-servidor.sh`. A senha fica no `segredos/migracao.env` (root, 600) e entra só no ambiente desse processo; o `.env` do app vai numa cópia temporária dele em `/run`, apagada no fim. Preferi isso a rodar a migração como root: assim o código do pacote nunca roda como root, e o serviço continua no ar durante a migração |
+| A1 | Alto (**instalado 15/12**) | O `instalar.sh` abria como root um pacote de `releases/` (pasta do `deploy`) sem olhar o conteúdo: um link no pacote (ex.: `VERSAO` → a chave da cópia) mostraria um segredo, e o tar mantinha dono e modo de dentro | **Corrigido:** `conferir-pacote.sh` recusa link simbólico, link físico, dispositivo, fifo, caminho absoluto ou com `..`, antes de abrir; `tar --no-same-owner --no-same-permissions`; nova conferência depois de abrir; `VERSAO` só se for arquivo comum; `app.novo` é do root enquanto abre. **No CT105 em 15/12:** recusou o 1º pacote real, que tinha os atalhos de `node_modules/.bin` (links do `npm ci`). Correção na montagem, não na conferência: `npm ci --no-bin-links`, Prisma gerado pelo arquivo, montagem falha se sobrar link (`edb69d4`); nada no ar usa os atalhos. O pacote seguinte passou |
+| M1 | Médio (**instalado 15/12**) | A migração rodava com o usuário do app (`pulso`), com a senha DDL no ambiente: o app no ar conseguiria lê-la em `/proc/<pid>/environ` | **Corrigido** com um usuário de sistema só para a migração, `pulso-migracao` (sem shell, no grupo `pulso` só para ler o código), criado pelo `preparar-servidor.sh`. A senha fica no `segredos/migracao.env` (root, 600) e entra só no ambiente desse processo; o `.env` do app vai numa cópia temporária dele em `/run`, apagada no fim. Preferi isso a rodar a migração como root: assim o código do pacote nunca roda como root, e o serviço continua no ar durante a migração. **No CT105 em 15/12:** `pulso-migracao` existe (nologin); a reinstalação migrou com ele; o app roda como `pulso`, só no grupo `pulso`, sem `Environment` no systemd, e `segredos/` é root 700; nenhuma cópia em `/run` nem processo da migração depois |
 | M2 | Médio | Os DEFINER do dump eram removidos, e os gatilhos ficavam do root | **Corrigido:** trocados por `pulso_migracao@127.0.0.1`. Ensaio num MySQL 8.4.13 descartável (`pulso-revisao-tmp`, com o `.cnf` do CT105, apagado no fim): com a troca, o app grava, o UPDATE na trilha é barrado e a conta das migrações altera a tabela e o gatilho. **O mesmo ensaio mostrou que a remoção também funcionava** (o MySQL 8.4 deixa a conta das migrações alterar tabela com gatilho do root). A troca é para ficar igual a uma instalação nova |
 | M3 | Médio | O `primeira-vez.sh` rodava como root de `/tmp/pulso-servidor`, gravável pelo `deploy`, e copiava segredos de `~deploy/entrada` sem olhar se eram links | **Corrigido:** a linha do Bruno copia o `primeira-vez.sh` para o `/root` e confere o sha256 antes de rodar; ele copia o resto da pasta para o root e confere o resumo calculado na estação (`resumo-scripts.mjs`, que imprime a linha pronta). A pasta de chegada fica do root durante a rodada, e cada segredo tem de ser arquivo comum com um link só, antes do `install` e do `shred` |
 | M4 | Médio | Cópias com rótulo entravam na conta das 14: 14 `sudo backup.sh x` (sem senha para o `deploy`) apagavam todo o histórico | **Corrigido:** `rotacao-copias.sh` com contas separadas (14 diárias, 10 com rótulo), nenhuma com menos de 7 dias apagada; no máximo 5 cópias com rótulo por dia |
@@ -84,11 +86,22 @@ seria mexer no banco em uso sem ganho. A próxima restauração já usa o DEFINE
     conferido;
   - pelo endereço público: 200, certificado válido, `checkpoint-e9.5-approved`;
   - memória em 23%.
-- **Nada foi rodado no CT105 nem na homologação nesta etapa** (nenhum ssh).
+- **CT105, 15/12/2026 (correções da revisão instaladas):**
+  - 10h38–10h40: cópia `…-antes-nsi-teste-pedro` (`041c7aa0…`, baixada e conferida; restauração de teste = banco vivo
+    `b16f1833…`), pacote `3ac9bde` com o `instalar.sh` antigo (2 migrações: nsi28, nsi34), cópia `…-depois-3ac9bde`
+    (`bc9de5d2…`; restauração de teste = banco vivo `0b515515…`, 1000 linhas);
+  - 11h18: cópia `…-antes-scripts` (`894993a8…`, baixada e conferida; restauração de teste = `0b515515…`); scripts
+    enviados (`primeira-vez.sh` `8644c39d…`) e `primeira-vez.sh` com a senha do Bruno: "PRIMEIRA VEZ CONCLUÍDA", código 0;
+  - 1º reenvio do pacote: **recusado pelo A1** (links de `node_modules/.bin`), código 1, nada mudou no ar;
+  - 15h47: cópia `…-antes-reenvio-3ac9bde` (`84cccefe…`, baixada pelo `baixar-backups.ps1` novo e conferida; restauração
+    de teste = `0b515515…`);
+  - 15h48: `enviar.ps1 -Versao 3ac9bde` com o Dockerfile corrigido: conferência do pacote ok, migração com
+    `pulso-migracao` (nada pendente), no ar; memória 24%; banco depois = `0b515515…` (inalterado);
+  - conferências: `pulso-migracao` existe; `/opt/pulso/conferir-pacote.sh` existe (root 755); `/api/ambiente` = `3ac9bde`;
+    `/health/live` 200 pela URL pública; o app não alcança a senha da migração (item M1 acima);
+  - tarefa "Pulso CT105 - copia diaria" registrada (07:30) e rodada uma vez: resultado 0, "tudo conferido".
 
 ## 5. Para fechar (com o Bruno)
-1. Aplicar as correções no CT105. É a linha do `resumo-scripts.mjs`, que roda o `primeira-vez.sh` de novo: pula o que já
-   está feito, cria o usuário `pulso-migracao`, instala os scripts novos e o logrotate. Antes disso, uma cópia com rótulo
-   baixada para a estação.
-2. Registrar a tarefa diária da estação (`agendar-baixar-backups.ps1`) e conferir o 1º `baixar-backups.log`.
+1. ~~Aplicar as correções no CT105~~ — feito em 15/12 (seção 4).
+2. ~~Registrar a tarefa diária da estação~~ — feito em 15/12; conferir o `baixar-backups.log` de 16/12, 07:30.
 3. Aceite → merge na `main` e tag `checkpoint/servidor-lustoza-approved`.
