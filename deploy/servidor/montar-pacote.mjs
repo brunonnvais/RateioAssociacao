@@ -2,20 +2,22 @@
 // Servidor da Lustoza (CT105): monta o pacote da aplicação em dist/servidor/, que fica fora do Git. Parte de um COMMIT
 // gravado (git archive): nada que não esteja no Git entra no pacote. A montagem roda num container Linux (Dockerfile.pacote).
 // Modelo: o PeopleFlow (deploy/servidor/montar-pacote.mjs do repositório dele).
-// Uso: node deploy/servidor/montar-pacote.mjs [--versao <tag ou commit>]   (sem --versao: o HEAD)
+// Uso: node deploy/servidor/montar-pacote.mjs [--versao <tag ou commit>] [--saida <pasta>]   (sem --versao: o HEAD)
+// --saida: outra pasta no lugar de dist/servidor/ (o teste do pacote real monta numa pasta temporária).
 // Saída: dist/servidor/pulso-<AAAAMMDD-HHMMSS>-<commit>.tar.gz e o .sha256 ao lado.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const out = join(root, 'dist', 'servidor');
 const run = (command, args, options = {}) => execFileSync(command, args, { cwd: root, stdio: 'inherit', ...options });
 const output = (command, args) => execFileSync(command, args, { cwd: root, encoding: 'utf8' }).trim();
 
+const saida = process.argv.indexOf('--saida');
+const out = saida > 0 && process.argv[saida + 1] ? resolve(process.argv[saida + 1]) : join(root, 'dist', 'servidor');
 const flag = process.argv.indexOf('--versao');
 const ref = flag > 0 ? process.argv[flag + 1] : 'HEAD';
 if (!/^[A-Za-z0-9._/-]{1,80}$/.test(ref ?? '')) throw new Error('Versão inválida.');
@@ -59,7 +61,7 @@ try {
   renameSync(join(dest, 'pulso.tar.gz'), target);
   const sha = createHash('sha256').update(readFileSync(target)).digest('hex');
   writeFileSync(`${target}.sha256`, `${sha}  ${name}\n`);
-  console.log(`Pronto: dist/servidor/${name}\nsha256 ${sha}`);
+  console.log(`Pronto: ${target}\nsha256 ${sha}`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

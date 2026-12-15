@@ -321,3 +321,18 @@ test('SRV-PS-001 os .ps1 passam no analisador do PowerShell', { skip: process.pl
     assert.equal(r.stdout.trim(), '0', `${nome}: erros de sintaxe`);
   }
 });
+
+test('SRV-A1-004 Dockerfile.pacote: npm ci sem atalhos de node_modules/.bin, nada de npx, e a montagem falha se sobrar um link', () => {
+  const s = codigo('Dockerfile.pacote');
+  assert.match(s, /npm ci --omit=dev [^\n]*--no-bin-links/);
+  assert.ok(!/\bnpx\b/.test(s), 'sem npx (ele usaria os atalhos de .bin)');
+  assert.match(s, /node node_modules\/prisma\/build\/index\.js generate/);
+  assert.match(s, /test -z "\$\(find \/app -type l -print -quit\)"/);
+  // Nada no ar usa os atalhos: o systemd chama o node direto e a migração chama o Prisma pelo arquivo.
+  assert.match(texto('preparar-servidor.sh'), /ExecStart=\/usr\/bin\/node [^\n]*src\/server\/index\.js/);
+  assert.match(texto('instalar.sh'), /node --env-file="\$TRABALHO\/app\.env" scripts\/db-migrate\.js/);
+  assert.match(readFileSync(resolve(PASTA, '..', '..', 'scripts', 'db-migrate.js'), 'utf8'), /node_modules\/prisma\/build\/index\.js/);
+  for (const nome of readdirSync(PASTA).filter((n) => n.endsWith('.sh'))) {
+    assert.ok(!/\bnpx\b|node_modules\/\.bin/.test(codigo(nome)), `${nome} não usa npx nem node_modules/.bin`);
+  }
+});

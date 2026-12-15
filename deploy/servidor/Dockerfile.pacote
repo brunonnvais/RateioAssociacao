@@ -20,8 +20,11 @@ RUN apt-get update \
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
-RUN npm ci --omit=dev --no-audit --no-fund \
-  && npx prisma generate --no-hints \
+# --no-bin-links: sem os atalhos de node_modules/.bin (links simbólicos), que o conferir-pacote.sh do servidor recusa (A1).
+# Nada no ar usa esses atalhos: o systemd roda "node src/server/index.js", e o instalar.sh chama o Prisma pelo arquivo
+# (scripts/db-migrate.js → node_modules/prisma/build/index.js). Pelo mesmo motivo, o generate aqui também é pelo arquivo.
+RUN npm ci --omit=dev --no-audit --no-fund --no-bin-links \
+  && node node_modules/prisma/build/index.js generate --no-hints \
   && npm cache clean --force
 
 COPY src ./src
@@ -32,6 +35,7 @@ COPY scripts/lib/bootstrap-users.js ./scripts/lib/bootstrap-users.js
 
 # O pacote: a aplicação inteira e o arquivo VERSAO (o que está no ar). Nenhum segredo, nenhum .env, nenhum teste.
 RUN rm -rf /app/node_modules/.cache \
+  && test -z "$(find /app -type l -print -quit)" \
   && ls /app/node_modules/.prisma/client/ | grep -q 'libquery_engine-debian-openssl-3.0.x' \
   && ! ls /app/node_modules/.prisma/client/ | grep -q 'openssl-1.1.x' \
   && printf 'versao=%s\ncommit=%s\nmontado=%s\n' "$VERSAO" "$COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /app/VERSAO \
