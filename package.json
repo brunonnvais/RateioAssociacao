@@ -53,6 +53,7 @@
   },
   "overrides": {
     "body-parser": "2.4.0",
+    "cross-spawn": "7.1.2",
     "deepmerge-ts": "8.0.2",
     "effect": "3.22.2",
     "qs": "6.16.2",
