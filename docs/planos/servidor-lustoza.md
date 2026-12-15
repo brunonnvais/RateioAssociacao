@@ -38,12 +38,14 @@ na homologação atual da estação (8543).
   app/              a aplicação (Node 24): é o que o systemd executa
   app.anterior/     a versão de antes
   releases/         os 3 pacotes mais novos, cada um com o .sha256 ao lado
-  segredos/         backup_key e backup.cnf (root, 700)
+  segredos/         backup_key, backup.cnf e migracao.env (a senha da conta das migrações) — root, 700; o app não lê
   .env              configuração e senhas do app (dono pulso, 600)
-  .env.migracao     senha da conta das migrações (root, 600; o app não lê)
   VERSAO            versão e commit no ar
-  instalar.sh  backup.sh  restaurar.sh  conferir-banco.sh  medir-recursos.sh  listar-backups.sh
-/var/backups/pulso/  cópias cifradas (root, 700), as 14 mais novas
+  instalar.sh  conferir-pacote.sh  backup.sh  rotacao-copias.sh  restaurar.sh  conferir-banco.sh  medir-recursos.sh
+  listar-backups.sh
+/var/backups/pulso/  cópias cifradas (root, 700): as 14 diárias mais novas e as 10 com rótulo mais novas, nenhuma com
+                     menos de 7 dias apagada; backup.log gira toda semana (logrotate, 8 semanas)
+/run/pulso-copia/    passagem de UMA cópia para o scp do baixar-backups.ps1 (root, grupo deploy só lê), apagada logo depois
 ```
 
 | Serviço | O quê |
@@ -58,16 +60,19 @@ na homologação atual da estação (8543).
 |---|---|---|
 | `montar-pacote.mjs` + `Dockerfile.pacote` | estação | monta o pacote a partir de uma **tag** (git archive), num container Linux sobre a mesma base fixa do `Dockerfile` (Node 24.22.1, Debian 12), com o motor do Prisma para OpenSSL 3; gera o `.sha256` |
 | `enviar.ps1` | estação | monta (ou reaproveita) o pacote, envia por `scp` e chama o `instalar.sh` |
-| `primeira-vez.sh` | CT105, com a senha do deploy | `chave-mysql.sh` → `preparar-servidor.sh` → (só com o MySQL respondendo) `.env` e segredos → `criar-banco.sh` → sudoers. Pode rodar de novo: pula o que já está feito |
+| `primeira-vez.sh` | CT105, com a senha do deploy | `chave-mysql.sh` → `preparar-servidor.sh` → (só com o MySQL respondendo) `.env` e segredos → `criar-banco.sh` → sudoers. Pode rodar de novo: pula o que já está feito. Desde a revisão de 14/12 (M3), roda de uma **cópia do root** conferida pelo resumo calculado na estação (`resumo-scripts.mjs`, que imprime a linha pronta), e trava a pasta de chegada dos segredos durante a rodada |
+| `resumo-scripts.mjs` | estação | o resumo sha256 da pasta `deploy/servidor` e o sha256 do `primeira-vez.sh`, com a linha do `ssh -t` pronta |
 | `chave-mysql.sh` | CT105 | a chave da Oracle com a impressão digital fixa (`BCA4 3417 … 785C`, válida até 23/10/2027). Vencida ou diferente: **para** |
-| `preparar-servidor.sh` | CT105 | fuso de Brasília, MySQL 8.4, Node 24, o usuário `pulso`, as pastas, a unit do systemd e o cron |
+| `preparar-servidor.sh` | CT105 | fuso de Brasília, MySQL 8.4, Node 24, os usuários `pulso` e `pulso-migracao`, as pastas, a unit do systemd, o cron e o logrotate do log das cópias |
 | `criar-banco.sh` | CT105, uma vez | o banco `pulso_homolog` e as **três** contas que a 8543 já usa (seção 5) |
-| `instalar.sh` | CT105 | confere o sha256, roda **só** `prisma migrate deploy` com a conta das migrações, troca a aplicação, sobe, confere `/api/ambiente` e guarda 3 pacotes |
-| `backup.sh` | CT105 (cron e à mão) | `mysqldump` → gzip → AES-256 (`openssl -pbkdf2 -iter 200000`), **o mesmo formato da 8543**; guarda as 14 mais novas |
-| `restaurar.sh` | CT105 | `testar` (banco temporário, apagado no fim) ou `carregar` (só em banco **vazio**, com o serviço parado e `--confirmo`) |
+| `instalar.sh` | CT105 | confere o sha256 do próprio pacote e o conteúdo (`conferir-pacote.sh`: só arquivos e pastas), abre sem dono nem modo do pacote, roda **só** `prisma migrate deploy` com a conta das migrações e o usuário `pulso-migracao`, troca a aplicação, sobe, confere `/api/ambiente` e guarda 3 pacotes. Saída 3 = a migração falhou e nada foi trocado; 4 = trocou e não subiu |
+| `conferir-pacote.sh` | CT105 (pelo `instalar.sh`) | recusa pacote com link simbólico, link físico, dispositivo ou caminho com `..` |
+| `backup.sh` + `rotacao-copias.sh` | CT105 (cron e à mão) | `mysqldump` → gzip → AES-256 (`openssl -pbkdf2 -iter 200000`), **o mesmo formato da 8543**, com o `.hmac`; guarda as 14 diárias e, à parte, as 10 com rótulo; nenhuma com menos de 7 dias sai; no máximo 5 cópias com rótulo por dia |
+| `restaurar.sh` | CT105 | `testar` (banco temporário, apagado em qualquer saída) ou `carregar` (só em banco **vazio**, com o serviço parado e `--confirmo`; o banco recém-instalado só com `--recriar-instalado`). A carga é ensaiada num temporário antes; se falhar depois de recriar o `pulso_homolog`, deixa a marca `segredos/CARGA-INCOMPLETA` e a tela diz o estado e o comando (`--retomar-incompleta`). Os DEFINER do dump viram `pulso_migracao@127.0.0.1` |
 | `conferir-banco.sh` | CT105, 8543 e MySQL descartável | contagem e sha256 por tabela e um sha256 geral; **nunca mostra dado** |
 | `medir-recursos.sh` | CT105 | memória, swap e disco, com aviso acima de 80% |
-| `listar-backups.sh` + `baixar-backups.ps1` | CT105 e estação | baixa as cópias para `C:\Users\bsnovais\pulso-backups\servidor\` e confere o sha256 |
+| `listar-backups.sh` + `baixar-backups.ps1` | CT105 e estação | baixa as cópias para `C:\Users\bsnovais\pulso-backups\servidor\` (cada `.enc` só com o `.hmac`; chega como `.parcial` e só ganha o nome com o sha256 conferido), confere de novo as que já estão aqui, guarda 30 dias (nunca menos de 14 cópias, nunca a `depois-mudanca`) e escreve o `baixar-backups.log`. `-WhatIf` só mostra |
+| `agendar-baixar-backups.ps1` | estação, uma vez | registra a tarefa "Pulso CT105 - copia diaria" no Agendador (todo dia às 07:30, só com o Bruno logado, sem senha guardada) |
 | `gerar-env-servidor.ps1` | estação | gera os segredos do CT105 em `~/.segredos/pulso-servidor/`, sem mostrar nenhum, e se recusa a sobrescrever |
 | `sudoers-deploy` | CT105 | o sudo curto do `deploy` |
 
@@ -110,9 +115,10 @@ como está. Ele é o caminho da 8543 e de uma eventual instalação em servidor 
 | `root` | do Henrique. Não usamos |
 | `deploy` | login só pela chave `id_ed25519_pulso`. Sudo sem senha **só** para o que está em `sudoers-deploy`: instalar um pacote de `releases/`, cópia, restauração de teste, conferência, medição e os verbos do serviço. Para o resto, inclusive `restaurar.sh carregar` e `criar-banco.sh`, o Bruno digita a senha |
 | `pulso` | usuário de sistema, sem shell. Roda a aplicação. Dono do `.env` |
-| MySQL `pulso_app@localhost` | só SELECT, INSERT, UPDATE e DELETE no `pulso_homolog`. Não consegue apagar a trilha nem os gatilhos (como na 8543) |
-| MySQL `pulso_migracao@localhost` | DDL no `pulso_homolog`, usada só pelo `instalar.sh` |
-| MySQL `pulso_backup@localhost` | leitura do `pulso_homolog` e o banco temporário `pulso_homolog_restauracao` |
+| `pulso-migracao` | usuário de sistema, sem shell, no grupo `pulso` (lê o código). Roda só a migração do `instalar.sh`: a aplicação, que roda como `pulso`, não enxerga o processo dele nem a senha da conta DDL (revisão de 14/12, M1) |
+| MySQL `pulso_app@127.0.0.1` | só SELECT, INSERT, UPDATE e DELETE no `pulso_homolog`. Não consegue apagar a trilha nem os gatilhos (como na 8543) |
+| MySQL `pulso_migracao@127.0.0.1` | DDL no `pulso_homolog`, usada só pelo `instalar.sh`. É também o DEFINER dos gatilhos (de uma instalação nova e de uma cópia restaurada) |
+| MySQL `pulso_backup@localhost` | leitura do `pulso_homolog` para a cópia. O banco temporário `pulso_homolog_restauracao` é criado, lido e apagado pelo root |
 
 ## 6. Mudança dos dados da 8543 para o CT105 (o Bruno decidiu levar a base atual)
 
@@ -127,7 +133,7 @@ como está. Ele é o caminho da 8543 e de uma eventual instalação em servidor 
 | 2 | 8543 | cópia **antes** (`copia-agora`) e teste de restauração | nome do arquivo e restauração OK |
 | 3 | estação | restaurar a mesma cópia num MySQL 8.4 descartável, `conferir-banco.sh`, e **apagar** o descartável | sha256 igual a **A** |
 | 4 | CT105 | `scp` da cópia para `/tmp`, `sha256sum` dos dois lados | sha256 igual |
-| 5 | CT105 | `restaurar.sh testar` e, com o serviço parado, `restaurar.sh carregar <cópia> --confirmo` (o Bruno digita a senha) | sha256 geral igual a **A** |
+| 5 | CT105 | `restaurar.sh testar` e, com o serviço parado, `restaurar.sh carregar <cópia> --confirmo --sha256 <da 8543> --recriar-instalado` (o Bruno digita a senha; o `--recriar-instalado` apaga o banco recém-instalado, que só tem as tabelas das migrações, e recusa se houver qualquer outra linha) | sha256 geral igual a **A** |
 | 6 | CT105 | `instalar.sh` do pacote e9.5: "No pending migrations"; o serviço sobe | `/api/ambiente` com `checkpoint-e9.5-approved` |
 | 7 | CT105 | cópia **depois** e `baixar-backups.ps1` | sha256 igual nos dois lados |
 | 8 | Bruno | telas pelo endereço público: login, Painel, um rateio, Aprovações e o PDF | ok do Bruno |

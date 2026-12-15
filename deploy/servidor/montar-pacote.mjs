@@ -1,4 +1,4 @@
-/* global process, console -- script Node avulso (.mjs) da estação */
+/* global process, console, URL -- script Node avulso (.mjs) da estação */
 // Servidor da Lustoza (CT105): monta o pacote da aplicação em dist/servidor/, que fica fora do Git. Parte de um COMMIT
 // gravado (git archive): nada que não esteja no Git entra no pacote. A montagem roda num container Linux (Dockerfile.pacote).
 // Modelo: o PeopleFlow (deploy/servidor/montar-pacote.mjs do repositório dele).

@@ -13,6 +13,10 @@
 #      por IP (30, como na 8543)
 #   4. confere o banco (conferir-banco.sh) ANTES de subir o serviço, e sobe
 # Nada de dado aparece: só contagens e resumos sha256.
+#
+# USO ÚNICO: a mudança foi feita em 08/12/2026 e não se repete (o restaurar.sh recusa carregar num banco com dado). Fica no
+# repositório como registro. Se um dia for preciso outra carga, ela passa pela regra do primeira-vez.sh (revisão de 14/12,
+# M3): rodar de uma cópia do root com o sha256 conferido, nunca direto do /tmp.
 # =============================================================================
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Rode com sudo." >&2; exit 1; }
