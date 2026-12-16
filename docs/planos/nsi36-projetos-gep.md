@@ -73,7 +73,8 @@ listas de categoria ficam para quando houver regra, e aí como parâmetro com vi
 
 ## 4. Aguardando Pedro (não feito, de propósito)
 
-Perguntas novas, que **não** estão no `docs/perguntas-pedro.md` (a pergunta 12, "o que o módulo faz e quem usa?", já está):
+Perguntas novas, juntadas ao `docs/perguntas-pedro.md` em 16/12/2026 como perguntas 15 a 23 (a pergunta 12, "o que o módulo
+faz e quem usa?", já estava):
 
 - **GEP-1.** O GEP substitui o antigo "Cronograma de Implementação" do SIGA (compromissos com prazo, origem e situação), ou é
   outra coisa?

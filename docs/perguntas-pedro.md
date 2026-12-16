@@ -1,7 +1,7 @@
 # Perguntas para o Pedro (teste de 12/12 e versões do SIGA)
 
 Respostas curtas bastam. Cada pergunta diz o que o Pulso faz hoje, para a virada de jan/2027.
-Atualizado em 15/12/2026.
+Atualizado em 16/12/2026.
 
 ## Clientes e áreas (ABL)
 
@@ -55,3 +55,24 @@ Atualizado em 15/12/2026.
 12. **NSI-36, PROJETOS (GEP, v39.48):** o que o módulo faz e quem usa?
 13. **NSI-32, modo celular:** quais telas a equipe usa no celular?
 14. **NSI-33, GMP:** o que é e o que precisa fazer?
+
+### Projetos (GEP, v39.48): detalhes
+
+O Pulso já tem a base do módulo, ainda fora da homologação: um projeto com nome, descrição e situação (ativo ou arquivado,
+com justificativa), histórico de alterações e acesso só para o perfil que o administrador liberar. O resto depende das
+respostas abaixo.
+
+15. **GEP-1.** O GEP substitui o antigo "Cronograma de Implementação" do SIGA (compromissos com prazo, origem e situação), ou
+    é outra coisa?
+16. **GEP-2.** Que informações um projeto tem? Por exemplo: responsável (usuário do sistema ou texto), datas previstas e
+    reais, orçamento e custo, cliente, área ou grupo ligado, prioridade, categoria. Dois projetos podem ter o mesmo nome?
+17. **GEP-3.** Um projeto tem etapas, tarefas ou marcos? Cada um com prazo e responsável? Existe percentual de avanço? Se
+    existe, como é calculado?
+18. **GEP-4.** Quais são as situações de um projeto (ex.: planejado, em andamento, concluído, cancelado), quem muda e quando
+    um projeto ou tarefa conta como atrasado ou em atenção?
+19. **GEP-5.** Criar, alterar ou encerrar um projeto precisa da aprovação de outra pessoa, ou basta registrar quem fez?
+20. **GEP-6.** Que saídas o GEP precisa: Excel, PDF, painel na tela inicial, envio por e-mail ou WhatsApp?
+21. **GEP-7.** Os projetos que já estão no SIGA (v39.48 em diante) precisam ser trazidos para o Pulso? Em que chave do backup
+    eles ficam?
+22. **GEP-8.** O projeto guarda anexos (documentos, fotos, orçamentos)?
+23. **GEP-9.** Todos que acessam o módulo veem todos os projetos, ou há projetos restritos (por área, cliente ou pessoa)?
