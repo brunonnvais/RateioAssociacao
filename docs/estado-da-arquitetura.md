@@ -59,6 +59,8 @@ E2E no Edge e `npm audit` com exceções datadas.
 
 ## O que ainda não existe ou depende de fora
 - **Importação das planilhas** (DA-28): depende dos layouts do Pedro.
+- **Projetos (GEP, NSI-36):** só a base (nome, descrição, arquivar/reativar, trilha), na branch `feature/nsi36-projetos-gep`,
+  fora da `main`; regras do módulo aguardam o Pedro (`docs/planos/nsi36-projetos-gep.md`, GEP-1 a GEP-9).
 - **Envio do comunicado** por e-mail (DA-29).
 - **Remoto Git corporativo** (K12): até lá, `npm run repo:copia` (git bundle conferido, no OneDrive).
 - **Produção:** sobe num banco novo, nunca no da homologação. O primeiro mês de uso está em aberto (DA-65).

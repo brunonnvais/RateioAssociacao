@@ -66,8 +66,10 @@ listas de categoria ficam para quando houver regra, e aí como parâmetro com vi
 - Migração `projetos` (tabela nova; não toca em dado existente, DA-50), coberta pelo teste de migração sobre base preenchida.
 - Núcleo `src/server/core/projetos/` (regras GEP-B3 a B7), repositórios Prisma e em memória, API `/api/projetos`.
 - Telas `/projetos`, `/projetos/novo` e `/projetos/:id`, com o item "Projetos" no menu só para quem tem "ver".
-- Testes: unitários do núcleo, integração no MySQL (repositório e rotas) e E2E de quem **não** tem a permissão (sem menu,
-  "sem permissão", API 403).
+- Testes: unitários do núcleo (`tests/unit/core/nsi36-projetos.test.js`), integração no MySQL sobre a composição real
+  (`tests/integration/nsi36-projetos-http.test.js`) e E2E no Edge (`tests/e2e/nsi36-projetos.spec.js`): quem **não** tem a
+  permissão (sem menu, telas negadas, API 403) e, com a permissão dada ao OPERADOR pela fila (o admin2 aprova; a matriz
+  volta ao fim), criar, alterar, arquivar e reativar pela tela.
 
 ## 4. Aguardando Pedro (não feito, de propósito)
 

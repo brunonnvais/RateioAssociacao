@@ -90,6 +90,7 @@ test('PERFIS-TC-042 novo perfil: todos os erros de uma vez; nome √∫nico sem mai√
         ['gerador', ['view', 'edit']],
         ['lixo', ['view', 'edit']],
         ['demonstrativos', ['view', 'edit']],
+        ['projetos', ['view', 'create', 'edit']],
         ['approvals-registry', ['approve']],
         ['approvals-parameters', ['approve']],
         ['approvals-competence', ['approve']],

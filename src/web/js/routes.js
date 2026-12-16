@@ -98,6 +98,10 @@ export const ROUTES = Object.freeze([
     section: '/competencias',
     paramNames: ['mes'],
   },
+  // NSI-36 (Fase 2): base do módulo PROJETOS (GEP).
+  { path: '/projetos', title: 'Projetos', page: 'projetos', permission: 'projetos:view' },
+  { path: '/projetos/novo', title: 'Novo projeto', page: 'projetoNew', section: '/projetos' },
+  { pattern: new RegExp(`^/projetos/${ID}$`), title: 'Projeto', page: 'projetoDetail', section: '/projetos' },
   { path: '/perfis', title: 'Perfis de acesso', page: 'profiles', permission: 'access-profiles:view' },
   { path: '/perfis/novo', title: 'Novo perfil', page: 'profileNew', section: '/perfis' },
   { pattern: new RegExp(`^/perfis/${ID}$`), title: 'Perfil de acesso', page: 'profileDetail', section: '/perfis' },

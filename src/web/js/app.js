@@ -12,6 +12,7 @@ import { fetchCurrentUser, logout, SESSION_CHECK_EVENT, SESSION_ENDED_EVENT } fr
 import { loginPage } from './pages/login.js';
 import { profilesPage, profileDetailPage, profileFormPage } from './pages/profiles.js';
 import { cargaSigaPage } from './pages/carga-siga.js';
+import { projetoDetailPage, projetoNewPage, projetosPage } from './pages/projetos.js';
 import { approvalDetailPage, approvalsPage } from './pages/approvals.js';
 import { changePasswordPage } from './pages/account.js';
 import { userDetailPage, userNewPage, usersPage } from './pages/users.js';
@@ -74,6 +75,9 @@ const pages = {
   lixoMonth: (route, context) => lixoMonthPage(route.params.mes, context),
   conference: (route) => conferencePage(route.params.mes),
   documents: (route, context) => documentsPage(route.params.mes, context),
+  projetos: (_route, context) => projetosPage(context),
+  projetoNew: (_route, context) => projetoNewPage(context),
+  projetoDetail: (route, context) => projetoDetailPage(route.params.id, context),
   changePassword: (_route, context) => changePasswordPage(context),
   login: (_route, context) => loginPage({ onSuccess: () => start(returnTo, { focus: true }), notice: context.takeFlash() }),
   notFound: () => [
