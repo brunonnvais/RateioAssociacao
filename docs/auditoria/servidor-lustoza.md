@@ -100,8 +100,25 @@ seria mexer no banco em uso sem ganho. A próxima restauração já usa o DEFINE
   - conferências: `pulso-migracao` existe; `/opt/pulso/conferir-pacote.sh` existe (root 755); `/api/ambiente` = `3ac9bde`;
     `/health/live` 200 pela URL pública; o app não alcança a senha da migração (item M1 acima);
   - tarefa "Pulso CT105 - copia diaria" registrada (07:30) e rodada uma vez: resultado 0, "tudo conferido".
+- **CT105, 17/12/2026 (NSI-36, `checkpoint/nsi36-base-approved`, commit `99d1b5c`):**
+  - 09:40: cópia `…-antes-nsi36` (`6f61539f…`, baixada e conferida; restauração de teste = banco vivo `0b515515…`, 44
+    tabelas, 1000 linhas); pacote `pulso-20261217-123910-99d1b5c` (`d0d62381…`) montado da tag e aprovado pelo
+    `conferir-pacote.sh` na estação;
+  - 09:47: ninguém usando (nenhuma requisição nos 15 min anteriores, pelo journal do serviço); cópia
+    `…-antes-instalar-nsi36` (`7b3da124…`); `enviar.ps1 -Pacote`: uma migração (`20261216120000_nsi36_projetos`), no ar
+    às 09:48, código 0; memória 25%;
+  - conferências: `/api/ambiente` = `checkpoint-nsi36-base-approved`; `/`, `/login`, `/health/live` e `/projetos` 200 pela
+    URL pública com certificado válido e HSTS; `/api/projetos` sem sessão = 401; o item "Projetos" vai oculto no HTML;
+  - banco depois, tabela a tabela contra a cópia de logo antes: as 35 tabelas com dado **idênticas**; só mudaram
+    `_prisma_migrations` (26 → 27) e `projetos` (nova, vazia); 45 tabelas, 1001 linhas, `4fd98ce9…`.
+- **Estação, 17/12/2026 (cópia diária):** a tarefa "só com o Bruno logado" abria uma janela; fechada, morreu em 16/12
+  (`0xC000013A`), e a rodada de 17/12 se perdeu. As cópias de 16 e 17/12 foram baixadas e conferidas à mão às 09:40.
+  `agendar-baixar-backups.ps1` corrigido (segundo plano com o Bruno logado ou não, S4U sem senha guardada; recupera a
+  rodada perdida, acorda a máquina, 3 novas tentativas a cada 30 min; para no erro em vez de dizer "registrada"; teste
+  SRV-AGENDA-001). Registrar exige administrador: o Bruno roda.
 
 ## 5. Para fechar (com o Bruno)
 1. ~~Aplicar as correções no CT105~~ — feito em 15/12 (seção 4).
-2. ~~Registrar a tarefa diária da estação~~ — feito em 15/12; conferir o `baixar-backups.log` de 16/12, 07:30.
+2. ~~Registrar a tarefa diária da estação~~ — feito em 15/12; em 17/12 a tarefa foi refeita para rodar em segundo plano
+   (seção 4), registrada pelo Bruno como administrador.
 3. Aceite → merge na `main` e tag `checkpoint/servidor-lustoza-approved`.

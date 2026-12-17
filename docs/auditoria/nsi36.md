@@ -49,4 +49,6 @@ rodada anterior teve 2 E2E de rateio (`e1-cadastros` competência ABL, `e5-gerad
 passaram 5 de 5, eles rodam antes dos E2E do módulo novo e não tocam em nada dele; a rodada seguinte, completa, passou.
 
 ## 5. Publicação no CT105
-Pendente do "pode publicar" do Bruno.
+"Pode publicar" do Bruno em 17/12/2026. No ar às 09:48 (`checkpoint-nsi36-base-approved`), com cópia antes conferida,
+ninguém usando, uma migração e os dados antigos idênticos tabela a tabela. Registro completo em
+`docs/auditoria/servidor-lustoza.md`, seção 4.

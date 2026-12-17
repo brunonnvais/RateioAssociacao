@@ -3,7 +3,7 @@
 Cada versão publicada na homologação (CT105, pulso.gruposerbom.com.br), da mais nova para a mais antiga. A versão é a tag
 que o `enviar.ps1` instala e que aparece na faixa da homologação e no `/api/ambiente`.
 
-## checkpoint/nsi36-base-approved — 17/12/2026
+## checkpoint/nsi36-base-approved — 17/12/2026 (no ar às 09:48)
 
 **NSI-36 (SIGA v39.48): base do módulo PROJETOS (GEP).** Merge da `feature/nsi36-projetos-gep` por ordem do Bruno.
 

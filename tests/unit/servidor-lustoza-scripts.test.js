@@ -322,6 +322,14 @@ test('SRV-PS-001 os .ps1 passam no analisador do PowerShell', { skip: process.pl
   }
 });
 
+test('SRV-AGENDA-001 cópia diária da estação: em segundo plano com o Bruno logado ou não (S4U, sem senha guardada), recupera a rodada perdida, acorda a máquina e tenta de novo', () => {
+  const s = texto('agendar-baixar-backups.ps1');
+  assert.match(s, /-LogonType S4U\b/);
+  assert.ok(!/-LogonType (Interactive|Password)\b/.test(s), 'nem só com o Bruno logado, nem com senha guardada');
+  for (const opcao of ['-StartWhenAvailable', '-WakeToRun', '-RestartCount 3', '-Hidden', '-NonInteractive', '-Force -ErrorAction Stop'])
+    assert.ok(s.includes(opcao), opcao);
+});
+
 test('SRV-A1-004 Dockerfile.pacote: npm ci sem atalhos de node_modules/.bin, nada de npx, e a montagem falha se sobrar um link', () => {
   const s = codigo('Dockerfile.pacote');
   assert.match(s, /npm ci --omit=dev [^\n]*--no-bin-links/);
