@@ -95,5 +95,7 @@ Também depende do Pedro o HTML ou o backup da v39.48 (pergunta 9 do `perguntas-
 
 ## 5. Fluxo
 
-Plano (este arquivo, 1º commit) → código + testes → `npm run ci` verde. Revisão independente, Trilha A–K, aprovação, merge e
-publicação ficam para quando o módulo tiver regra de negócio (depois das respostas); até lá a branch não vai para a `main`.
+Plano (este arquivo, 1º commit) → código + testes → `npm run ci` verde → revisão independente e do harness → Trilha A–K
+(`docs/auditoria/nsi36.md`). Em 17/12/2026 o Bruno mandou levar a base ao ar: merge na `main` com a tag
+`checkpoint/nsi36-base-approved` e publicação no CT105 depois do "pode publicar" dele. As regras do módulo entram em
+entregas novas, depois das respostas do Pedro.

@@ -8,7 +8,8 @@ interno e comunicado. Fase 2: as demais atividades de Facilities (plano em `docs
 aprovação). Responsável: **Bruno Novais** (TI). Executor principal: Claude Code.
 
 **Fase atual:** E0 a E8 aprovadas (E8 = renome para Pulso, aceite em 06/11/2026). Fase 2 (Facilities): plano aceito como
-direção, **sem código** até a ordem das entregas ser ajustada com as respostas da reunião de 06/11 e aprovada. **Nunca
+direção, **sem código** até a ordem das entregas ser ajustada com as respostas da reunião de 06/11 e aprovada. Exceção por
+ordem do Bruno (17/12/2026): a base do PROJETOS (GEP, NSI-36), sem regra do SIGA, na `main` (`docs/auditoria/nsi36.md`). **Nunca
 antecipar uma entrega sem aprovação explícita do Bruno.** O "rateio da associação" continua existindo como **função** (os rateios); como nome do sistema, só "Pulso".
 
 ## 2. Fontes (hierarquia)

@@ -61,11 +61,16 @@ export function projetosPage({ takeFlash }) {
   const actions = el('p', {}, []);
   const list = el('div', { class: 'pf-block' }, [stateView('loading', 'Carregando os projetos…')]);
   let timer = null;
+  let latest = 0;
 
   async function load() {
+    clearTimeout(timer);
+    const request = ++latest;
     const params = new URLSearchParams({ situacao: filter.value, busca: search.value.trim() });
     const { status: code, body } = await requestJson('GET', `${api()}?${params}`);
+    if (request !== latest) return; // revisão de 17/12: uma resposta antiga não troca a lista do filtro atual
     if (code !== 200) {
+      actions.replaceChildren();
       list.replaceChildren(
         stateView(code === 403 ? 'denied' : 'error', body?.error ?? 'Não foi possível carregar os projetos.', [
           el('a', { href: '/', 'data-link': '' }, ['Voltar ao início']),
@@ -164,7 +169,7 @@ export function projetoNewPage({ user, navigate }) {
 }
 
 /** O projeto: dados, editar (ativo), arquivar ou reativar com justificativa, e o histórico. */
-export function projetoDetailPage(id, { navigate, takeFlash }) {
+export function projetoDetailPage(id, { user, navigate, takeFlash }) {
   const status = createStatusRegion({ notice: takeFlash() });
   const content = el('div', {}, [stateView('loading', 'Carregando o projeto…')]);
   const here = `${BASE}/${encodeURIComponent(id)}`;
@@ -256,7 +261,8 @@ export function projetoDetailPage(id, { navigate, takeFlash }) {
       details,
       ...(body.podeEditar ? [el('div', { class: 'pf-form-actions' }, situationDialog(body))] : []),
       ...(body.podeEditar && body.situacao === 'ATIVO' ? [editForm(body)] : []),
-      historySection(`${api(id)}/historico`),
+      // O servidor mostra o histórico a quem edita o módulo ou tem "Auditoria × ver" (composition.js, como nos cadastros).
+      ...(can(user, 'projetos:edit') || can(user, 'audit:view') ? [historySection(`${api(id)}/historico`)] : []),
     );
   })();
 

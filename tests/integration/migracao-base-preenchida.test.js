@@ -88,6 +88,7 @@ before(async () => {
           body: JSON.stringify(body),
         }),
       approve: async (sent) => approveSent(base, sent, [await cookieOf('aprovador')]),
+      approveAccess: async (sent) => approveSent(base, sent, [await cookieOf('admin2')]), // perfis: outro ADMIN aprova
       adminPassword: password, // E9 (1.1): o administrador confirma a própria senha ao gerar a provisória
     });
   } finally {
