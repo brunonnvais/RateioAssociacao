@@ -40,10 +40,10 @@ const DIRETORIA_E1 = Object.freeze(
 const marked = (detail) =>
   detail.matrix.flatMap((entry) => entry.actions.filter((a) => a.granted).map((a) => `${entry.module}:${a.action}`));
 
-test('F35-TC-030 a matriz vem do catálogo do código: 43 caixas (só ações usadas: 9 da E0 + 15 da E1 + 4 da E2 + 4 da E3 + 4 da E4 + 4 da E5 + 3 da E6); "aprovar" só nas aprovações; "excluir" não aparece', () => {
+test('F35-TC-030 a matriz vem do catálogo do código: 46 caixas (só ações usadas: 9 da E0 + 15 da E1 + 4 da E2 + 4 da E3 + 4 da E4 + 4 da E5 + 3 da E6 + 3 da NSI-36); "aprovar" só nas aprovações; "excluir" não aparece', () => {
   assert.equal(
     PERMISSION_MATRIX.reduce((total, entry) => total + entry.actions.length, 0),
-    43,
+    46,
   );
   assert.ok(PERMISSION_MATRIX.every((entry) => !entry.actions.includes('delete')));
   assert.deepEqual(

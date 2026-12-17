@@ -762,3 +762,23 @@ model Demonstrativo {
   @@index([mes, rateio])
   @@map("demonstrativos")
 }
+
+/// NSI-36 (SIGA v39.48, PROJETOS/GEP): base do módulo (docs/planos/nsi36-projetos-gep.md). Só nome, descrição e situação;
+/// o resto do projeto aguarda o Pedro. Nada é apagado: arquivar e reativar com justificativa.
+model Projeto {
+  id             String   @id @db.VarChar(36)
+  nome           String   @db.VarChar(120)
+  descricao      String?  @db.Text
+  /// ATIVO ou ARQUIVADO.
+  situacao       String   @default("ATIVO") @db.VarChar(16)
+  /// Justificativa do último arquivamento ou reativação.
+  motivoSituacao String?  @map("motivo_situacao") @db.VarChar(500)
+  versao         Int
+  criadoEm       DateTime @map("criado_em") @db.DateTime(3)
+  criadoPor      String   @map("criado_por") @db.VarChar(36)
+  atualizadoEm   DateTime @map("atualizado_em") @db.DateTime(3)
+  atualizadoPor  String   @map("atualizado_por") @db.VarChar(36)
+
+  @@index([situacao])
+  @@map("projetos")
+}

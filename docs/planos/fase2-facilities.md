@@ -775,7 +775,7 @@ vem da descrição do card e precisa ser confirmado com o Pedro antes do plano d
 
 | Card | Versão do SIGA | O quê | Situação |
 |---|---|---|---|
-| NSI-36 | v39.48 | PROJETOS (GEP): o módulo de gestão de projetos do SIGA | Fase 2; pedir o HTML/backup da v39.48 e a descrição do módulo |
+| NSI-36 | v39.48 | PROJETOS (GEP): o módulo de gestão de projetos do SIGA | Fase 2; pedir o HTML/backup da v39.48 e a descrição do módulo. Base (nome, descrição, arquivar/reativar, trilha) na `main` desde 17/12/2026 (`checkpoint/nsi36-base-approved`); o resto aguarda o Pedro (`docs/planos/nsi36-projetos-gep.md`) |
 | NSI-32 | — | Modo celular do SIGA (uso no celular pela equipe de campo) | Fase 2; o Pulso já é responsivo (QA de celular das E2–E4), mas o "modo celular" do SIGA é outro fluxo (campo); ver SC1–SC7 |
 | NSI-33 | — | GMP (como descrito no card) | Fase 2; o escopo precisa ser descrito pelo Pedro (não há código do SIGA para ler) |
 

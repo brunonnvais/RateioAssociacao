@@ -307,7 +307,8 @@ test('F35-TC-015 catálogo: E0 (perfis, usuários, trilha, aprovações de acess
   assert.deepEqual(byFeature('E4'), ['abl-setup', 'abl']);
   assert.deepEqual(byFeature('E5'), ['gerador', 'lixo']);
   assert.deepEqual(byFeature('E6'), ['demonstrativos', 'approvals-emission']);
-  assert.equal(Object.keys(MODULES).length, 22, 'nenhum módulo sem entrega');
+  assert.deepEqual(byFeature('NSI-36'), ['projetos']); // base do PROJETOS (GEP), sem permissão em perfil oficial
+  assert.equal(Object.keys(MODULES).length, 23, 'nenhum módulo sem entrega');
 
   // E9, item 8 (revisão técnica de 07/11/2026, 2.1; DA-41): as quatro aprovações de cobrança × administrar acesso.
   const business = ['approvals-registry', 'approvals-parameters', 'approvals-competence', 'approvals-emission'];

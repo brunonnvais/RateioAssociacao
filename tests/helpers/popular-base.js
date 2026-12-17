@@ -12,7 +12,8 @@ import { fixtureG1G2 } from '../aceite/montar-g1g2.js';
 
 /**
  * @param {{ send: (method: string, path: string, who: string, body?: object) => Promise<Response>,
- *           get: (path: string, who: string) => Promise<Response>, approve: (sent: Response) => Promise<unknown> }} api
+ *           get: (path: string, who: string) => Promise<Response>, approve: (sent: Response) => Promise<unknown>,
+ *           approveAccess?: (sent: Response) => Promise<unknown> }} api
  */
 export async function populateAllRateios(api) {
   const { send, get, approve } = api;
@@ -206,5 +207,26 @@ export async function populateAllRateios(api) {
     const busca = await (await get('/api/usuarios?busca=diretoria.ficticio', 'admin')).json();
     const issued = await send('POST', `/api/usuarios/${busca.itens[0].id}/senha-provisoria`, 'admin', { senhaAtual: api.adminPassword });
     assert.equal(issued.status, 200, `senha provisória: ${issued.status} ${await issued.clone().text()}`);
+  }
+
+  // NSI-36 (revisão de 17/12/2026): a tabela projetos com dado, para o teste das migrations seguintes. Nenhum perfil oficial
+  // tem o módulo: o ADMIN pede "Projetos × ver/criar/editar" para o OPERADOR e OUTRO ADMIN aprova (approveAccess).
+  if (api.approveAccess) {
+    const busca = await (await get('/api/perfis?busca=OPERADOR', 'admin')).json();
+    const perfil = await (await get(`/api/perfis/${busca.itens.find((item) => item.codigo === 'OPERADOR').id}`, 'admin')).json();
+    const permissoes = perfil.matriz.flatMap((entry) =>
+      entry.acoes.filter((a) => a.concedida).map((a) => ({ modulo: entry.modulo, acao: a.acao })),
+    );
+    permissoes.push(...['view', 'create', 'edit'].map((acao) => ({ modulo: 'projetos', acao })));
+    await api.approveAccess(await send('PUT', `/api/perfis/${perfil.id}/permissoes`, 'admin', { permissoes, versao: perfil.versao }));
+    const criado = await send('POST', '/api/projetos', 'operador', {
+      nome: 'Projeto fictício (migração)',
+      descricao: 'Descrição fictícia',
+    });
+    assert.equal(criado.status, 201, `projeto: ${criado.status} ${await criado.clone().text()}`);
+    const { id } = await criado.json();
+    const justificativa = 'Justificativa fictícia (teste de migração)';
+    await ok('POST', `/api/projetos/${id}/arquivar`, { justificativa, versao: 1 });
+    await ok('POST', `/api/projetos/${id}/reativar`, { justificativa, versao: 2 });
   }
 }

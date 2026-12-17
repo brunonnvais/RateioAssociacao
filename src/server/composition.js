@@ -31,6 +31,10 @@ import { SETOR_GERAL_KEYS, setorGeralRule } from './core/abl/setor-geral.js';
 import { clientMergeExecutor, createClientMergeService } from './core/registry/client-merge.js';
 import { createPrismaClientMergeStore } from './adapters/prisma/prisma-client-merge-store.js';
 import { createClientMergeRoutes } from './http/client-merge-routes.js';
+import { randomUUID } from 'node:crypto';
+import { createProjetosService } from './core/projetos/projetos-service.js';
+import { createPrismaProjetosStore } from './adapters/prisma/prisma-projetos-store.js';
+import { createProjetosRoutes } from './http/projetos-routes.js';
 import { createApp } from './http/app.js';
 import { createProfileRoutes } from './http/profile-routes.js';
 import { createApprovalRoutes } from './http/approval-routes.js';
@@ -360,6 +364,26 @@ export function composeApp({ prisma, logger, config }) {
     exists: async (id) => (await registryStore.getClient(id)) !== null,
   });
 
+  // NSI-36 (Fase 2): base do módulo PROJETOS (GEP), sem fila por enquanto (GEP-B6); a trilha é o histórico do projeto.
+  const projetos = createProjetosService({
+    store: createPrismaProjetosStore(context),
+    authorizer,
+    audit,
+    transaction,
+    clock: () => new Date(),
+    newId: randomUUID,
+  });
+  const projetoHistory = createFlatHistoryService({
+    audit: auditReader,
+    authorizer,
+    currentLoginOf: (userId) => credentials.findLoginByUserId(userId),
+    entityType: 'projeto',
+    viewPermission: { module: 'projetos', action: 'view' },
+    exists: (id) => projetos.exists(id),
+    // Quem edita projetos vê o histórico do projeto mesmo sem "Auditoria × ver" (como o lançamento do ABL, NSI-34).
+    allowWithoutAudit: (identity) => authorizer.can(identity, 'projetos', 'edit'),
+  });
+
   const app = createApp({
     environmentInfo: { environment: config.environment, version: config.version ?? null, selfApproval: config.selfApproval === true },
     logger,
@@ -403,6 +427,12 @@ export function composeApp({ prisma, logger, config }) {
       createCargaSigaRoutes({ cargaSiga, authorizer }),
       createClientMergeRoutes({ clientMerge, authorizer }),
       createE6Routes({ conference, emissions, authorizer }),
+      createProjetosRoutes({
+        projetos,
+        history: projetoHistory,
+        authorizer,
+        loginOf: (userId) => credentials.findLoginByUserId(userId),
+      }),
     ],
     auth: {
       service: createAuthenticationService({

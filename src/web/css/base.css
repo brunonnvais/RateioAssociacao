@@ -2305,3 +2305,9 @@ button.pf-org-box[data-nivel]:hover {
 .pf-lanc-history ul {
   margin: 0.25rem 0 0.75rem;
 }
+
+/* NSI-36: descrição do projeto com as quebras de linha digitadas. */
+.pf-pre-line {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
