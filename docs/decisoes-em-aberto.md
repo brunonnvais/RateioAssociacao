@@ -1071,7 +1071,7 @@ lacunas e as divergências.
 - **Situação:** PROPOSTA ADOTADA (provisória).
 - **Contexto:** o SIGA fecha o texto da pauta com a assinatura da configuração e, se vazia, com o nome e o cargo de uma pessoa
   escritos no código (v39.68:271). O Pulso não grava nome de pessoa no código.
-- **Proposta:** parâmetro de texto `projetos.pauta.assinatura`, com vigência, **vazio por padrão** (sem assinatura). Quem tem a
+- **Proposta:** parâmetro de texto `projetos.pauta_assinatura`, com vigência, **vazio por padrão** (sem assinatura). Quem tem a
   permissão de parâmetros preenche pela tela.
 
 ### DA-88 — Nada é apagado no GEP; status manual com motivo

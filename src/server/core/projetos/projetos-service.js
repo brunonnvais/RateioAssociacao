@@ -17,6 +17,7 @@ import {
   conferirPesos,
   dataBR,
   diaEmSaoPaulo,
+  GEP_DIARIO_ABERTOS,
   entregue,
   infoProjeto,
   isIsoDate,
@@ -517,6 +518,10 @@ export function createProjetosService({ store, authorizer, audit, transaction = 
     /** Marca risco/pendência como resolvido, ou reabre (v39.68:408-412). Registro anulado não muda. */
     resolverDiario: (identity, id, diarioId, input, correlationId) =>
       diarioMuda(identity, id, input, correlationId, diarioId, (d) => {
+        if (!GEP_DIARIO_ABERTOS.includes(d.tipo)) {
+          throw new StateConflictError('not-resolvable', 'Só risco e pendência se marcam como resolvidos.');
+        }
+
         const resolvidoEm = d.resolvidoEm ? null : hoje();
         const estado = (r) => (r ? `resolvido em ${dataBR(r)}` : 'em aberto');
         return { novo: { ...d, resolvidoEm }, antes: estado(d.resolvidoEm), depois: estado(resolvidoEm) };
@@ -573,8 +578,9 @@ export function aplicarEtapas(before, etapas, mudancas, dia, bump) {
   for (const [chave, nova] of Object.entries(mudancas)) {
     const ordem = Number(chave);
     const antes = depois[ordem];
-    depois[ordem] = { ...antes, ...nova, concluidaEm: nova.pct >= 100 ? (antes.concluidaEm ?? dia) : null };
-    if (nova.pct >= 100) {
+    const junta = { ...antes, ...nova };
+    depois[ordem] = { ...junta, concluidaEm: junta.pct >= 100 ? (antes.concluidaEm ?? dia) : null };
+    if (junta.pct >= 100) {
       for (let k = 0; k < ordem; k += 1)
         if (depois[k].pct < 100) depois[k] = { ...depois[k], pct: 100, concluidaEm: depois[k].concluidaEm ?? dia };
     }

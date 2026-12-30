@@ -2,10 +2,10 @@
 // enviado), resumo mensal em PDF, planilha no layout GEP e importação da planilha com prévia (gep-importacao.js).
 // Permissões: "Projetos × ver" para as saídas; importar pede "criar" e "editar" (cria projetos e altera os existentes).
 import { StateConflictError, ValidationError } from '../shared/errors.js';
-import { pautaSemanal, textoPauta, textoProjeto } from './gep.js';
+import { entregue, pautaSemanal, textoPauta, textoProjeto } from './gep.js';
 import { planejarImportacao } from './gep-importacao.js';
 import { emlPauta, modeloPlanilha, modeloResumoMensal, pautaParaTela } from './gep-saidas.js';
-import { etapasDe, novoDiario, viewProjeto } from './projetos-service.js';
+import { aplicarEtapas, etapasDe, novoDiario, viewProjeto } from './projetos-service.js';
 
 const MODULE = 'projetos';
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -78,10 +78,15 @@ export function createGepArquivosService({
   async function aplicarItem(identity, item, hoje, arquivo, correlationId) {
     const agora = clock().toISOString();
     const evento = { Evento: `Importado da planilha ${arquivo}` };
-    const novaEtapa = (antiga, mudanca) => {
-      const e = { ...antiga, ...mudanca };
-      if (mudanca.pct !== undefined) e.concluidaEm = mudanca.pct >= 100 ? (antiga.concluidaEm ?? hoje) : antiga.concluidaEm;
-      return e;
+    // As regras da ficha (aplicarEtapas): concluir conclui as anteriores; entregue → término realizado e sem status manual.
+    // Projeto entregue não fica com Bloqueado/Suspenso da planilha (a ficha também recusa, v39.68:106-109).
+    const aplicar = (base, etapas, bump) => {
+      const r = aplicarEtapas(base, etapas, item.etapas, hoje, bump);
+      const after = entregue(r.depois) ? { ...r.after, statusManual: null, statusMotivo: null } : r.after;
+      return { ...r, after };
+    };
+    const salvarEtapas = async (projetoId, antes, depois) => {
+      for (const [i, e] of depois.entries()) if (JSON.stringify(e) !== JSON.stringify(antes[i])) await store.saveEtapa(projetoId, i, e);
     };
 
     const registrarRisco = async (projetoId) =>
@@ -99,7 +104,7 @@ export function createGepArquivosService({
       );
 
     if (item.novo) {
-      const projeto = {
+      const base = {
         id: newId(),
         codigo: item.codigo,
         nome: item.nome,
@@ -125,9 +130,10 @@ export function createGepArquivosService({
         atualizadoEm: agora,
         atualizadoPor: identity.userId,
       };
+      const vazias = etapasDe([]);
+      const { depois: etapas, after: projeto, evento: fim } = aplicar(base, vazias, (p) => p);
       await store.create(projeto);
-      const etapas = etapasDe([]).map((e, i) => (item.etapas[i] ? novaEtapa(e, item.etapas[i]) : e));
-      for (const [i, e] of etapas.entries()) if (item.etapas[i]) await store.saveEtapa(projeto.id, i, e);
+      await salvarEtapas(projeto.id, vazias, etapas);
       await registrarRisco(projeto.id);
       await audit.record({
         actorUserId: identity.userId,
@@ -135,7 +141,7 @@ export function createGepArquivosService({
         entityType: 'projeto',
         entityId: projeto.id,
         before: null,
-        after: { ...viewProjeto(projeto, etapas), ...evento },
+        after: { ...viewProjeto(projeto, etapas), ...evento, ...fim },
         correlationId,
         context: { actorLogin: identity.login, importacao: arquivo },
       });
@@ -145,16 +151,17 @@ export function createGepArquivosService({
     if (!item.mudancas.length) return;
     const before = await store.get(item.id);
     const etapas = etapasDe(await store.etapasOf(item.id));
-    const depois = etapas.map((e, i) => (item.etapas[i] ? novaEtapa(e, item.etapas[i]) : e));
-    const after = {
-      ...before,
-      ...item.campos,
-      ...(item.status ?? {}),
+    const {
+      depois,
+      after,
+      evento: fim,
+    } = aplicar({ ...before, ...item.campos, ...(item.status ?? {}) }, etapas, (p) => ({
+      ...p,
       versao: before.versao + 1,
       atualizadoEm: agora,
       atualizadoPor: identity.userId,
-    };
-    for (const [i, e] of depois.entries()) if (item.etapas[i]) await store.saveEtapa(item.id, i, e);
+    }));
+    await salvarEtapas(item.id, etapas, depois);
     await store.update(after, before.versao);
     await registrarRisco(item.id);
     await audit.record({
@@ -163,7 +170,12 @@ export function createGepArquivosService({
       entityType: 'projeto',
       entityId: item.id,
       before: viewProjeto(before, etapas),
-      after: { ...viewProjeto(after, depois), ...evento, ...(item.riscoNovo ? { 'Diário · Risco importado': item.riscoNovo } : {}) },
+      after: {
+        ...viewProjeto(after, depois),
+        ...evento,
+        ...fim,
+        ...(item.riscoNovo ? { 'Diário · Risco importado': item.riscoNovo } : {}),
+      },
       correlationId,
       context: { actorLogin: identity.login, importacao: arquivo },
     });

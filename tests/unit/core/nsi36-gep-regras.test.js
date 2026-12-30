@@ -48,6 +48,11 @@ import {
 } from '../../../src/server/core/shared/errors.js';
 import { createAccessWorld } from '../../helpers/access-world.js';
 import { sequentialIds } from '../../helpers/synthetic.js';
+import * as XLSX from 'xlsx';
+import { createGepArquivosService } from '../../../src/server/core/projetos/gep-arquivos-service.js';
+import { pctCel, planejarImportacao } from '../../../src/server/core/projetos/gep-importacao.js';
+import { readWorkbook } from '../../../src/server/adapters/xlsx/read-workbook.js';
+import { planilhaGepFicticia } from '../../helpers/planilha-gep-ficticia.js';
 
 const PESOS = [5, 10, 15, 50, 10, 5, 5]; // os do SIGA v39.68:15-18 (aqui só como dado de teste)
 const vazio = () => etapasDe([]);
@@ -567,4 +572,91 @@ test('GEP-17 resumo mensal (v39.68:450-506): concluídos e decisões do mês, ac
   assert.equal(r.resumo.orcamentoRealCentavos, 16_000);
   assert.equal(resumoMensal(itens, '2027-01').concluidos.length, 0);
   assert.equal(resumoCarteira([]).avancoMedio, null);
+});
+
+// Revisão independente (30/12): importação pelas regras da ficha, % "100%" guardado como 1, dinheiro de fórmula e leitura limitada.
+const linhaPortfolio = (codigo, nome, over = {}) => {
+  const l = [codigo, nome, '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''];
+  for (const [i, v] of Object.entries(over)) l[Number(i)] = v;
+  return l;
+};
+
+test('GEP-18 células: 100% guardado como 1 vira 100; fração vira %; texto "1" é 1%; dinheiro de fórmula com resto flutuante', () => {
+  assert.equal(pctCel(1).valor, 100);
+  assert.equal(pctCel(0.5).valor, 50);
+  assert.equal(pctCel('1').valor, 1);
+  assert.equal(pctCel('100%').valor, 100);
+  assert.equal(pctCel(0).valor, 0);
+  const planilha = readWorkbook(
+    planilhaGepFicticia({ portfolio: [linhaPortfolio('GEP-950', 'Fictício dinheiro', { 12: 1234.5, 13: 0.1 + 0.2 })], cronograma: null }),
+  );
+  const plano = planejarImportacao(planilha, [], '2026-12-30');
+  assert.deepEqual(plano.erros, []);
+  assert.equal(plano.itens[0].campos.orcamentoPrevistoCentavos, 123450);
+  assert.equal(plano.itens[0].campos.orcamentoRealCentavos, 30);
+});
+
+test('GEP-19 leitura da planilha limitada: área declarada gigante não vira milhões de linhas nem de colunas', () => {
+  // Arquivo pequeno com <dimension ref="A1:XFD1048576"> (o leitor antigo montava ~1 mi × 16 mil células e travava o processo).
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Código', 'Projeto']]), 'Portfólio GEP');
+  const zip = XLSX.CFB.read(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }), { type: 'buffer' });
+  const entrada = zip.FileIndex[zip.FullPaths.findIndex((p) => p.endsWith('worksheets/sheet1.xml'))];
+  const xml = Buffer.from(entrada.content).toString('utf8');
+  assert.match(xml, /<dimension ref="A1:B1"/);
+  entrada.content = Buffer.from(xml.replace(/<dimension ref="[^"]*"/, '<dimension ref="A1:XFD1048576"'));
+  const inicio = Date.now();
+  const linhas = readWorkbook(XLSX.CFB.write(zip, { type: 'buffer', fileType: 'zip' })).abas['Portfólio GEP'];
+  assert.ok(Date.now() - inicio < 5000);
+  assert.ok(linhas.length <= 5100, `linhas: ${linhas.length}`);
+  assert.ok(linhas.every((l) => l.length <= 52));
+  assert.deepEqual(linhas[0].slice(0, 2), ['Código', 'Projeto']);
+});
+
+test('GEP-20 importação usa as regras da ficha: Concluído na planilha → término realizado, sem status manual, evento na trilha', async () => {
+  const { world, projetos, store, operador, trilha, clock } = await setup();
+  const a = await projetos.create(operador, { nome: 'Fictício bloqueado' }, 'c');
+  await projetos.setStatus(operador, a.id, { statusManual: 'BLOQUEADO', motivo: 'Motivo fictício', versao: 1 }, 'c');
+  const arquivos = createGepArquivosService({
+    projetos,
+    store,
+    authorizer: world.authorizer,
+    audit: world.audit,
+    transaction: world.transaction,
+    clock: () => new Date(clock.now),
+    newId: sequentialIds('imp'),
+    readWorkbook,
+    renderWorkbook: () => Buffer.alloc(0),
+    renderPdf: () => Buffer.alloc(0),
+  });
+  const enviar = (portfolio, cronograma = null) => ({
+    nome: 'gep.xlsx',
+    arquivo: planilhaGepFicticia({ portfolio, cronograma }).toString('base64'),
+  });
+
+  // Cronograma: Execução a 100% conclui as etapas anteriores (a ficha faz igual).
+  const novo = enviar([linhaPortfolio('GEP-960', 'Fictício novo')], [['GEP-960', 'Fictício novo', 'Execução', '', '', '', '', 1, '']]);
+  await arquivos.importar(operador, novo, 'c');
+  const criado = (await projetos.list(operador, {})).itens.find((x) => x.projeto.codigo === 'GEP-960');
+  assert.deepEqual(
+    criado.etapas.map((e) => e.pct),
+    [100, 100, 100, 100, 0, 0, 0],
+  );
+
+  await arquivos.importar(operador, enviar([linhaPortfolio('GEP-001', 'Fictício bloqueado', { 7: 'Concluído' })]), 'c');
+  const ficha = await projetos.get(operador, a.id);
+  assert.equal(ficha.projeto.terminoReal, '2026-12-30');
+  assert.equal(ficha.projeto.statusManual, null);
+  assert.equal(ficha.projeto.statusMotivo, null);
+  assert.equal(ficha.info.status, 'CONCLUIDO');
+  const ultima = (await trilha()).filter((e) => e.entityId === a.id).at(-1);
+  assert.equal(ultima.after.Evento, 'Projeto concluído (entrega e encerramento)');
+});
+
+test('GEP-21 diário: só risco e pendência se marcam como resolvidos', async () => {
+  const { projetos, operador, store } = await setup();
+  const a = await projetos.create(operador, { nome: 'Fictício' }, 'c');
+  await projetos.addDiario(operador, a.id, { tipo: 'NOTA', texto: 'Nota fictícia', versao: 1 }, 'c');
+  const [nota] = await store.diarioOf(a.id);
+  await assert.rejects(projetos.resolverDiario(operador, a.id, nota.id, { versao: 2 }, 'c'), StateConflictError);
 });

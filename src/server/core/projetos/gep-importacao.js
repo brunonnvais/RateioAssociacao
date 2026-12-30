@@ -46,7 +46,7 @@ export function dataCel(v) {
   return iso && isIsoDate(iso) ? { ok: true, valor: iso } : { ok: false, erro: `data inválida ("${s.slice(0, 20)}")` };
 }
 
-/** % da etapa: número (fração 0..1 vale × 100) ou texto pt-BR com ou sem "%"; arredonda e limita a 0..100. */
+/** % da etapa: número (fração 0..1 vale × 100: célula em % guarda 100% como 1) ou texto pt-BR com ou sem "%"; arredonda e limita a 0..100. */
 export function pctCel(v) {
   if (v === null || v === undefined || v === '') return { ok: true, valor: 0 };
   let n;
@@ -58,15 +58,21 @@ export function pctCel(v) {
   }
 
   if (!Number.isFinite(n)) return { ok: false, erro: 'percentual inválido' };
-  if (n > 0 && n < 1) n *= 100;
+  if (typeof v === 'number' ? n > 0 && n <= 1 : n > 0 && n < 1) n *= 100;
   return { ok: true, valor: Math.round(Math.max(0, Math.min(100, n))) };
 }
+
+const centavosDoNumero = (v) => {
+  const c = Math.round(v * 100);
+  return Math.abs(v * 100 - c) < 1e-6 ? (c / 100).toFixed(2).replace('.', ',') : v;
+};
 
 /** Dinheiro da célula → centavos (0 = vazio). Texto: tira "R$" e espaços; o resto é o leitor pt-BR (ambíguo é erro). */
 function centavosCel(v, rotulo) {
   if (v === null || v === undefined || v === '') return { ok: true, valor: 0 };
   try {
-    const bruto = typeof v === 'number' ? v : String(v).replace(/R\$/gi, '').replace(/\s/g, '');
+    // Número da célula (fórmula guardada pode vir com resto de vírgula flutuante): arredonda aos centavos se o resto é só isso.
+    const bruto = typeof v === 'number' ? centavosDoNumero(v) : String(v).replace(/R\$/gi, '').replace(/\s/g, '');
     return { ok: true, valor: parseCentavos(bruto, 'orcamento', rotulo) };
   } catch (error) {
     if (error instanceof ValidationError) return { ok: false, erro: error.message };
@@ -135,7 +141,7 @@ export function planejarImportacao(planilha, carteira, hoje) {
 
   const erros = [];
   const avisos = cr ? [] : ['Aba "Cronograma por etapas" não encontrada: só o portfólio foi lido.'];
-  const erro = (abaNome, numero, msg) => erros.push(`Aba "${abaNome}", linha ${numero}: ${msg}.`);
+  const erro = (abaNome, numero, msg) => erros.push(`Aba "${abaNome}", linha ${numero}: ${msg.replace(/\.$/, '')}.`);
   const porCodigo = new Map(carteira.map((x) => [normalizar(x.projeto.codigo ?? ''), x]).filter(([c]) => c));
   /** @type {Map<string, object>} código → item do plano */
   const plano = new Map();
