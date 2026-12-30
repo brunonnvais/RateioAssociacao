@@ -766,19 +766,73 @@ model Demonstrativo {
 /// NSI-36 (SIGA v39.48, PROJETOS/GEP): base do módulo (docs/planos/nsi36-projetos-gep.md). Só nome, descrição e situação;
 /// o resto do projeto aguarda o Pedro. Nada é apagado: arquivar e reativar com justificativa.
 model Projeto {
-  id             String   @id @db.VarChar(36)
-  nome           String   @db.VarChar(120)
-  descricao      String?  @db.Text
+  id                        String          @id @db.VarChar(36)
+  /// GEP-NNN (NSI-36, SIGA v39.68:418-421). Nulo nos projetos criados antes das regras (17/12/2026); único quando existe.
+  codigo                    String?         @unique @db.VarChar(20)
+  nome                      String          @db.VarChar(120)
+  descricao                 String?         @db.Text
+  area                      String?         @db.VarChar(120)
+  responsavel               String?         @db.VarChar(120)
+  patrocinador              String?         @db.VarChar(120)
+  /// ALTA, MEDIA ou BAIXA.
+  prioridade                String          @default("MEDIA") @db.VarChar(8)
+  inicioPrevisto            DateTime?       @map("inicio_previsto") @db.Date
+  terminoPrevisto           DateTime?       @map("termino_previsto") @db.Date
+  terminoReal               DateTime?       @map("termino_real") @db.Date
+  orcamentoPrevistoCentavos BigInt          @default(0) @map("orcamento_previsto_centavos")
+  orcamentoRealCentavos     BigInt          @default(0) @map("orcamento_real_centavos")
+  proximaEntrega            String?         @map("proxima_entrega") @db.VarChar(300)
+  /// Status marcado à mão (BLOQUEADO, SUSPENSO, ...); nulo = automático.
+  statusManual              String?         @map("status_manual") @db.VarChar(16)
+  statusMotivo              String?         @map("status_motivo") @db.VarChar(500)
   /// ATIVO ou ARQUIVADO.
-  situacao       String   @default("ATIVO") @db.VarChar(16)
+  situacao                  String          @default("ATIVO") @db.VarChar(16)
   /// Justificativa do último arquivamento ou reativação.
-  motivoSituacao String?  @map("motivo_situacao") @db.VarChar(500)
-  versao         Int
-  criadoEm       DateTime @map("criado_em") @db.DateTime(3)
-  criadoPor      String   @map("criado_por") @db.VarChar(36)
-  atualizadoEm   DateTime @map("atualizado_em") @db.DateTime(3)
-  atualizadoPor  String   @map("atualizado_por") @db.VarChar(36)
+  motivoSituacao            String?         @map("motivo_situacao") @db.VarChar(500)
+  versao                    Int
+  criadoEm                  DateTime        @map("criado_em") @db.DateTime(3)
+  criadoPor                 String          @map("criado_por") @db.VarChar(36)
+  atualizadoEm              DateTime        @map("atualizado_em") @db.DateTime(3)
+  atualizadoPor             String          @map("atualizado_por") @db.VarChar(36)
+  etapas                    ProjetoEtapa[]
+  diario                    ProjetoDiario[]
 
   @@index([situacao])
   @@map("projetos")
+}
+
+/// As 7 etapas do GEP (ordem 0 a 6; nome e peso no catálogo e nos parâmetros). Linha só para a etapa já gravada.
+model ProjetoEtapa {
+  projetoId   String    @map("projeto_id") @db.VarChar(36)
+  ordem       Int       @db.TinyInt
+  responsavel String?   @db.VarChar(120)
+  inicio      DateTime? @db.Date
+  fim         DateTime? @db.Date
+  pct         Int       @default(0) @db.TinyInt
+  observacao  String?   @db.Text
+  concluidaEm DateTime? @map("concluida_em") @db.Date
+  projeto     Projeto   @relation(fields: [projetoId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([projetoId, ordem])
+  @@map("projeto_etapas")
+}
+
+/// Diário do projeto (nota, risco, pendência, decisão). Nada é apagado: o registro é anulado com justificativa (DA-88).
+model ProjetoDiario {
+  id             String    @id @db.VarChar(36)
+  projetoId      String    @map("projeto_id") @db.VarChar(36)
+  data           DateTime  @db.Date
+  /// NOTA, RISCO, PENDENCIA ou DECISAO.
+  tipo           String    @db.VarChar(12)
+  texto          String    @db.Text
+  resolvidoEm    DateTime? @map("resolvido_em") @db.Date
+  anuladoEm      DateTime? @map("anulado_em") @db.DateTime(3)
+  anuladoPor     String?   @map("anulado_por") @db.VarChar(36)
+  motivoAnulacao String?   @map("motivo_anulacao") @db.VarChar(500)
+  criadoEm       DateTime  @map("criado_em") @db.DateTime(3)
+  criadoPor      String    @map("criado_por") @db.VarChar(36)
+  projeto        Projeto   @relation(fields: [projetoId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([projetoId, data])
+  @@map("projeto_diario")
 }

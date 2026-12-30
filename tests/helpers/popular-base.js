@@ -228,5 +228,24 @@ export async function populateAllRateios(api) {
     const justificativa = 'Justificativa fictícia (teste de migração)';
     await ok('POST', `/api/projetos/${id}/arquivar`, { justificativa, versao: 1 });
     await ok('POST', `/api/projetos/${id}/reativar`, { justificativa, versao: 2 });
+    // NSI-36 (regras do SIGA v39.68): campos, uma etapa e o diário com dado (tabelas projeto_etapas e projeto_diario).
+    await ok('PUT', `/api/projetos/${id}`, {
+      nome: 'Projeto fictício (migração)',
+      descricao: 'Descrição fictícia',
+      area: 'Área fictícia',
+      responsavel: 'Responsável fictício',
+      prioridade: 'ALTA',
+      inicioPrevisto: '2026-12-01',
+      orcamentoPrevisto: '1.000,00',
+      versao: 3,
+    });
+    await ok('PUT', `/api/projetos/${id}/etapas/0`, { pct: 100, responsavel: 'Equipe fictícia', fim: '2026-12-10', versao: 4 });
+    const diario = await send('POST', `/api/projetos/${id}/diario`, 'operador', {
+      tipo: 'RISCO',
+      texto: 'Risco fictício',
+      data: '2026-12-11',
+      versao: 5,
+    });
+    assert.equal(diario.status, 201, `diário: ${diario.status} ${await diario.clone().text()}`);
   }
 }

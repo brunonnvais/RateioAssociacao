@@ -33,6 +33,7 @@ async function setup() {
     transaction: world.transaction,
     clock: () => new Date((now += 60_000)),
     newId: sequentialIds('prj'),
+    settings: async () => ({ pesos: [5, 10, 15, 50, 10, 5, 5], diasSemAtualizar: '15', janela: '7', assinatura: null }),
   });
   return { world, projetos, store, operador: world.identity('operador'), diretoria: world.identity('diretoria') };
 }
@@ -71,7 +72,14 @@ test('NSI36-02 criar: nome obrigatório (espaços juntados), limites de tamanho,
   const itens = await world.audit.list({ entityType: 'projeto', entityId: criado.id });
   assert.equal(itens.length, 1);
   assert.equal(itens[0].operation, 'create');
-  assert.deepEqual(itens[0].after, { Nome: 'Projeto fictício A', Descrição: '', Situação: 'Ativo' });
+  assert.deepEqual(itens[0].after, {
+    Código: 'GEP-001',
+    Nome: 'Projeto fictício A',
+    Prioridade: 'Média',
+    'Orçamento previsto': 'R$ 0,00',
+    'Orçamento realizado': 'R$ 0,00',
+    Situação: 'Ativo',
+  });
 });
 
 test('NSI36-03 permissões no servidor: sem "criar" ou "editar" recusa; sem "ver" não lista; quem não tem o módulo não vê nada', async () => {
@@ -112,8 +120,24 @@ test('NSI36-04 editar: versão lida (concorrência), sem mudança não grava, tr
   await assert.rejects(projetos.update(operador, criado.id, { nome: 'Outro', versao: 1 }, 'c'), ConcurrencyError);
 
   const update = (await world.audit.list({ entityType: 'projeto', entityId: criado.id })).find((item) => item.operation === 'update');
-  assert.deepEqual(update.before, { Nome: 'Projeto fictício C', Descrição: 'Primeira', Situação: 'Ativo' });
-  assert.deepEqual(update.after, { Nome: 'Projeto fictício C2', Descrição: 'Segunda', Situação: 'Ativo' });
+  assert.deepEqual(update.before, {
+    Código: 'GEP-001',
+    Prioridade: 'Média',
+    'Orçamento previsto': 'R$ 0,00',
+    'Orçamento realizado': 'R$ 0,00',
+    Nome: 'Projeto fictício C',
+    Descrição: 'Primeira',
+    Situação: 'Ativo',
+  });
+  assert.deepEqual(update.after, {
+    Código: 'GEP-001',
+    Prioridade: 'Média',
+    'Orçamento previsto': 'R$ 0,00',
+    'Orçamento realizado': 'R$ 0,00',
+    Nome: 'Projeto fictício C2',
+    Descrição: 'Segunda',
+    Situação: 'Ativo',
+  });
 });
 
 test('NSI36-05 arquivar e reativar: justificativa de 10 a 500, nada apagado, arquivado não se edita, filtro da lista', async () => {
@@ -131,16 +155,16 @@ test('NSI36-05 arquivar e reativar: justificativa de 10 a 500, nada apagado, arq
   await assert.rejects(projetos.update(operador, a.id, { nome: 'Mudar', versao: 2 }, 'c'), StateConflictError);
 
   assert.deepEqual(
-    (await projetos.list(operador)).itens.map((p) => p.nome),
+    (await projetos.list(operador)).itens.map((x) => x.projeto.nome),
     ['Projeto fictício E'],
   );
   assert.deepEqual(
-    (await projetos.list(operador, { situacao: 'ARQUIVADO' })).itens.map((p) => p.nome),
+    (await projetos.list(operador, { situacao: 'ARQUIVADO' })).itens.map((x) => x.projeto.nome),
     ['Projeto fictício D'],
   );
   assert.equal((await projetos.list(operador, { situacao: 'TODOS' })).itens.length, 2);
   assert.deepEqual(
-    (await projetos.list(operador, { situacao: 'TODOS', busca: 'FICTÍCIO e' })).itens.map((p) => p.nome),
+    (await projetos.list(operador, { situacao: 'TODOS', busca: 'FICTÍCIO e' })).itens.map((x) => x.projeto.nome),
     ['Projeto fictício E'],
   );
   await assert.rejects(projetos.list(operador, { situacao: 'OUTRA' }), ValidationError);

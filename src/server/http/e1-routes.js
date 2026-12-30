@@ -14,7 +14,7 @@
 import { CODE_TYPES } from '../core/registry/registry-service.js';
 import { formatCnpj } from '../core/registry/cnpj.js';
 import { formatarCodigoCliente } from '../../shared/codigo-cliente.js';
-import { RATEIOS } from '../core/shared/rateios.js';
+import { RATEIOS, parameterGroupLabel } from '../core/shared/rateios.js';
 import { monthLabel } from '../core/shared/vigencia.js';
 import { ADJUSTMENT_TYPES, STATES } from '../core/competences/competences-service.js';
 import { createRouter, gridParams, readBody, readVersion, sendJson, toApiColumn } from './route-helpers.js';
@@ -155,7 +155,7 @@ export function createE1Routes({ registry, parameters, competences, clientHistor
     chave: definition.key,
     rotulo: definition.label,
     rateio: definition.rateio,
-    rateioRotulo: definition.rateio === 'TODOS' ? 'Todos' : RATEIOS[definition.rateio],
+    rateioRotulo: parameterGroupLabel(definition.rateio),
     tipo: definition.kind === 'distribuicao' ? 'distribuicao' : definition.tipo,
     escopo: definition.escopo ?? 'global',
     unidade: definition.unidade ?? null,

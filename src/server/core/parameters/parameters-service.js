@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { applyChange } from '../shared/apply-change.js';
 import { NotFoundError, PendingChangeExistsError, StateConflictError, ValidationError } from '../shared/errors.js';
 import { covers, isMonth, monthInSaoPaulo, monthLabel, previousMonth } from '../shared/vigencia.js';
-import { RATEIO_KEYS, rateioLabel } from '../shared/rateios.js';
+import { RATEIO_KEYS, parameterGroupLabel } from '../shared/rateios.js';
 import { add, compare, fromDecimal, ratio, sum, toFixed } from '../money/rational.js';
 import { formatarNumeroPtBr, lerNumeroPtBr } from '../../../shared/numero-ptbr.js';
 
@@ -252,7 +252,7 @@ export function createParametersService({
       const tables = active(await store.listDistributions());
       const result = [];
       for (const definition of PARAMETER_DEFINITIONS) {
-        const entry = { definition, rateioLabel: definition.rateio === 'TODOS' ? 'Todos' : rateioLabel(definition.rateio) };
+        const entry = { definition, rateioLabel: parameterGroupLabel(definition.rateio) };
         if (definition.kind === 'distribuicao') {
           const current = tables.find((t) => t.chave === definition.key && covers(t, month)) ?? null;
           entry.vigente = current

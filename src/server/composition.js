@@ -33,6 +33,7 @@ import { createPrismaClientMergeStore } from './adapters/prisma/prisma-client-me
 import { createClientMergeRoutes } from './http/client-merge-routes.js';
 import { randomUUID } from 'node:crypto';
 import { createProjetosService } from './core/projetos/projetos-service.js';
+import { GEP_ETAPAS } from './core/projetos/gep.js';
 import { createPrismaProjetosStore } from './adapters/prisma/prisma-projetos-store.js';
 import { createProjetosRoutes } from './http/projetos-routes.js';
 import { createApp } from './http/app.js';
@@ -66,6 +67,9 @@ import { createDocumentBuilders } from './core/documents/builders.js';
 import { renderDocumentPdf } from './adapters/pdf/document-pdf.js';
 import { loadDocumentLogo } from './adapters/pdf/document-logo.js';
 import { renderWorkbook } from './adapters/xlsx/workbook.js';
+import { readWorkbook } from './adapters/xlsx/read-workbook.js';
+import { renderGepResumoPdf } from './adapters/pdf/projetos-pdf.js';
+import { createGepArquivosService } from './core/projetos/gep-arquivos-service.js';
 import { createSpreadsheetBuilders } from './core/spreadsheets/builders.js';
 import { cryptoShuffle } from './adapters/crypto-shuffle.js';
 import { createPrismaDocumentStore } from './adapters/prisma/prisma-e5-stores.js';
@@ -365,13 +369,33 @@ export function composeApp({ prisma, logger, config }) {
   });
 
   // NSI-36 (Fase 2): base do módulo PROJETOS (GEP), sem fila por enquanto (GEP-B6); a trilha é o histórico do projeto.
+  const projetosStore = createPrismaProjetosStore(context);
   const projetos = createProjetosService({
-    store: createPrismaProjetosStore(context),
+    store: projetosStore,
     authorizer,
     audit,
     transaction,
     clock: () => new Date(),
     newId: randomUUID,
+    // NSI-36 (SIGA v39.68): pesos das etapas, dias sem atualização, janela e assinatura da pauta — parâmetros com vigência.
+    settings: async (month) => ({
+      pesos: await Promise.all(GEP_ETAPAS.map((etapa) => parameters.valueAt(etapa.parametro, month))),
+      diasSemAtualizar: await parameters.valueAt('projetos.dias_sem_atualizacao', month),
+      janela: await parameters.valueAt('projetos.pauta_janela_dias', month),
+      assinatura: await parameters.valueAt('projetos.pauta_assinatura', month),
+    }),
+  });
+  const projetoArquivos = createGepArquivosService({
+    projetos,
+    store: projetosStore,
+    authorizer,
+    audit,
+    transaction,
+    clock: () => new Date(),
+    newId: randomUUID,
+    readWorkbook,
+    renderWorkbook: (model) => renderWorkbook(model, { marca: versionMark }),
+    renderPdf: (model) => renderGepResumoPdf(model, { marca: versionMark }),
   });
   const projetoHistory = createFlatHistoryService({
     audit: auditReader,
@@ -429,6 +453,7 @@ export function composeApp({ prisma, logger, config }) {
       createE6Routes({ conference, emissions, authorizer }),
       createProjetosRoutes({
         projetos,
+        arquivos: projetoArquivos,
         history: projetoHistory,
         authorizer,
         loginOf: (userId) => credentials.findLoginByUserId(userId),

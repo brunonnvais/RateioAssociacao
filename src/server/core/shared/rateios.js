@@ -11,3 +11,10 @@ export const RATEIOS = Object.freeze({
 export const RATEIO_KEYS = Object.freeze(Object.keys(RATEIOS));
 export const isRateio = (value) => typeof value === 'string' && Object.hasOwn(RATEIOS, value);
 export const rateioLabel = (value) => RATEIOS[value] ?? String(value);
+
+/**
+ * Grupo de um parâmetro na tela de Parâmetros: um rateio, "Todos" ou um módulo que não é rateio (NSI-36: "PROJETOS", os
+ * parâmetros do GEP; nenhum mês fechado de rateio os prende).
+ */
+export const PARAMETER_GROUPS = Object.freeze({ TODOS: 'Todos', PROJETOS: 'Projetos (GEP)' });
+export const parameterGroupLabel = (value) => PARAMETER_GROUPS[value] ?? rateioLabel(value);

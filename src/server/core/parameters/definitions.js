@@ -173,6 +173,38 @@ export const PARAMETER_DEFINITIONS = Object.freeze([
   value('emissor.cnpj', 'ABL', 'Emissor do orçamento: CNPJ (opcional: só sai no orçamento se preenchido)', 'texto', {
     origem: 'QA da E6, parte 2 (Bruno, 02/11/2026); opcional pela DA-61 (05/11/2026)',
   }),
+  // ------------------------------------------------------------------ Projetos (GEP) (NSI-36; trecho do SIGA v39.68)
+  // Não é rateio: nenhum mês fechado prende a vigência. Os 7 pesos precisam somar 100 (o módulo confere e avisa).
+  ...[
+    ['abertura', 'Abertura'],
+    ['diagnostico', 'Diagnóstico'],
+    ['planejamento', 'Planejamento'],
+    ['execucao', 'Execução'],
+    ['testes', 'Testes e validação'],
+    ['entrega', 'Entrega e encerramento'],
+    ['pos_implantacao', 'Pós-implantação'],
+  ].map(([chave, nome]) =>
+    value(`projetos.peso_${chave}`, 'PROJETOS', `Peso da etapa ${nome} no avanço`, 'inteiro', {
+      min: '0',
+      max: '100',
+      origem: 'SIGA v39.68:15-18 (PRJ_ETAPAS; os 7 pesos somam 100)',
+    }),
+  ),
+  value('projetos.dias_sem_atualizacao', 'PROJETOS', 'Dias sem atualização até o projeto ficar "Em atenção"', 'inteiro', {
+    min: '1',
+    max: '365',
+    unidade: 'dias',
+    origem: 'SIGA v39.68:23 (PRJ_SEM_ATUALIZAR)',
+  }),
+  value('projetos.pauta_janela_dias', 'PROJETOS', 'Pauta semanal: entregas nos próximos dias', 'inteiro', {
+    min: '1',
+    max: '60',
+    unidade: 'dias',
+    origem: 'SIGA v39.68:234 (hoje + 7 dias)',
+  }),
+  value('projetos.pauta_assinatura', 'PROJETOS', 'Pauta semanal: assinatura no fim do texto (vazio = sem assinatura)', 'texto', {
+    origem: 'SIGA v39.68:271 (cfg.assinatura; DA-87)',
+  }),
   // ------------------------------------------------------------------ Conferência (04-sinaleiros-conferencia.js)
   value('conferencia.variacao_max', 'TODOS', 'Variação máxima por cliente antes do alerta', 'percentual', {
     min: '0',
