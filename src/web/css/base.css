@@ -2311,3 +2311,244 @@ button.pf-org-box[data-nivel]:hover {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* NSI-36 (GEP): carteira, quadro por fase, cronograma, ficha e pauta. Cor por status sempre junto do rótulo escrito. */
+.pf-tab[aria-pressed='true'] {
+  border-color: currentColor;
+  font-weight: 700;
+  background: var(--pf-hover);
+}
+
+.pf-gep-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pf-gep-kpi {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 7.5rem;
+  min-height: var(--pf-touch);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--pf-shell-border);
+  border-left: 4px solid var(--pf-gep-cor, var(--pf-shell-border));
+  border-radius: var(--pf-radius-card);
+  background: var(--pf-bg-surface);
+  color: var(--pf-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pf-gep-kpi[aria-pressed='true'] {
+  outline: 2px solid var(--pf-focus);
+}
+
+.pf-gep-kpi-n {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+[data-status='EM_ANDAMENTO'] {
+  --pf-gep-cor: var(--pf-positive);
+}
+
+[data-status='EM_ATENCAO'] {
+  --pf-gep-cor: var(--pf-warning);
+}
+
+[data-status='ATRASADO'] {
+  --pf-gep-cor: var(--pf-danger-text);
+}
+
+[data-status='BLOQUEADO'],
+[data-status='SUSPENSO'] {
+  --pf-gep-cor: var(--pf-cancel-border);
+}
+
+[data-status='CONCLUIDO'] {
+  --pf-gep-cor: var(--pf-accent-text);
+}
+
+.pf-gep-st {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--pf-gep-cor, var(--pf-shell-border));
+  border-radius: 999px;
+  color: var(--pf-gep-cor, var(--pf-text-primary));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pf-gep-quadro {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(14rem, 1fr);
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.pf-gep-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-card);
+}
+
+.pf-gep-coluna h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.pf-gep-card {
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--pf-gep-cor, var(--pf-shell-border));
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-surface);
+}
+
+.pf-gep-card p {
+  margin: 0.25rem 0;
+}
+
+.pf-gep-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--pf-text-secondary);
+  font-size: 0.875rem;
+}
+
+.pf-gep-card-nome {
+  font-weight: 600;
+}
+
+.pf-gep-crono-linha {
+  display: grid;
+  grid-template-columns: minmax(10rem, 16rem) 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  margin-block: 0.25rem;
+}
+
+.pf-gep-crono-linha p {
+  margin: 0;
+}
+
+.pf-gep-trilho {
+  position: relative;
+  height: 1.5rem;
+  border-radius: var(--pf-radius-control);
+  background: var(--pf-bg-table-head);
+}
+
+.pf-gep-barra,
+.pf-gep-seg {
+  position: absolute;
+  top: 0.25rem;
+  height: 1rem;
+  border-radius: 4px;
+}
+
+.pf-gep-barra {
+  background: var(--pf-gep-cor, var(--pf-primary));
+  opacity: 0.45;
+}
+
+.pf-gep-seg {
+  top: 0.45rem;
+  height: 0.6rem;
+  background: var(--pf-text-secondary);
+}
+
+.pf-gep-seg[data-concluida='true'] {
+  background: var(--pf-text-primary);
+}
+
+.pf-gep-hoje {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--pf-warning);
+}
+
+.pf-gep-passos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-gep-passos li {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-control);
+  font-size: 0.875rem;
+}
+
+.pf-gep-passos li[data-concluida='true'] {
+  border-color: var(--pf-positive);
+}
+
+.pf-gep-passos li[data-atual='true'],
+.pf-gep-atual th {
+  font-weight: 700;
+}
+
+.pf-gep-passos li[data-atual='true'] {
+  outline: 2px solid var(--pf-focus);
+}
+
+.pf-gep-diario {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-gep-diario-item {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--pf-shell-border);
+  border-radius: var(--pf-radius-control);
+}
+
+.pf-gep-diario-item p {
+  margin: 0.25rem 0;
+}
+
+.pf-gep-diario-item[data-anulado='true'] .pf-gep-diario-texto {
+  color: var(--pf-text-secondary);
+  text-decoration: line-through;
+}
+
+.pf-gep-copiar textarea {
+  width: 100%;
+}
+
+.pf-gep-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0 1rem;
+}
+
+@media (max-width: 48rem) {
+  .pf-gep-crono-linha {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .pf-header,
+  .pf-sidebar,
+  .pf-env-banner,
+  .pf-skip-link,
+  .pf-gep-nao-imprime {
+    display: none !important;
+  }
+}
