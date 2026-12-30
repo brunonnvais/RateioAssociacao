@@ -1044,6 +1044,47 @@ Repassadas pelo Bruno em 04/11/2026 (e-mail do Tadeu de 04/11). Os nomes reais d
   (`autoaprovacao`), tela `pages/approvals.js`; testes AUTO-001 a 005 e o E2E `e9-4-1-autoaprovacao` (num segundo servidor
   de teste com a chave ligada).
 
+## NSI-36 — Projetos (GEP), regras do SIGA v39.68 (30/12/2026)
+
+As respostas do SIGA às perguntas GEP-1 a GEP-9 estão em `docs/planos/nsi36-projetos-gep.md`, seção 6. Aqui ficam só as
+lacunas e as divergências.
+
+### DA-84 — O GEP substitui o "Cronograma de Implementação"? (GEP-1)
+- **Situação:** ABERTA (pergunta ao Pedro).
+- **Contexto:** o SIGA v39.68 monta o GEP sobre a planilha `GEP_Controle_Portfolio_Projetos` e o deixa "separado da OPERAÇÃO
+  por enquanto" (v39.68:2-11). Não fala do Cronograma de Implementação da v39.30 (`fase2-facilities.md`, seção 9.2).
+- **Enquanto isso:** nada do Cronograma entra no módulo. **Não bloqueia** a entrega das regras.
+
+### DA-85 — Trazer os projetos do backup do SIGA (`prj_dados`)? (GEP-7)
+- **Situação:** ABERTA (pergunta ao Pedro e ao Bruno).
+- **Contexto:** o SIGA guarda os projetos na chave `prj_dados` do backup (v39.68:12, 14). A carga do SIGA (DA-82) só lê as
+  chaves dos rateios. O SIGA define a importação da **planilha GEP** (v39.68:507-576), e é ela que esta entrega faz.
+- **Enquanto isso:** a entrada dos projetos existentes é pela importação da planilha, com prévia. O `prj_dados` não é lido.
+  **Não bloqueia.**
+
+### DA-86 — Anexos no projeto (GEP-8)
+- **Situação:** ABERTA (pergunta ao Pedro).
+- **Contexto:** o SIGA não guarda anexo no projeto. A Fase 2 tem a base comum de anexos (F1).
+- **Enquanto isso:** sem anexos. **Não bloqueia.**
+
+### DA-87 — Assinatura da pauta semanal
+- **Situação:** PROPOSTA ADOTADA (provisória).
+- **Contexto:** o SIGA fecha o texto da pauta com a assinatura da configuração e, se vazia, com o nome e o cargo de uma pessoa
+  escritos no código (v39.68:271). O Pulso não grava nome de pessoa no código.
+- **Proposta:** parâmetro de texto `projetos.pauta.assinatura`, com vigência, **vazio por padrão** (sem assinatura). Quem tem a
+  permissão de parâmetros preenche pela tela.
+
+### DA-88 — Nada é apagado no GEP; status manual com motivo
+- **Situação:** PROPOSTA ADOTADA (provisória).
+- **Contexto:** o SIGA exclui o projeto com o diário e o histórico (v39.68:424-427) e apaga registro do diário
+  (v39.68:413-417). No Pulso nada é apagado (CLAUDE.md).
+- **Proposta:**
+  - projeto: **arquivar** e reativar com justificativa, como já faz a base (GEP-B3);
+  - registro do diário: **anular** com justificativa de 10 a 500 caracteres; continua na ficha, riscado, e não conta para
+    a situação "risco ou pendência em aberto";
+  - status manual: o SIGA aceita qualquer situação da lista e só põe o foco no motivo para Bloqueado e Suspenso
+    (v39.68:373-378). O Pulso **exige o motivo** (até 500 caracteres) para qualquer status manual.
+
 ### DA-37 — Lacunas conhecidas do padrão
 - **Situação:** registro.
 - **Contexto:** Git sem remoto corporativo (K12) e sem login corporativo (Entra ID). São lacunas do próprio padrão Serbom, listadas na Trilha seção 2.1, e não reprovam o sistema. Ficam registradas na auditoria de cada entrega.
